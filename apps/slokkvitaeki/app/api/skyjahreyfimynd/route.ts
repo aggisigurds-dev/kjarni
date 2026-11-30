@@ -40,6 +40,7 @@ export async function POST(req: NextRequest) {
     aspectRatio?: string;
     disableSafetyChecker?: boolean;
     interpolateOutput?: boolean;
+    goFast?: boolean;
     image?: string;
     lastImage?: string;
   };
@@ -66,6 +67,8 @@ export async function POST(req: NextRequest) {
     aspect_ratio: ASPECT_RATIOS.includes(body.aspectRatio || "") ? body.aspectRatio : "16:9",
     disable_safety_checker: body.disableSafetyChecker === true,
     interpolate_output: body.interpolateOutput === true,
+    // Replicate-dæmi nota go_fast: true + 480p — það er ~600 kB á 5 sek.
+    go_fast: body.goFast === true,
   };
   // Valfrjáls lokarammi: myndbandið endar á þessari mynd (fer þá eitthvert
   // nýtt í stað þess að snúa aftur að upphafinu).

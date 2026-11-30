@@ -28,7 +28,7 @@ export type AiRequest =
   | { tool: "hradbreyta"; prompt: string; preserveFace: boolean }
   | { tool: "bakgrunnur"; choice: BackgroundChoice; prompt?: string }
   | { tool: "endurljos"; prompt: string; light: LightSource }
-  | { tool: "andlitsfegrun"; options: Pick<RetouchSettings, "skinSmooth" | "blemishes" | "teeth" | "underEye"> }
+  | { tool: "andlitsfegrun"; options: Pick<RetouchSettings, "skinSmooth" | "blemishes" | "teeth" | "underEye" | "evenTan"> }
   | { tool: "andlit"; prompt: string }
   | { tool: "fjarlaegja"; mask: Blob }
   | { tool: "himinn"; prompt: string; mask: Blob }

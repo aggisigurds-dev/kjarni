@@ -217,9 +217,10 @@ test("brightness, contrast, warmth and saturation move the image the right way",
 });
 
 test("normalizeLooks clamps one-sided sliders to 0..1", () => {
-  const l = normalizeLooks({ sharpen: -1, skinEven: 3, brightness: -7, warmth: Number.NaN });
+  const l = normalizeLooks({ sharpen: -1, skinEven: 3, skinTan: 2, brightness: -7, warmth: Number.NaN });
   assert.equal(l.sharpen, 0);
   assert.equal(l.skinEven, 1);
+  assert.equal(l.skinTan, 1);
   assert.equal(l.brightness, -1);
   assert.equal(l.warmth, 0);
 });

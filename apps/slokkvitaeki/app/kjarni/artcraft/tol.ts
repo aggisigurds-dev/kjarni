@@ -195,7 +195,7 @@ export const AUTO_TOOLS = [
     id: "andlitsfegrun",
     name: "Andlitsfegrun",
     role: "Portrett",
-    desc: "Jöfn húð, bletti burt, hvítari tennur — náttúrulegt retouch, ekki plastic-skin (prunaai/p-image-edit á Replicate).",
+    desc: "Jöfn húð, jafna sólbruna, bletti burt, hvítari tennur — náttúrulegt retouch, ekki gult/rautt né plastic-skin (prunaai/p-image-edit á Replicate).",
     icon: "💆",
     href: "/kjarni/artcraft/andlitsfegrun",
     ready: true,

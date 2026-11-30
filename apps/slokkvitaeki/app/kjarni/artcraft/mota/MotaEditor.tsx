@@ -218,7 +218,13 @@ export default function MotaEditor({ initial, name, mime, onClose, onReplace, ac
   const [creativity, setCreativity] = useState(3);
   const [lightPreset, setLightPreset] = useState(0);
   const [lightDir, setLightDir] = useState<(typeof LIGHT_DIRECTIONS)[number]["id"]>("Left Light");
-  const [retouchOpts, setRetouchOpts] = useState({ skinSmooth: true, blemishes: true, teeth: false, underEye: false });
+  const [retouchOpts, setRetouchOpts] = useState({
+    skinSmooth: true,
+    blemishes: true,
+    teeth: false,
+    underEye: false,
+    evenTan: false,
+  });
   const [bgChoice, setBgChoice] = useState<string | null>(null);
   // Eigin bakgrunnar (vistaðir í vafranum á þessu tæki).
   const [savedBgs, setSavedBgs] = useState<SavedBackground[] | null>(null);

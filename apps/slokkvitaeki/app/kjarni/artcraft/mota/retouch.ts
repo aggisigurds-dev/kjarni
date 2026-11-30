@@ -460,117 +460,137 @@ export function adjustContrastGlobal(raster: Raster, factor: number): void {
   }
 }
 
-// --- Skin tone adjustments ----------------------------------------------
-// Áætlum "skin likelihood" á hverju pixli (0..1): hvað hue er nálægt
-// húðlit (hue ~0-40°), saturation hóflegur og birta ekki of lág. Þessi
-// weight er svo notaður til að blanda hue/sat shifti aðeins á húðsvæðum
-// — bakgrunnur og föt breytast ekki (eða mjög lítið).
+// --- Skin tone ----------------------------------------------------------
+// Húð er greind í YCbCr (ekki HSL-hue ~20°) svo ólífa, brún og föl húð
+// teljist með. Sólbruni er melanín (þéttni sem gleypir blátt meira) — ekki
+// hue-snúningur sem gerir húðina gula eða rauða. Jöfnun togar birtu og
+// litni að miðgildi húðarinnar, ekki að meðal-hue.
 
-function rgbToHsl(r: number, g: number, b: number): [number, number, number] {
-  r /= 255; g /= 255; b /= 255;
-  const max = Math.max(r, g, b);
-  const min = Math.min(r, g, b);
-  const l = (max + min) / 2;
-  let h = 0;
-  let s = 0;
-  const d = max - min;
-  if (d !== 0) {
-    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
-    if (max === r) h = ((g - b) / d + (g < b ? 6 : 0)) * 60;
-    else if (max === g) h = ((b - r) / d + 2) * 60;
-    else h = ((r - g) / d + 4) * 60;
-  }
-  return [h, s, l];
+function ycbcr(r: number, g: number, b: number): { y: number; cb: number; cr: number } {
+  return {
+    y: 0.299 * r + 0.587 * g + 0.114 * b,
+    cb: 128 - 0.168736 * r - 0.331264 * g + 0.5 * b,
+    cr: 128 + 0.5 * r - 0.418688 * g - 0.081312 * b,
+  };
 }
 
-function hslToRgb(h: number, s: number, l: number): [number, number, number] {
-  h = ((h % 360) + 360) % 360;
-  const c = (1 - Math.abs(2 * l - 1)) * s;
-  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
-  const m = l - c / 2;
-  let r = 0, g = 0, b = 0;
-  if (h < 60)       { r = c; g = x; b = 0; }
-  else if (h < 120) { r = x; g = c; b = 0; }
-  else if (h < 180) { r = 0; g = c; b = x; }
-  else if (h < 240) { r = 0; g = x; b = c; }
-  else if (h < 300) { r = x; g = 0; b = c; }
-  else              { r = c; g = 0; b = x; }
+function rgbFromYcbcr(y: number, cb: number, cr: number): [number, number, number] {
   return [
-    Math.max(0, Math.min(255, (r + m) * 255)),
-    Math.max(0, Math.min(255, (g + m) * 255)),
-    Math.max(0, Math.min(255, (b + m) * 255)),
+    Math.max(0, Math.min(255, y + 1.402 * (cr - 128))),
+    Math.max(0, Math.min(255, y - 0.344136 * (cb - 128) - 0.714136 * (cr - 128))),
+    Math.max(0, Math.min(255, y + 1.772 * (cb - 128))),
   ];
 }
 
-/** Skin likelihood 0..1 á pixli — hátt þegar hue er milli ~5° og 35°, sat
- *  hóflegur, light ekki of dökk eða of björt. */
-function skinWeight(h: number, s: number, l: number): number {
-  const hueDist = Math.min(Math.abs(h - 20), Math.abs(h - 20 + 360), Math.abs(h - 20 - 360));
-  const hueScore = Math.max(0, 1 - hueDist / 30);
-  const satScore = Math.max(0, Math.min(1, s * 2.5)) * (s > 0.6 ? 1 - (s - 0.6) * 1.5 : 1);
-  const lightScore = l > 0.15 && l < 0.9 ? 1 - Math.abs(l - 0.6) * 1.4 : 0;
-  return Math.max(0, Math.min(1, hueScore * Math.max(0.1, satScore) * Math.max(0, lightScore)));
+/** 0..1 — hátt á húð (föl, beige, ólífa, brún, dökk), lágt á fötum/bakgrunni. */
+export function skinLikelihood(r: number, g: number, b: number): number {
+  if (g > r + 10 || b > r + 6) return 0;
+  const { y, cb, cr } = ycbcr(r, g, b);
+  if (y < 28 || y > 248) return 0;
+  const dcb = (cb - 103) / 32;
+  const dcr = (cr - 154) / 28;
+  const ellipse = 1 - (dcb * dcb + dcr * dcr);
+  if (ellipse <= 0) return 0;
+  const yScore = 1 - Math.abs(y - 145) / 220;
+  return Math.max(0, Math.min(1, ellipse * Math.max(0.3, yScore)));
 }
 
-/** Shift skin tone — hueDeg -30..+30 (hlýrra/kaldara), satDelta -0.5..+0.5
- *  (mettaðra/fölara), lightDelta -0.2..+0.2 (bjartara/dekkra). Áhrif eru
- *  weighted af skinWeight svo bakgrunnur og föt breytast lítið. */
-export function shiftSkinTone(
-  raster: Raster,
-  hueDeg: number,
-  satDelta: number,
-  lightDelta: number,
-): void {
+export type SkinAdjust = {
+  /** -1 kaldara (bleikara) … +1 hlýrra (brúnara). Ekki gult/rautt. */
+  warmth?: number;
+  /** -1 dekkra … +1 bjartara, aðeins Y. */
+  light?: number;
+  /** 0..1 melanín-sólbruni. */
+  tan?: number;
+};
+
+/** Melanín: styttri bylgjulengdir gleypast meira — dekkir og hlýnar án
+ *  þess að snúa hue í gult. */
+function melaninRgb(r: number, g: number, b: number, t: number): [number, number, number] {
+  return [r * (1 - 0.22 * t), g * (1 - 0.3 * t), b * (1 - 0.42 * t)];
+}
+
+export function adjustSkin(raster: Raster, adj: SkinAdjust): void {
+  const warmth = Math.max(-1, Math.min(1, adj.warmth ?? 0));
+  const light = Math.max(-1, Math.min(1, adj.light ?? 0));
+  const tan = Math.max(0, Math.min(1, adj.tan ?? 0));
+  if (!warmth && !light && !tan) return;
   const data = raster.data;
   for (let i = 0; i < data.length; i += 4) {
-    const [h, s, l] = rgbToHsl(data[i], data[i + 1], data[i + 2]);
-    const w = skinWeight(h, s, l);
+    let r = data[i];
+    let g = data[i + 1];
+    let b = data[i + 2];
+    const w = skinLikelihood(r, g, b);
     if (w <= 0.02) continue;
-    const nh = h + hueDeg * w;
-    const ns = Math.max(0, Math.min(1, s + satDelta * w));
-    const nl = Math.max(0, Math.min(1, l + lightDelta * w));
-    const [r, g, b] = hslToRgb(nh, ns, nl);
+    if (tan) {
+      const t = tan * w;
+      [r, g, b] = melaninRgb(r, g, b, t);
+    }
+    if (warmth || light) {
+      const ycc = ycbcr(r, g, b);
+      ycc.y += light * 28 * w;
+      ycc.cr += warmth * 9 * w;
+      ycc.cb -= warmth * 6 * w;
+      [r, g, b] = rgbFromYcbcr(ycc.y, ycc.cb, ycc.cr);
+    }
     data[i] = r;
     data[i + 1] = g;
     data[i + 2] = b;
   }
 }
 
-/** Equalize skin tone — minnkar fráviksbreytingar í hue meðal húðpixla.
- *  Reiknar meðal-hue meðal pixla sem hafa skinWeight > 0.3 og togar þá
- *  nær því meðaltali (strength 0..1). Gott á roða-bletti, misliti og
- *  mislýstar húð-svæði. */
+/** Eldri undirskrift — warmth úr hueDeg (neikvætt = hlýrra). */
+export function shiftSkinTone(
+  raster: Raster,
+  hueDeg: number,
+  _satDelta: number,
+  lightDelta: number,
+): void {
+  adjustSkin(raster, { warmth: -hueDeg / 12, light: lightDelta / 0.08 });
+}
+
+function medianFromHist(hist: Uint32Array, total: number): number {
+  let acc = 0;
+  const half = total / 2;
+  for (let i = 0; i < hist.length; i++) {
+    acc += hist[i];
+    if (acc >= half) return i;
+  }
+  return 128;
+}
+
+/** Jafnar sólbruna og roða: togar birtu húðarinnar að miðgildi og dregur
+ *  litni (Cr/Cb) saman — án hue-snúnings sem gerir allt gult. */
 export function equalizeSkinTone(raster: Raster, strength: number): void {
   const data = raster.data;
   const amt = Math.max(0, Math.min(1, strength));
-  // Fyrri pössun: safnið meðaltalið (hue + sat) með vectorial sum svo
-  // það meðhöndlar wrap-around (hue 350° og 10° báru hliðarmeðaltal ~0°).
-  let sumX = 0, sumY = 0, sumS = 0, wtot = 0;
+  if (amt <= 0) return;
+  const yHist = new Uint32Array(256);
+  const cbHist = new Uint32Array(256);
+  const crHist = new Uint32Array(256);
+  let n = 0;
   for (let i = 0; i < data.length; i += 4) {
-    const [h, s, l] = rgbToHsl(data[i], data[i + 1], data[i + 2]);
-    const w = skinWeight(h, s, l);
-    if (w < 0.3) continue;
-    const rad = (h * Math.PI) / 180;
-    sumX += Math.cos(rad) * w;
-    sumY += Math.sin(rad) * w;
-    sumS += s * w;
-    wtot += w;
+    const w = skinLikelihood(data[i], data[i + 1], data[i + 2]);
+    if (w < 0.2) continue;
+    const ycc = ycbcr(data[i], data[i + 1], data[i + 2]);
+    yHist[Math.max(0, Math.min(255, Math.round(ycc.y)))]++;
+    cbHist[Math.max(0, Math.min(255, Math.round(ycc.cb)))]++;
+    crHist[Math.max(0, Math.min(255, Math.round(ycc.cr)))]++;
+    n++;
   }
-  if (wtot < 1) return;
-  const avgHue = ((Math.atan2(sumY, sumX) * 180) / Math.PI + 360) % 360;
-  const avgSat = sumS / wtot;
-  // Önnur pössun: togum hue+sat skinpixla að meðaltali.
+  if (n < 2) return;
+  const medY = medianFromHist(yHist, n);
+  const medCb = medianFromHist(cbHist, n);
+  const medCr = medianFromHist(crHist, n);
   for (let i = 0; i < data.length; i += 4) {
-    const [h, s, l] = rgbToHsl(data[i], data[i + 1], data[i + 2]);
-    const w = skinWeight(h, s, l);
+    const w = skinLikelihood(data[i], data[i + 1], data[i + 2]);
     if (w < 0.1) continue;
-    // Shortest-path hue distance
-    let dh = avgHue - h;
-    if (dh > 180) dh -= 360;
-    if (dh < -180) dh += 360;
-    const nh = h + dh * amt * w;
-    const ns = s + (avgSat - s) * amt * w * 0.7;
-    const [r, g, b] = hslToRgb(nh, Math.max(0, Math.min(1, ns)), l);
+    const ycc = ycbcr(data[i], data[i + 1], data[i + 2]);
+    const t = amt * w;
+    ycc.y += (medY - ycc.y) * t * 0.85;
+    ycc.cb += (medCb - ycc.cb) * t * 0.45;
+    ycc.cr += (medCr - ycc.cr) * t * 0.45;
+    const [r, g, b] = rgbFromYcbcr(ycc.y, ycc.cb, ycc.cr);
     data[i] = r;
     data[i + 1] = g;
     data[i + 2] = b;

@@ -23,6 +23,7 @@ export type RetouchSettings = {
   blemishes: boolean;
   teeth: boolean;
   underEye: boolean;
+  evenTan: boolean;
   extra: string;
 };
 
@@ -31,6 +32,7 @@ export const DEFAULT_RETOUCH_SETTINGS: RetouchSettings = {
   blemishes: true,
   teeth: false,
   underEye: false,
+  evenTan: false,
   extra: "",
 };
 
@@ -55,6 +57,12 @@ export const RETOUCH_OPTIONS: Array<{ id: keyof Omit<RetouchSettings, "extra">; 
     label: "Minnka hringi undir augum",
     fragment: "reduce dark circles and puffiness under the eyes",
   },
+  {
+    id: "evenTan",
+    label: "Jafna sólbruna",
+    fragment:
+      "even out uneven tan and blotchy pigmentation while keeping the person's natural skin undertone; do not shift the skin toward yellow, orange or unnatural red",
+  },
 ];
 
 /** Builds the natural-language instruction sent to the model — pure and
@@ -66,7 +74,7 @@ export function buildRetouchPrompt(settings: RetouchSettings): string {
   if (parts.length === 0) return "";
   return (
     parts.join(", ") +
-    ". Do not change the face shape, hair, eyes, pose, lighting, clothing or background in any way."
+    ". Do not change the face shape, hair, eyes, pose, lighting, clothing or background in any way. Keep the person's natural skin color; do not make the skin yellow, orange or red."
   );
 }
 
@@ -77,6 +85,7 @@ export function normalizeRetouchSettings(raw: Partial<RetouchSettings> | null | 
     blemishes: typeof src.blemishes === "boolean" ? src.blemishes : DEFAULT_RETOUCH_SETTINGS.blemishes,
     teeth: typeof src.teeth === "boolean" ? src.teeth : DEFAULT_RETOUCH_SETTINGS.teeth,
     underEye: typeof src.underEye === "boolean" ? src.underEye : DEFAULT_RETOUCH_SETTINGS.underEye,
+    evenTan: typeof src.evenTan === "boolean" ? src.evenTan : DEFAULT_RETOUCH_SETTINGS.evenTan,
     extra: typeof src.extra === "string" ? src.extra : DEFAULT_RETOUCH_SETTINGS.extra,
   };
 }

@@ -41,6 +41,7 @@ const PATHS: Record<string, string> = {
   warmth: "M10 4a2 2 0 0 1 4 0v10a4 4 0 1 1-4 0zM12 11v6",
   saturation: "M12 3s-7 8-7 12a7 7 0 0 0 14 0c0-4-7-12-7-12zM9 15a3 3 0 0 0 3 3",
   skinEven: "M3 9c3-3 6 3 9 0s6-3 9 0M3 15c3-3 6 3 9 0s6-3 9 0",
+  skinTan: "M12 3a4 4 0 0 1 4 4c0 4-4 7-4 11M8 7a4 4 0 0 1 8 0M12 18v3M9 21h6",
   skinTone: "M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18zM9 10v.01M15 10v.01M8.5 14.5c2 2 5 2 7 0",
   skinLight: "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM18 16l.8 2.2L21 19l-2.2.8L18 22l-.8-2.2L15 19l2.2-.8z",
   // Snjallt (gervigreind)

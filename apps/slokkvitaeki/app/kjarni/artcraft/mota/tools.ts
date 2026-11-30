@@ -73,8 +73,9 @@ export const LOOK_TOOLS: Array<ToolItem<LookToolId> & { slider: SliderSpec }> = 
   { id: "warmth", label: "Hlýja", icon: "🌡", hint: "Kaldari (blárri) eða hlýrri (gulari) birta", slider: { min: -100, max: 100, left: "kaldara", right: "hlýrra" } },
   { id: "saturation", label: "Mettun", icon: "🎨", hint: "Litastyrkur", slider: { min: -100, max: 100, left: "grárra", right: "litríkara" } },
   { id: "sharpen", label: "Skerpa", icon: "◇", hint: "Skerpir alla myndina", slider: { min: 0, max: 100, left: "", right: "skarpara" } },
-  { id: "skinEven", label: "Jafna húð", icon: "≈", hint: "Minnkar roða og misliti í húð", slider: { min: 0, max: 100, left: "", right: "jafnara" } },
-  { id: "skinTone", label: "Húðlitur", icon: "✋", hint: "Aðeins húðin: kaldari eða hlýrri", slider: { min: -100, max: 100, left: "kaldari", right: "hlýrri" } },
+  { id: "skinEven", label: "Jafna húð", icon: "≈", hint: "Jafnar sólbruna og roða án þess að snúa húðinni í gult eða rautt", slider: { min: 0, max: 100, left: "", right: "jafnara" } },
+  { id: "skinTan", label: "Sólbruni", icon: "☀", hint: "Melanín-sólbruni: dekkir húðina brúnleitt, ekki gult sprey", slider: { min: 0, max: 100, left: "", right: "meira" } },
+  { id: "skinTone", label: "Húðlitur", icon: "✋", hint: "Aðeins húðin: kaldari (bleikari) eða hlýrri (brúnari) — ekki gult/rautt", slider: { min: -100, max: 100, left: "kaldari", right: "hlýrri" } },
   { id: "skinLight", label: "Húðbirta", icon: "✦", hint: "Aðeins húðin: dekkri eða bjartari", slider: { min: -100, max: 100, left: "dekkri", right: "bjartari" } },
 ];
 
