@@ -33,7 +33,6 @@ export async function exportFullResolutionPng(
   const surface = document.createElement('canvas');
   surface.width = tileWidth;
   surface.height = stripeHeight;
-  const renderer = createRenderer(surface, image, true);
   const header = new Uint8Array(13);
   const headerView = new DataView(header.buffer);
   headerView.setUint32(0, width);
@@ -63,7 +62,9 @@ export async function exportFullResolutionPng(
   // Attach the rejection handler immediately while scanlines are still being fed.
   void collect.catch(() => {});
 
+  let renderer: ReturnType<typeof createRenderer> | undefined;
   try {
+    renderer = createRenderer(surface, image, true);
     renderer.prepare(warp, regions, false, skin);
     const tile = new Uint8Array(tileWidth * stripeHeight * 4);
     const rowBytes = width * 4 + 1;
@@ -99,7 +100,8 @@ export async function exportFullResolutionPng(
     await writer.abort(error).catch(() => {});
     throw error;
   } finally {
-    renderer.destroy();
+    renderer?.destroy();
+    surface.getContext('webgl')?.getExtension('WEBGL_lose_context')?.loseContext();
     surface.width = surface.height = 1;
   }
 }
