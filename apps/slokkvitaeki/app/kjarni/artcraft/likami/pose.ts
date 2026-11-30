@@ -4,6 +4,7 @@
  * engin mynd er send neitt og engin Replicate-tenging þarf. Stærðfræðin
  * sjálf er í bodyWarp.ts. */
 
+import { EXPORT_JPEG_QUALITY } from "../nativePixels";
 import { deriveBodyFrame, warpBody, type BodyFrame, type BodyTune, type Pixels } from "./bodyWarp";
 
 // Föst útgáfa, a.m.k. 3 daga gömul þegar hún var valin (sama regla og
@@ -106,6 +107,6 @@ export async function renderFullResolution(
   const image = ctx.createImageData(out.width, out.height);
   image.data.set(out.data);
   ctx.putImageData(image, 0, 0);
-  const blob = await canvas.convertToBlob({ type: "image/jpeg", quality: 0.98 });
+  const blob = await canvas.convertToBlob({ type: "image/jpeg", quality: EXPORT_JPEG_QUALITY });
   return { blob, width: out.width, height: out.height };
 }

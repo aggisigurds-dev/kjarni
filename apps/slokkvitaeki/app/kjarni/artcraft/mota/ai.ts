@@ -292,7 +292,7 @@ export async function runAi(req: AiRequest, source: Blob, onStatus: (text: strin
   }
 }
 
-/** Topaz 2× beint í skrá — fram hjá ritlinum, sem vinnur í mest 2560 px. */
+/** Topaz 2× beint í skrá — fram hjá ritlinum. */
 export async function topazFullResolution(source: Blob, face: boolean, onStatus: (text: string) => void): Promise<Blob> {
   onStatus("Sendi myndina…");
   const image = await uploadForReplicate(source, "reference-images");

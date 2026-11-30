@@ -1,12 +1,14 @@
 /** Eigin bakgrunnar í Móta — myndir sem notandinn setur inn og vill nota
- *  aftur. Geymdar í IndexedDB í vafranum (á þessu tæki), smækkaðar í mest
- *  4096 px, með lítilli smámynd fyrir listann. */
+ *  aftur. Geymdar í IndexedDB í vafranum (á þessu tæki) í upprunalegri
+ *  upplausn (þak MAX_NATIVE_SIDE), með lítilli smámynd fyrir listann. */
+
+import { EXPORT_JPEG_QUALITY, MAX_NATIVE_SIDE } from "../nativePixels";
 
 export type SavedBackground = { id: string; name: string; blob: Blob; thumb: string; created: number };
 
 const DB_NAME = "kjarni-mota";
 const STORE = "backgrounds";
-const MAX_SIDE = 4096;
+const MAX_SIDE = MAX_NATIVE_SIDE;
 const THUMB = 160;
 
 function openDb(): Promise<IDBDatabase> {
@@ -77,7 +79,7 @@ export async function listBackgrounds(): Promise<SavedBackground[]> {
 }
 
 export async function addBackground(file: File): Promise<SavedBackground> {
-  const blob = await scaled(file, MAX_SIDE, "image/jpeg", 0.98);
+  const blob = await scaled(file, MAX_SIDE, "image/jpeg", EXPORT_JPEG_QUALITY);
   const thumb = await dataUrl(await scaled(file, THUMB, "image/jpeg", 0.8));
   const item: SavedBackground = {
     id: `bg-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
@@ -111,7 +113,7 @@ export async function placeOnBackground(cutout: Blob, background: Blob, width: n
     ctx.drawImage(bg, (width - dw) / 2, (height - dh) / 2, dw, dh);
     ctx.drawImage(cut, 0, 0, width, height);
     return await new Promise((resolve, reject) =>
-      c.toBlob((b) => (b ? resolve(b) : reject(new Error("Gat ekki vistað mynd"))), "image/jpeg", 0.98),
+      c.toBlob((b) => (b ? resolve(b) : reject(new Error("Gat ekki vistað mynd"))), "image/jpeg", EXPORT_JPEG_QUALITY),
     );
   } finally {
     cut.close();

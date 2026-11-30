@@ -12,11 +12,18 @@ import {
   nextLayerName,
   placeLayer,
 } from "./board.ts";
+import { EXPORT_JPEG_QUALITY as NATIVE_JPEG, MAX_NATIVE_SIDE } from "../nativePixels.ts";
+
+test("dæmigerð myndavélar-mynd er ekki skorin niður", () => {
+  assert.deepEqual(clampBoard(6000, 4000), { width: 6000, height: 4000 });
+  assert.deepEqual(clampBoard(8064, 6048), { width: 8064, height: 6048 });
+  assert.deepEqual(clampBoard(12000, 6000), { width: 12000, height: 6000 });
+});
 
 test("borð stærra en þakið er skorið niður án þess að breyta hlutföllum", () => {
-  const out = clampBoard(12000, 6000);
+  const out = clampBoard(32768, 16384);
   assert.equal(out.width, MAX_BOARD);
-  assert.equal(out.height, 4096);
+  assert.equal(out.height, 8192);
 });
 
 test("bakgrunnur þekur borðið, hlutur passar inn án þess að klippast", () => {
@@ -56,5 +63,8 @@ test("nöfn laga eru íslensk og telja", () => {
 
 test("forstillt borð og JPEG-gæði eru há", () => {
   assert.ok(BOARD_PRESETS.some((p) => p.width === 3840 && p.height === 2160));
-  assert.ok(EXPORT_JPEG_QUALITY >= 0.98);
+  assert.ok(BOARD_PRESETS.some((p) => p.width === 7680 && p.height === 4320));
+  assert.equal(EXPORT_JPEG_QUALITY, 1);
+  assert.equal(MAX_BOARD, MAX_NATIVE_SIDE);
+  assert.equal(EXPORT_JPEG_QUALITY, NATIVE_JPEG);
 });

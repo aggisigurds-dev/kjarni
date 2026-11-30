@@ -7,6 +7,7 @@ import StagingPicker from "../StagingPicker";
 import { useStagedSource } from "../useStagedSource";
 import type { Raster } from "../studio/adjust";
 import "../artcraft.css";
+import { EXPORT_JPEG_QUALITY } from "../nativePixels";
 import { MAX_WORKING, loadRaster } from "./canvasUtil";
 import CropView from "./CropView";
 import type { CropRect } from "./crop";
@@ -39,7 +40,7 @@ async function cropFile(file: File, rect: CropRect): Promise<File> {
     ctx.drawImage(bmp, rect.x, rect.y, rect.w, rect.h, 0, 0, c.width, c.height);
     const png = file.type === "image/png";
     const blob = await new Promise<Blob>((resolve, reject) =>
-      c.toBlob((b) => (b ? resolve(b) : reject(new Error("Gat ekki klippt myndina"))), png ? "image/png" : "image/jpeg", 0.98),
+      c.toBlob((b) => (b ? resolve(b) : reject(new Error("Gat ekki klippt myndina"))), png ? "image/png" : "image/jpeg", EXPORT_JPEG_QUALITY),
     );
     return new File([blob], file.name || (png ? "mynd.png" : "mynd.jpg"), { type: blob.type });
   } finally {
@@ -140,8 +141,8 @@ export default function MotaClient() {
           <p className="ac-lead">
             Mynd- og myndbandaritill eins og í símanum: líkamsmótun, burstar, ljós og litir, gervigreindartól
             (bakgrunnur, endurljós, fjarlægja hlut …) og myndbandshamur með framhaldi frá völdum ramma. Klíptu
-            með tveimur fingrum til að zoom-a. Myndir eru vistaðar í allt að {MAX_WORKING} punkta
-            upplausn (JPEG 98% eða PNG) — ekki smækkað forskoðunarafrit.
+            með tveimur fingrum til að zoom-a. Myndir eru vistaðar í upprunalegri upplausn
+            (JPEG hæstu gæði eða PNG). Þak {MAX_WORKING} px er aðeins ef vafri-striginn myndi springa.
           </p>
 
           <section

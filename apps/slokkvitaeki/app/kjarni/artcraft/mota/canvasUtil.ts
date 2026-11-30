@@ -2,13 +2,13 @@
  *  „mip-pýramída“ (full, ½, ¼) svo myndin líti vel út hvort sem hún er
  *  smækkuð til að passa á símaskjá eða zoom-uð inn að pixlum. */
 
+import { EXPORT_JPEG_QUALITY, MAX_NATIVE_SIDE } from "../nativePixels";
 import type { Raster } from "../studio/adjust";
 import type { Rect } from "./history";
 
-/** Lengri hlið vinnumyndarinnar. 4096 = ~12 MP við 4:3. Fyrra 2560-þak
- *  smækkaði 5 MB mynd niður í hundruð kB við vistun. Burstarnir haldast
- *  liprir; 8192 sprengdi minni á síma. */
-export const MAX_WORKING = 4096;
+/** Lengri hlið vinnumyndarinnar. Sama og MAX_NATIVE_SIDE: engin niðurskölun
+ *  nema vafrinn myndi springa. */
+export const MAX_WORKING = MAX_NATIVE_SIDE;
 
 export const PYRAMID_LEVELS = 3;
 
@@ -30,9 +30,9 @@ export function imageDataFor(r: Raster): ImageData {
   return new ImageData(r.data as Uint8ClampedArray<ArrayBuffer>, r.width, r.height);
 }
 
-/** Les skrá í pixla, smækkaða svo lengri hliðin sé í mesta lagi `maxDim`.
- *  Helmingað í skrefum svo stór mynd verði ekki gróf (bilinear í einu stökki
- *  sleppir pixlum). createImageBitmap virðir EXIF-snúning. */
+/** Les skrá í pixla í upprunalegri stærð nema lengri hliðin fari yfir `maxDim`
+ *  (vafrar-öryggi). Helmingað í skrefum þegar smækka þarf, svo bilinear í einu
+ *  stökki sleppi ekki pixlum. createImageBitmap virðir EXIF-snúning. */
 export async function loadRaster(file: Blob, maxDim = MAX_WORKING): Promise<Raster> {
   const bitmap = await createImageBitmap(file);
   try {
@@ -135,7 +135,7 @@ export function chooseLevel(scale: number, dpr: number): number {
   return 0;
 }
 
-export function canvasToBlob(c: HTMLCanvasElement, type: string, quality = 0.98): Promise<Blob> {
+export function canvasToBlob(c: HTMLCanvasElement, type: string, quality = EXPORT_JPEG_QUALITY): Promise<Blob> {
   return new Promise((resolve, reject) => {
     c.toBlob((b) => (b ? resolve(b) : reject(new Error("Gat ekki vistað mynd"))), type, quality);
   });

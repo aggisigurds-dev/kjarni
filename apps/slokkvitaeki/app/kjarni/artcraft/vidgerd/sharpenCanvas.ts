@@ -2,10 +2,11 @@
  * sharpen.ts (pure, tested without a DOM); this file is the part that
  * needs a browser. */
 
+import { EXPORT_JPEG_QUALITY, MAX_NATIVE_SIDE } from "../nativePixels";
 import { applySharpen, type PixelBuffer, type SharpenSettings } from "./sharpen";
 
-/** 0 = upprunaleg stærð. Þak aðeins til að vafri-strigi springi ekki (sími). */
-const MAX_DIMENSION = 8192;
+/** 0 = upprunaleg stærð. Þak aðeins til að vafri-strigi springi ekki. */
+const MAX_DIMENSION = MAX_NATIVE_SIDE;
 
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -39,6 +40,6 @@ export async function enhancePhotoInBrowser(file: Blob, settings: SharpenSetting
   ctx.putImageData(out, 0, 0);
 
   return new Promise((resolve, reject) => {
-    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("Gat ekki vistað mynd"))), "image/jpeg", 0.98);
+    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("Gat ekki vistað mynd"))), "image/jpeg", EXPORT_JPEG_QUALITY);
   });
 }

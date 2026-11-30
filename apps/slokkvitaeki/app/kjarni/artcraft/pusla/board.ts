@@ -30,12 +30,13 @@ export const BOARD_PRESETS: ReadonlyArray<{ id: string; width: number; height: n
   { id: "fullhd", width: 1920, height: 1080, label: "1920 × 1080" },
   { id: "qhd", width: 2560, height: 1440, label: "2560 × 1440" },
   { id: "uhd", width: 3840, height: 2160, label: "3840 × 2160" },
+  { id: "8k", width: 7680, height: 4320, label: "7680 × 4320" },
   { id: "square", width: 2048, height: 2048, label: "2048 × 2048" },
   { id: "story", width: 1080, height: 1920, label: "1080 × 1920" },
 ];
 
-/** Vafra-strigar hafa þak; 8192 er öruggt á síma og tölvu. */
-export const MAX_BOARD = 8192;
+/** Sama tala og MAX_NATIVE_SIDE. Undir þessu: engin niðurskölun. */
+export const MAX_BOARD = 16384;
 
 export function clampBoard(width: number, height: number): BoardSize {
   const w = Math.max(1, Math.round(width));
@@ -83,4 +84,4 @@ export function nextLayerName(kind: LayerKind, existing: ReadonlyArray<{ kind: L
 }
 
 export const EXPORT_PNG = "image/png" as const;
-export const EXPORT_JPEG_QUALITY = 0.98;
+export const EXPORT_JPEG_QUALITY = 1;

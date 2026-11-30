@@ -449,7 +449,7 @@ export default function PuslaClient() {
             <h2>Vista</h2>
             <label className="ac-edge">
               <input type="checkbox" checked={exportPng} onChange={(e) => setExportPng(e.target.checked)} />
-              PNG — taplaus, full stærð ({board.width} × {board.height}). Taktu af fyrir JPEG 98%.
+              PNG — taplaus, full stærð ({board.width} × {board.height}). Taktu af fyrir JPEG hæstu gæði.
             </label>
             <button type="button" className="ac-btn" onClick={() => void exportBoard()} disabled={layers.length === 0 || !!busy}>
               {busy || "Skrifa mynd"}
