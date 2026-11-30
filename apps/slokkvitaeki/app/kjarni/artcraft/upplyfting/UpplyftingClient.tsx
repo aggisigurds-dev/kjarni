@@ -89,7 +89,7 @@ async function clampForUpscaleInput(
   if (!ctx) return { blob: file, width: w, height: h };
   ctx.drawImage(img, 0, 0, tw, th);
   const blob = await new Promise<Blob>((resolve, reject) => {
-    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Gat ekki vistað mynd"))), "image/jpeg", 0.95);
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Gat ekki vistað mynd"))), "image/jpeg", 0.98);
   });
   return { blob, width: tw, height: th };
 }

@@ -17,6 +17,36 @@ export const ARTCRAFT_APPS = [
     license: "MIT OR Apache-2.0",
   },
   {
+    id: "texturecraft",
+    name: "TextureCraft",
+    role: "Áferð",
+    desc: "3D áferðarmálun — mála á líkan, PNG-útflutningur á vélinni þinni.",
+    icon: "🧱",
+    status: "Snemm-alfa",
+    version: "0.6.1",
+    tag: "v0.6.1",
+    zip: "texturecraft-web-0.6.1.zip",
+    sha256: "6dea6a9f77a161cba3258ab4c6db591bdb4dd32b7385d16a7db997ab671a5f3b",
+    repo: "https://github.com/storytold/texturecraft",
+    site: "https://getartcraft.com/apps/texturecraft",
+    license: "MIT OR Apache-2.0",
+  },
+  {
+    id: "materialcraft",
+    name: "MaterialCraft",
+    role: "Efni",
+    desc: "Hnúta-efnishönnun — PBR-efni, skrifuð í hreinu Rust.",
+    icon: "🧬",
+    status: "Snemm-alfa",
+    version: "0.4.1",
+    tag: "v0.4.1",
+    zip: "materialcraft-web-0.4.1.zip",
+    sha256: "73b8c319881fd7218737d30b5eeb033801a17427bcf3d31920da32a1fbb1ffec",
+    repo: "https://github.com/storytold/materialcraft",
+    site: "https://getartcraft.com/apps/materialcraft",
+    license: "MIT OR Apache-2.0",
+  },
+  {
     id: "vectorcraft",
     name: "VectorCraft",
     role: "Vektorteikning",
@@ -38,10 +68,10 @@ export const ARTCRAFT_APPS = [
     desc: "Myndbandsvinnsla, litur og hljóð — endurbyggð frá grunni.",
     icon: "🎬",
     status: "Í þróun",
-    version: "0.20.1",
-    tag: "v0.20.1",
-    zip: "filmcraft-web-0.20.1.zip",
-    sha256: "1cf3072e3f3b6535fcd024d6f6ab2a16cf7776345d868037dc630de0ad0dbbb8",
+    version: "0.21.0",
+    tag: "v0.21.0",
+    zip: "filmcraft-web-0.21.0.zip",
+    sha256: "7d4106842646bcd68401a7ccab31cf129e2c3171ed7c18a58a5dfca891869a1f",
     repo: "https://github.com/storytold/filmcraft",
     site: "https://getartcraft.com/apps/filmcraft",
     license: "MIT OR Apache-2.0",
@@ -53,10 +83,10 @@ export const ARTCRAFT_APPS = [
     desc: "Myndasafn og RAW-framköllun sem keyrir á vélinni þinni.",
     icon: "📷",
     status: "Í þróun",
-    version: "0.21.1",
-    tag: "v0.21.1",
-    zip: "lightcraft-web-0.21.1.zip",
-    sha256: "57147383a46eaab3b0cc036acf9443b221450c6a19f5dc303ae165bb9678b8cb",
+    version: "0.22.0",
+    tag: "v0.22.0",
+    zip: "lightcraft-web-0.22.0.zip",
+    sha256: "396e1bc37c89a9066aa11ecc7362aea3842fd9c4cb85c9f8d6e1f2143cd23d28",
     repo: "https://github.com/storytold/lightcraft",
     site: "https://getartcraft.com/apps/lightcraft",
     license: "MIT OR Apache-2.0",
@@ -83,10 +113,10 @@ export const ARTCRAFT_APPS = [
     desc: "Hreyfimyndir og sjónbrellur, skrifaðar í hreinu Rust.",
     icon: "✨",
     status: "Í þróun",
-    version: "0.24.1",
-    tag: "v0.24.1",
-    zip: "effectcraft-web-0.24.1.zip",
-    sha256: "8adc985f345d73207abc69a27938905aba1729b63c6c9b332d0244a7567424f1",
+    version: "0.26.0",
+    tag: "v0.26.0",
+    zip: "effectcraft-web-0.26.0.zip",
+    sha256: "90a61a506926a33ea283c4949bbb3eb0856373e91dae989dd5ce2b213e663c9a",
     repo: "https://github.com/storytold/effectcraft",
     site: "https://getartcraft.com/apps/effectcraft",
     license: "MIT OR Apache-2.0",
@@ -98,10 +128,10 @@ export const ARTCRAFT_APPS = [
     desc: "Síðuhönnun og útgáfa, endurbyggð í hreinu Rust.",
     icon: "📰",
     status: "Í þróun",
-    version: "0.20.1",
-    tag: "v0.20.1",
-    zip: "designcraft-web-0.20.1.zip",
-    sha256: "50fb2bebce1f48065318953393626b84b25cd1736c556e523275dadc46ae6906",
+    version: "0.22.0",
+    tag: "v0.22.0",
+    zip: "designcraft-web-0.22.0.zip",
+    sha256: "8c7359147ee37299e06c3b3a1bac14bdae28abe1f69f6c0a05522358959ddaa9",
     repo: "https://github.com/storytold/designcraft",
     site: "https://getartcraft.com/apps/designcraft",
     license: "MIT OR Apache-2.0",
@@ -283,6 +313,10 @@ export function artcraftMotaHref(): string {
   return "/kjarni/artcraft/mota";
 }
 
+export function artcraftPuslaHref(): string {
+  return "/kjarni/artcraft/pusla";
+}
+
 export function artcraftComfyHref(): string {
   return "/kjarni/artcraft/comfy";
 }
@@ -404,6 +438,8 @@ export function artcraftStaticPath(id: ArtcraftAppId): string {
  *  `satisfies` fellir byggingu ef nýtt forrit bætist í ARTCRAFT_APPS án dæma. */
 const ARTCRAFT_USES = {
   photocraft: ["Laga skönnuð skjöl fyrir OCR", "Þoka nafnaskilti á verkstaðamynd", "Örvar og merkingar á skýrslumynd"],
+  texturecraft: ["Áferð á 3D-líkan af slökkvitæki", "PNG-áferð fyrir TurboPaint-hluti"],
+  materialcraft: ["PBR-efni fyrir 3D-kynningu", "Málm/gler-efni á búnað"],
   vectorcraft: ["Eigin tákn í merkjasafn TurboPaint", "Lógó sem hreint SVG fyrir miða og prent"],
   filmcraft: ["30 sek. þjónustumyndband á vefinn", "Kennslumyndband fyrir starfsfólk"],
   lightcraft: ["Fara yfir myndir dagsins af verkstað", "Velja bestu myndirnar í skýrsluna"],
@@ -447,6 +483,7 @@ export const ARTCRAFT_INTERFACES = [
   { id: "kastljos", name: "Kastljós", href: artcraftKastljosHref(), icon: "🔦", role: "Birta", desc: "Finnur persónuna og stillir birtu sitt í hvoru lagi á henni og bakgrunninum — hverja hlið sér.", uses: ["Dekkja bakgrunn á vörumynd án þess að snerta vöruna", "Bjarta persónuna frá einni hlið í hóps-mynd"] as readonly string[] },
   { id: "vidgerd", name: "Ljósmyndaviðgerð", href: artcraftVidgerdHref(), icon: "🩹", role: "Andlit & áferð", desc: "Laga óskýr andlit, rauð augu og áferð — staðbundinn netþjónn, skýjaþjónusta eða í vafra.", uses: ["Laga gamla, óskýra fjölskyldumynd", "Skerpa starfsmannamynd fyrir vefsíðu"] as readonly string[] },
   { id: "mota", name: "Móta", href: artcraftMotaHref(), icon: "🖌️", role: "Ritill", desc: "Mynd- og myndbandaritill eins og í símanum: líkamsmótun, burstar, ljós og litir, 12 gervigreindartól (bakgrunnur, endurljós, fjarlægja hlut …) og myndbandshamur með framhaldi frá völdum ramma.", uses: ["Fínstilla fatasnið fyrir vörumynd"] as readonly string[] },
+  { id: "pusla", name: "Púsla", href: artcraftPuslaHref(), icon: "🧩", role: "Samsetning", desc: "Hreint borð: innsetja bakgrunn, PNG-hluti og klipptar persónur. Stækka og minnka án þess að mylja myndina. Birta á hverju lagi. Vista PNG í fullri stærð.", uses: ["Setja klippta persónu ofan á bakgrunn", "Púsla vörumynd úr PNG-hlutum", "Stilla birtu bakgrunns og persónu sitt í hvoru lagi"] as readonly string[] },
   { id: "likami", name: "Líkamsmótun", href: artcraftLikamiHref(), icon: "🧍", role: "Líkami", desc: "Picsart/YouCam „Body Tuner“: finnur líkamann sjálfkrafa og þú stillir mitti, mjaðmir, axlir, fótleggi og höfuð með sleðum — í vafranum, engin Replicate, vistað í fullri upplausn.", uses: ["Lengri fótleggir og mjórra mitti á tískumynd", "Jafna axlir og mjaðmir á starfsmannamynd í fullri lengd"] as readonly string[] },
   { id: "comfy", name: "ComfyUI", href: artcraftComfyHref(), icon: "🧩", role: "Texti → mynd", desc: "Teiknar með þínu eigin ComfyUI á vélinni — staðbundið hnútaverk, engin mynd send neitt.", uses: ["Mynd úr texta með þínu eigin ComfyUI-flæði"] as readonly string[] },
   { id: "hreyfimynd", name: "Hreyfimynd", href: artcraftHreyfimyndHref(), icon: "🎞️", role: "Mynd → myndband", desc: "Vekur mynd til lífsins (Wan 2.1) gegnum þitt eigið ComfyUI — lýstu hreyfingunni, hún hreyfist.", uses: ["Láta kyrrmynd af starfsfólki hreyfa sig í stuttu kynningarmyndbandi"] as readonly string[] },
@@ -485,6 +522,7 @@ export function artcraftInterfaceFromPath(pathname: string): ArtcraftInterfaceId
   if (path === "/kjarni/artcraft/kastljos") return "kastljos";
   if (path === "/kjarni/artcraft/vidgerd") return "vidgerd";
   if (path === "/kjarni/artcraft/mota") return "mota";
+  if (path === "/kjarni/artcraft/pusla") return "pusla";
   if (path === "/kjarni/artcraft/likami") return "likami";
   if (path === "/kjarni/artcraft/comfy") return "comfy";
   if (path === "/kjarni/artcraft/hreyfimynd") return "hreyfimynd";

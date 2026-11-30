@@ -55,5 +55,5 @@ export async function renderSpotlight(
   const out = ctx.createImageData(result.width, result.height);
   out.data.set(result.data);
   ctx.putImageData(out, 0, 0);
-  return canvas.convertToBlob({ type: "image/jpeg", quality: 0.95 });
+  return canvas.convertToBlob({ type: "image/jpeg", quality: 0.98 });
 }

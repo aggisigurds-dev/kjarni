@@ -222,6 +222,16 @@ export const AUTO_TOOLS = [
     category: "edit" as ToolCategory,
   },
   {
+    id: "pusla",
+    name: "Púsla",
+    role: "Samsetning",
+    desc: "Hreint borð: innsetja bakgrunn, PNG-hluti og klipptar persónur. Stækka og minnka án þess að mylja myndina. Birta á hverju lagi.",
+    icon: "🧩",
+    href: "/kjarni/artcraft/pusla",
+    ready: true,
+    category: "edit" as ToolCategory,
+  },
+  {
     id: "mota",
     name: "Móta",
     role: "Ritill",

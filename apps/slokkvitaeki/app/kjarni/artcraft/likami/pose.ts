@@ -106,6 +106,6 @@ export async function renderFullResolution(
   const image = ctx.createImageData(out.width, out.height);
   image.data.set(out.data);
   ctx.putImageData(image, 0, 0);
-  const blob = await canvas.convertToBlob({ type: "image/jpeg", quality: 0.95 });
+  const blob = await canvas.convertToBlob({ type: "image/jpeg", quality: 0.98 });
   return { blob, width: out.width, height: out.height };
 }

@@ -5,9 +5,10 @@
 import type { Raster } from "../studio/adjust";
 import type { Rect } from "./history";
 
-/** Lengri hlið vinnumyndarinnar. 2560 = 4,9 MP við 4:3 — rúmlega tvöfalt
- *  fyrra 1200-þak í hvora átt, en burstarnir haldast liprir í síma. */
-export const MAX_WORKING = 2560;
+/** Lengri hlið vinnumyndarinnar. 4096 = ~12 MP við 4:3. Fyrra 2560-þak
+ *  smækkaði 5 MB mynd niður í hundruð kB við vistun. Burstarnir haldast
+ *  liprir; 8192 sprengdi minni á síma. */
+export const MAX_WORKING = 4096;
 
 export const PYRAMID_LEVELS = 3;
 
@@ -134,7 +135,7 @@ export function chooseLevel(scale: number, dpr: number): number {
   return 0;
 }
 
-export function canvasToBlob(c: HTMLCanvasElement, type: string, quality = 0.95): Promise<Blob> {
+export function canvasToBlob(c: HTMLCanvasElement, type: string, quality = 0.98): Promise<Blob> {
   return new Promise((resolve, reject) => {
     c.toBlob((b) => (b ? resolve(b) : reject(new Error("Gat ekki vistað mynd"))), type, quality);
   });

@@ -27,6 +27,7 @@ test("auto tools live on their own Kjarni page", () => {
       "andlitsfegrun",
       "himinn",
       "kastljos",
+      "pusla",
       "mota",
       "likami",
       "vidgerd",

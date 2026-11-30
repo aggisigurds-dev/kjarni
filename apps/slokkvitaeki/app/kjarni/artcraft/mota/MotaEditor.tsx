@@ -1174,7 +1174,7 @@ export default function MotaEditor({ initial, name, mime, onClose, onReplace, ac
   async function exportBlob(): Promise<Blob> {
     const c = main0.current;
     if (!c) throw new Error("Engin mynd");
-    return canvasToBlob(c, outType, 0.95);
+    return canvasToBlob(c, outType, 0.98);
   }
 
   async function save() {

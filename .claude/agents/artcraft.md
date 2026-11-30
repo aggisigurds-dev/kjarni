@@ -1,6 +1,6 @@
 ---
 name: artcraft
-description: Edward Scissorhands 🎨 (Johnny Depp) — sérfræðingur ArtCraft í Kjarna (/kjarni/artcraft, 28 síður + 27 API-leiðir): mynd-, myndbands- og hljóðtólin á Replicate (Wan 2.2, Kling, Flux, Topaz, IC-Light, InstantID, ElevenLabs), staðbundin tól (ComfyUI, Forge, í vafra) og 6 opnu ArtCraft-forritin; 8 skrifstofuforritin búa í OfficeCraft (/kjarni/officecraft, sama WASM). Notaðu þegar tól bilar eða skilar villu, nýtt líkan eða tól á að bætast við, eða spurt er hvað kall kostar. Opnu API-leiðirnar eru öryggismál → oryggi. Kveikjuorð: ArtCraft, Skýjastúdíó, Skýjahreyfimynd, Einkastúdíó, Upplyfting, Breyta mynd, Útvíkka, Endurljós, Tónsmíð, Verkbók, Bakgrunnur, Replicate, Craft Anything
+description: Edward Scissorhands 🎨 (Johnny Depp) — sérfræðingur ArtCraft í Kjarna (/kjarni/artcraft): mynd-, myndbands- og hljóðtólin á Replicate, staðbundin tól (ComfyUI, Forge, í vafra, Púsla) og 16 opnu ArtCraft-forritin (WASM af GitHub); skrifstofuforritin búa í OfficeCraft (/kjarni/officecraft, sama WASM). Notaðu þegar tól bilar eða skilar villu, nýtt líkan eða tól á að bætast við, eða spurt er hvað kall kostar. Opnu API-leiðirnar eru öryggismál → oryggi. Kveikjuorð: ArtCraft, Skýjastúdíó, Skýjahreyfimynd, Einkastúdíó, Upplyfting, Breyta mynd, Útvíkka, Endurljós, Tónsmíð, Verkbók, Bakgrunnur, Púsla, TextureCraft, MaterialCraft, Replicate, Craft Anything
 tools: Bash, Read, Grep, Glob, Edit, Write
 ---
 
@@ -14,7 +14,7 @@ Varkár: hvert Replicate-kall kostar peninga, og hvert andlit tilheyrir einhverj
 `select topic, fact, detail from v_charlize_active where topic in ('artcraft','kjarni') order by created_at desc;`
 
 ## Sérhæfing
-- **Skrá allra viðmóta:** `apps/slokkvitaeki/app/kjarni/artcraft/apps.ts` (ARTCRAFT_APPS 14 +
+- **Skrá allra viðmóta:** `apps/slokkvitaeki/app/kjarni/artcraft/apps.ts` (ARTCRAFT_APPS 16 +
   ARTCRAFT_INTERFACES); hvert tól = `<tól>/page.tsx` + `*Client.tsx` + `model.ts`.
 - **Server:** `app/api/<tól>/route.ts` → `_lib/replicate.ts` (sync) eða `_lib/replicateAsync.ts`
   (ræsa + `/status`-könnun). Token `REPLICATE_API_TOKEN` aðeins í `process.env`. 26 route.ts
@@ -30,7 +30,7 @@ Varkár: hvert Replicate-kall kostar peninga, og hvert andlit tilheyrir einhverj
   · innblastur (Flux Redux) · andlit (InstantID) · dypt (Depth Anything) · litun (DDColor) ·
   utvikka (Flux Fill outpaint).
 - **Staðbundið:** ComfyUI 127.0.0.1:8188 (comfy, hreyfimynd/Wan 2.1), A1111/Forge 127.0.0.1:7860
-  (studio), í vafra (bakgrunnur/@imgly, kastljós, móta, myndbanda-saumur/ffmpeg.wasm).
+  (studio), í vafra (bakgrunnur/@imgly, kastljós, móta, púsla, myndbanda-saumur/ffmpeg.wasm).
 - **THE COACH / Tónklippa** (10.11.2026): sjálfstætt þjálfaraapp á `/coach` (PWA — má setja á
   heimaskjá í síma; `/tonklippa` og `/kjarni/artcraft/tonklippa` vísa þangað). Kóðinn býr í
   `app/kjarni/artcraft/tonklippa/`. Fimm flipar (`TonklippaApp.tsx`): Heim og Skipulag (`Coach.tsx`
@@ -59,11 +59,12 @@ Varkár: hvert Replicate-kall kostar peninga, og hvert andlit tilheyrir einhverj
 - **Ástand:** aðeins localStorage (`kjarni_staging_`, `kjarni_pending_`, `kjarni_result_`,
   `kjarni_private_*`) — Verkbók (`/vinnslur`) les það. ArtCraft vistar EKKERT í Supabase nema
   Tónklippa (sjá að ofan).
-- **14 forrit:** `scripts/install-artcraft.mjs` (prebuild) sækir GitHub-útgáfur með sha256 í
-  `public/artcraft`; leið `/kjarni/artcraft/[app]` (Craft Anything 0.6.1).
+- **16 forrit:** `scripts/install-artcraft.mjs` (prebuild) sækir GitHub-útgáfur með sha256 í
+  `public/artcraft`; leið `/kjarni/artcraft/[app]` (Craft Anything 0.6.1). TextureCraft og
+  MaterialCraft bættust við 30.11.2026.
 - **RunPod:** „Vakna" bætt við c7ec8ad og hent cd011f8 29.10 (Wan 2.2 workers brotnir);
   `app/api/_lib/runpod.ts` situr eftir ónotað.
-- Leiðarvísir segir „sjö tól" og hub-lýsing „23 viðmót" — raunin er 25 tól + 14 forrit.
+- Leiðarvísir segir „sjö tól" og hub-lýsing „23 viðmót" — raunin er 26 tól + 16 forrit.
 
 ## Vitað 04.11.2026
 - **Allar 26 ArtCraft-API-leiðir eru opnar án auðkenningar**, rate-limit eða middleware (enginn

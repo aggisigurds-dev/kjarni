@@ -4,7 +4,8 @@
 
 import { applySharpen, type PixelBuffer, type SharpenSettings } from "./sharpen";
 
-const MAX_DIMENSION = 1600;
+/** 0 = upprunaleg stærð. Þak aðeins til að vafri-strigi springi ekki (sími). */
+const MAX_DIMENSION = 8192;
 
 function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -38,6 +39,6 @@ export async function enhancePhotoInBrowser(file: Blob, settings: SharpenSetting
   ctx.putImageData(out, 0, 0);
 
   return new Promise((resolve, reject) => {
-    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("Gat ekki vistað mynd"))), "image/jpeg", 0.95);
+    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("Gat ekki vistað mynd"))), "image/jpeg", 0.98);
   });
 }

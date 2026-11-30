@@ -34,6 +34,7 @@ const IMAGE_DESTINATIONS: Destination[] = [
   { id: "dypt", label: "Dýpt", path: "/kjarni/artcraft/dypt" },
   { id: "kastljos", label: "Kastljós", path: "/kjarni/artcraft/kastljos" },
   { id: "mota", label: "Móta", path: "/kjarni/artcraft/mota" },
+  { id: "pusla", label: "Púsla", path: "/kjarni/artcraft/pusla" },
   { id: "vidgerd", label: "Ljósmyndaviðgerð", path: "/kjarni/artcraft/vidgerd" },
   { id: "bakgrunnur", label: "Fjarlægja bakgrunn", path: "/kjarni/artcraft/bakgrunnur" },
   { id: "skyjahreyfimynd", label: "Skýjahreyfimynd", path: "/kjarni/artcraft/skyjahreyfimynd" },
