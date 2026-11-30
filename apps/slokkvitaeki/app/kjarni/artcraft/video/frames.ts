@@ -280,7 +280,7 @@ export async function reframeImage(
   blob: Blob,
   plan: (w: number, h: number) => { width: number; height: number; src: { x: number; y: number; w: number; h: number }; dst: { x: number; y: number; w: number; h: number } },
   type = "image/jpeg",
-  quality = 0.92,
+  quality = 1,
 ): Promise<{ blob: Blob; width: number; height: number }> {
   const bmp = await createImageBitmap(blob);
   try {

@@ -456,7 +456,7 @@ export default function MyndbandFramhaldClient() {
                             [
                               { blob: sourceFile, inT: 0, outT: usedAt },
                               // Fyrsti rammi framhaldsins = ramminn sem það var búið til úr.
-                              { blob: resultBlob, inT: 0.07, outT: Number.POSITIVE_INFINITY },
+                              { blob: resultBlob, inT: 1 / (smooth ? 30 : 16), outT: Number.POSITIVE_INFINITY },
                             ],
                             (f) => setJoining(Math.round(f * 100)),
                             0.3,

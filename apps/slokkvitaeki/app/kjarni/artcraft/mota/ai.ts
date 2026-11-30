@@ -20,6 +20,7 @@ import { DEFAULT_LITUN_SETTINGS, colorizeImage } from "../litun/model";
 import type { BackgroundChoice } from "./aiPresets";
 import { icLightSize, padToAspect } from "./detail";
 import { placeOnBackground } from "./bgStore";
+import { EXPORT_JPEG_QUALITY } from "../nativePixels";
 
 export type AiRequest =
   | { tool: "vidgerd" }
@@ -79,7 +80,7 @@ async function blurBehind(source: Blob, cutout: Blob, radiusFraction = 0.012): P
       ctx.drawImage(cut, 0, 0, w, h);
     });
     return await new Promise((resolve, reject) =>
-      out.toBlob((b) => (b ? resolve(b) : reject(new Error("Gat ekki vistað mynd"))), "image/jpeg", 0.95),
+      out.toBlob((b) => (b ? resolve(b) : reject(new Error("Gat ekki vistað mynd"))), "image/jpeg", EXPORT_JPEG_QUALITY),
     );
   } finally {
     orig.close();
@@ -87,7 +88,7 @@ async function blurBehind(source: Blob, cutout: Blob, radiusFraction = 0.012): P
   }
 }
 
-function canvasBlob(c: HTMLCanvasElement, type = "image/jpeg", quality = 0.92): Promise<Blob> {
+function canvasBlob(c: HTMLCanvasElement, type = "image/jpeg", quality = EXPORT_JPEG_QUALITY): Promise<Blob> {
   return new Promise((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error("Gat ekki vistað mynd"))), type, quality));
 }
 

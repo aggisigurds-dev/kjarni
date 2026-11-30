@@ -1130,7 +1130,7 @@ export default function MotaEditor({ initial, name, mime, onClose, onReplace, ac
     const c = main0.current;
     if (!c || busy || session) return;
     try {
-      const blob = await canvasToBlob(c, "image/jpeg", 0.9);
+      const blob = await canvasToBlob(c, "image/jpeg");
       setCropView({ url: URL.createObjectURL(blob), width: workingRef.current.width, height: workingRef.current.height });
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Gat ekki opnað skurð");
@@ -1234,7 +1234,7 @@ export default function MotaEditor({ initial, name, mime, onClose, onReplace, ac
   async function aiSource(): Promise<Blob> {
     const c = main0.current;
     if (!c) throw new Error("Engin mynd");
-    return canvasToBlob(c, hasAlpha ? "image/png" : "image/jpeg", 0.92);
+    return canvasToBlob(c, hasAlpha ? "image/png" : "image/jpeg");
   }
 
   /** Keyrir eitt gervigreindartól; útkoman kemur inn sem afturkallanlegt skref.

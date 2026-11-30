@@ -36,6 +36,7 @@ import { upscaleMaskToBlob } from "../maskUpscale";
 import ImageZoom from "../ImageZoom";
 import { PromptSlots, readStoredPromptSlots, type PromptSlotData } from "../PromptSlots";
 import { clearResult, formatSavedTime, loadResult, saveResult } from "../savedResults";
+import { EXPORT_JPEG_QUALITY } from "../nativePixels";
 
 const SAVED_RESULT_KEY = "skyjastudio";
 const SKYJASTUDIO_PROMPT_SLOTS_KEY = "kjarni_private_skyjastudio_prompt_slots";
@@ -433,14 +434,14 @@ export default function SkyjastudioClient() {
         } else if (isJuggernaut) {
           const sizedJugg = { ...juggForRun, width: sourceRef.current.width, height: sourceRef.current.height };
           const [imageBlob, maskBlob] = await Promise.all([
-            rasterToBlob(sourceRef.current, "image/jpeg", 0.92),
+            rasterToBlob(sourceRef.current, "image/jpeg", EXPORT_JPEG_QUALITY),
             rasterToBlob(maskRef.current, "image/png"),
           ]);
           blobs = await generateJuggernautImage(sizedJugg, { image: imageBlob, mask: maskBlob });
         } else {
           const sizedSettings = { ...sdxlForRun, width: sourceRef.current.width, height: sourceRef.current.height };
           const [imageBlob, maskBlob] = await Promise.all([
-            rasterToBlob(sourceRef.current, "image/jpeg", 0.92),
+            rasterToBlob(sourceRef.current, "image/jpeg", EXPORT_JPEG_QUALITY),
             rasterToBlob(maskRef.current, "image/png"),
           ]);
           blobs = await generateSdxlImage(sizedSettings, { image: imageBlob, mask: maskBlob });
@@ -449,7 +450,7 @@ export default function SkyjastudioClient() {
         // Img2img: image uten mask — SDXL/Juggernaut routes meðhöndla það
         // sjálfkrafa (sjá hasMask check); Flux Fill er inpaint-only svo það
         // fellur niður í SDXL í effectiveInpaintModel.
-        const imageBlob = await rasterToBlob(sourceRef.current, "image/jpeg", 0.92);
+        const imageBlob = await rasterToBlob(sourceRef.current, "image/jpeg", EXPORT_JPEG_QUALITY);
         if (isJuggernaut) {
           const sizedJugg = { ...juggForRun, width: sourceRef.current.width, height: sourceRef.current.height };
           blobs = await generateJuggernautImage(sizedJugg, { image: imageBlob });

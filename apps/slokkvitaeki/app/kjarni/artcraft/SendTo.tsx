@@ -29,7 +29,6 @@ const DESTINATIONS: Destination[] = [
   { id: "litun", label: "Litun", path: "/kjarni/artcraft/litun", accepts: ["image"] },
   { id: "dypt", label: "Dýpt", path: "/kjarni/artcraft/dypt", accepts: ["image"] },
   { id: "kastljos", label: "Kastljós", path: "/kjarni/artcraft/kastljos", accepts: ["image"] },
-  { id: "mota", label: "Móta", path: "/kjarni/artcraft/mota", accepts: ["image"] },
   { id: "pusla", label: "Púsla", path: "/kjarni/artcraft/pusla", accepts: ["image"] },
   { id: "likami", label: "Líkamsmótun", path: "/kjarni/artcraft/likami", accepts: ["image"] },
   { id: "vidgerd", label: "Ljósmyndaviðgerð", path: "/kjarni/artcraft/vidgerd", accepts: ["image"] },

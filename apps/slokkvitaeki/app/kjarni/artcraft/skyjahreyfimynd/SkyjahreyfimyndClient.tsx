@@ -84,10 +84,6 @@ type Clip = {
   outT?: number;
 };
 
-/** Fyrsti rammi framhalds er ramminn sem það var búið til úr — honum er
- *  sleppt svo hann komi ekki tvisvar við samskeytin (1 rammi á 16–24 fps). */
-const SEAM_SKIP = 0.07;
-
 export default function SkyjahreyfimyndClient() {
   const [ready, setReady] = useState(false);
   const [model, setModel] = useState<VideoModel>("wan");
@@ -129,6 +125,10 @@ export default function SkyjahreyfimyndClient() {
   const sourceUrlRef = useRef<string>("");
   const sourceDataUrlRef = useRef<string>("");
   const inputRef = useRef<HTMLInputElement>(null);
+
+  function stitchFps(): number {
+    return model === "kling" ? 24 : settings.interpolateOutput ? 30 : settings.framesPerSecond;
+  }
   const [drag, setDrag] = useState(false);
 
   useEffect(() => {
@@ -304,13 +304,11 @@ export default function SkyjahreyfimyndClient() {
     try {
       if (mergedRef.current) URL.revokeObjectURL(mergedRef.current.url);
       setMergedClip(null);
-      const fps =
-        model === "kling" ? 24 : settings.interpolateOutput ? 30 : settings.framesPerSecond;
       const { blob, mimeType } = await stitchSegments(
         current.map((c) => ({ blob: c.blob, inT: c.inT ?? 0, outT: c.outT ?? Number.POSITIVE_INFINITY })),
         (f) => setStitchStatus({ current: Math.round(f * 100), total: 100 }),
         0.3,
-        fps,
+        stitchFps(),
       );
       const url = URL.createObjectURL(blob);
       setMergedClip({ url, blob, mimeType, sourceCount: current.length });
@@ -450,7 +448,7 @@ export default function SkyjahreyfimyndClient() {
     pendingAtRef.current = null;
     const nextClips =
       at != null && clips.length > 0
-        ? [...clips.slice(0, -1), { ...clips[clips.length - 1], outT: at }, { ...pending, inT: SEAM_SKIP }]
+        ? [...clips.slice(0, -1), { ...clips[clips.length - 1], outT: at }, { ...pending, inT: 1 / stitchFps() }]
         : [...clips, pending];
     setClips(nextClips);
     setPendingClip(null);
