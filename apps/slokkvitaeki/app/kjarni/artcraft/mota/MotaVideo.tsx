@@ -642,6 +642,8 @@ export default function MotaVideo({ active, initialImage, initialVideo, name, on
       const { blob } = await stitchSegments(
         cl.map((c) => ({ blob: c.blob, inT: c.inT, outT: c.outT })),
         (f) => setBusy(`Set myndbandið saman… ${Math.round(f * 100)}%`),
+        0.3,
+        outputFps(length),
       );
       setExported(blob);
       return blob;

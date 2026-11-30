@@ -304,9 +304,13 @@ export default function SkyjahreyfimyndClient() {
     try {
       if (mergedRef.current) URL.revokeObjectURL(mergedRef.current.url);
       setMergedClip(null);
+      const fps =
+        model === "kling" ? 24 : settings.interpolateOutput ? 30 : settings.framesPerSecond;
       const { blob, mimeType } = await stitchSegments(
         current.map((c) => ({ blob: c.blob, inT: c.inT ?? 0, outT: c.outT ?? Number.POSITIVE_INFINITY })),
         (f) => setStitchStatus({ current: Math.round(f * 100), total: 100 }),
+        0.3,
+        fps,
       );
       const url = URL.createObjectURL(blob);
       setMergedClip({ url, blob, mimeType, sourceCount: current.length });

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { formatMediaBytes, recorderBitrate } from "./bitrate.ts";
+import { formatMediaBytes, recorderBitrate, recorderFps } from "./bitrate.ts";
 
 test("recorderBitrate follows source so a 5s continuation stitch is not 10 MB", () => {
   // Tvær 600 kB × 5 sek klippur (Wan 480p go_fast) soðnar í ~10 sek.
@@ -21,4 +21,11 @@ test("recorderBitrate without source stays in a 480p/720p band, never 8 Mbps flo
 test("formatMediaBytes matches the sizes Agnar quotes", () => {
   assert.equal(formatMediaBytes(600 * 1024), "600.0 kB");
   assert.equal(formatMediaBytes(10 * 1024 * 1024), "10.0 MB");
+});
+
+test("recorderFps keeps interpolate 30 and Kling 24, defaults to Wan 16", () => {
+  assert.equal(recorderFps(), 16);
+  assert.equal(recorderFps(24), 24);
+  assert.equal(recorderFps(30), 30);
+  assert.equal(recorderFps(60), 30);
 });

@@ -1,10 +1,10 @@
 /** Vafra-hjálparföll fyrir myndbönd: lýsigögn, nákvæm leit að ramma, rammi
  *  sem mynd, og samskeyting klipptra búta (canvas + MediaRecorder). */
 
-import { recorderBitrate } from "./bitrate";
+import { recorderBitrate, recorderFps } from "./bitrate";
 import { isBlankFrame } from "./frameCheck";
 
-export { formatMediaBytes, recorderBitrate } from "./bitrate";
+export { formatMediaBytes, recorderBitrate, recorderFps } from "./bitrate";
 
 export type VideoMeta = { duration: number; width: number; height: number };
 
@@ -164,6 +164,7 @@ export async function stitchSegments(
   parts: StitchPart[],
   onProgress?: (fraction: number) => void,
   fadeSeconds = 0.3,
+  fps?: number,
 ): Promise<{ blob: Blob; mimeType: string }> {
   if (parts.length === 0) throw new Error("Engar klippur");
   const urls = parts.map((p) => URL.createObjectURL(p.blob));
@@ -203,9 +204,9 @@ export async function stitchSegments(
     for (let i = 0; i < parts.length; i++) await seekVideo(videos[i], parts[i].inT);
     draw(videos[0]);
     // Upptakan tengd striganum fyrst NÚNA, svo fyrsti ramminn sé myndin en ekki svartur strigi.
-    // Wan er 16 fps; 30 fps upptaka eyðir bitum í tvítekna ramma og blés
-    // 10 sek soðningu upp í ~10 MB á föstu 8 Mbps.
-    const stream = canvas.captureStream(16);
+    // Fps fylgir bútnum (Wan 16, Kling 24, interpolate 30). Bitaflæðið —
+    // ekki fps — ræður skrárstærðinni.
+    const stream = canvas.captureStream(recorderFps(fps));
     const recorder = new MediaRecorder(stream, {
       mimeType,
       videoBitsPerSecond: recorderBitrate(width, height, { durationSec: total, sourceBytes }),

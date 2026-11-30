@@ -459,6 +459,8 @@ export default function MyndbandFramhaldClient() {
                               { blob: resultBlob, inT: 0.07, outT: Number.POSITIVE_INFINITY },
                             ],
                             (f) => setJoining(Math.round(f * 100)),
+                            0.3,
+                            smooth ? 30 : 16,
                           );
                           if (joined) URL.revokeObjectURL(joined.url);
                           setJoined({ blob, url: URL.createObjectURL(blob) });

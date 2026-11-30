@@ -24,3 +24,10 @@ export function formatMediaBytes(n: number): string {
   if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} kB`;
   return `${(n / (1024 * 1024)).toFixed(1)} MB`;
 }
+
+/** Upptökuhraði soðningar. Wan er 16, Kling 24, interpolate 30.
+ *  Föst 16 fps myndi fella ramma úr 24/30 fps bútum. */
+export function recorderFps(n?: number): number {
+  if (n == null || !Number.isFinite(n)) return 16;
+  return Math.max(8, Math.min(30, Math.round(n)));
+}
