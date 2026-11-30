@@ -5,7 +5,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import { ArtCraftDock } from "./artcraft/ArtCraftDock";
 import { DesktopView } from "./DesktopView";
 import { SKINS, TOOLS, SKIN_KEY, DEFAULT_SKIN, readSkin, type SkinId, type ToolId } from "./skins";
-import { rgFont, rgMono } from "./ragnarok/fonts";
+import "./ragnarok/fonts";
 import { playfair, plexMono, plexSans, poppins } from "./skin-fonts";
 import "./ragnarok/ragnarok.css";
 import "./ragnarok/kjarni-ragnarok.css";
@@ -52,7 +52,7 @@ export function StationChrome({
   return (
     <SkinCtx.Provider value={{ skin, setSkin }}>
       <DesktopView enabled={tool !== "turbopaint" && tool !== "artcraft" && tool !== "officecraft" && tool !== "simi" && tool !== "bord" && tool !== "kjarni" && tool !== "borgarferdir"}>
-        <div className={`stn ${rgFont.variable} ${rgMono.variable} ${plexSans.variable} ${plexMono.variable} ${playfair.variable} ${poppins.variable}`} data-skin={skin === "fenrir" ? "ragnarok" : skin} data-tool={tool}>
+        <div className={`stn ${plexSans.variable} ${plexMono.variable} ${playfair.variable} ${poppins.variable}`} data-skin={skin === "fenrir" ? "ragnarok" : skin} data-tool={tool}>
           <header className="stn-bar">
             <a className="stn-home" href="/kjarni">
               <span className="stn-mark" aria-hidden="true"><i /><i /></span>
