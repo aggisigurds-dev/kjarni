@@ -47,6 +47,12 @@ export default function ArtCraftHub() {
             <a href={officecraftHubHref()}>OfficeCraft</a>.
           </p>
           <div className="ac-featured">
+            <a className="ac-card ac-card-studio" href="/kjarni/myndvinnsla/andlitaskipti">
+              <span className="ac-ico" aria-hidden="true">🎭</span>
+              <b>Andlitaskipti</b>
+              <span className="ac-role">Myndvinnsla í vafranum</span>
+              <p>Settu andlit úr einni mynd á aðra og vistaðu PNG í fullri upplausn.</p>
+            </a>
             {craftAnything ? (
               <a className="ac-card ac-card-studio" href={artcraftAppHref(craftAnything.id)}>
                 <span className="ac-ico" aria-hidden="true">{craftAnything.icon}</span>
