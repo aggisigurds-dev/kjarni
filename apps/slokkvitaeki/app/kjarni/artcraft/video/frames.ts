@@ -96,7 +96,7 @@ export async function loadVideoMeta(blob: Blob): Promise<VideoMeta> {
 /** Ramminn á tíma `t` sem mynd (JPEG sjálfgefið). Auður rammi (svartur eða
  *  gegnsær — Chrome á Android) er aldrei skilaður: reynt aftur með því að
  *  spila myndbandið örstutt svo afkóðarinn vakni, og annars villa. */
-export async function extractFrameAt(blob: Blob, t: number, type = "image/jpeg", quality = 0.92): Promise<Blob> {
+export async function extractFrameAt(blob: Blob, t: number, type = "image/jpeg", quality = 1): Promise<Blob> {
   const url = URL.createObjectURL(blob);
   const v = makeVideo(url);
   attachHidden(v);

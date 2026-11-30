@@ -32,7 +32,7 @@ import "../artcraft.css";
 const VIDEO_ACCEPT = "video/mp4,video/webm,video/quicktime";
 const MAX_VIDEO_BYTES = 20 * 1024 * 1024;
 
-const RESOLUTIONS = ["480p", "720p"] as const;
+const RESOLUTIONS = ["720p", "480p"] as const;
 type Resolution = (typeof RESOLUTIONS)[number];
 
 const ASPECT_RATIOS = ["16:9", "9:16", "1:1"] as const;
@@ -204,7 +204,7 @@ export default function MyndbandFramhaldClient() {
     setResultBlob(null);
     try {
       setStatus(`Sæki ramma á ${formatSeconds(continueAt)} s…`);
-      const frame = await extractFrameAt(sourceFile, continueAt);
+      const frame = await extractFrameAt(sourceFile, continueAt, "image/png");
       const frameUrl = await uploadForReplicate(frame, "reference-images");
       setUsedAt(continueAt);
       setJoined(null);

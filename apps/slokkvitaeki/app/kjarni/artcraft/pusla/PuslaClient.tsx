@@ -181,9 +181,22 @@ export default function PuslaClient() {
   function canvasPoint(e: RPointerEvent<HTMLCanvasElement>): { x: number; y: number } {
     const canvas = e.currentTarget;
     const r = canvas.getBoundingClientRect();
+    const aspect = board.width / Math.max(1, board.height);
+    const viewAspect = r.width / Math.max(1, r.height);
+    let x0 = 0;
+    let y0 = 0;
+    let w = r.width;
+    let h = r.height;
+    if (viewAspect > aspect) {
+      w = r.height * aspect;
+      x0 = (r.width - w) / 2;
+    } else if (viewAspect < aspect) {
+      h = r.width / aspect;
+      y0 = (r.height - h) / 2;
+    }
     return {
-      x: ((e.clientX - r.left) / r.width) * board.width,
-      y: ((e.clientY - r.top) / r.height) * board.height,
+      x: ((e.clientX - r.left - x0) / w) * board.width,
+      y: ((e.clientY - r.top - y0) / h) * board.height,
     };
   }
 
@@ -325,7 +338,15 @@ export default function PuslaClient() {
                 />
               </label>
             </div>
-            <StagingPicker accept="image" />
+            <StagingPicker
+              accepts="image"
+              onPick={async (blob, item) => {
+                const file = new File([blob], item.name || `from-${item.sourceTool}.png`, {
+                  type: blob.type || "image/png",
+                });
+                await addFile(file, layers.length === 0 ? "bakgrunnur" : "hlutur");
+              }}
+            />
             {busy && <p className="ac-status">{busy}</p>}
             {error && <p className="ac-error">{error}</p>}
           </section>
@@ -336,10 +357,10 @@ export default function PuslaClient() {
               ref={viewRef}
               className="ac-pusla-view"
               style={{
-                width: "100%",
+                width: "auto",
                 height: "auto",
+                maxWidth: "100%",
                 maxHeight: "70vh",
-                objectFit: "contain",
                 background: "#111",
                 touchAction: "none",
                 cursor: selected ? "grab" : "default",

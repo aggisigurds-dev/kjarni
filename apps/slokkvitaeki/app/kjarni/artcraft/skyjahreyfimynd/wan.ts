@@ -8,7 +8,7 @@
  * Hljóð er EKKI tekið inn — ef þig vantar lipsync eða söng, þarftu annað
  * líkan (wan-2.2-s2v) og það er ekki á boðstólum hér. */
 
-export const WAN_RESOLUTIONS = ["480p", "720p"] as const;
+export const WAN_RESOLUTIONS = ["720p", "480p"] as const;
 export type WanResolution = (typeof WAN_RESOLUTIONS)[number];
 
 export const WAN_ASPECT_RATIOS = ["16:9", "9:16", "1:1"] as const;
@@ -39,10 +39,8 @@ export const DEFAULT_WAN_SETTINGS: WanSettings = {
   numFrames: 81, // ~5 sek á 16fps — lágmark samkvæmt Replicate schema
   framesPerSecond: 16,
   seed: -1,
-  // Default 720p (ekki 480p sem Replicate schema býður eins og veiku vali).
-  // Notandi kvartaði um 500kb/10s skrár á 480p; 720p hækkar fjórfaldað og
-  // kostar u.þ.b. 2x meira per video. Hægt að velja 480p ef hraði/kostnaður
-  // skipta meira máli.
+  // Default 720p. 480p skilar smá, mjög þjöppuðum skrám; API-ið féll
+  // áður á 480p ef resolution vantaði — það er lagað (sama default hér).
   resolution: "720p",
   aspectRatio: "16:9",
   disableSafetyChecker: false,

@@ -329,7 +329,7 @@ export default function SkyjahreyfimyndClient() {
         setProgress({ status: "sæki ramma…", elapsed: 0 });
         const at = options?.at ?? defaultContinueTime((await loadVideoMeta(extendFrom.blob)).duration);
         pendingAtRef.current = at;
-        const lastFrame = await extractFrameAt(extendFrom.blob, at);
+        const lastFrame = await extractFrameAt(extendFrom.blob, at, "image/png");
         sourceDataUrl = await uploadForReplicate(lastFrame, "reference-images");
         sourceName = `framhald-${clipsRef.current.length}`;
       } catch (err) {
@@ -756,7 +756,7 @@ export default function SkyjahreyfimyndClient() {
                     </option>
                   ))}
                 </select>
-                <small className="ac-rec">mælt: 720p (nýr default; ~4× fleiri pixlar og 2× kostnaður en 480p — betri gæði en pastúni-stærðir)</small>
+                <small className="ac-rec">720p er sjálfgefið. 480p þjappast mikið (smá skrár, móða) — notaðu það aðeins ef kostnaður skiptir meira máli.</small>
               </label>
               <label>
                 Hlutfall
