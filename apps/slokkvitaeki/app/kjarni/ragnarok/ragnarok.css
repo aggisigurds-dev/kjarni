@@ -1,8 +1,5 @@
 /* RAGNARÖK theme — afrit úr hönnunarkerfinu (ragnarok-theme/ragnarok.css, 24.09.2026).
- * Eina breytingin: Google Fonts @import fjarlægt — letrin koma úr next/font
- * (fonts.ts setur --font-rg / --font-rg-mono á .stn) og kjarni-ragnarok.css
- * endurskilgreinir --rg-font/--rg-mono þar, ekki á :root (þar eru þau óskilgreind).
- * Uppfærist ef kerfið breytist: afrita ragnarok.css aftur og halda þessari breytingu. */
+ * Leturskrár eru hlaðnar úr fonts.ts með Stjórnstöðinni. */
 
 :root{
   /* gold */
@@ -16,7 +13,7 @@
   /* text */
   --rg-text:#f3e4bf; --rg-text-gold:#ffcf6a; --rg-text-dim:#bf9a5d; --rg-text-muted:#9c7a45; --rg-text-faint:#7d6238;
   /* type */
-  --rg-font:'Chakra Petch',monospace; --rg-mono:'JetBrains Mono',monospace;
+  --rg-font:'Chakra Petch',monospace; --rg-mono:'JetBrains Mono Variable','JetBrains Mono',monospace;
   /* glow */
   --rg-glow:0 0 22px rgba(255,120,40,.3);
   --rg-glow-strong:0 0 22px rgba(255,120,40,.5);

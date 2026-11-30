@@ -1,0 +1,57 @@
+.intro {
+  margin-bottom: 16px;
+  color: #b7c3d7;
+}
+
+.firstPanel {
+  grid-column: 1 / -1;
+  width: 100%;
+  max-width: 410px;
+}
+
+.photo,
+.photo label {
+  display: grid;
+  min-width: 0;
+  gap: 6px;
+}
+
+.photo input {
+  width: 100%;
+  min-height: 44px;
+  font-size: 0.85rem;
+}
+
+.photo input::file-selector-button {
+  min-height: 44px;
+  margin-right: 8px;
+  padding-inline: 8px;
+  border: 1px solid #394557;
+  border-radius: 8px;
+  background: #1b2230;
+  color: #f4f6fb;
+  font-weight: 600;
+}
+
+.selected {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #b7c3d7;
+  overflow-wrap: anywhere;
+  font-size: 0.8rem;
+}
+
+.selected img {
+  width: 38px;
+  height: 38px;
+  border-radius: 5px;
+  object-fit: cover;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 8px;
+}

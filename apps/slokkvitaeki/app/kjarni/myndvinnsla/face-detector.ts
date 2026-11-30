@@ -12,6 +12,10 @@ export async function createFaceDetector() {
     numFaces: 5,
   });
   return {
+    topology: {
+      triangles: FaceLandmarker.FACE_LANDMARKS_TESSELATION,
+      oval: FaceLandmarker.FACE_LANDMARKS_FACE_OVAL,
+    },
     detect(image: HTMLImageElement): Point[][] {
       const scale = Math.min(1, 960 / Math.max(image.naturalWidth, image.naturalHeight));
       const input = document.createElement('canvas');

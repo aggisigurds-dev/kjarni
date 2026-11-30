@@ -4,9 +4,6 @@
  * Reglur kerfisins: skorin horn, engin græn/blá, glóð er appelsínugul,
  * hægir snúningar, texti á gulli #0a0a0a. */
 
-/* letrin: next/font setur --font-rg* á .stn, svo --rg-font verður að leysast ÞAR.
-   Á :root væri var(--font-rg) óskilgreint og öll font:-styttingin ógild. */
-.stn { --rg-font:var(--font-rg),'Chakra Petch',monospace; --rg-mono:var(--font-rg-mono),'JetBrains Mono',monospace; }
 
 /* grunnurinn — nær svartur, ryðblettir, stálskástrik, föst skannlína */
 html[data-kjarni-skin="ragnarok"],

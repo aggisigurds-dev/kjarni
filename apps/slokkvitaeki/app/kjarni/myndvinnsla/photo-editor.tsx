@@ -245,6 +245,9 @@ export function PhotoEditor() {
           <input ref={picker} type="file" accept="image/*" onChange={openPhoto} hidden />
         </header>
 
+        <div className={styles.toolRow}>
+          <a className={styles.toolLink} href="/kjarni/myndvinnsla/andlitaskipti">Andlitaskipti →</a>
+        </div>
         {error && <p className={styles.notice} role="alert">{error}</p>}
         {!image ? (
           <div className={styles.empty}>

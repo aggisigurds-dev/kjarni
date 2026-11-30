@@ -111,7 +111,7 @@ export function faceRegions(landmarks: Point[], settings: FaceSettings): Region[
   ].filter((region) => region.amountX !== 0 || region.amountY !== 0);
 }
 
-function shader(gl: WebGLRenderingContext, type: number, source: string) {
+export function shader(gl: WebGLRenderingContext, type: number, source: string) {
   const value = gl.createShader(type)!;
   gl.shaderSource(value, source);
   gl.compileShader(value);

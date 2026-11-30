@@ -30,6 +30,27 @@
   letter-spacing: -0.035em;
 }
 
+.toolRow {
+  margin-bottom: 14px;
+}
+
+.toolLink {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 6px 12px;
+  border: 1px solid #506a93;
+  border-radius: 8px;
+  color: #c6ddff;
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.toolLink:hover,
+.toolLink:focus-visible {
+  background: #253854;
+}
+
 .editor button,
 .select select {
   min-height: 44px;
