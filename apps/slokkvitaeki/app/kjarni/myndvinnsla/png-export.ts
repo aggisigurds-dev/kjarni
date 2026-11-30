@@ -33,6 +33,27 @@ export async function exportFullResolutionPng(
   const surface = document.createElement('canvas');
   surface.width = tileWidth;
   surface.height = stripeHeight;
+  let renderer: ReturnType<typeof createRenderer> | undefined;
+  try {
+    const active = createRenderer(surface, image, true);
+    renderer = active;
+    active.prepare(warp, regions, false, skin);
+    return await encodePngTiles(width, height, active.readTile, true);
+  } finally {
+    renderer?.destroy();
+    surface.getContext('webgl')?.getExtension('WEBGL_lose_context')?.loseContext();
+    surface.width = surface.height = 1;
+  }
+}
+
+export async function encodePngTiles(
+  width: number,
+  height: number,
+  readTile: (x: number, y: number, w: number, h: number, pixels: Uint8Array<ArrayBuffer>) => void,
+  bottomUp = false,
+) {
+  const tileWidth = Math.min(width, 1024);
+  const stripeHeight = Math.min(height, 256);
   const header = new Uint8Array(13);
   const headerView = new DataView(header.buffer);
   headerView.setUint32(0, width);
@@ -62,10 +83,7 @@ export async function exportFullResolutionPng(
   // Attach the rejection handler immediately while scanlines are still being fed.
   void collect.catch(() => {});
 
-  let renderer: ReturnType<typeof createRenderer> | undefined;
   try {
-    renderer = createRenderer(surface, image, true);
-    renderer.prepare(warp, regions, false, skin);
     const tile = new Uint8Array(tileWidth * stripeHeight * 4);
     const rowBytes = width * 4 + 1;
     for (let y = 0; y < height; y += stripeHeight) {
@@ -74,9 +92,9 @@ export async function exportFullResolutionPng(
       for (let x = 0; x < width; x += tileWidth) {
         const w = Math.min(tileWidth, width - x);
         const bytes = w * 4;
-        renderer.readTile(x, y, w, h, tile);
+        readTile(x, y, w, h, tile);
         for (let row = 0; row < h; row++) {
-          const source = (h - row - 1) * bytes;
+          const source = (bottomUp ? h - row - 1 : row) * bytes;
           stripe.set(tile.subarray(source, source + bytes), row * rowBytes + 1 + x * 4);
         }
       }
@@ -99,9 +117,5 @@ export async function exportFullResolutionPng(
   } catch (error) {
     await writer.abort(error).catch(() => {});
     throw error;
-  } finally {
-    renderer?.destroy();
-    surface.getContext('webgl')?.getExtension('WEBGL_lose_context')?.loseContext();
-    surface.width = surface.height = 1;
   }
 }
