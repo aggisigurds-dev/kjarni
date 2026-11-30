@@ -1,0 +1,207 @@
+.editor {
+  min-height: 100dvh;
+  background: #0e1118;
+  color: #f4f6fb;
+  color-scheme: dark;
+  padding: 24px 16px 36px;
+}
+
+.shell {
+  max-width: 1120px;
+  margin-inline: auto;
+}
+
+.header,
+.actions,
+.switcher {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.header {
+  margin-bottom: 18px;
+}
+
+.header h1 {
+  font-size: clamp(1.35rem, 4vw, 2rem);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+}
+
+.editor button,
+.select select {
+  min-height: 44px;
+  border: 1px solid #394557;
+  border-radius: 8px;
+  background: #1b2230;
+  padding: 7px 13px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.editor button:focus-visible,
+.slider input:focus-visible,
+.select select:focus-visible {
+  outline: 2px solid #91b9ff;
+  outline-offset: 3px;
+}
+
+.editor button[aria-pressed='true'] {
+  border-color: #8cb6ff;
+  background: #243653;
+  color: #dbe8ff;
+}
+
+.editor button.primary {
+  background: #a8c7ff;
+  color: #12203a;
+  border-color: #a8c7ff;
+}
+
+.editor button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.empty,
+.preview,
+.controls {
+  border: 1px solid #303848;
+  border-radius: 14px;
+  background: #151b25;
+}
+
+.empty {
+  padding: clamp(28px, 8vw, 84px) 20px;
+  text-align: center;
+}
+
+.empty h2 {
+  font-size: 1.2rem;
+  font-weight: 650;
+}
+
+.empty p,
+.hint {
+  color: #b7c3d7;
+  margin-top: 7px;
+  font-size: 0.875rem;
+}
+
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(240px, 290px);
+  align-items: start;
+  gap: 16px;
+}
+
+.preview,
+.controls {
+  padding: 12px;
+}
+
+.stage {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #080b10;
+}
+
+.stage canvas {
+  display: block;
+  max-width: 100%;
+  max-height: 72dvh;
+  object-fit: contain;
+  width: auto;
+  height: auto;
+  user-select: none;
+}
+
+.paint {
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.actions {
+  margin-top: 10px;
+}
+
+.controls {
+  display: grid;
+  gap: 12px;
+}
+
+.switcher > * {
+  flex: 1;
+}
+
+.brushes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.slider {
+  display: grid;
+  gap: 2px;
+  font-size: 0.875rem;
+}
+
+.slider span {
+  display: flex;
+  justify-content: space-between;
+}
+
+.slider output {
+  color: #a8c7ff;
+  font-variant-numeric: tabular-nums;
+}
+
+.slider input {
+  width: 100%;
+  min-height: 30px;
+  accent-color: #a8c7ff;
+}
+
+.select {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.notice {
+  padding: 9px 12px;
+  margin-bottom: 12px;
+  border: 1px solid #9f5050;
+  border-radius: 8px;
+  color: #ffd2d2;
+}
+
+@media (max-width: 680px) {
+  .editor {
+    padding: 12px 8px 28px;
+  }
+
+  .header {
+    padding-inline: 4px;
+    margin-bottom: 10px;
+  }
+
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+
+  .preview,
+  .controls {
+    padding: 8px;
+  }
+
+  .stage canvas {
+    max-height: 47dvh;
+  }
+}
