@@ -4,7 +4,7 @@
 import type { LiquifyMode } from "../studio/adjust";
 import { DEFAULT_TUNE, normalizeTune, type BodyTune, type BustStyle } from "../likami/bodyWarp";
 import { NEUTRAL_LOOKS, normalizeLooks, type Looks } from "./looks";
-import type { RetouchMode } from "./retouch";
+import type { RetouchMode, SkinAdjust } from "./retouch";
 
 export type TabId = "likami" | "mota" | "lagfaera" | "stilla" | "snjallt";
 
@@ -13,7 +13,21 @@ export type BrushMode = LiquifyMode | RetouchMode | "restore";
 /** Sleði: gildi á skjá -100..100 (eða 0..100), endamerki útskýra áttina. */
 export type SliderSpec = { min: number; max: number; left: string; right: string };
 
-export type BodyToolId = "slim" | "auto" | "sculpt" | "waist" | "arms" | "shoulders" | "bust" | "hips" | "thighs" | "legs" | "head";
+export type BodyToolId =
+  | "slim"
+  | "auto"
+  | "sculpt"
+  | "waist"
+  | "arms"
+  | "shoulders"
+  | "bust"
+  | "hips"
+  | "thighs"
+  | "legs"
+  | "head"
+  | "skinTan"
+  | "skinTone"
+  | "skinLight";
 export type { BustStyle };
 export type LookToolId = keyof Looks;
 
@@ -48,7 +62,26 @@ export const BODY_TOOLS: Array<ToolItem<BodyToolId> & { slider: SliderSpec }> = 
   { id: "thighs", label: "Læri", icon: "thighs", hint: "Breidd læra, neðan mjaðma", slider: { min: -100, max: 100, left: "mjórri", right: "fyllri" } },
   { id: "legs", label: "Lengd", icon: "legs", hint: "Lengir fótleggina (hnén þurfa að sjást)", slider: { min: 0, max: 100, left: "", right: "lengri" } },
   { id: "head", label: "Höfuð", icon: "head", hint: "Stærð höfuðs", slider: { min: -100, max: 100, left: "minna", right: "stærra" } },
+  { id: "skinTan", label: "Sólbruni", icon: "skinTan", hint: "Brúnn melanín-sólbruni — ekki gult eða rautt sprey", slider: { min: 0, max: 100, left: "", right: "meira" } },
+  { id: "skinTone", label: "Húðlitur", icon: "skinTone", hint: "Aðeins húðin: kaldari (bleikari) eða hlýrri (brúnari)", slider: { min: -100, max: 100, left: "kaldari", right: "hlýrri" } },
+  { id: "skinLight", label: "Húðbirta", icon: "skinLight", hint: "Aðeins húðin: dekkri eða bjartari", slider: { min: -100, max: 100, left: "dekkri", right: "bjartari" } },
 ];
+
+export function isSkinTool(id: string): boolean {
+  return id === "skinTan" || id === "skinTone" || id === "skinLight";
+}
+
+export function skinAdjustFromValues(values: BodyValues): SkinAdjust {
+  return {
+    tan: Math.max(0, (values.skinTan ?? 0) / 100),
+    warmth: (values.skinTone ?? 0) / 100,
+    light: (values.skinLight ?? 0) / 100,
+  };
+}
+
+export function skinIsNeutral(values: BodyValues): boolean {
+  return !(values.skinTan || values.skinTone || values.skinLight);
+}
 
 /** Brjóst-útgáfur eins og Airbrush: Létt / Brjóst / Plús. */
 export const BUST_STYLES: Array<{ id: BustStyle; label: string; icon: string }> = [
@@ -91,7 +124,22 @@ export const LOOK_TOOLS: Array<ToolItem<LookToolId> & { slider: SliderSpec }> = 
 ];
 
 export type BodyValues = Record<BodyToolId, number>;
-export const ZERO_BODY: BodyValues = { slim: 0, auto: 0, sculpt: 0, waist: 0, arms: 0, shoulders: 0, bust: 0, hips: 0, thighs: 0, legs: 0, head: 0 };
+export const ZERO_BODY: BodyValues = {
+  slim: 0,
+  auto: 0,
+  sculpt: 0,
+  waist: 0,
+  arms: 0,
+  shoulders: 0,
+  bust: 0,
+  hips: 0,
+  thighs: 0,
+  legs: 0,
+  head: 0,
+  skinTan: 0,
+  skinTone: 0,
+  skinLight: 0,
+};
 
 /** „Sjálfvirkt“ á 100: hófleg grennkun + aðeins lengri fótleggir. */
 const AUTO_PRESET: Partial<BodyTune> = { slim: -0.35, waist: -0.4, hips: -0.25, legs: 0.3 };

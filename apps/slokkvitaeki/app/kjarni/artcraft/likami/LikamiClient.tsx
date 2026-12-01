@@ -9,7 +9,20 @@ import StagingPicker from "../StagingPicker";
 import { useStagedSource } from "../useStagedSource";
 import "../artcraft.css";
 import { Icon } from "../mota/icons";
-import { BODY_TOOLS, BUST_STYLES, ZERO_BODY, bodyTuneFromValues, type BodyToolId, type BodyValues, type BustStyle } from "../mota/tools";
+import { TAN_PRESETS } from "../mota/looks";
+import { adjustSkin } from "../mota/retouch";
+import {
+  BODY_TOOLS,
+  BUST_STYLES,
+  ZERO_BODY,
+  bodyTuneFromValues,
+  isSkinTool,
+  skinAdjustFromValues,
+  skinIsNeutral,
+  type BodyToolId,
+  type BodyValues,
+  type BustStyle,
+} from "../mota/tools";
 import BreastOverlay from "./BreastOverlay";
 import {
   buildRowMap,
@@ -29,12 +42,17 @@ const PREVIEW_MAX = 1024;
 type Phase = "empty" | "detecting" | "ready" | "nobody" | "failed";
 
 function toolDisabled(id: BodyToolId, frame: BodyFrame): boolean {
+  if (isSkinTool(id)) return false;
   return (
     (id === "legs" && !frame.legs) ||
     (id === "head" && !frame.head) ||
     (id === "arms" && !frame.arms?.length) ||
     (id === "thighs" && !frame.thighs)
   );
+}
+
+function clonePixels(src: Pixels): Pixels {
+  return { data: new Uint8ClampedArray(src.data), width: src.width, height: src.height };
 }
 
 function isPhotoFile(file: { type: string; name: string }): boolean {
@@ -167,13 +185,19 @@ export default function LikamiClient() {
     const canvas = viewRef.current;
     if (!src || !canvas) return;
     const id = requestAnimationFrame(() => {
-      const img =
+      let img: Pixels =
         compare || placingWaist || !frame ? src : warpBody(src, { ...frame, bustStyle, lockBackground }, tune);
+      if (!compare && !placingWaist && !skinIsNeutral(bodyValues)) {
+        img = img === src ? clonePixels(src) : img;
+        adjustSkin(img, skinAdjustFromValues(bodyValues));
+      }
       drawPixels(canvas, img);
-      if (frame && (placingWaist || (guides && (compare || tuneIsIdentity(tune))))) drawGuides(canvas, frame);
+      if (frame && (placingWaist || (guides && (compare || (tuneIsIdentity(tune) && skinIsNeutral(bodyValues)))))) {
+        drawGuides(canvas, frame);
+      }
     });
     return () => cancelAnimationFrame(id);
-  }, [tune, compare, frame, guides, placingWaist, previewVersion, bustStyle, lockBackground]);
+  }, [tune, compare, frame, guides, placingWaist, previewVersion, bustStyle, lockBackground, bodyValues]);
 
   function placeWaist(event: PointerEvent<HTMLCanvasElement>) {
     if (!placingWaist || event.button !== 0 || !frame) return;
@@ -195,7 +219,12 @@ export default function LikamiClient() {
     setError("");
     clearResult();
     try {
-      const out = await renderFullResolution(file, { ...frame, bustStyle, lockBackground }, tune);
+      const out = await renderFullResolution(
+        file,
+        { ...frame, bustStyle, lockBackground },
+        tune,
+        skinIsNeutral(bodyValues) ? undefined : skinAdjustFromValues(bodyValues),
+      );
       const url = URL.createObjectURL(out.blob);
       resultUrlRef.current = url;
       setResult({ url, ...out });
@@ -334,7 +363,7 @@ export default function LikamiClient() {
                     <button
                       type="button"
                       className="ac-btn ghost"
-                      disabled={tuneIsIdentity(tune)}
+                      disabled={tuneIsIdentity(tune) && skinIsNeutral(bodyValues)}
                       onClick={() => {
                         clearResult();
                         setBodyValues(ZERO_BODY);
@@ -344,7 +373,7 @@ export default function LikamiClient() {
                     </button>
                   </div>
                   {placingWaist && <p className="ac-hint">Snertu myndina á þeirri hæð sem mittið á að vera.</p>}
-                  {guides && !placingWaist && !tuneIsIdentity(tune) && (
+                  {guides && !placingWaist && !(tuneIsIdentity(tune) && skinIsNeutral(bodyValues)) && (
                     <p className="ac-hint">Greiningarlínur sjást á upprunalegu myndinni — haltu inni „sjá fyrir“.</p>
                   )}
 
@@ -394,6 +423,24 @@ export default function LikamiClient() {
                         ))}
                       </div>
                     )}
+                    {isSkinTool(bodyTool) && (
+                      <div className="lk-air-variants" role="group" aria-label="Sólbruna-útgáfur">
+                        {TAN_PRESETS.map((p) => (
+                          <button
+                            key={p.id}
+                            type="button"
+                            className={`lk-air-tool${bodyValues.skinTan === p.tan && bodyValues.skinTone === p.tone ? " on" : ""}`}
+                            onClick={() => {
+                              clearResult();
+                              setBodyValues((b) => ({ ...b, skinTan: p.tan, skinTone: p.tone, skinLight: p.light }));
+                            }}
+                          >
+                            <Icon name="skinTan" size={28} />
+                            <span>{p.label}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
                     <div className="lk-air-tools" role="toolbar" aria-label="Líkami">
                       {BODY_TOOLS.map((t) => {
                         const disabled = toolDisabled(t.id, frame);
@@ -423,7 +470,7 @@ export default function LikamiClient() {
                   </p>
 
                   <div className="ac-row">
-                    <button type="button" className="ac-btn" onClick={() => void save()} disabled={saving || tuneIsIdentity(tune)}>
+                    <button type="button" className="ac-btn" onClick={() => void save()} disabled={saving || (tuneIsIdentity(tune) && skinIsNeutral(bodyValues))}>
                       {saving ? "Vista…" : `Vista í fullri upplausn (${fullSize.width}×${fullSize.height})`}
                     </button>
                   </div>

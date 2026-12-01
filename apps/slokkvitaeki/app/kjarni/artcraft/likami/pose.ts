@@ -5,6 +5,7 @@
  * sjálf er í bodyWarp.ts. */
 
 import { EXPORT_JPEG_QUALITY } from "../nativePixels";
+import { adjustSkin, type SkinAdjust } from "../mota/retouch";
 import { deriveBodyFrame, warpBody, type BodyFrame, type BodyTune, type Pixels } from "./bodyWarp";
 
 // Föst útgáfa, a.m.k. 3 daga gömul þegar hún var valin (sama regla og
@@ -98,9 +99,11 @@ export async function renderFullResolution(
   file: Blob,
   frame: BodyFrame,
   tune: BodyTune,
+  skin?: SkinAdjust,
 ): Promise<{ blob: Blob; width: number; height: number }> {
   const src = await readPixels(file);
   const out = warpBody(src, frame, tune);
+  if (skin && (skin.tan || skin.warmth || skin.light)) adjustSkin(out, skin);
   const canvas = new OffscreenCanvas(out.width, out.height);
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Gat ekki teiknað útkomu á striga");

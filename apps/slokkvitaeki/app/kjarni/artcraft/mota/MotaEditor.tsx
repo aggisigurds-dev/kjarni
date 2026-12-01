@@ -56,7 +56,7 @@ import { addBackground, listBackgrounds, removeBackground, type SavedBackground 
 import CropView from "./CropView";
 import { cropPixels, type CropRect } from "./crop";
 import { applyLooks, looksIsNeutral, TAN_PRESETS } from "./looks";
-import { applyRetouch, restoreRegion } from "./retouch";
+import { adjustSkin, applyRetouch, restoreRegion } from "./retouch";
 import {
   BODY_TOOLS,
   BRUSH_TABS,
@@ -68,7 +68,10 @@ import {
   ZERO_LOOKS,
   bodyTuneFromValues,
   isLiquify,
+  isSkinTool,
   looksFromValues,
+  skinAdjustFromValues,
+  skinIsNeutral,
   type BodyToolId,
   type BodyValues,
   type BrushMode,
@@ -1012,7 +1015,10 @@ export default function MotaEditor({ initial, name, mime, onClose, onReplace, ac
     }
     if (s.kind === "body") {
       const tune = bodyTuneFromValues(bodyValues);
-      if (!s.frame || tuneIsIdentity(tune)) {
+      const skin = skinAdjustFromValues(bodyValues);
+      const warp = s.frame && !tuneIsIdentity(tune);
+      const tint = !skinIsNeutral(bodyValues);
+      if (!warp && !tint) {
         endSession();
         return;
       }
@@ -1020,7 +1026,8 @@ export default function MotaEditor({ initial, name, mime, onClose, onReplace, ac
       await nextPaint();
       try {
         const before = workingRef.current;
-        const out = warpBody(before, { ...s.frame, bustStyle, lockBackground }, tune);
+        const out = warp ? warpBody(before, { ...s.frame!, bustStyle, lockBackground }, tune) : cloneRaster(before);
+        if (tint) adjustSkin(out, skin);
         history.pushFull(before);
         setWorking(out);
       } finally {
@@ -1056,10 +1063,15 @@ export default function MotaEditor({ initial, name, mime, onClose, onReplace, ac
     const canvas = previewRef.current;
     if (!s || !base || !canvas) return;
     let out: Raster | null = null;
-    if (s.kind === "body" && s.frame) {
-      const tune = bodyTuneFromValues(live.current.bodyValues);
-      if (!tuneIsIdentity(tune)) {
+    if (s.kind === "body") {
+      const values = live.current.bodyValues;
+      const tune = bodyTuneFromValues(values);
+      if (s.frame && !tuneIsIdentity(tune)) {
         out = warpBody(base, { ...s.frame, bustStyle: live.current.bustStyle, lockBackground: live.current.lockBackground }, tune);
+      }
+      if (!skinIsNeutral(values)) {
+        out = out ?? cloneRaster(base);
+        adjustSkin(out, skinAdjustFromValues(values));
       }
     } else if (s.kind === "looks") {
       const looks = looksFromValues(live.current.lookValues);
@@ -1415,8 +1427,16 @@ export default function MotaEditor({ initial, name, mime, onClose, onReplace, ac
           ? aiTool
           : brushMode;
   const aiSpec = AI_TOOLS.find((t) => t.id === aiTool)!;
+  const bodySpec = BODY_TOOLS.find((t) => t.id === bodyTool)!;
+  const lookSpec = LOOK_TOOLS.find((t) => t.id === lookTool)!;
   const sessionTitle =
-    session?.kind === "ai" ? aiSpec.label : session?.kind === "body" && bodyTool === "bust" ? "Brjóst" : TAB_TITLES[activeTab];
+    session?.kind === "ai"
+      ? aiSpec.label
+      : session?.kind === "body" && bodyTool === "bust"
+        ? "Brjóst"
+        : session?.kind === "body" && isSkinTool(bodyTool)
+          ? bodySpec.label
+          : TAB_TITLES[activeTab];
 
   const showOriginal = comparing && !previewSession;
   const showPreview = previewSession && previewShown && !comparing;
@@ -1424,8 +1444,6 @@ export default function MotaEditor({ initial, name, mime, onClose, onReplace, ac
   const showMain = !showOriginal && !showPreview && !showRef;
   const undoable = canUndoNow();
   const redoable = !busy && !previewSession && history.canRedo;
-  const bodySpec = BODY_TOOLS.find((t) => t.id === bodyTool)!;
-  const lookSpec = LOOK_TOOLS.find((t) => t.id === lookTool)!;
   const brushHint = (BRUSH_TABS.mota.find((t) => t.id === brushMode) ?? BRUSH_TABS.lagfaera.find((t) => t.id === brushMode))?.hint;
 
   function toolHasValue(id: string): boolean {
@@ -1641,6 +1659,21 @@ export default function MotaEditor({ initial, name, mime, onClose, onReplace, ac
                       >
                         <Icon name={s.icon} size={28} />
                         <span>{s.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {isSkinTool(bodyTool) && (
+                  <div className="mx-variants" role="group" aria-label="Sólbruna-útgáfur">
+                    {TAN_PRESETS.map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        className={`mx-variant${bodyValues.skinTan === p.tan && bodyValues.skinTone === p.tone ? " on" : ""}`}
+                        onClick={() => setBodyValues((b) => ({ ...b, skinTan: p.tan, skinTone: p.tone, skinLight: p.light }))}
+                      >
+                        <Icon name="skinTan" size={28} />
+                        <span>{p.label}</span>
                       </button>
                     ))}
                   </div>

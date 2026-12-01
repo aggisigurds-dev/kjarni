@@ -250,6 +250,9 @@ test("body sliders map onto the body tune; auto adds a gentle preset", () => {
   assert.ok(sculpt.waist < 0 && sculpt.hips > 0);
   assert.equal(BODY_TOOLS[0].id, "slim");
   assert.ok(BODY_TOOLS.some((t) => t.id === "sculpt"));
+  assert.ok(BODY_TOOLS.some((t) => t.id === "skinTan") && BODY_TOOLS.some((t) => t.id === "skinTone"));
+  const tanned = bodyTuneFromValues({ ...ZERO_BODY, skinTan: 80, skinTone: 10 });
+  assert.equal(tanned.waist, 0);
   assert.equal(BUST_STYLES.length, 3);
 });
 
