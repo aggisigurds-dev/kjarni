@@ -8,6 +8,7 @@ import SendTo from "../SendTo";
 import StagingPicker from "../StagingPicker";
 import { useStagedSource } from "../useStagedSource";
 import "../artcraft.css";
+import styles from "./likami.module.css";
 import {
   centerAt,
   DEFAULT_TUNE,
@@ -280,22 +281,29 @@ export default function LikamiClient() {
               </div>
               {phase === "ready" && frame && (
                 <>
-                  <div className="ac-row">
+                  <div className={styles.toolbar} role="group" aria-label="Stýringar líkamsmótunar">
                     <button
                       type="button"
                       className="ac-btn ghost"
+                      title="Haltu inni til að sjá upprunalegu myndina"
+                      aria-label="Haltu inni til að sjá upprunalegu myndina"
                       onPointerDown={() => setCompare(true)}
                       onPointerUp={() => setCompare(false)}
                       onPointerLeave={() => setCompare(false)}
                       onPointerCancel={() => setCompare(false)}
+                      onKeyDown={(event) => {
+                        if (event.key === " " || event.key === "Enter") setCompare(true);
+                      }}
+                      onKeyUp={() => setCompare(false)}
+                      onBlur={() => setCompare(false)}
                     >
-                      Halda inni: sjá fyrir
+                      Fyrir
                     </button>
-                    <button type="button" className="ac-btn ghost" aria-pressed={placingWaist} onClick={() => setPlacingWaist(!placingWaist)}>
-                      {placingWaist ? "Hætta við" : "Færa mittisviðmið"}
+                    <button type="button" className="ac-btn ghost" title="Færa mittisviðmið" aria-label={placingWaist ? "Hætta við að færa mittisviðmið" : "Færa mittisviðmið"} aria-pressed={placingWaist} onClick={() => setPlacingWaist(!placingWaist)}>
+                      {placingWaist ? "Hætta" : "Færa mitti"}
                     </button>
-                    <button type="button" className="ac-btn ghost" onClick={() => setGuides((g) => !g)}>
-                      {guides ? "Fela greiningu" : "Sýna greiningu"}
+                    <button type="button" className="ac-btn ghost" aria-pressed={guides} onClick={() => setGuides((g) => !g)}>
+                      Línur
                     </button>
                     <button
                       type="button"
@@ -310,9 +318,6 @@ export default function LikamiClient() {
                     </button>
                   </div>
                   {placingWaist && <p className="ac-hint">Snertu myndina á þeirri hæð sem mittið á að vera.</p>}
-                  {guides && !placingWaist && !tuneIsIdentity(tune) && (
-                    <p className="ac-hint">Greiningarlínur sjást á upprunalegu myndinni — haltu inni „sjá fyrir“.</p>
-                  )}
 
                   <div className="ac-settings">
                     {SLIDERS.map((s) => {

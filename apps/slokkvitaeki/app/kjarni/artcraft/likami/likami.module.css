@@ -1,0 +1,20 @@
+.toolbar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.toolbar :global(.ac-btn.ghost) {
+  min-width: 0;
+  min-height: 44px;
+  justify-content: center;
+  padding: 5px 2px;
+  text-align: center;
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.toolbar button[aria-pressed="true"] {
+  outline: 1px solid currentColor;
+  outline-offset: -3px;
+}
