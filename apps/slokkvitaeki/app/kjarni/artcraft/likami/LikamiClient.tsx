@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { StationChrome } from "../../StationChrome";
 import { artcraftHubHref, artcraftToolsHref } from "../apps";
 import ImageZoom from "../ImageZoom";
@@ -106,6 +106,7 @@ export default function LikamiClient() {
   const [frame, setFrame] = useState<BodyFrame | null>(null);
   const [tune, setTune] = useState<BodyTune>(DEFAULT_TUNE);
   const [compare, setCompare] = useState(false);
+  const [placingWaist, setPlacingWaist] = useState(false);
   const [guides, setGuides] = useState(false);
   const [saving, setSaving] = useState(false);
   const [result, setResult] = useState<{ url: string; blob: Blob; width: number; height: number } | null>(null);
@@ -127,6 +128,7 @@ export default function LikamiClient() {
     clearResult();
     setTune(DEFAULT_TUNE);
     setFrame(null);
+    setPlacingWaist(false);
     previewRef.current = null;
     setPhase("detecting");
     try {
@@ -162,12 +164,21 @@ export default function LikamiClient() {
     const canvas = viewRef.current;
     if (!src || !canvas) return;
     const id = requestAnimationFrame(() => {
-      const img = compare || !frame ? src : warpBody(src, frame, tune);
+      const img = compare || placingWaist || !frame ? src : warpBody(src, frame, tune);
       drawPixels(canvas, img);
-      if (guides && frame && (compare || tuneIsIdentity(tune))) drawGuides(canvas, frame);
+      if (frame && (placingWaist || (guides && (compare || tuneIsIdentity(tune))))) drawGuides(canvas, frame);
     });
     return () => cancelAnimationFrame(id);
-  }, [tune, compare, frame, guides, previewVersion]);
+  }, [tune, compare, frame, guides, placingWaist, previewVersion]);
+
+  function placeWaist(event: PointerEvent<HTMLCanvasElement>) {
+    if (!placingWaist || event.button !== 0 || !frame) return;
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const y = Math.max(frame.bands.bust.y, Math.min(frame.hipY, (event.clientY - bounds.top) / bounds.height));
+    clearResult();
+    setFrame({ ...frame, bands: { ...frame.bands, waist: { ...frame.bands.waist, y } } });
+    setPlacingWaist(false);
+  }
 
   function updateTune(key: keyof BodyTune, value: number) {
     clearResult();
@@ -265,7 +276,7 @@ export default function LikamiClient() {
               )}
               {error && <p className="ac-error">{error}</p>}
               <div className="ac-adjust-stage">
-                <canvas ref={viewRef} className="ac-adjust-canvas" style={{ cursor: "default" }} />
+                <canvas ref={viewRef} className="ac-adjust-canvas" style={{ cursor: placingWaist ? "crosshair" : "default" }} onPointerDown={placeWaist} />
               </div>
               {phase === "ready" && frame && (
                 <>
@@ -279,6 +290,9 @@ export default function LikamiClient() {
                       onPointerCancel={() => setCompare(false)}
                     >
                       Halda inni: sjá fyrir
+                    </button>
+                    <button type="button" className="ac-btn ghost" aria-pressed={placingWaist} onClick={() => setPlacingWaist(!placingWaist)}>
+                      {placingWaist ? "Hætta við" : "Færa mittisviðmið"}
                     </button>
                     <button type="button" className="ac-btn ghost" onClick={() => setGuides((g) => !g)}>
                       {guides ? "Fela greiningu" : "Sýna greiningu"}
@@ -295,7 +309,8 @@ export default function LikamiClient() {
                       Núllstilla
                     </button>
                   </div>
-                  {guides && !tuneIsIdentity(tune) && (
+                  {placingWaist && <p className="ac-hint">Snertu myndina á þeirri hæð sem mittið á að vera.</p>}
+                  {guides && !placingWaist && !tuneIsIdentity(tune) && (
                     <p className="ac-hint">Greiningarlínur sjást á upprunalegu myndinni — haltu inni „sjá fyrir“.</p>
                   )}
 

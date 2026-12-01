@@ -53,6 +53,12 @@ export default function ArtCraftHub() {
               <span className="ac-role">Myndvinnsla í vafranum</span>
               <p>Settu andlit úr einni mynd á aðra og vistaðu PNG í fullri upplausn.</p>
             </a>
+            <a className="ac-card ac-card-studio" href="/kjarni/artcraft/myndritlar">
+              <span className="ac-ico" aria-hidden="true">🖼️</span>
+              <b>FaceStudio og Pikado</b>
+              <span className="ac-role">Heilir myndritlar</span>
+              <p>Opnaðu upprunalegu viðmótin fyrir andlitsvinnslu og handvirka mótun.</p>
+            </a>
             {craftAnything ? (
               <a className="ac-card ac-card-studio" href={artcraftAppHref(craftAnything.id)}>
                 <span className="ac-ico" aria-hidden="true">{craftAnything.icon}</span>

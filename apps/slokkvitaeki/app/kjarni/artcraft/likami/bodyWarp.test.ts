@@ -199,3 +199,25 @@ test("bigger head grows a disk at the head and leaves the corners alone", () => 
   assert.ok(count(smaller) < count(src) * 0.85);
   assert.ok(rowsEqual(bigger, 0, src, 0) && rowsEqual(bigger, H - 1, src, H - 1));
 });
+
+test("waist shaping pins arms and hands on both sides of the torso", () => {
+  const landmarks = standingPerson();
+  for (const [side, x] of [["left", 0.66], ["right", 0.34]] as const) {
+    landmarks[POSE[`${side}Elbow`]] = { x, y: 0.37 };
+    landmarks[POSE[`${side}Wrist`]] = { x, y: 0.45 };
+    landmarks[POSE[`${side}Hand`]] = { x, y: 0.5 };
+  }
+  const frame = deriveBodyFrame(landmarks, torsoMask())!;
+  const waistRow = Math.round(frame.bands.waist.y * H);
+  for (const waist of [-1, 1]) {
+    const tune = { ...DEFAULT_TUNE, waist };
+    const map = horizontalRowMap(frame, tune, W, H, waistRow);
+    for (const x of [68, 132]) assert.equal(map[x], x);
+    assert.notEqual(map[111], 111, "the waist can still move");
+    for (let x = 1; x < map.length; x++) assert.ok(map[x] >= map[x - 1]);
+    const image = torsoImage();
+    for (const x of [68, 132]) image.data[(waistRow * W + x) * 4] = 151;
+    const output = warpBody(image, frame, tune);
+    for (const x of [68, 132]) assert.equal(output.data[(waistRow * W + x) * 4], 151);
+  }
+});

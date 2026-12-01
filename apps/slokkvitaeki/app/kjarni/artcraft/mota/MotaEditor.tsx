@@ -94,6 +94,7 @@ type Gesture =
   | { kind: "pan"; start: View; p0: Point }
   | { kind: "pinch"; start: View; mid0: Point; dist0: number }
   | { kind: "paint" }
+  | { kind: "brush-preview"; point: Point }
   | { kind: "mask"; last: Point }
   | { kind: "blocked" };
 
@@ -805,6 +806,11 @@ export default function MotaEditor({ initial, name, mime, onClose, onReplace, ac
     }
 
     if (brushing) {
+      if (e.pointerType !== "mouse" && L.session?.kind === "brush" && L.session.tab === "mota") {
+        gestureRef.current = { kind: "brush-preview", point: p };
+        showCursor(p);
+        return;
+      }
       gestureRef.current = startStroke(p) ? { kind: "paint" } : { kind: "blocked" };
       if (gestureRef.current.kind === "paint") showCursor(p);
       return;
@@ -850,6 +856,13 @@ export default function MotaEditor({ initial, name, mime, onClose, onReplace, ac
       applyView(clampView(pinchView(g.start, g.mid0, g.dist0, mid, dist, limits()), s, imageSize(), 0.45), true);
     } else if (g.kind === "pan") {
       applyView(clampView({ scale: g.start.scale, tx: g.start.tx + p.x - g.p0.x, ty: g.start.ty + p.y - g.p0.y }, s, imageSize()));
+    } else if (g.kind === "brush-preview") {
+      if (Math.hypot(p.x - g.point.x, p.y - g.point.y) < 3) return;
+      gestureRef.current = startStroke(g.point) ? { kind: "paint" } : { kind: "blocked" };
+      if (gestureRef.current.kind === "paint") {
+        showCursor(p);
+        queueStroke(p);
+      }
     } else if (g.kind === "paint") {
       showCursor(p);
       queueStroke(p);
@@ -869,7 +882,7 @@ export default function MotaEditor({ initial, name, mime, onClose, onReplace, ac
       endStroke();
       if (e.pointerType !== "mouse") showCursor(null);
     }
-    if (g?.kind === "mask" && e.pointerType !== "mouse") showCursor(null);
+    if ((g?.kind === "mask" || g?.kind === "brush-preview") && e.pointerType !== "mouse") showCursor(null);
     if (g?.kind === "pinch") {
       // Ekkert málað fyrr en allir fingur eru farnir eftir klíp.
       gestureRef.current = pointersRef.current.size > 0 ? { kind: "blocked" } : null;

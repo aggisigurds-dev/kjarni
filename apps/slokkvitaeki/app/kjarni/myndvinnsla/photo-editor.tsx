@@ -27,7 +27,7 @@ export function PhotoEditor() {
   const [originalWarp] = useState(emptyWarp);
   const warp = useRef(originalWarp);
   const history = useRef<ReturnType<typeof emptyWarp>[]>([]);
-  const activeStroke = useRef<{ id: number; point: Point } | null>(null);
+  const activeStroke = useRef<{ id: number; point: Point; started: boolean } | null>(null);
   const loadId = useRef(0);
   const selectionId = useRef(0);
   const animation = useRef(0);
@@ -182,6 +182,19 @@ export function PhotoEditor() {
     ring.hidden = false;
   }
 
+  function updateBrushSize(value: number) {
+    setSize(value);
+    const ring = brushRing.current;
+    const photo = canvas.current?.getBoundingClientRect();
+    const stage = canvas.current?.parentElement?.getBoundingClientRect();
+    if (!ring || !photo || !stage) return;
+    const diameter = Math.min(photo.width, photo.height) * value / 100;
+    ring.style.width = ring.style.height = diameter + 'px';
+    ring.style.left = photo.left - stage.left + photo.width / 2 + 'px';
+    ring.style.top = photo.top - stage.top + photo.height / 2 + 'px';
+    ring.hidden = false;
+  }
+
   function hideBrush() {
     if (brushRing.current) brushRing.current.hidden = true;
   }
@@ -201,10 +214,7 @@ export function PhotoEditor() {
     showBrush(event);
     const point = pointerPoint(event);
     event.currentTarget.setPointerCapture(event.pointerId);
-    history.current = [...history.current.slice(-24), warp.current.slice()];
-    setUndoCount(history.current.length);
-    activeStroke.current = { id: event.pointerId, point };
-    drawStroke(point, point);
+    activeStroke.current = { id: event.pointerId, point, started: false };
   }
 
   function moveStroke(event: PointerEvent<HTMLCanvasElement>) {
@@ -212,6 +222,12 @@ export function PhotoEditor() {
     const stroke = activeStroke.current;
     if (!stroke || stroke.id !== event.pointerId) return;
     const point = pointerPoint(event);
+    if (!stroke.started) {
+      if (Math.hypot(point.x - stroke.point.x, point.y - stroke.point.y) < 0.003) return;
+      history.current = [...history.current.slice(-24), warp.current.slice()];
+      setUndoCount(history.current.length);
+      stroke.started = true;
+    }
     drawStroke(stroke.point, point);
     stroke.point = point;
   }
@@ -298,7 +314,7 @@ export function PhotoEditor() {
               </div>
               <div className={styles.actions}>
                 <button type="button" className={styles.iconButton} aria-label="Velja aðra mynd" onClick={() => picker.current?.click()}><ImagePlus size={18} /></button>
-                <button type="button" aria-pressed={before} onClick={() => setBefore(!before)}>
+                <button type="button" aria-pressed={before} onClick={() => { hideBrush(); setBefore(!before); }}>
                   <ScanLine size={16} aria-hidden="true" /> {before ? 'Eftir' : 'Fyrir'}
                 </button>
                 <button type="button" className={styles.primary} disabled={saving} onClick={savePhoto}>
@@ -311,8 +327,8 @@ export function PhotoEditor() {
             <section className={styles.controls} aria-label="Verkfæri">
               <div className={styles.switcher}>
                 <button type="button" aria-pressed={mode === 'body'} onClick={() => { setMode('body'); setBefore(false); }}><PersonStanding size={18} aria-hidden="true" /> Líkami</button>
-                <button type="button" aria-pressed={mode === 'face'} onClick={() => { setMode('face'); setBefore(false); }}><ScanFace size={18} aria-hidden="true" /> Andlit</button>
-                <button type="button" aria-pressed={mode === 'skin'} onClick={() => { setMode('skin'); setBefore(false); }}><Pipette size={18} aria-hidden="true" /> Húð</button>
+                <button type="button" aria-pressed={mode === 'face'} onClick={() => { setMode('face'); setBefore(false); hideBrush(); }}><ScanFace size={18} aria-hidden="true" /> Andlit</button>
+                <button type="button" aria-pressed={mode === 'skin'} onClick={() => { setMode('skin'); setBefore(false); hideBrush(); }}><Pipette size={18} aria-hidden="true" /> Húð</button>
               </div>
 
               {mode === 'body' ? (
@@ -324,7 +340,7 @@ export function PhotoEditor() {
                     })}
                   </div>
                   <div className={styles.pairedSliders}>
-                    <Slider label="Stærð" min={6} max={60} value={size} onChange={setSize} />
+                    <Slider label="Stærð" min={6} max={60} value={size} onChange={updateBrushSize} />
                     <Slider label="Styrkur" min={5} max={100} value={strength} onChange={setStrength} />
                   </div>
                   <button type="button" disabled={!undoCount} onClick={undoBody}><Undo2 size={16} aria-hidden="true" /> Afturkalla strok</button>
