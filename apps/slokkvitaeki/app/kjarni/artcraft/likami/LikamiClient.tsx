@@ -424,7 +424,7 @@ export default function LikamiClient() {
                       </div>
                     )}
                     {isSkinTool(bodyTool) && (
-                      <div className="lk-air-variants" role="group" aria-label="Sólbruna-útgáfur">
+                      <div className="lk-air-variants" role="group" aria-label="Sólbrúnku-útgáfur">
                         {TAN_PRESETS.map((p) => (
                           <button
                             key={p.id}

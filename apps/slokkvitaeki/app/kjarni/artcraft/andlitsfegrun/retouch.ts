@@ -59,7 +59,7 @@ export const RETOUCH_OPTIONS: Array<{ id: keyof Omit<RetouchSettings, "extra">; 
   },
   {
     id: "evenTan",
-    label: "Jafna sólbruna",
+    label: "Jafna sólbrúnku",
     fragment:
       "even out uneven tan and blotchy pigmentation while keeping the person's natural skin undertone; do not shift the skin toward yellow, orange or unnatural red",
   },

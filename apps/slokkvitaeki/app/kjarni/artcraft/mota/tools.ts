@@ -62,7 +62,7 @@ export const BODY_TOOLS: Array<ToolItem<BodyToolId> & { slider: SliderSpec }> = 
   { id: "thighs", label: "Læri", icon: "thighs", hint: "Breidd læra, neðan mjaðma", slider: { min: -100, max: 100, left: "mjórri", right: "fyllri" } },
   { id: "legs", label: "Lengd", icon: "legs", hint: "Lengir fótleggina (hnén þurfa að sjást)", slider: { min: 0, max: 100, left: "", right: "lengri" } },
   { id: "head", label: "Höfuð", icon: "head", hint: "Stærð höfuðs", slider: { min: -100, max: 100, left: "minna", right: "stærra" } },
-  { id: "skinTan", label: "Sólbruni", icon: "skinTan", hint: "Brúnn melanín-sólbruni — ekki gult eða rautt sprey", slider: { min: 0, max: 100, left: "", right: "meira" } },
+  { id: "skinTan", label: "Sólbrúnka", icon: "skinTan", hint: "Brún melanín-sólbrúnka — ekki gult eða rautt sprey", slider: { min: 0, max: 100, left: "", right: "meira" } },
   { id: "skinTone", label: "Húðlitur", icon: "skinTone", hint: "Aðeins húðin: kaldari (bleikari) eða hlýrri (brúnari)", slider: { min: -100, max: 100, left: "kaldari", right: "hlýrri" } },
   { id: "skinLight", label: "Húðbirta", icon: "skinLight", hint: "Aðeins húðin: dekkri eða bjartari", slider: { min: -100, max: 100, left: "dekkri", right: "bjartari" } },
 ];
@@ -117,8 +117,8 @@ export const LOOK_TOOLS: Array<ToolItem<LookToolId> & { slider: SliderSpec }> = 
   { id: "warmth", label: "Hlýja", icon: "🌡", hint: "Kaldari (blárri) eða hlýrri (gulari) birta", slider: { min: -100, max: 100, left: "kaldara", right: "hlýrra" } },
   { id: "saturation", label: "Mettun", icon: "🎨", hint: "Litastyrkur", slider: { min: -100, max: 100, left: "grárra", right: "litríkara" } },
   { id: "sharpen", label: "Skerpa", icon: "◇", hint: "Skerpir alla myndina", slider: { min: 0, max: 100, left: "", right: "skarpara" } },
-  { id: "skinEven", label: "Jafna húð", icon: "≈", hint: "Jafnar sólbruna og roða án þess að snúa húðinni í gult eða rautt", slider: { min: 0, max: 100, left: "", right: "jafnara" } },
-  { id: "skinTan", label: "Sólbruni", icon: "☀", hint: "Brúnn sólbruni (melanín) — ekki gult eða rautt sprey", slider: { min: 0, max: 100, left: "", right: "meira" } },
+  { id: "skinEven", label: "Jafna húð", icon: "≈", hint: "Jafnar sólbrúnku og roða án þess að snúa húðinni í gult eða rautt", slider: { min: 0, max: 100, left: "", right: "jafnara" } },
+  { id: "skinTan", label: "Sólbrúnka", icon: "☀", hint: "Brún sólbrúnka (melanín) — ekki gult eða rautt sprey", slider: { min: 0, max: 100, left: "", right: "meira" } },
   { id: "skinTone", label: "Húðlitur", icon: "✋", hint: "Aðeins húðin: kaldari (bleikari) eða hlýrri (brúnari) — ekki gult/rautt", slider: { min: -100, max: 100, left: "kaldari", right: "hlýrri" } },
   { id: "skinLight", label: "Húðbirta", icon: "✦", hint: "Aðeins húðin: dekkri eða bjartari", slider: { min: -100, max: 100, left: "dekkri", right: "bjartari" } },
 ];

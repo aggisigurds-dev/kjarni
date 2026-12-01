@@ -1664,7 +1664,7 @@ export default function MotaEditor({ initial, name, mime, onClose, onReplace, ac
                   </div>
                 )}
                 {isSkinTool(bodyTool) && (
-                  <div className="mx-variants" role="group" aria-label="Sólbruna-útgáfur">
+                  <div className="mx-variants" role="group" aria-label="Sólbrúnku-útgáfur">
                     {TAN_PRESETS.map((p) => (
                       <button
                         key={p.id}
@@ -1711,7 +1711,7 @@ export default function MotaEditor({ initial, name, mime, onClose, onReplace, ac
               label={lookSpec.label}
             />
             {(lookTool === "skinTan" || lookTool === "skinTone") && (
-              <div className="mx-chips scroll" role="group" aria-label="Sólbruna-útgáfur">
+              <div className="mx-chips scroll" role="group" aria-label="Sólbrúnku-útgáfur">
                 {TAN_PRESETS.map((p) => (
                   <button
                     key={p.id}

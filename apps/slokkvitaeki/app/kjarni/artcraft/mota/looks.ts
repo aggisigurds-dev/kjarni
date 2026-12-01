@@ -20,7 +20,7 @@ export type Looks = {
   skinLight: number;
 };
 
-/** Forstillingar sólbruna — gildi á skjáskala −100…100. */
+/** Forstillingar sólbrúnku — gildi á skjáskala −100…100. */
 export const TAN_PRESETS = [
   { id: "gold", label: "Gyllt", tan: 38, tone: 10, light: 4 },
   { id: "brown", label: "Brún", tan: 62, tone: 4, light: -8 },

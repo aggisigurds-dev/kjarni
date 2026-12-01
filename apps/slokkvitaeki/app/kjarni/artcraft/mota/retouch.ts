@@ -462,7 +462,7 @@ export function adjustContrastGlobal(raster: Raster, factor: number): void {
 
 // --- Skin tone ----------------------------------------------------------
 // Húð er greind í YCbCr (ekki HSL-hue ~20°) svo ólífa, brún og föl húð
-// teljist með. Sólbruni er melanín (þéttni sem gleypir blátt meira) — ekki
+// teljist með. Sólbrúnka er melanín (þéttni sem gleypir blátt meira) — ekki
 // hue-snúningur sem gerir húðina gula eða rauða. Jöfnun togar birtu og
 // litni að miðgildi húðarinnar, ekki að meðal-hue.
 
@@ -500,11 +500,11 @@ export type SkinAdjust = {
   warmth?: number;
   /** -1 dekkra … +1 bjartara, aðeins Y. */
   light?: number;
-  /** 0..1 melanín-sólbruni. */
+  /** 0..1 melanín-sólbrúnka. */
   tan?: number;
 };
 
-/** Brúnn sólbruni: dekkir Y og togar Cb/Cr að melanín-brúnum (ekki gult
+/** Brún sólbrúnka: dekkir Y og togar Cb/Cr að melanín-brúnum (ekki gult
  *  sprey né rautt). G/R er svo klemmt á brúna ásinn. */
 const BROWN_CB = 110;
 const BROWN_CR = 146;
@@ -585,7 +585,7 @@ function medianFromHist(hist: Uint32Array, total: number): number {
   return 128;
 }
 
-/** Jafnar sólbruna og roða: togar birtu húðarinnar að miðgildi og dregur
+/** Jafnar sólbrúnku og roða: togar birtu húðarinnar að miðgildi og dregur
  *  litni (Cr/Cb) saman — án hue-snúnings sem gerir allt gult. */
 export function equalizeSkinTone(raster: Raster, strength: number): void {
   const data = raster.data;
