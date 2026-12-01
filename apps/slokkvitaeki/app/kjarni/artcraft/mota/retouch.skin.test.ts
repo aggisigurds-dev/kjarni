@@ -58,6 +58,17 @@ test("melanin tan darkens without swinging hue into yellow or red", () => {
   assert.ok(br >= 0.32 && br <= 0.58, `B/R ${br} stays on the brown axis`);
 });
 
+test("skin light does not snap chroma onto the brown axis", () => {
+  const img = solid(2, 2, PALE);
+  const gr0 = PALE[1] / PALE[0];
+  const br0 = PALE[2] / PALE[0];
+  adjustSkin(img, { light: 0.25 });
+  const gr = img.data[1] / Math.max(1, img.data[0]);
+  const br = img.data[2] / Math.max(1, img.data[0]);
+  assert.ok(Math.abs(gr - gr0) < 0.04, `G/R ${gr} stayed near ${gr0}`);
+  assert.ok(Math.abs(br - br0) < 0.04, `B/R ${br} stayed near ${br0}`);
+});
+
 test("warmth slider does not turn pale skin yellow", () => {
   const img = solid(2, 2, PALE);
   adjustSkin(img, { warmth: 1 });

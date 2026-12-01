@@ -514,17 +514,19 @@ function melaninRgb(r: number, g: number, b: number, t: number): [number, number
   const y2 = ycc.y * (1 - 0.36 * t);
   const cb = ycc.cb + (BROWN_CB - ycc.cb) * t * 0.72;
   const cr = ycc.cr + (BROWN_CR - ycc.cr) * t * 0.72;
-  return clampBrownRgb(...rgbFromYcbcr(y2, cb, cr));
+  return clampBrownRgb(...rgbFromYcbcr(y2, cb, cr), t);
 }
 
-function clampBrownRgb(r: number, g: number, b: number): [number, number, number] {
-  if (r < 8) return [r, g, b];
+function clampBrownRgb(r: number, g: number, b: number, amount: number): [number, number, number] {
+  const t = Math.max(0, Math.min(1, amount));
+  if (r < 8 || t <= 0) return [r, g, b];
+  const mix = (from: number, to: number) => from + (to - from) * t;
   const gr = g / r;
-  if (gr < 0.58) g = r * 0.62;
-  else if (gr > 0.86) g = r * 0.78;
+  if (gr < 0.58) g = mix(g, r * 0.62);
+  else if (gr > 0.86) g = mix(g, r * 0.78);
   const br = b / r;
-  if (br < 0.3) b = r * 0.4;
-  else if (br > 0.58) b = r * 0.5;
+  if (br < 0.3) b = mix(b, r * 0.4);
+  else if (br > 0.58) b = mix(b, r * 0.5);
   return [
     Math.max(0, Math.min(255, r)),
     Math.max(0, Math.min(255, g)),
@@ -554,7 +556,8 @@ export function adjustSkin(raster: Raster, adj: SkinAdjust): void {
       // Hlýja → brún (minna blátt), ekki +Cr sem gerir rautt.
       ycc.cr += warmth * 3 * w;
       ycc.cb -= warmth * 9 * w;
-      [r, g, b] = clampBrownRgb(...rgbFromYcbcr(ycc.y, ycc.cb, ycc.cr));
+      [r, g, b] = rgbFromYcbcr(ycc.y, ycc.cb, ycc.cr);
+      if (warmth) [r, g, b] = clampBrownRgb(r, g, b, Math.abs(warmth) * w);
     }
     data[i] = r;
     data[i + 1] = g;

@@ -476,8 +476,21 @@ function sourceX(x: number, cx: number, terms: Term[]): number {
 
 function mapX(x: number, cx: number, terms: Term[], arms: Array<[number, number]>, plan: BandPlan): number {
   const sx = sourceX(x, cx, terms);
-  if (plan.armC !== 0) return armScaleX(sx, arms, plan.armC);
-  return protectedSource(x, sx, arms, plan.fade);
+  const pinned = protectedSource(x, sx, arms, plan.fade);
+  if (plan.armC === 0) return pinned;
+  return armScaleX(pinned, arms, plan.armC);
+}
+
+/** Ytri brún handleggsvörpunarinnar (ARM_FAR × hálf breidd) mæld frá miðju. */
+function armReachFromCenter(cx: number, arms: Array<[number, number]>): number {
+  let reach = 0;
+  for (const [left, right] of arms) {
+    const half = Math.max(1.5, (right - left) / 2);
+    const mid = (left + right) / 2;
+    const pad = half * ARM_FAR;
+    reach = Math.max(reach, Math.abs(cx - (mid - pad)), Math.abs(mid + pad - cx));
+  }
+  return reach;
 }
 
 /** Lárétta vörpunin á einni línu: úttaks-x → upprunalegt x (pixel-miðja).
@@ -572,9 +585,7 @@ export function warpBody(src: Pixels, frame: BodyFrame, tuneIn: BodyTune): Pixel
     const cx = centerAt(plan.center, y);
     let reach = 0;
     for (const t of terms) reach = Math.max(reach, t.half * t.far);
-    if (plan.armC !== 0) {
-      for (const [left, right] of arms) reach = Math.max(reach, Math.abs(cx - left), Math.abs(right - cx));
-    }
+    if (plan.armC !== 0) reach = Math.max(reach, armReachFromCenter(cx, arms));
     let x0 = Math.max(0, Math.floor(cx - reach));
     let x1 = Math.min(width - 1, Math.ceil(cx + reach));
     if (terms.length === 0 && plan.armC === 0) {

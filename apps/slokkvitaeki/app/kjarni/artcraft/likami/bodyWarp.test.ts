@@ -251,4 +251,8 @@ test("arms slider moves the arm capsules; waist still pins them", () => {
   const waistMap = horizontalRowMap(frame, { ...DEFAULT_TUNE, waist: -1 }, W, H, waistRow);
   assert.equal(waistMap[68], 68, "waist still pins the arm");
   for (let x = 1; x < armMap.length; x++) assert.ok(armMap[x] >= armMap[x - 1]);
+  const both = horizontalRowMap(frame, { ...DEFAULT_TUNE, waist: -1, arms: -1 }, W, H, waistRow);
+  assert.ok(Math.abs(both[68] - armMap[68]) < 1, "waist+arms keeps the arm slider, does not leak torso warp into the arm");
+  const tiny = horizontalRowMap(frame, { ...DEFAULT_TUNE, waist: -1, arms: -0.05 }, W, H, waistRow);
+  assert.ok(Math.abs(tiny[68] - 68) < 3, "a tiny arms slider does not let waist pull the arm");
 });
