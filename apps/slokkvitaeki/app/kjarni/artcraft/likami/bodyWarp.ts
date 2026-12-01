@@ -338,6 +338,12 @@ export function setBreastCup(frame: BodyFrame, side: BreastSide, cup: BreastCup)
   return { ...frame, breasts: { ...frame.breasts, [side]: clampBreastCup(cup, frame) } };
 }
 
+/** Stækka út frá gripfjarlægð — hornið er utan hringsins (kassi), svo
+ *  fjarlægð bendils má ekki leysa r af við fyrstu hreyfingu. */
+export function scaleBreastRadius(startR: number, grabDist: number, nowDist: number): number {
+  return startR * (nowDist / Math.max(1e-6, grabDist));
+}
+
 /** Hlutfall overlay-hæðar af birtri mynd. < 1 þegar fótleggir hafa lengt úttakið —
  *  brjóstkassinn situr enn á sömu línu, svo hringirnir mega ekki teygjast niður. */
 export function overlayYCover(sourceHeight: number, displayHeight: number): number {

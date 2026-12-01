@@ -7,6 +7,7 @@ import {
   hitBreast,
   horizontalRowMap,
   overlayYCover,
+  scaleBreastRadius,
   measureSilhouette,
   normalizeTune,
   POSE,
@@ -291,6 +292,12 @@ test("hitBreast prefers move in the cup centre even when the handle is large", (
   const hy = (c.y * H + c.r * W * Math.SQRT1_2) / H;
   assert.deepEqual(hitBreast(frame.breasts, hx, hy, W, H, 22), { side: "left", mode: "resize" });
   assert.equal(hitBreast(frame.breasts, 0.05, 0.05, W, H, 22), null);
+});
+
+test("scaleBreastRadius keeps r if the pointer stays on the grab point", () => {
+  assert.equal(scaleBreastRadius(0.06, 17, 17), 0.06);
+  assert.ok(Math.abs(scaleBreastRadius(0.06, 17, 34) - 0.12) < 1e-12);
+  assert.ok(scaleBreastRadius(0.06, 17, 8.5) < 0.06);
 });
 
 test("overlay shrinks vertically when legs lengthen the preview", () => {

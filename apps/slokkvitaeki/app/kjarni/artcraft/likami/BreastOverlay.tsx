@@ -5,7 +5,7 @@
  *  þekur overlayið aðeins efri hlutann svo hringirnir haldist á bringunni. */
 
 import { useRef, type PointerEvent as RPointerEvent } from "react";
-import { overlayYCover, setBreastCup, type BodyFrame, type BreastHit, type BreastSide } from "./bodyWarp";
+import { overlayYCover, scaleBreastRadius, setBreastCup, type BodyFrame, type BreastHit, type BreastSide } from "./bodyWarp";
 
 type Props = {
   frame: BodyFrame;
@@ -20,7 +20,14 @@ type Props = {
 
 export default function BreastOverlay({ frame, onChange, hidden, sourceHeight, displayHeight }: Props) {
   const overlayRef = useRef<HTMLDivElement>(null);
-  const drag = useRef<{ hit: BreastHit; grabX: number; grabY: number; start: BodyFrame; id: number } | null>(null);
+  const drag = useRef<{
+    hit: BreastHit;
+    grabX: number;
+    grabY: number;
+    grabDist: number;
+    start: BodyFrame;
+    id: number;
+  } | null>(null);
   const cover = overlayYCover(sourceHeight ?? 0, displayHeight ?? 0);
 
   function localNorm(clientX: number, clientY: number) {
@@ -36,8 +43,11 @@ export default function BreastOverlay({ frame, onChange, hidden, sourceHeight, d
       e.preventDefault();
       e.stopPropagation();
       overlayRef.current?.setPointerCapture(e.pointerId);
-      const { x, y } = localNorm(e.clientX, e.clientY);
-      drag.current = { hit: { side, mode }, grabX: x, grabY: y, start: frame, id: e.pointerId };
+      const { x, y, w } = localNorm(e.clientX, e.clientY);
+      const h = overlayRef.current?.getBoundingClientRect().height ?? w;
+      const cup = frame.breasts[side];
+      const grabDist = Math.hypot(x * w - cup.x * w, y * h - cup.y * h);
+      drag.current = { hit: { side, mode }, grabX: x, grabY: y, grabDist, start: frame, id: e.pointerId };
     };
   }
 
@@ -50,11 +60,9 @@ export default function BreastOverlay({ frame, onChange, hidden, sourceHeight, d
     if (d.hit.mode === "move") {
       onChange(setBreastCup(d.start, d.hit.side, { ...cup, x: cup.x + (x - d.grabX), y: cup.y + (y - d.grabY) }));
     } else {
-      const cx = cup.x * w;
-      const cy = cup.y * (overlayRef.current?.getBoundingClientRect().height ?? w);
-      const px = x * w;
-      const py = y * (overlayRef.current?.getBoundingClientRect().height ?? w);
-      onChange(setBreastCup(d.start, d.hit.side, { ...cup, r: Math.hypot(px - cx, py - cy) / w }));
+      const h = overlayRef.current?.getBoundingClientRect().height ?? w;
+      const nowDist = Math.hypot(x * w - cup.x * w, y * h - cup.y * h);
+      onChange(setBreastCup(d.start, d.hit.side, { ...cup, r: scaleBreastRadius(cup.r, d.grabDist, nowDist) }));
     }
   }
 
