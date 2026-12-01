@@ -40,6 +40,7 @@ export async function POST(req: NextRequest) {
     aspectRatio?: string;
     disableSafetyChecker?: boolean;
     interpolateOutput?: boolean;
+    goFast?: boolean;
     image?: string;
     lastImage?: string;
   };
@@ -62,10 +63,12 @@ export async function POST(req: NextRequest) {
     // Schema wan-2.2-i2v-fast: num_frames 81–121, frames_per_second 5–30.
     num_frames: clampNumber(body.numFrames, 81, 81, 121),
     frames_per_second: clampNumber(body.framesPerSecond, 16, 5, 30),
-    resolution: RESOLUTIONS.includes(body.resolution || "") ? body.resolution : "480p",
+    resolution: RESOLUTIONS.includes(body.resolution || "") ? body.resolution : "720p",
     aspect_ratio: ASPECT_RATIOS.includes(body.aspectRatio || "") ? body.aspectRatio : "16:9",
     disable_safety_checker: body.disableSafetyChecker === true,
     interpolate_output: body.interpolateOutput === true,
+    // Replicate-dæmi nota go_fast: true + 480p — það er ~600 kB á 5 sek.
+    go_fast: body.goFast === true,
   };
   // Valfrjáls lokarammi: myndbandið endar á þessari mynd (fer þá eitthvert
   // nýtt í stað þess að snúa aftur að upphafinu).

@@ -6,7 +6,7 @@ import { artcraftHubHref, artcraftToolsHref } from "../apps";
 import "../artcraft.css";
 import { uploadForReplicate } from "../uploadToStorage";
 import FramePicker from "../video/FramePicker";
-import { extractFrameAt, loadVideoMeta, stitchSegments } from "../video/frames";
+import { extractFrameAt, formatMediaBytes, loadVideoMeta, stitchSegments } from "../video/frames";
 import { defaultContinueTime, formatSeconds } from "../video/timeline";
 import StagingPicker from "../StagingPicker";
 import { useStagedSource } from "../useStagedSource";
@@ -84,10 +84,6 @@ type Clip = {
   outT?: number;
 };
 
-/** Fyrsti rammi framhalds er ramminn sem það var búið til úr — honum er
- *  sleppt svo hann komi ekki tvisvar við samskeytin (1 rammi á 16–24 fps). */
-const SEAM_SKIP = 0.07;
-
 export default function SkyjahreyfimyndClient() {
   const [ready, setReady] = useState(false);
   const [model, setModel] = useState<VideoModel>("wan");
@@ -129,6 +125,10 @@ export default function SkyjahreyfimyndClient() {
   const sourceUrlRef = useRef<string>("");
   const sourceDataUrlRef = useRef<string>("");
   const inputRef = useRef<HTMLInputElement>(null);
+
+  function stitchFps(): number {
+    return model === "kling" ? 24 : settings.interpolateOutput ? 30 : settings.framesPerSecond;
+  }
   const [drag, setDrag] = useState(false);
 
   useEffect(() => {
@@ -307,6 +307,8 @@ export default function SkyjahreyfimyndClient() {
       const { blob, mimeType } = await stitchSegments(
         current.map((c) => ({ blob: c.blob, inT: c.inT ?? 0, outT: c.outT ?? Number.POSITIVE_INFINITY })),
         (f) => setStitchStatus({ current: Math.round(f * 100), total: 100 }),
+        0.3,
+        stitchFps(),
       );
       const url = URL.createObjectURL(blob);
       setMergedClip({ url, blob, mimeType, sourceCount: current.length });
@@ -329,7 +331,7 @@ export default function SkyjahreyfimyndClient() {
         setProgress({ status: "sæki ramma…", elapsed: 0 });
         const at = options?.at ?? defaultContinueTime((await loadVideoMeta(extendFrom.blob)).duration);
         pendingAtRef.current = at;
-        const lastFrame = await extractFrameAt(extendFrom.blob, at);
+        const lastFrame = await extractFrameAt(extendFrom.blob, at, "image/png");
         sourceDataUrl = await uploadForReplicate(lastFrame, "reference-images");
         sourceName = `framhald-${clipsRef.current.length}`;
       } catch (err) {
@@ -446,7 +448,7 @@ export default function SkyjahreyfimyndClient() {
     pendingAtRef.current = null;
     const nextClips =
       at != null && clips.length > 0
-        ? [...clips.slice(0, -1), { ...clips[clips.length - 1], outT: at }, { ...pending, inT: SEAM_SKIP }]
+        ? [...clips.slice(0, -1), { ...clips[clips.length - 1], outT: at }, { ...pending, inT: 1 / stitchFps() }]
         : [...clips, pending];
     setClips(nextClips);
     setPendingClip(null);
@@ -744,6 +746,18 @@ export default function SkyjahreyfimyndClient() {
                 Mýkra (brúa upp í 30 fps)
                 <small className="ac-rec" style={{ marginLeft: 8 }}>gott með lágu fps — lengra klip án hökts</small>
               </label>
+              <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <input
+                  type="checkbox"
+                  checked={settings.goFast}
+                  onChange={(e) => updateSettings({ goFast: e.target.checked })}
+                />
+                Hraðari (þjappar meira)
+                <small className="ac-rec" style={{ marginLeft: 8 }}>
+                  480p + þetta gaf oft ~600 kB á 5 sek. Hver bútur (líka framhald) er sú skrá. Soðning
+                  fylgir nú stærð bútanna — ekki föstu 8 Mbps sem blés 10 sek upp í ~10 MB.
+                </small>
+              </label>
               <label>
                 Upplausn
                 <select
@@ -756,7 +770,9 @@ export default function SkyjahreyfimyndClient() {
                     </option>
                   ))}
                 </select>
-                <small className="ac-rec">mælt: 720p (nýr default; ~4× fleiri pixlar og 2× kostnaður en 480p — betri gæði en pastúni-stærðir)</small>
+                <small className="ac-rec">
+                  720p er sjálfgefið. 480p með „Hraðari“ þjappast niður í ~600 kB á 5 sek (móða).
+                </small>
               </label>
               <label>
                 Hlutfall
@@ -860,7 +876,7 @@ export default function SkyjahreyfimyndClient() {
                           downloadBlob(clip.url, `skyjahreyfimynd-${baseName}-${String(i + 1).padStart(2, "0")}.mp4`)
                         }
                       >
-                        Sækja bút {i + 1}
+                        Sækja bút {i + 1} ({formatMediaBytes(clip.blob.size)})
                       </button>
                     </div>
                   </div>
@@ -924,7 +940,8 @@ export default function SkyjahreyfimyndClient() {
                 >
                   <p style={{ marginTop: 0, color: "#e5e7eb", fontSize: 13 }}>
                     <strong style={{ color: "#ffffff", fontSize: 15 }}>
-                      Nýr bútur tilbúinn ({clips.length + 1}. í röð)
+                      Nýr bútur tilbúinn ({clips.length + 1}. í röð
+                      {pendingClip.blob.size ? ` · ${formatMediaBytes(pendingClip.blob.size)}` : ""})
                     </strong>
                     {pendingClip.prompt
                       ? ` · „${pendingClip.prompt.slice(0, 100)}${pendingClip.prompt.length > 100 ? "…" : ""}"`
@@ -980,8 +997,9 @@ export default function SkyjahreyfimyndClient() {
                       </strong>
                       <p style={{ margin: 0, color: "#e5e7eb", fontSize: 13 }}>
                         Spilar alla {clips.length} bútana í röð inn á canvas og tekur upp í eitt
-                        myndband. Tekur raun-tíma (um það bil samanlagðan lengd bútanna). Útkoman er
-                        MP4 í Chrome/Safari, annars WebM.
+                        myndband. Tekur raun-tíma. Bitaflæðið fylgir bútunum svo tveir 5 sek ~600 kB
+                        bútar verði um 1–2 MB, ekki 10 MB. Útkoman er MP4 í Chrome/Safari, annars WebM.
+                        Til að halda upprunalegu Wan-skránni: sækja hvern bút sér.
                       </p>
                     </div>
                     <button
@@ -1002,7 +1020,8 @@ export default function SkyjahreyfimyndClient() {
                   {mergedClip && !stitching && (
                     <div style={{ marginTop: 12 }}>
                       <p style={{ margin: "0 0 8px", color: "#e5e7eb", fontSize: 13 }}>
-                        Soðið úr {mergedClip.sourceCount} bútum · {mergedClip.mimeType}
+                        Soðið úr {mergedClip.sourceCount} bútum · {mergedClip.mimeType} ·{" "}
+                        {formatMediaBytes(mergedClip.blob.size)}
                       </p>
                       <video
                         src={mergedClip.url}

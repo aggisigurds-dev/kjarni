@@ -218,7 +218,13 @@ export default function MotaEditor({ initial, name, mime, onClose, onReplace, ac
   const [creativity, setCreativity] = useState(3);
   const [lightPreset, setLightPreset] = useState(0);
   const [lightDir, setLightDir] = useState<(typeof LIGHT_DIRECTIONS)[number]["id"]>("Left Light");
-  const [retouchOpts, setRetouchOpts] = useState({ skinSmooth: true, blemishes: true, teeth: false, underEye: false });
+  const [retouchOpts, setRetouchOpts] = useState({
+    skinSmooth: true,
+    blemishes: true,
+    teeth: false,
+    underEye: false,
+    evenTan: false,
+  });
   const [bgChoice, setBgChoice] = useState<string | null>(null);
   // Eigin bakgrunnar (vistaðir í vafranum á þessu tæki).
   const [savedBgs, setSavedBgs] = useState<SavedBackground[] | null>(null);
@@ -1124,7 +1130,7 @@ export default function MotaEditor({ initial, name, mime, onClose, onReplace, ac
     const c = main0.current;
     if (!c || busy || session) return;
     try {
-      const blob = await canvasToBlob(c, "image/jpeg", 0.9);
+      const blob = await canvasToBlob(c, "image/jpeg");
       setCropView({ url: URL.createObjectURL(blob), width: workingRef.current.width, height: workingRef.current.height });
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Gat ekki opnað skurð");
@@ -1174,7 +1180,7 @@ export default function MotaEditor({ initial, name, mime, onClose, onReplace, ac
   async function exportBlob(): Promise<Blob> {
     const c = main0.current;
     if (!c) throw new Error("Engin mynd");
-    return canvasToBlob(c, outType, 0.95);
+    return canvasToBlob(c, outType);
   }
 
   async function save() {
@@ -1228,7 +1234,7 @@ export default function MotaEditor({ initial, name, mime, onClose, onReplace, ac
   async function aiSource(): Promise<Blob> {
     const c = main0.current;
     if (!c) throw new Error("Engin mynd");
-    return canvasToBlob(c, hasAlpha ? "image/png" : "image/jpeg", 0.92);
+    return canvasToBlob(c, hasAlpha ? "image/png" : "image/jpeg");
   }
 
   /** Keyrir eitt gervigreindartól; útkoman kemur inn sem afturkallanlegt skref.

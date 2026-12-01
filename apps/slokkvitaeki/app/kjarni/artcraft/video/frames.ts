@@ -1,7 +1,10 @@
 /** Vafra-hjálparföll fyrir myndbönd: lýsigögn, nákvæm leit að ramma, rammi
  *  sem mynd, og samskeyting klipptra búta (canvas + MediaRecorder). */
 
+import { recorderBitrate, recorderFps } from "./bitrate";
 import { isBlankFrame } from "./frameCheck";
+
+export { formatMediaBytes, recorderBitrate, recorderFps } from "./bitrate";
 
 export type VideoMeta = { duration: number; width: number; height: number };
 
@@ -96,7 +99,7 @@ export async function loadVideoMeta(blob: Blob): Promise<VideoMeta> {
 /** Ramminn á tíma `t` sem mynd (JPEG sjálfgefið). Auður rammi (svartur eða
  *  gegnsær — Chrome á Android) er aldrei skilaður: reynt aftur með því að
  *  spila myndbandið örstutt svo afkóðarinn vakni, og annars villa. */
-export async function extractFrameAt(blob: Blob, t: number, type = "image/jpeg", quality = 0.92): Promise<Blob> {
+export async function extractFrameAt(blob: Blob, t: number, type = "image/jpeg", quality = 1): Promise<Blob> {
   const url = URL.createObjectURL(blob);
   const v = makeVideo(url);
   attachHidden(v);
@@ -161,6 +164,7 @@ export async function stitchSegments(
   parts: StitchPart[],
   onProgress?: (fraction: number) => void,
   fadeSeconds = 0.3,
+  fps?: number,
 ): Promise<{ blob: Blob; mimeType: string }> {
   if (parts.length === 0) throw new Error("Engar klippur");
   const urls = parts.map((p) => URL.createObjectURL(p.blob));
@@ -183,6 +187,7 @@ export async function stitchSegments(
     ctx.fillRect(0, 0, width, height);
     const mimeType = pickRecorderMime();
     const total = parts.reduce((s, p) => s + Math.max(0, p.outT - p.inT), 0) || 1;
+    const sourceBytes = parts.reduce((s, p) => s + p.blob.size, 0);
     let doneSec = 0;
 
     const draw = (v: HTMLVideoElement) => {
@@ -199,8 +204,13 @@ export async function stitchSegments(
     for (let i = 0; i < parts.length; i++) await seekVideo(videos[i], parts[i].inT);
     draw(videos[0]);
     // Upptakan tengd striganum fyrst NÚNA, svo fyrsti ramminn sé myndin en ekki svartur strigi.
-    const stream = canvas.captureStream(30);
-    const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 8_000_000 });
+    // Fps fylgir bútnum (Wan 16, Kling 24, interpolate 30). Bitaflæðið —
+    // ekki fps — ræður skrárstærðinni.
+    const stream = canvas.captureStream(recorderFps(fps));
+    const recorder = new MediaRecorder(stream, {
+      mimeType,
+      videoBitsPerSecond: recorderBitrate(width, height, { durationSec: total, sourceBytes }),
+    });
     const chunks: Blob[] = [];
     recorder.ondataavailable = (e) => {
       if (e.data.size > 0) chunks.push(e.data);
@@ -270,7 +280,7 @@ export async function reframeImage(
   blob: Blob,
   plan: (w: number, h: number) => { width: number; height: number; src: { x: number; y: number; w: number; h: number }; dst: { x: number; y: number; w: number; h: number } },
   type = "image/jpeg",
-  quality = 0.92,
+  quality = 1,
 ): Promise<{ blob: Blob; width: number; height: number }> {
   const bmp = await createImageBitmap(blob);
   try {

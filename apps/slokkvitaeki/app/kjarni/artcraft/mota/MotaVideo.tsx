@@ -156,7 +156,7 @@ export default function MotaVideo({ active, initialImage, initialVideo, name, on
     if (faceRefRef.current) return faceRefRef.current;
     const first = clipsRef.current[0];
     const blob = first
-      ? await extractFrameAt(first.blob, Math.min(0.3, first.duration / 2), "image/jpeg", 0.95)
+      ? await extractFrameAt(first.blob, Math.min(0.3, first.duration / 2), "image/jpeg", 1)
       : initialImage;
     if (!blob) throw new Error("Ekkert andlit til viðmiðunar");
     setFaceRef(blob);
@@ -174,7 +174,7 @@ export default function MotaVideo({ active, initialImage, initialVideo, name, on
     if (!cl.length) return;
     try {
       const { index, local } = locate(cl, tRef.current);
-      setFaceRef(await extractFrameAt(cl[index].blob, local, "image/jpeg", 0.95));
+      setFaceRef(await extractFrameAt(cl[index].blob, local, "image/jpeg", 1));
       setKeepFace(true);
       setFacePulse(true);
       window.setTimeout(() => setFacePulse(false), 1200);
@@ -485,7 +485,7 @@ export default function MotaVideo({ active, initialImage, initialVideo, name, on
       } else {
         const { index, local } = locate(cl, at);
         status(`Tek rammann á ${formatSeconds(at)} s…`);
-        frame = await extractFrameAt(cl[index].blob, local, "image/jpeg", 0.95);
+        frame = await extractFrameAt(cl[index].blob, local, "image/jpeg", 1);
       }
       if (kind === "continue" && keepFace) {
         // Upprunalega andlitið á upphafsrammann, svo framhaldið haldi manneskjunni.
@@ -642,6 +642,8 @@ export default function MotaVideo({ active, initialImage, initialVideo, name, on
       const { blob } = await stitchSegments(
         cl.map((c) => ({ blob: c.blob, inT: c.inT, outT: c.outT })),
         (f) => setBusy(`Set myndbandið saman… ${Math.round(f * 100)}%`),
+        0.3,
+        outputFps(length),
       );
       setExported(blob);
       return blob;

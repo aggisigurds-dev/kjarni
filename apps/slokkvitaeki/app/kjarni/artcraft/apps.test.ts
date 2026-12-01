@@ -19,10 +19,12 @@ import {
   officecraftHubHref,
 } from "./apps.ts";
 
-test("all fourteen Crafting Apps are installed in Kjarni", () => {
-  assert.equal(ARTCRAFT_APPS.length, 14);
+test("all sixteen Crafting Apps are installed in Kjarni", () => {
+  assert.equal(ARTCRAFT_APPS.length, 16);
   assert.deepEqual(ARTCRAFT_APP_IDS, [
     "photocraft",
+    "texturecraft",
+    "materialcraft",
     "vectorcraft",
     "filmcraft",
     "lightcraft",
@@ -68,6 +70,8 @@ test("kjarni can open every ArtCraft interface from one list", () => {
       "hub",
       "vinnslur",
       "photocraft",
+      "texturecraft",
+      "materialcraft",
       "filmcraft",
       "lightcraft",
       "effectcraft",
@@ -83,6 +87,7 @@ test("kjarni can open every ArtCraft interface from one list", () => {
       "kastljos",
       "vidgerd",
       "mota",
+      "pusla",
       "likami",
       "comfy",
       "hreyfimynd",
@@ -121,6 +126,7 @@ test("kjarni can open every ArtCraft interface from one list", () => {
   assert.equal(artcraftInterfaceFromPath("/kjarni/artcraft/tonsmid"), "tonsmid");
   assert.equal(artcraftInterfaceFromPath("/kjarni/artcraft/tonklippa"), "tonklippa");
   assert.equal(artcraftInterfaceFromPath("/kjarni/artcraft/vinnslur"), "vinnslur");
+  assert.equal(artcraftInterfaceFromPath("/kjarni/artcraft/pusla"), "pusla");
   assert.equal(artcraftInterfaceFromPath("/kjarni/artcraft/missing"), "hub");
 });
 

@@ -32,12 +32,14 @@ test("every Crafting App has macOS, Windows and Linux desktop packs on its own t
 test("web catalogs are the current GitHub web zips, not the old 0.1x pins", () => {
   const want: Record<string, string> = {
     photocraft: "0.23.1",
+    texturecraft: "0.6.1",
+    materialcraft: "0.4.1",
     vectorcraft: "0.24.1",
-    filmcraft: "0.20.1",
-    lightcraft: "0.21.1",
+    filmcraft: "0.21.0",
+    lightcraft: "0.22.0",
     pdfcraft: "0.21.1",
-    effectcraft: "0.24.1",
-    designcraft: "0.20.1",
+    effectcraft: "0.26.0",
+    designcraft: "0.22.0",
     figcraft: "0.18.1",
     wordcraft: "0.18.1",
     soundcraft: "0.20.1",

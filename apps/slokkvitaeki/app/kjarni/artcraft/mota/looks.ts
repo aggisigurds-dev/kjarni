@@ -3,9 +3,9 @@
  *  Hrein föll, prófuð í node. Húðaðgerðirnar koma úr retouch.ts. */
 
 import type { Raster } from "../studio/adjust";
-import { equalizeSkinTone, sharpenGlobal, shiftSkinTone } from "./retouch";
+import { adjustSkin, equalizeSkinTone, sharpenGlobal } from "./retouch";
 
-/** Öll gildi -1..1, nema sharpen og skinEven sem eru 0..1. 0 = óbreytt. */
+/** Öll gildi -1..1, nema sharpen, skinEven og skinTan sem eru 0..1. 0 = óbreytt. */
 export type Looks = {
   brightness: number;
   contrast: number;
@@ -15,6 +15,7 @@ export type Looks = {
   saturation: number;
   sharpen: number;
   skinEven: number;
+  skinTan: number;
   skinTone: number;
   skinLight: number;
 };
@@ -28,11 +29,12 @@ export const NEUTRAL_LOOKS: Looks = {
   saturation: 0,
   sharpen: 0,
   skinEven: 0,
+  skinTan: 0,
   skinTone: 0,
   skinLight: 0,
 };
 
-const ONE_SIDED: ReadonlySet<keyof Looks> = new Set(["sharpen", "skinEven"]);
+const ONE_SIDED: ReadonlySet<keyof Looks> = new Set(["sharpen", "skinEven", "skinTan"]);
 
 function clamp(n: number, lo: number, hi: number): number {
   return Math.min(hi, Math.max(lo, n));
@@ -81,9 +83,8 @@ export function applyLooks(raster: Raster, looksIn: Looks): void {
   if (looksIsNeutral(looks)) return;
 
   if (looks.skinEven > 0) equalizeSkinTone(raster, looks.skinEven);
-  if (looks.skinTone !== 0 || looks.skinLight !== 0) {
-    // Neikvæður litblær = hlýrri húð (sama og „Hlýrra“ hnappurinn í Móta).
-    shiftSkinTone(raster, -looks.skinTone * 12, 0, looks.skinLight * 0.08);
+  if (looks.skinTan > 0 || looks.skinTone !== 0 || looks.skinLight !== 0) {
+    adjustSkin(raster, { tan: looks.skinTan, warmth: looks.skinTone, light: looks.skinLight });
   }
 
   const toneActive = looks.brightness || looks.contrast || looks.highlights || looks.shadows;

@@ -32,7 +32,7 @@ import "../artcraft.css";
 const VIDEO_ACCEPT = "video/mp4,video/webm,video/quicktime";
 const MAX_VIDEO_BYTES = 20 * 1024 * 1024;
 
-const RESOLUTIONS = ["480p", "720p"] as const;
+const RESOLUTIONS = ["720p", "480p"] as const;
 type Resolution = (typeof RESOLUTIONS)[number];
 
 const ASPECT_RATIOS = ["16:9", "9:16", "1:1"] as const;
@@ -204,7 +204,7 @@ export default function MyndbandFramhaldClient() {
     setResultBlob(null);
     try {
       setStatus(`Sæki ramma á ${formatSeconds(continueAt)} s…`);
-      const frame = await extractFrameAt(sourceFile, continueAt);
+      const frame = await extractFrameAt(sourceFile, continueAt, "image/png");
       const frameUrl = await uploadForReplicate(frame, "reference-images");
       setUsedAt(continueAt);
       setJoined(null);
@@ -456,9 +456,11 @@ export default function MyndbandFramhaldClient() {
                             [
                               { blob: sourceFile, inT: 0, outT: usedAt },
                               // Fyrsti rammi framhaldsins = ramminn sem það var búið til úr.
-                              { blob: resultBlob, inT: 0.07, outT: Number.POSITIVE_INFINITY },
+                              { blob: resultBlob, inT: 1 / (smooth ? 30 : 16), outT: Number.POSITIVE_INFINITY },
                             ],
                             (f) => setJoining(Math.round(f * 100)),
+                            0.3,
+                            smooth ? 30 : 16,
                           );
                           if (joined) URL.revokeObjectURL(joined.url);
                           setJoined({ blob, url: URL.createObjectURL(blob) });

@@ -20,6 +20,7 @@ import { DEFAULT_LITUN_SETTINGS, colorizeImage } from "../litun/model";
 import type { BackgroundChoice } from "./aiPresets";
 import { icLightSize, padToAspect } from "./detail";
 import { placeOnBackground } from "./bgStore";
+import { EXPORT_JPEG_QUALITY } from "../nativePixels";
 
 export type AiRequest =
   | { tool: "vidgerd" }
@@ -28,7 +29,7 @@ export type AiRequest =
   | { tool: "hradbreyta"; prompt: string; preserveFace: boolean }
   | { tool: "bakgrunnur"; choice: BackgroundChoice; prompt?: string }
   | { tool: "endurljos"; prompt: string; light: LightSource }
-  | { tool: "andlitsfegrun"; options: Pick<RetouchSettings, "skinSmooth" | "blemishes" | "teeth" | "underEye"> }
+  | { tool: "andlitsfegrun"; options: Pick<RetouchSettings, "skinSmooth" | "blemishes" | "teeth" | "underEye" | "evenTan"> }
   | { tool: "andlit"; prompt: string }
   | { tool: "fjarlaegja"; mask: Blob }
   | { tool: "himinn"; prompt: string; mask: Blob }
@@ -79,7 +80,7 @@ async function blurBehind(source: Blob, cutout: Blob, radiusFraction = 0.012): P
       ctx.drawImage(cut, 0, 0, w, h);
     });
     return await new Promise((resolve, reject) =>
-      out.toBlob((b) => (b ? resolve(b) : reject(new Error("Gat ekki vistað mynd"))), "image/jpeg", 0.95),
+      out.toBlob((b) => (b ? resolve(b) : reject(new Error("Gat ekki vistað mynd"))), "image/jpeg", EXPORT_JPEG_QUALITY),
     );
   } finally {
     orig.close();
@@ -87,7 +88,7 @@ async function blurBehind(source: Blob, cutout: Blob, radiusFraction = 0.012): P
   }
 }
 
-function canvasBlob(c: HTMLCanvasElement, type = "image/jpeg", quality = 0.92): Promise<Blob> {
+function canvasBlob(c: HTMLCanvasElement, type = "image/jpeg", quality = EXPORT_JPEG_QUALITY): Promise<Blob> {
   return new Promise((resolve, reject) => c.toBlob((b) => (b ? resolve(b) : reject(new Error("Gat ekki vistað mynd"))), type, quality));
 }
 
@@ -292,7 +293,7 @@ export async function runAi(req: AiRequest, source: Blob, onStatus: (text: strin
   }
 }
 
-/** Topaz 2× beint í skrá — fram hjá ritlinum, sem vinnur í mest 2560 px. */
+/** Topaz 2× beint í skrá — fram hjá ritlinum. */
 export async function topazFullResolution(source: Blob, face: boolean, onStatus: (text: string) => void): Promise<Blob> {
   onStatus("Sendi myndina…");
   const image = await uploadForReplicate(source, "reference-images");
