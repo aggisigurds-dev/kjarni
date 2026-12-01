@@ -59,6 +59,12 @@ export default function ArtCraftHub() {
               <span className="ac-role">Heilir myndritlar</span>
               <p>Opnaðu upprunalegu viðmótin fyrir andlitsvinnslu og handvirka mótun.</p>
             </a>
+            <a className="ac-card ac-card-studio" href="/artcraft/photoditor-buddy/index.html">
+              <span className="ac-ico" aria-hidden="true">🎨</span>
+              <b>Photoditor Buddy</b>
+              <span className="ac-role">Heill myndritill</span>
+              <p>Andlitsmótun, húðlagfæring og Liquify-penslar í síma og tölvu.</p>
+            </a>
             {craftAnything ? (
               <a className="ac-card ac-card-studio" href={artcraftAppHref(craftAnything.id)}>
                 <span className="ac-ico" aria-hidden="true">{craftAnything.icon}</span>
