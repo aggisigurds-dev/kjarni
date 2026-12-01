@@ -40,7 +40,7 @@ export const BODY_TOOLS: Array<ToolItem<BodyToolId> & { slider: SliderSpec }> = 
   { id: "slim", label: "Búkur", icon: "⧖", hint: "Allur búkurinn, frá öxlum niður á læri", slider: { min: -100, max: 100, left: "grennri", right: "fyllri" } },
   { id: "waist", label: "Mitti", icon: ")(", hint: "Mitti og magi — hendir ekki hendur", slider: { min: -100, max: 100, left: "mjórra", right: "breiðara" } },
   { id: "hips", label: "Mjaðmir", icon: "◖◗", hint: "Mjaðmir og rass — hendir ekki hendur", slider: { min: -100, max: 100, left: "mjórri", right: "breiðari" } },
-  { id: "bust", label: "Brjóst", icon: "◡◡", hint: "Brjóstkassi — hendir ekki hendur", slider: { min: -100, max: 100, left: "minni", right: "stærri" } },
+  { id: "bust", label: "Brjóst", icon: "◡◡", hint: "Tveir hringir á brjóstkassa: færðu, stækkaðu, sleðinn þenur út í 3D eða dregur saman", slider: { min: -100, max: 100, left: "minni", right: "stærri" } },
   { id: "shoulders", label: "Axlir", icon: "⌒", hint: "Axlabreidd", slider: { min: -100, max: 100, left: "mjórri", right: "breiðari" } },
   { id: "arms", label: "Hendur", icon: "╰╮", hint: "Handleggir einir — mitti og mjaðmir snerta þá ekki", slider: { min: -100, max: 100, left: "mjórri", right: "þykkari" } },
   { id: "thighs", label: "Læri", icon: "⌒⌒", hint: "Breidd læra, neðan mjaðma", slider: { min: -100, max: 100, left: "mjórri", right: "fyllri" } },

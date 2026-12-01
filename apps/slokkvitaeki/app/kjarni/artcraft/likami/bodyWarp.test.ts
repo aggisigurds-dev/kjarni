@@ -4,10 +4,12 @@ import {
   buildRowMap,
   DEFAULT_TUNE,
   deriveBodyFrame,
+  hitBreast,
   horizontalRowMap,
   measureSilhouette,
   normalizeTune,
   POSE,
+  setBreastCup,
   warpBody,
   type BodyTune,
   type Landmark,
@@ -256,3 +258,86 @@ test("arms slider moves the arm capsules; waist still pins them", () => {
   const tiny = horizontalRowMap(frame, { ...DEFAULT_TUNE, waist: -1, arms: -0.05 }, W, H, waistRow);
   assert.ok(Math.abs(tiny[68] - 68) < 3, "a tiny arms slider does not let waist pull the arm");
 });
+
+function paintDisk(img: Pixels, x: number, y: number, r: number) {
+  for (let py = 0; py < img.height; py++) {
+    for (let px = 0; px < img.width; px++) {
+      if ((px - x) ** 2 + (py - y) ** 2 <= r * r) img.data.fill(255, (py * img.width + px) * 4, (py * img.width + px) * 4 + 3);
+    }
+  }
+}
+
+function whiteCount(img: Pixels) {
+  let n = 0;
+  for (let i = 0; i < img.data.length; i += 4) if (img.data[i] > 128) n++;
+  return n;
+}
+
+test("deriveBodyFrame places two breast cups left and right of the chest", () => {
+  const frame = deriveBodyFrame(standingPerson())!;
+  assert.ok(frame.breasts.left.x > frame.breasts.right.x);
+  assert.ok(Math.abs(frame.breasts.left.y - frame.bands.bust.y) < 1e-9);
+  assert.ok(frame.breasts.left.r > 0.03 && frame.breasts.left.r < 0.16);
+  const mid = 0.5;
+  assert.ok(frame.breasts.left.x > mid && frame.breasts.right.x < mid);
+});
+
+test("hitBreast prefers the resize handle over moving the cup", () => {
+  const frame = deriveBodyFrame(standingPerson())!;
+  const c = frame.breasts.left;
+  const inside = hitBreast(frame.breasts, c.x, c.y, 0.02);
+  assert.deepEqual(inside, { side: "left", mode: "move" });
+  const hx = c.x + c.r * Math.SQRT1_2;
+  const hy = c.y + c.r * Math.SQRT1_2;
+  assert.deepEqual(hitBreast(frame.breasts, hx, hy, 0.02), { side: "left", mode: "resize" });
+  assert.equal(hitBreast(frame.breasts, 0.05, 0.05, 0.02), null);
+});
+
+test("bust slider inflates the cups in 3D and leaves the corners alone", () => {
+  const frame = deriveBodyFrame(standingPerson())!;
+  const src: Pixels = { data: new Uint8ClampedArray(W * H * 4), width: W, height: H };
+  for (let i = 3; i < src.data.length; i += 4) src.data[i] = 255;
+  const lx = frame.breasts.left.x * W;
+  const ly = frame.breasts.left.y * H;
+  paintDisk(src, lx, ly, 5);
+  const bigger = warpBody(src, frame, { ...DEFAULT_TUNE, bust: 1 });
+  const smaller = warpBody(src, frame, { ...DEFAULT_TUNE, bust: -1 });
+  assert.ok(whiteCount(bigger) > whiteCount(src) * 1.15, "inflate grows the cup");
+  assert.ok(whiteCount(smaller) < whiteCount(src) * 0.9, "deflate shrinks the cup");
+  assert.ok(rowsEqual(bigger, 0, src, 0) && rowsEqual(bigger, H - 1, src, H - 1));
+});
+
+test("moving a breast cup moves where the bulge happens", () => {
+  const frame = deriveBodyFrame(standingPerson())!;
+  const src: Pixels = { data: new Uint8ClampedArray(W * H * 4), width: W, height: H };
+  for (let i = 3; i < src.data.length; i += 4) src.data[i] = 255;
+  const origin = frame.breasts.left;
+  paintDisk(src, origin.x * W, origin.y * H, 4);
+  const moved = setBreastCup(frame, "left", { ...origin, x: origin.x + 0.08 });
+  const atOld = warpBody(src, frame, { ...DEFAULT_TUNE, bust: 1 });
+  const atNew = warpBody(src, moved, { ...DEFAULT_TUNE, bust: 1 });
+  assert.ok(whiteCount(atOld) !== whiteCount(src));
+  const oldX = Math.round(origin.x * W);
+  const newX = Math.round(moved.breasts.left.x * W);
+  const y = Math.round(origin.y * H);
+  const whiteAt = (img: Pixels, x: number) => img.data[(y * W + x) * 4] > 128;
+  assert.ok(whiteAt(atOld, oldX), "default cup still covers the mark");
+  assert.equal(whiteAt(atNew, newX), false, "after the cup moves away the new centre is empty background");
+});
+
+test("waist still does not pull hanging arms when bust is also on", () => {
+  const landmarks = standingPerson();
+  for (const [side, x] of [
+    ["left", 0.66],
+    ["right", 0.34],
+  ] as const) {
+    landmarks[POSE[`${side}Elbow`]] = { x, y: 0.37 };
+    landmarks[POSE[`${side}Wrist`]] = { x, y: 0.45 };
+    landmarks[POSE[`${side}Hand`]] = { x, y: 0.5 };
+  }
+  const frame = deriveBodyFrame(landmarks, torsoMask())!;
+  const waistRow = Math.round(frame.bands.waist.y * H);
+  const map = horizontalRowMap(frame, { ...DEFAULT_TUNE, waist: -1, bust: 1 }, W, H, waistRow);
+  assert.equal(map[68], 68);
+});
+

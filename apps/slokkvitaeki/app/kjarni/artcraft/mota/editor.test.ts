@@ -251,6 +251,7 @@ test("body sliders map onto the body tune; auto adds a gentle preset", () => {
 test("every tool has a slider spec and look values map to looks", () => {
   for (const tool of [...BODY_TOOLS, ...LOOK_TOOLS]) assert.ok(tool.slider.max > tool.slider.min, tool.id);
   assert.ok(BODY_TOOLS.some((t) => t.id === "arms") && BODY_TOOLS.some((t) => t.id === "thighs"));
+  assert.ok(BODY_TOOLS.find((t) => t.id === "bust")?.hint.includes("hringir"));
   const looks = looksFromValues({ ...ZERO_LOOKS, brightness: 50, sharpen: 30 });
   near(looks.brightness, 0.5);
   near(looks.sharpen, 0.3);

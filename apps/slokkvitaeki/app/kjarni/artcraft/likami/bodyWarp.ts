@@ -68,6 +68,12 @@ export type BandName = "shoulders" | "bust" | "waist" | "hips";
 /** y = hlutfall af hæð; half = hálf breidd líkamans í hlutfalli af breidd. */
 export type Band = { y: number; half: number };
 
+/** Einn brjósthringur: miðja og radíus sem hlutfall af myndbreidd/hæð. */
+export type BreastCup = { x: number; y: number; r: number };
+export type BreastSide = "left" | "right";
+export type BreastCups = Record<BreastSide, BreastCup>;
+export type BreastHit = { side: BreastSide; mode: "move" | "resize" };
+
 type ArmSegment = { a: Landmark; b: Landmark; rx: number; ry: number };
 
 export type BodyFrame = {
@@ -85,12 +91,14 @@ export type BodyFrame = {
   head: { x: number; y: number; r: number } | null;
   /** Læraband, eða null ef hné sjást ekki. */
   thighs: Band | null;
+  /** Tveir hringir á brjóstkassa — færanlegir og stækkanlegir. */
+  breasts: BreastCups;
 };
 
 const STRENGTH = {
   waist: 0.28,
   hips: 0.24,
-  bust: 0.18,
+  bust: 0.46,
   shoulders: 0.15,
   slim: 0.14,
   arms: 0.22,
@@ -112,6 +120,11 @@ const THIGH_REACH = { near: 0.85, far: 1.3 };
 const HEAD_STRENGTH = 0.22;
 const HEAD_NEAR = 1;
 const HEAD_FAR = 1.8;
+/** 3D-hvel: sterkast í miðju, deyr á brún hringsins. Út á við frá bringumiðju. */
+const BUST_LATERAL = 0.18;
+const BUST_LIFT = 0.1;
+const BUST_NEAR = 0.12;
+const BUST_FAR = 1.1;
 /** Hámarks teygja á fótleggjasvæðinu (18%). */
 const LEG_STRENGTH = 0.18;
 /** Samanlagður samdráttur á einum stað. Varpanin u ↦ u/(1+Σcₖ·Hₖ) helst
@@ -295,7 +308,83 @@ export function deriveBodyFrame(landmarks: Landmark[], mask?: SilhouetteMask | n
     head = { x: nose.x, y: nose.y, r: shoulderHalf * 0.55 };
   }
 
-  return { shoulderY, hipY, torso, center, bands, legs, head, arms, thighs };
+  const bustY = bands.bust.y;
+  const bustCx = centerAt(center, bustY);
+  const spread = bands.bust.half * 0.52;
+  const cupR = clamp(bands.bust.half * 0.68, 0.035, 0.16);
+  const breasts: BreastCups = {
+    left: { x: bustCx + spread, y: bustY, r: cupR },
+    right: { x: bustCx - spread, y: bustY, r: cupR },
+  };
+
+  return { shoulderY, hipY, torso, center, bands, legs, head, arms, thighs, breasts };
+}
+
+export function clampBreastCup(cup: BreastCup, frame: BodyFrame): BreastCup {
+  const y0 = frame.shoulderY + 0.06 * frame.torso;
+  const y1 = Math.max(y0 + 0.04, frame.bands.waist.y - 0.06 * frame.torso);
+  const y = clamp(cup.y, y0, y1);
+  const cx = centerAt(frame.center, y);
+  const maxOff = Math.max(frame.bands.bust.half * 1.2, 0.055);
+  const rMax = clamp(frame.bands.bust.half * 1.4, 0.05, 0.22);
+  return {
+    x: clamp(cup.x, cx - maxOff, cx + maxOff),
+    y,
+    r: clamp(cup.r, 0.028, rMax),
+  };
+}
+
+export function setBreastCup(frame: BodyFrame, side: BreastSide, cup: BreastCup): BodyFrame {
+  return { ...frame, breasts: { ...frame.breasts, [side]: clampBreastCup(cup, frame) } };
+}
+
+export function hitBreast(breasts: BreastCups, nx: number, ny: number, handleR: number): BreastHit | null {
+  const handle = Math.max(0.012, handleR);
+  for (const side of ["left", "right"] as const) {
+    const c = breasts[side];
+    const hx = c.x + c.r * Math.SQRT1_2;
+    const hy = c.y + c.r * Math.SQRT1_2;
+    if (Math.hypot(nx - hx, ny - hy) <= handle) return { side, mode: "resize" };
+  }
+  for (const side of ["left", "right"] as const) {
+    const c = breasts[side];
+    if (Math.hypot(nx - c.x, ny - c.y) <= c.r * 1.12) return { side, mode: "move" };
+  }
+  return null;
+}
+
+/** Upprunahnit fyrir 3D-þenslu/samdrátt tveggja brjósthringja (andhverfa sýnataka). */
+export function breastSource(
+  x: number,
+  y: number,
+  breasts: BreastCups,
+  amount: number,
+  width: number,
+  height: number,
+  midlineX: number,
+): { x: number; y: number } {
+  if (amount === 0) return { x, y };
+  let px = x;
+  let py = y;
+  for (const side of ["right", "left"] as const) {
+    const c = breasts[side];
+    const cx = c.x * width - 0.5;
+    const cy = c.y * height - 0.5;
+    const R = Math.max(2, c.r * width);
+    const dx = px - cx;
+    const dy = py - cy;
+    const dist = Math.hypot(dx, dy);
+    const u = dist / R;
+    if (u >= BUST_FAR) continue;
+    const t = falloff(u, BUST_NEAR, BUST_FAR);
+    const uClamped = Math.min(1, u);
+    const z = Math.sqrt(Math.max(0, 1 - uClamped * uClamped));
+    const s = clamp(1 + amount * STRENGTH.bust * (0.32 + 0.68 * z) * t, 0.55, 1.7);
+    const outward = Math.sign(cx - midlineX) || (side === "left" ? 1 : -1);
+    px = cx + dx / s - amount * BUST_LATERAL * t * R * outward;
+    py = cy + dy / s + amount * BUST_LIFT * t * R;
+  }
+  return { x: px, y: py };
 }
 
 /** Fyrir hverja úttakslínu: hvaða upprunalínu (pixel-miðju hnit) á að sækja.
@@ -390,6 +479,8 @@ function planBands(frame: BodyFrame, tune: BodyTune, width: number, height: numb
   const toPx = (b: Band) => ({ y: b.y * height - 0.5, half: Math.max(2, b.half * width) });
   const bands: BandPlan["bands"] = [];
   for (const name of ["shoulders", "bust", "waist", "hips"] as BandName[]) {
+    // Brjóstkassi er 3D-hringir, ekki lárétt band — bandið togaði hendur og bringuskil.
+    if (name === "bust") continue;
     const c = tune[name] * STRENGTH[name];
     if (c === 0) continue;
     const px = toPx(frame.bands[name]);
@@ -567,6 +658,14 @@ export function warpBody(src: Pixels, frame: BodyFrame, tuneIn: BodyTune): Pixel
         }
       : null;
   const headZone = head ? head.r * HEAD_FAR : 0;
+  const breasts = tune.bust !== 0 ? frame.breasts : null;
+  const breastPx = breasts
+    ? ([breasts.left, breasts.right] as const).map((c) => ({
+        x: c.x * width - 0.5,
+        y: c.y * height - 0.5,
+        r: Math.max(2, c.r * width) * BUST_FAR,
+      }))
+    : [];
 
   const rowBytes = width * 4;
   for (let o = 0; o < outHeight; o++) {
@@ -574,12 +673,13 @@ export function warpBody(src: Pixels, frame: BodyFrame, tuneIn: BodyTune): Pixel
     const rowBase = o * rowBytes;
     const terms = termsAt(plan, y);
     const nearHead = head !== null && Math.abs(y - head.y) < headZone;
+    const nearBreast = breastPx.some((c) => Math.abs(y - c.y) < c.r);
 
     // Hraðleið: flestar línur breytast ekki lárétt — heil lína er þá afrituð
     // (eða brúuð lóðrétt milli tveggja lína innan fótleggjateygjunnar).
     copyRow(src, y, out, rowBase);
     const arms = armBounds(plan.arms, (y + 0.5) / height).map(([l, r]): [number, number] => [l * width - 0.5, r * width - 0.5]);
-    if (terms.length === 0 && !nearHead && plan.armC === 0) continue;
+    if (terms.length === 0 && !nearHead && !nearBreast && plan.armC === 0) continue;
 
     // Aðeins innan áhrifasvæðis bandanna (og höfuðsins) þarf að reikna.
     const cx = centerAt(plan.center, y);
@@ -613,6 +713,26 @@ export function warpBody(src: Pixels, frame: BodyFrame, tuneIn: BodyTune): Pixel
         const headTerms = termsAt(plan, py);
         const sx = headTerms.length ? sourceX(px, centerAt(plan.center, py), headTerms) : px;
         sample(src, sx, py, out, rowBase + x * 4);
+      }
+    }
+
+    if (nearBreast && breasts) {
+      const cxMid = centerAt(plan.center, y);
+      let bx0 = width;
+      let bx1 = -1;
+      for (const c of breastPx) {
+        if (Math.abs(y - c.y) >= c.r) continue;
+        bx0 = Math.min(bx0, Math.max(0, Math.floor(c.x - c.r)));
+        bx1 = Math.max(bx1, Math.min(width - 1, Math.ceil(c.x + c.r)));
+      }
+      for (let x = bx0; x <= bx1; x++) {
+        const mapped = breastSource(x, y, breasts, tune.bust, width, height, cxMid);
+        const bTerms = termsAt(plan, mapped.y);
+        const bArms = armBounds(plan.arms, (mapped.y + 0.5) / height).map(
+          ([l, r]): [number, number] => [l * width - 0.5, r * width - 0.5],
+        );
+        const sx = bTerms.length || plan.armC !== 0 ? mapX(mapped.x, centerAt(plan.center, mapped.y), bTerms, bArms, plan) : mapped.x;
+        sample(src, sx, mapped.y, out, rowBase + x * 4);
       }
     }
   }

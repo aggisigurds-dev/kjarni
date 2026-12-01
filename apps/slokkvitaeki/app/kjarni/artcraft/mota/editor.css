@@ -1164,3 +1164,54 @@
   border-radius: 12px;
   object-fit: contain;
 }
+
+/* Brjósthringir ofan á mynd (Líkami → Brjóst) */
+.breast-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  touch-action: none;
+}
+.breast-overlay[hidden] {
+  display: none;
+}
+.breast-cup {
+  position: absolute;
+  box-sizing: border-box;
+  aspect-ratio: 1;
+  border: 2.5px solid #8b7cf8;
+  border-radius: 50%;
+  background: rgba(139, 124, 248, 0.14);
+  box-shadow: 0 0 0 1px rgba(18, 18, 24, 0.45);
+  pointer-events: auto;
+  cursor: grab;
+  touch-action: none;
+}
+.breast-cup:active {
+  cursor: grabbing;
+}
+.breast-handle {
+  position: absolute;
+  right: -10px;
+  bottom: -10px;
+  width: 44px;
+  height: 44px;
+  pointer-events: auto;
+  cursor: nwse-resize;
+}
+.breast-handle::after {
+  content: "";
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  width: 22px;
+  height: 22px;
+  border-radius: 8px;
+  background: #8b7cf8;
+  box-shadow: 0 0 0 2px #fff, 0 1px 4px rgba(18, 18, 24, 0.35);
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path fill='white' d='M9.5 3.5h3v3M12.5 3.5L8 8M6.5 12.5h-3v-3M3.5 12.5L8 8'/></svg>");
+  background-size: 12px;
+  background-repeat: no-repeat;
+  background-position: center;
+}

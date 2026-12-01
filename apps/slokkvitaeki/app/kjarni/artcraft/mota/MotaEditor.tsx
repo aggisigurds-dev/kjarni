@@ -19,6 +19,7 @@ import { cloneRaster, createRaster, fitSize, liquifyLocal, strokePoints, type Ra
 import { maskCoverage, paintCircle } from "../skyjastudio/maskPaint";
 import { upscaleMaskToBlob } from "../maskUpscale";
 import { SKY_PRESETS } from "../himinn/sky";
+import BreastOverlay from "../likami/BreastOverlay";
 import { tuneIsIdentity, warpBody, type BodyFrame } from "../likami/bodyWarp";
 import { detectBody } from "../likami/pose";
 import { RETOUCH_OPTIONS } from "../andlitsfegrun/retouch";
@@ -1520,6 +1521,13 @@ export default function MotaEditor({ initial, name, mime, onClose, onReplace, ac
           <canvas ref={previewRef} className="mx-preview" style={{ visibility: showPreview ? "visible" : "hidden" }} />
           <canvas ref={maskCanvasRef} className="mx-mask" style={{ visibility: session?.kind === "ai" && MASK_TOOLS.has(aiTool) && !comparing ? "visible" : "hidden" }} />
           <canvas ref={refCanvasRef} className="mx-preview" style={{ visibility: showRef ? "visible" : "hidden", height: refRasterRef.current ? `${(refRasterRef.current.height / refRasterRef.current.width) * working.width}px` : undefined }} />
+          {session?.kind === "body" && session.frame && bodyTool === "bust" && (
+            <BreastOverlay
+              frame={session.frame}
+              hidden={comparing}
+              onChange={(next) => setSession((s) => (s?.kind === "body" && s.frame ? { ...s, frame: next } : s))}
+            />
+          )}
         </div>
 
         <div ref={cursorRef} className="mx-cursor" />
@@ -1590,13 +1598,18 @@ export default function MotaEditor({ initial, name, mime, onClose, onReplace, ac
         {session?.kind === "body" && (
           <div className="mx-controls">
             {session.status === "ready" ? (
-              <SliderRow
-                spec={bodySpec.slider}
-                value={bodyValues[bodyTool]}
-                onChange={(v) => setBodyValues((b) => ({ ...b, [bodyTool]: v }))}
-                onReset={() => setBodyValues((b) => ({ ...b, [bodyTool]: 0 }))}
-                label={bodySpec.label}
-              />
+              <>
+                <SliderRow
+                  spec={bodySpec.slider}
+                  value={bodyValues[bodyTool]}
+                  onChange={(v) => setBodyValues((b) => ({ ...b, [bodyTool]: v }))}
+                  onReset={() => setBodyValues((b) => ({ ...b, [bodyTool]: 0 }))}
+                  label={bodySpec.label}
+                />
+                {bodyTool === "bust" && (
+                  <p className="mx-note">Dragðu hringina á brjóstin. Togaðu fjólubláa hornið til að stækka. Sleðinn þenur út á við eða dregur saman.</p>
+                )}
+              </>
             ) : session.status === "detecting" ? (
               <p className="mx-note">Finn líkamann á myndinni…</p>
             ) : (

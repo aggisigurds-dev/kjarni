@@ -8,6 +8,7 @@ import SendTo from "../SendTo";
 import StagingPicker from "../StagingPicker";
 import { useStagedSource } from "../useStagedSource";
 import "../artcraft.css";
+import BreastOverlay from "./BreastOverlay";
 import {
   centerAt,
   DEFAULT_TUNE,
@@ -219,8 +220,8 @@ export default function LikamiClient() {
           <h1>Líkamsmótun</h1>
           <p className="ac-lead">
             Eins og „Body Tuner“ í Picsart og YouCam: finnur líkamann sjálfkrafa. Mitti og mjaðmir
-            snerta aðeins búkinn — hendur hreyfast ekki með. Hendur og læri hafa eigin sleða.
-            Allt keyrir í vafranum, vistað í fullri upplausn.
+            snerta aðeins búkinn — hendur hreyfast ekki með. Brjóstkassi er tveir hringir sem þú
+            færir og stækkar; sleðinn þenur út í 3D eða dregur saman. Allt keyrir í vafranum.
           </p>
 
           <section
@@ -278,7 +279,19 @@ export default function LikamiClient() {
               )}
               {error && <p className="ac-error">{error}</p>}
               <div className="ac-adjust-stage">
-                <canvas ref={viewRef} className="ac-adjust-canvas" style={{ cursor: placingWaist ? "crosshair" : "default" }} onPointerDown={placeWaist} />
+                <div className="ac-adjust-photo">
+                  <canvas ref={viewRef} className="ac-adjust-canvas" style={{ cursor: placingWaist ? "crosshair" : "default" }} onPointerDown={placeWaist} />
+                  {phase === "ready" && frame && !placingWaist && (
+                    <BreastOverlay
+                      frame={frame}
+                      hidden={compare}
+                      onChange={(next) => {
+                        clearResult();
+                        setFrame(next);
+                      }}
+                    />
+                  )}
+                </div>
               </div>
               {phase === "ready" && frame && (
                 <>
@@ -312,6 +325,12 @@ export default function LikamiClient() {
                     </button>
                   </div>
                   {placingWaist && <p className="ac-hint">Snertu myndina á þeirri hæð sem mittið á að vera.</p>}
+                  {!placingWaist && (
+                    <p className="ac-hint">
+                      Fjólubláu hringirnir á brjóstkassanum: dragðu til að færa, togaðu hornið til að
+                      stækka. Brjóstkassi-sleðinn þenur út á við eða dregur saman.
+                    </p>
+                  )}
                   {guides && !placingWaist && !tuneIsIdentity(tune) && (
                     <p className="ac-hint">Greiningarlínur sjást á upprunalegu myndinni — haltu inni „sjá fyrir“.</p>
                   )}
