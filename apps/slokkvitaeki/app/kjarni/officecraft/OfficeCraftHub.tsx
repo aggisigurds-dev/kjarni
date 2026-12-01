@@ -22,6 +22,13 @@ export default function OfficeCraftHub() {
             Sækja-stikunni inni í hverju forriti.
           </p>
           <div className="ac-grid">
+            <a className="ac-card" href="/kjarni/officecraft/skyrslur">
+              <span className="ac-ico" aria-hidden="true">✎</span>
+              <b>Skýrslur</b>
+              <span className="ac-role">PDF-ritill</span>
+              <p>Dragðu inn úttektarskýrslu, breyttu textanum og sæktu PDF-ið. Ekki tengt fyrirtæki.</p>
+              <span className="ac-meta">hér · ekki WASM</span>
+            </a>
             {apps.map((app) => (
               <a key={app.id} className="ac-card" href={artcraftAppHref(app.id)}>
                 <span className="ac-ico" aria-hidden="true">
