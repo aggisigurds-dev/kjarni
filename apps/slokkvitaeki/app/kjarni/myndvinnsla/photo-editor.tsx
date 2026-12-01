@@ -1,5 +1,6 @@
 'use client';
 
+import { ArrowLeft, ArrowRightLeft, ImagePlus, ScanFace, PersonStanding, Pipette, Undo2, Download, ScanLine, Move, Minimize2, Maximize2, Eraser } from 'lucide-react';
 import { type ChangeEvent, type PointerEvent, useEffect, useRef, useState } from 'react';
 import { createFaceDetector } from './face-detector';
 import { exportFullResolutionPng } from './png-export';
@@ -8,22 +9,25 @@ import styles from './photo-editor.module.css';
 
 const brushes: Record<Brush, string> = {
   push: 'Ýta',
-  pinch: 'Draga saman',
+  pinch: 'Minnka',
   expand: 'Stækka',
   restore: 'Laga til baka',
 };
+
+const brushIcons = { push: Move, pinch: Minimize2, expand: Maximize2, restore: Eraser };
 
 type FaceStatus = 'idle' | 'loading' | 'ready' | 'empty' | 'error';
 
 export function PhotoEditor() {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const brushRing = useRef<HTMLSpanElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const renderer = useRef<ReturnType<typeof createRenderer> | null>(null);
   const faceDetector = useRef<ReturnType<typeof createFaceDetector> | null>(null);
   const [originalWarp] = useState(emptyWarp);
   const warp = useRef(originalWarp);
   const history = useRef<ReturnType<typeof emptyWarp>[]>([]);
-  const activeStroke = useRef<{ id: number; point: Point } | null>(null);
+  const activeStroke = useRef<{ id: number; point: Point; started: boolean } | null>(null);
   const loadId = useRef(0);
   const selectionId = useRef(0);
   const animation = useRef(0);
@@ -31,6 +35,8 @@ export function PhotoEditor() {
   const [image, setImage] = useState<HTMLImageElement | null>(null);
   const [filename, setFilename] = useState('');
   const [mode, setMode] = useState<'body' | 'face' | 'skin'>('body');
+  const [faceControl, setFaceControl] = useState<keyof FaceSettings>('eyes');
+  const [skinControl, setSkinControl] = useState<keyof SkinSettings>('tan');
   const [brush, setBrush] = useState<Brush>('push');
   const [size, setSize] = useState(22);
   const [strength, setStrength] = useState(40);
@@ -164,6 +170,35 @@ export function PhotoEditor() {
     scheduleDraw();
   }
 
+  function showBrush(event: PointerEvent<HTMLCanvasElement>) {
+    const ring = brushRing.current;
+    if (!ring) return;
+    const photo = event.currentTarget.getBoundingClientRect();
+    const stage = event.currentTarget.parentElement!.getBoundingClientRect();
+    const diameter = Math.min(photo.width, photo.height) * size / 100;
+    ring.style.width = ring.style.height = diameter + 'px';
+    ring.style.left = event.clientX - stage.left + 'px';
+    ring.style.top = event.clientY - stage.top + 'px';
+    ring.hidden = false;
+  }
+
+  function updateBrushSize(value: number) {
+    setSize(value);
+    const ring = brushRing.current;
+    const photo = canvas.current?.getBoundingClientRect();
+    const stage = canvas.current?.parentElement?.getBoundingClientRect();
+    if (!ring || !photo || !stage) return;
+    const diameter = Math.min(photo.width, photo.height) * value / 100;
+    ring.style.width = ring.style.height = diameter + 'px';
+    ring.style.left = photo.left - stage.left + photo.width / 2 + 'px';
+    ring.style.top = photo.top - stage.top + photo.height / 2 + 'px';
+    ring.hidden = false;
+  }
+
+  function hideBrush() {
+    if (brushRing.current) brushRing.current.hidden = true;
+  }
+
   function startStroke(event: PointerEvent<HTMLCanvasElement>) {
     if (mode === 'skin' && pickingSkin && renderer.current) {
       renderer.current.draw(warp.current, getRegions(faces, faceEdits), false);
@@ -176,24 +211,32 @@ export function PhotoEditor() {
       return;
     }
     if (mode !== 'body' || before || event.button !== 0 || activeStroke.current || !renderer.current) return;
+    showBrush(event);
     const point = pointerPoint(event);
     event.currentTarget.setPointerCapture(event.pointerId);
-    history.current = [...history.current.slice(-24), warp.current.slice()];
-    setUndoCount(history.current.length);
-    activeStroke.current = { id: event.pointerId, point };
-    drawStroke(point, point);
+    activeStroke.current = { id: event.pointerId, point, started: false };
   }
 
   function moveStroke(event: PointerEvent<HTMLCanvasElement>) {
+    if (mode === 'body' && !before && (event.pointerType === 'mouse' || activeStroke.current?.id === event.pointerId)) showBrush(event);
     const stroke = activeStroke.current;
     if (!stroke || stroke.id !== event.pointerId) return;
     const point = pointerPoint(event);
+    if (!stroke.started) {
+      if (Math.hypot(point.x - stroke.point.x, point.y - stroke.point.y) < 0.003) return;
+      history.current = [...history.current.slice(-24), warp.current.slice()];
+      setUndoCount(history.current.length);
+      stroke.started = true;
+    }
     drawStroke(stroke.point, point);
     stroke.point = point;
   }
 
   function finishStroke(event: PointerEvent<HTMLCanvasElement>) {
-    if (activeStroke.current?.id === event.pointerId) activeStroke.current = null;
+    if (activeStroke.current?.id === event.pointerId) {
+      activeStroke.current = null;
+      hideBrush();
+    }
   }
 
   function undoBody() {
@@ -238,22 +281,18 @@ export function PhotoEditor() {
     <main className={styles.editor} lang="is">
       <div className={styles.shell}>
         <header className={styles.header}>
+          <a className={styles.iconButton} href="/kjarni/artcraft" aria-label="Til baka í ArtCraft"><ArrowLeft size={19} /></a>
           <h1>Myndvinnsla</h1>
-          <button type="button" className={styles.primary} onClick={() => picker.current?.click()}>
-            {image ? 'Velja aðra mynd' : 'Velja mynd'}
-          </button>
+          <a className={styles.toolLink} href="/kjarni/myndvinnsla/andlitaskipti"><ArrowRightLeft size={16} /> Andlitaskipti</a>
           <input ref={picker} type="file" accept="image/*" onChange={openPhoto} hidden />
         </header>
-
-        <div className={styles.toolRow}>
-          <a className={styles.toolLink} href="/kjarni/myndvinnsla/andlitaskipti">Andlitaskipti →</a>
-        </div>
         {error && <p className={styles.notice} role="alert">{error}</p>}
         {!image ? (
-          <div className={styles.empty}>
-            <h2>Mótaðu andlit og líkama</h2>
-            <p>Veldu mynd úr símanum. Myndin er unnin í vafranum á tækinu.</p>
-          </div>
+          <button type="button" className={styles.empty} onClick={() => picker.current?.click()}>
+            <ImagePlus size={34} aria-hidden="true" />
+            <strong>Velja mynd</strong>
+            <span>Mótaðu líkama, andlit og húðlit.</span>
+          </button>
         ) : (
           <div className={styles.workspace}>
             <section className={styles.preview} aria-label="Forskoðun">
@@ -264,42 +303,47 @@ export function PhotoEditor() {
                   aria-label="Forskoðun myndar"
                   onPointerDown={startStroke}
                   onPointerMove={moveStroke}
+                  onPointerLeave={hideBrush}
                   onPointerUp={finishStroke}
                   onPointerCancel={finishStroke}
                   onLostPointerCapture={finishStroke}
                 />
+                <span ref={brushRing} className={styles.brushRing} aria-hidden="true" hidden />
+                {before && <span className={styles.previewLabel}>Upprunaleg mynd</span>}
+                {mode === 'skin' && pickingSkin && <span className={styles.previewLabel}>Snertu húð á myndinni</span>}
               </div>
               <div className={styles.actions}>
-                <button type="button" aria-pressed={before} onClick={() => setBefore(!before)}>
-                  {before ? 'Sýna breytingar' : 'Sýna upprunalega'}
+                <button type="button" className={styles.iconButton} aria-label="Velja aðra mynd" onClick={() => picker.current?.click()}><ImagePlus size={18} /></button>
+                <button type="button" aria-pressed={before} onClick={() => { hideBrush(); setBefore(!before); }}>
+                  <ScanLine size={16} aria-hidden="true" /> {before ? 'Eftir' : 'Fyrir'}
                 </button>
                 <button type="button" className={styles.primary} disabled={saving} onClick={savePhoto}>
-                  {saving ? 'Vista…' : 'Vista PNG'}
+                  <Download size={16} aria-hidden="true" /> {saving ? 'Vista…' : 'Vista PNG'}
                 </button>
               </div>
-              <p className={styles.hint}>Útflutningur í fullri upplausn · {image.naturalWidth} × {image.naturalHeight} px</p>
+              <p className={styles.dimensions}>{image.naturalWidth} × {image.naturalHeight} px</p>
             </section>
 
             <section className={styles.controls} aria-label="Verkfæri">
               <div className={styles.switcher}>
-                <button type="button" aria-pressed={mode === 'body'} onClick={() => { setMode('body'); setBefore(false); }}>Líkami</button>
-                <button type="button" aria-pressed={mode === 'face'} onClick={() => { setMode('face'); setBefore(false); }}>Andlit</button>
-                <button type="button" aria-pressed={mode === 'skin'} onClick={() => { setMode('skin'); setBefore(false); }}>Húð</button>
+                <button type="button" aria-pressed={mode === 'body'} onClick={() => { setMode('body'); setBefore(false); }}><PersonStanding size={18} aria-hidden="true" /> Líkami</button>
+                <button type="button" aria-pressed={mode === 'face'} onClick={() => { setMode('face'); setBefore(false); hideBrush(); }}><ScanFace size={18} aria-hidden="true" /> Andlit</button>
+                <button type="button" aria-pressed={mode === 'skin'} onClick={() => { setMode('skin'); setBefore(false); hideBrush(); }}><Pipette size={18} aria-hidden="true" /> Húð</button>
               </div>
 
               {mode === 'body' ? (
                 <>
                   <div className={styles.brushes}>
-                    {(Object.keys(brushes) as Brush[]).map((tool) => (
-                      <button type="button" key={tool} aria-pressed={brush === tool} onClick={() => setBrush(tool)}>
-                        {brushes[tool]}
-                      </button>
-                    ))}
+                    {(Object.keys(brushes) as Brush[]).map((tool) => {
+                      const Icon = brushIcons[tool];
+                      return <button type="button" key={tool} aria-pressed={brush === tool} onClick={() => setBrush(tool)}><Icon size={17} aria-hidden="true" />{brushes[tool]}</button>;
+                    })}
                   </div>
-                  <Slider label="Stærð pensils" min={6} max={60} value={size} onChange={setSize} />
-                  <Slider label="Styrkur" min={5} max={100} value={strength} onChange={setStrength} />
-                  <button type="button" disabled={!undoCount} onClick={undoBody}>Afturkalla strok</button>
-                  <p className={styles.hint}>Dragðu yfir svæðið sem þú vilt móta.</p>
+                  <div className={styles.pairedSliders}>
+                    <Slider label="Stærð" min={6} max={60} value={size} onChange={updateBrushSize} />
+                    <Slider label="Styrkur" min={5} max={100} value={strength} onChange={setStrength} />
+                  </div>
+                  <button type="button" disabled={!undoCount} onClick={undoBody}><Undo2 size={16} aria-hidden="true" /> Afturkalla strok</button>
                 </>
               ) : mode === 'face' ? (
                 <>
@@ -321,9 +365,8 @@ export function PhotoEditor() {
                           </select>
                         </label>
                       )}
-                      {(Object.keys(faceControls) as (keyof FaceSettings)[]).map((feature) => (
-                        <Slider key={feature} label={faceControls[feature]} min={-70} max={70} value={faceSettings[feature]} onChange={(value) => changeFace(feature, value)} />
-                      ))}
+                      <ControlChoices controls={faceControls} selected={faceControl} onSelect={setFaceControl} />
+                      <Slider label={faceControls[faceControl]} min={-70} max={70} value={faceSettings[faceControl]} onChange={(value) => changeFace(faceControl, value)} />
                       <button type="button" disabled={Object.values(faceSettings).every((value) => value === 0)} onClick={() => {
                         setFaceEdits((previous) => previous.map((settings, index) => index === person ? initialFace : settings));
                       }}>Núllstilla andlit</button>
@@ -340,16 +383,8 @@ export function PhotoEditor() {
                   {(pickingSkin || !skinSample) && <p className={styles.hint}>Veldu húðviðmið og snertu svo svæði með húðlitnum sem þú vilt miða við.</p>}
                   {skinSample && (
                     <>
-                      {(Object.keys(skinControls) as (keyof SkinSettings)[]).map((key) => (
-                        <Slider
-                          key={key}
-                          label={skinControls[key]}
-                          min={key === 'even' ? 0 : -100}
-                          max={100}
-                          value={skinSettings[key]}
-                          onChange={(value) => setSkinSettings({ ...skinSettings, [key]: value })}
-                        />
-                      ))}
+                      <ControlChoices controls={skinControls} selected={skinControl} onSelect={setSkinControl} />
+                      <Slider label={skinControls[skinControl]} min={skinControl === 'even' ? 0 : -100} max={100} value={skinSettings[skinControl]} onChange={(value) => setSkinSettings({ ...skinSettings, [skinControl]: value })} />
                       <button type="button" disabled={Object.values(skinSettings).every((value) => value === 0)} onClick={() => setSkinSettings(initialSkin)}>Núllstilla húðlit</button>
                     </>
                   )}
@@ -379,5 +414,19 @@ function Slider({ label, min, max, value, onChange }: {
       <span>{label} <output aria-hidden="true">{value}</output></span>
       <input aria-label={label} type="range" min={min} max={max} value={value} onChange={(event) => onChange(event.target.valueAsNumber)} />
     </label>
+  );
+}
+
+function ControlChoices<Key extends string>({ controls, selected, onSelect }: {
+  controls: Record<Key, string>;
+  selected: Key;
+  onSelect: (key: Key) => void;
+}) {
+  return (
+    <div className={styles.choices}>
+      {(Object.keys(controls) as Key[]).map((key) => (
+        <button key={key} type="button" aria-pressed={selected === key} onClick={() => onSelect(key)}>{controls[key]}</button>
+      ))}
+    </div>
   );
 }

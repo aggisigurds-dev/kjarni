@@ -1,57 +1,62 @@
-.intro {
-  margin-bottom: 16px;
-  color: #b7c3d7;
-}
-
 .firstPanel {
   grid-column: 1 / -1;
   width: 100%;
-  max-width: 410px;
+  max-width: 560px;
+  justify-self: center;
 }
 
-.photo,
-.photo label {
+.photos {
   display: grid;
-  min-width: 0;
-  gap: 6px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.photo {
+  position: relative;
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 7px;
+  min-height: 106px;
+  padding: 8px;
+  border: 1px dashed #53678e;
+  border-radius: 12px;
+  text-align: center;
+  background: #161d30;
+  color: #bad1ff;
+}
+
+.photo:focus-within {
+  outline: 2px solid #a8c7ff;
 }
 
 .photo input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
   width: 100%;
-  min-height: 44px;
-  font-size: 0.85rem;
+  cursor: pointer;
 }
 
-.photo input::file-selector-button {
-  min-height: 44px;
-  margin-right: 8px;
-  padding-inline: 8px;
-  border: 1px solid #394557;
+.photo img {
+  width: 44px;
+  height: 44px;
   border-radius: 8px;
-  background: #1b2230;
-  color: #f4f6fb;
-  font-weight: 600;
-}
-
-.selected {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: #b7c3d7;
-  overflow-wrap: anywhere;
-  font-size: 0.8rem;
-}
-
-.selected img {
-  width: 38px;
-  height: 38px;
-  border-radius: 5px;
   object-fit: cover;
+}
+
+.photo strong,
+.photo small {
+  display: block;
+}
+
+.photo small {
+  color: #a8b4cc;
 }
 
 .check {
   display: flex;
   align-items: center;
   min-height: 44px;
-  gap: 8px;
+  gap: 9px;
 }

@@ -23,6 +23,12 @@ export const POSE = {
   rightEar: 8,
   leftShoulder: 11,
   rightShoulder: 12,
+  leftElbow: 13,
+  rightElbow: 14,
+  leftWrist: 15,
+  rightWrist: 16,
+  leftHand: 19,
+  rightHand: 20,
   leftHip: 23,
   rightHip: 24,
   leftKnee: 25,
@@ -44,11 +50,14 @@ export type BodyTune = {
 
 export const DEFAULT_TUNE: BodyTune = { waist: 0, hips: 0, bust: 0, shoulders: 0, slim: 0, legs: 0, head: 0 };
 
-type BandName = "shoulders" | "bust" | "waist" | "hips";
+export type BandName = "shoulders" | "bust" | "waist" | "hips";
 /** y = hlutfall af hæð; half = hálf breidd líkamans í hlutfalli af breidd. */
 export type Band = { y: number; half: number };
 
+type ArmSegment = { a: Landmark; b: Landmark; rx: number; ry: number };
+
 export type BodyFrame = {
+  arms?: ArmSegment[];
   shoulderY: number;
   hipY: number;
   /** hipY - shoulderY, sem hlutfall af hæð — viðmiðunarlengd fyrir bönd. */
@@ -182,6 +191,21 @@ export function deriveBodyFrame(landmarks: Landmark[], mask?: SilhouetteMask | n
   ];
   if (anklesVisible && ankleY > hipY + 0.02) center.push({ y: ankleY, x: (la.x + ra.x) / 2 });
 
+  const arms: ArmSegment[] = [];
+  for (const side of ["left", "right"] as const) {
+    const joints = ["Shoulder", "Elbow", "Wrist", "Hand"] as const;
+    for (let i = 0; i < joints.length - 1; i++) {
+      const a = landmarks[POSE[`${side}${joints[i]}`]];
+      const b = landmarks[POSE[`${side}${joints[i + 1]}`]];
+      if (!visible(a) || !visible(b)) continue;
+      arms.push({
+        a, b,
+        rx: shoulderHalf * [0.34, 0.3, 0.28][i],
+        ry: torso * [0.15, 0.13, 0.12][i],
+      });
+    }
+  }
+
   // Mat út frá liðum (axlarliðir eru innan við axlarbrún, mjaðmaliðir vel
   // innan við mjaðmalínu) — leiðrétt með grímunni hér fyrir neðan þegar hún er til.
   const waistHalf = Math.max(hipHalf * 1.45, shoulderHalf * 0.68);
@@ -197,6 +221,8 @@ export function deriveBodyFrame(landmarks: Landmark[], mask?: SilhouetteMask | n
       const cx = centerAt(center, band.y);
       const edges = measureSilhouette(mask, band.y, cx);
       if (!edges) continue;
+      // A connected silhouette can include a hand or arm pressed against the torso.
+      if (armBounds(arms, band.y).some(([left, right]) => left < edges.right && right > edges.left)) continue;
       const measured = (cx - edges.left + (edges.right - cx)) / 2;
       // Of víð mæling = handleggir/flík sem skagar út; of þröng = gat í grímunni.
       if (measured >= band.half * 0.6 && measured <= band.half * 2.2) band.half = measured;
@@ -216,7 +242,7 @@ export function deriveBodyFrame(landmarks: Landmark[], mask?: SilhouetteMask | n
     head = { x: nose.x, y: nose.y, r: shoulderHalf * 0.55 };
   }
 
-  return { shoulderY, hipY, torso, center, bands, legs, head };
+  return { shoulderY, hipY, torso, center, bands, legs, head, arms };
 }
 
 /** Fyrir hverja úttakslínu: hvaða upprunalínu (pixel-miðju hnit) á að sækja.
@@ -252,12 +278,40 @@ export function buildRowMap(srcHeight: number, frame: BodyFrame, tune: BodyTune)
   return map;
 }
 
+function armBounds(arms: ArmSegment[], y: number): Array<[number, number]> {
+  const spans: Array<[number, number]> = [];
+  for (const { a, b, rx, ry } of arms) {
+    if (y + ry < Math.min(a.y, b.y) || y - ry > Math.max(a.y, b.y)) continue;
+    const dy = b.y - a.y;
+    const start = dy === 0 ? 0 : clamp((y - ry - a.y) / dy, 0, 1);
+    const end = dy === 0 ? 1 : clamp((y + ry - a.y) / dy, 0, 1);
+    const x0 = a.x + start * (b.x - a.x);
+    const x1 = a.x + end * (b.x - a.x);
+    spans.push([Math.min(x0, x1) - rx, Math.max(x0, x1) + rx]);
+  }
+  return spans;
+}
+
+function protectedSource(x: number, sx: number, arms: Array<[number, number]>, fade: number) {
+  // Pin the arm and fade out the warp before its edge. Also keep inverse
+  // sampling on the same side of the arm to avoid pulling it into the torso.
+  let distance = Infinity;
+  for (const [left, right] of arms) {
+    distance = Math.min(distance, Math.max(left - x, x - right, 0));
+  }
+  if (distance < 1) return x;
+  const delta = (sx - x) * smoothstep(1, fade, distance);
+  return x + clamp(delta, 1 - distance, distance - 1);
+}
+
 type Term = { c: number; half: number };
 
 /** Allt sem þarf til að reikna láréttu böndin á tiltekinni rasterstærð. */
 type BandPlan = {
   width: number;
   height: number;
+  arms: ArmSegment[];
+  fade: number;
   center: Array<{ y: number; x: number }>;
   bands: Array<{ name: BandName; y: number; sigma: number; half: number; c: number }>;
   slim: { c: number; from0: number; from1: number; to0: number; to1: number; halves: Array<{ y: number; half: number }> } | null;
@@ -289,6 +343,8 @@ function planBands(frame: BodyFrame, tune: BodyTune, width: number, height: numb
   return {
     width,
     height,
+    arms: frame.arms ?? [],
+    fade: Math.max(3, width * frame.bands.waist.half * 0.38),
     center: frame.center.map((p) => ({ y: p.y * height - 0.5, x: p.x * width - 0.5 })),
     bands,
     slim,
@@ -351,9 +407,10 @@ function rowMapFromPlan(plan: BandPlan, y: number): Float32Array {
     return map;
   }
   const cx = centerAt(plan.center, y);
+  const arms = armBounds(plan.arms, (y + 0.5) / plan.height).map(([l, r]): [number, number] => [l * plan.width - 0.5, r * plan.width - 0.5]);
   let prev = -Infinity;
   for (let x = 0; x < plan.width; x++) {
-    const sx = Math.max(prev, sourceX(x, cx, terms));
+    const sx = Math.max(prev, protectedSource(x, sourceX(x, cx, terms), arms, plan.fade));
     map[x] = sx;
     prev = sx;
   }
@@ -432,9 +489,10 @@ export function warpBody(src: Pixels, frame: BodyFrame, tuneIn: BodyTune): Pixel
       x0 = width;
       x1 = -1;
     }
+    const arms = armBounds(plan.arms, (y + 0.5) / height).map(([l, r]): [number, number] => [l * width - 0.5, r * width - 0.5]);
     let prev = -Infinity;
     for (let x = x0; x <= x1; x++) {
-      const sx = Math.max(prev, sourceX(x, cx, terms));
+      const sx = Math.max(prev, protectedSource(x, sourceX(x, cx, terms), arms, plan.fade));
       prev = sx;
       sample(src, sx, y, out, rowBase + x * 4);
     }
