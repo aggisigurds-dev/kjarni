@@ -8,16 +8,15 @@ import SendTo from "../SendTo";
 import StagingPicker from "../StagingPicker";
 import { useStagedSource } from "../useStagedSource";
 import "../artcraft.css";
+import { Icon } from "../mota/icons";
+import { BODY_TOOLS, BUST_STYLES, ZERO_BODY, bodyTuneFromValues, type BodyToolId, type BodyValues, type BustStyle } from "../mota/tools";
 import BreastOverlay from "./BreastOverlay";
 import {
   buildRowMap,
   centerAt,
-  DEFAULT_TUNE,
-  normalizeTune,
   tuneIsIdentity,
   warpBody,
   type BodyFrame,
-  type BodyTune,
   type Pixels,
 } from "./bodyWarp";
 import { detectBody, readPixels, renderFullResolution } from "./pose";
@@ -29,17 +28,14 @@ const PREVIEW_MAX = 1024;
 
 type Phase = "empty" | "detecting" | "ready" | "nobody" | "failed";
 
-const SLIDERS: Array<{ key: keyof BodyTune; label: string; min: number; less: string; more: string }> = [
-  { key: "waist", label: "Mitti", min: -100, less: "mjórra", more: "breiðara" },
-  { key: "hips", label: "Mjaðmir", min: -100, less: "mjórri", more: "breiðari" },
-  { key: "bust", label: "Brjóstkassi", min: -100, less: "minni", more: "stærri" },
-  { key: "shoulders", label: "Axlir", min: -100, less: "mjórri", more: "breiðari" },
-  { key: "arms", label: "Hendur", min: -100, less: "mjórri", more: "þykkari" },
-  { key: "slim", label: "Búkur í heild", min: -100, less: "grennri", more: "þrýstnari" },
-  { key: "thighs", label: "Læri", min: -100, less: "mjórri", more: "fyllri" },
-  { key: "legs", label: "Fótleggir", min: 0, less: "", more: "lengri" },
-  { key: "head", label: "Höfuð", min: -100, less: "minna", more: "stærra" },
-];
+function toolDisabled(id: BodyToolId, frame: BodyFrame): boolean {
+  return (
+    (id === "legs" && !frame.legs) ||
+    (id === "head" && !frame.head) ||
+    (id === "arms" && !frame.arms?.length) ||
+    (id === "thighs" && !frame.thighs)
+  );
+}
 
 function isPhotoFile(file: { type: string; name: string }): boolean {
   if (/^image\/(jpeg|png|webp)$/i.test(file.type)) return true;
@@ -92,10 +88,6 @@ function downloadBlob(url: string, name: string) {
   a.click();
 }
 
-function sliderLabel(value: number, less: string, more: string): string {
-  if (value === 0) return "0";
-  return `${value > 0 ? "+" : "−"}${Math.abs(value)} · ${value > 0 ? more : less}`;
-}
 
 export default function LikamiClient() {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -108,7 +100,11 @@ export default function LikamiClient() {
   const [previewVersion, setPreviewVersion] = useState(0);
   const [phase, setPhase] = useState<Phase>("empty");
   const [frame, setFrame] = useState<BodyFrame | null>(null);
-  const [tune, setTune] = useState<BodyTune>(DEFAULT_TUNE);
+  const [bodyTool, setBodyTool] = useState<BodyToolId>("slim");
+  const [bodyValues, setBodyValues] = useState<BodyValues>(ZERO_BODY);
+  const [bustStyle, setBustStyle] = useState<BustStyle>("lite");
+  const [lockBackground, setLockBackground] = useState(true);
+  const tune = bodyTuneFromValues(bodyValues);
   const [compare, setCompare] = useState(false);
   const [placingWaist, setPlacingWaist] = useState(false);
   const [guides, setGuides] = useState(false);
@@ -130,7 +126,10 @@ export default function LikamiClient() {
     if (!isPhotoFile(next)) return;
     setError("");
     clearResult();
-    setTune(DEFAULT_TUNE);
+    setBodyValues(ZERO_BODY);
+    setBodyTool("slim");
+    setBustStyle("lite");
+    setLockBackground(true);
     setFrame(null);
     setPlacingWaist(false);
     previewRef.current = null;
@@ -168,12 +167,13 @@ export default function LikamiClient() {
     const canvas = viewRef.current;
     if (!src || !canvas) return;
     const id = requestAnimationFrame(() => {
-      const img = compare || placingWaist || !frame ? src : warpBody(src, frame, tune);
+      const img =
+        compare || placingWaist || !frame ? src : warpBody(src, { ...frame, bustStyle, lockBackground }, tune);
       drawPixels(canvas, img);
       if (frame && (placingWaist || (guides && (compare || tuneIsIdentity(tune))))) drawGuides(canvas, frame);
     });
     return () => cancelAnimationFrame(id);
-  }, [tune, compare, frame, guides, placingWaist, previewVersion]);
+  }, [tune, compare, frame, guides, placingWaist, previewVersion, bustStyle, lockBackground]);
 
   function placeWaist(event: PointerEvent<HTMLCanvasElement>) {
     if (!placingWaist || event.button !== 0 || !frame) return;
@@ -184,9 +184,9 @@ export default function LikamiClient() {
     setPlacingWaist(false);
   }
 
-  function updateTune(key: keyof BodyTune, value: number) {
+  function updateValue(value: number) {
     clearResult();
-    setTune((t) => normalizeTune({ ...t, [key]: value / 100 }));
+    setBodyValues((cur) => ({ ...cur, [bodyTool]: value }));
   }
 
   async function save() {
@@ -195,7 +195,7 @@ export default function LikamiClient() {
     setError("");
     clearResult();
     try {
-      const out = await renderFullResolution(file, frame, tune);
+      const out = await renderFullResolution(file, { ...frame, bustStyle, lockBackground }, tune);
       const url = URL.createObjectURL(out.blob);
       resultUrlRef.current = url;
       setResult({ url, ...out });
@@ -223,9 +223,8 @@ export default function LikamiClient() {
           </p>
           <h1>Líkamsmótun</h1>
           <p className="ac-lead">
-            Eins og „Body Tuner“ í Picsart og YouCam: finnur líkamann sjálfkrafa. Mitti og mjaðmir
-            snerta aðeins búkinn — hendur hreyfast ekki með. Brjóstkassi er tveir hringir sem þú
-            færir og stækkar; sleðinn þenur út í 3D eða dregur saman. Allt keyrir í vafranum.
+            Eins og Airbrush: tól röð, einn sleði, læstur bakgrunnur. Mitti og mjaðmir snerta
+            aðeins búkinn. Brjóst eru tveir hringir — Létt, Brjóst eða Plús. Allt keyrir í vafranum.
           </p>
 
           <section
@@ -286,6 +285,20 @@ export default function LikamiClient() {
                 <div className="ac-adjust-photo">
                   <canvas ref={viewRef} className="ac-adjust-canvas" style={{ cursor: placingWaist ? "crosshair" : "default" }} onPointerDown={placeWaist} />
                   {phase === "ready" && frame && !placingWaist && (
+                    <button
+                      type="button"
+                      className={`lk-lock-pill${lockBackground ? " on" : ""}`}
+                      onClick={() => {
+                        clearResult();
+                        setLockBackground((v) => !v);
+                      }}
+                      aria-pressed={lockBackground}
+                    >
+                      <span className="lk-switch" aria-hidden="true" />
+                      Læsa bakgrunn
+                    </button>
+                  )}
+                  {phase === "ready" && frame && !placingWaist && bodyTool === "bust" && (
                     <BreastOverlay
                       frame={frame}
                       hidden={compare}
@@ -324,46 +337,82 @@ export default function LikamiClient() {
                       disabled={tuneIsIdentity(tune)}
                       onClick={() => {
                         clearResult();
-                        setTune(DEFAULT_TUNE);
+                        setBodyValues(ZERO_BODY);
                       }}
                     >
                       Núllstilla
                     </button>
                   </div>
                   {placingWaist && <p className="ac-hint">Snertu myndina á þeirri hæð sem mittið á að vera.</p>}
-                  {!placingWaist && (
-                    <p className="ac-hint">
-                      Fjólubláu hringirnir á brjóstkassanum: dragðu til að færa, togaðu hornið til að
-                      stækka. Brjóstkassi-sleðinn þenur út á við eða dregur saman.
-                    </p>
-                  )}
                   {guides && !placingWaist && !tuneIsIdentity(tune) && (
                     <p className="ac-hint">Greiningarlínur sjást á upprunalegu myndinni — haltu inni „sjá fyrir“.</p>
                   )}
 
-                  <div className="ac-settings">
-                    {SLIDERS.map((s) => {
-                      const disabled =
-                        (s.key === "legs" && !frame.legs) ||
-                        (s.key === "head" && !frame.head) ||
-                        (s.key === "arms" && !frame.arms?.length) ||
-                        (s.key === "thighs" && !frame.thighs);
-                      const value = Math.round(tune[s.key] * 100);
+                  <div className="lk-air">
+                    {(() => {
+                      const spec = BODY_TOOLS.find((t) => t.id === bodyTool)!;
+                      const disabled = toolDisabled(bodyTool, frame);
                       return (
-                        <label key={s.key} className={disabled ? "ac-range dim" : undefined}>
-                          {s.label} ({disabled ? "sést ekki" : sliderLabel(value, s.less, s.more)})
+                        <div className="lk-air-slider">
+                          <button
+                            type="button"
+                            className="lk-air-reset"
+                            disabled={bodyValues[bodyTool] === 0 || disabled}
+                            onClick={() => updateValue(0)}
+                            aria-label={`Núllstilla ${spec.label}`}
+                          >
+                            <Icon name="reset" size={20} />
+                          </button>
                           <input
                             type="range"
-                            min={s.min}
-                            max={100}
+                            min={spec.slider.min}
+                            max={spec.slider.max}
                             step={1}
-                            value={value}
+                            value={bodyValues[bodyTool]}
                             disabled={disabled}
-                            onChange={(e) => updateTune(s.key, Number(e.target.value))}
+                            onChange={(e) => updateValue(Number(e.target.value))}
+                            aria-label={spec.label}
                           />
-                        </label>
+                        </div>
                       );
-                    })}
+                    })()}
+                    {bodyTool === "bust" && (
+                      <div className="lk-air-variants" role="group" aria-label="Brjóst-útgáfur">
+                        {BUST_STYLES.map((s) => (
+                          <button
+                            key={s.id}
+                            type="button"
+                            className={`lk-air-tool${bustStyle === s.id ? " on" : ""}`}
+                            onClick={() => {
+                              clearResult();
+                              setBustStyle(s.id);
+                            }}
+                          >
+                            <Icon name={s.icon} size={28} />
+                            <span>{s.label}</span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                    <div className="lk-air-tools" role="toolbar" aria-label="Líkami">
+                      {BODY_TOOLS.map((t) => {
+                        const disabled = toolDisabled(t.id, frame);
+                        return (
+                          <button
+                            key={t.id}
+                            type="button"
+                            className={`lk-air-tool${bodyTool === t.id ? " on" : ""}`}
+                            disabled={disabled}
+                            title={disabled ? "Sést ekki á myndinni" : t.hint}
+                            onClick={() => setBodyTool(t.id)}
+                          >
+                            <Icon name={t.id} size={26} />
+                            <span>{t.label}</span>
+                            {bodyValues[t.id] !== 0 && <i className="lk-air-dot" />}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                   {!frame.legs && (
                     <p className="ac-hint">Hnén sjást ekki á myndinni, svo ekki er hægt að lengja fótleggina.</p>

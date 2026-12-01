@@ -344,6 +344,16 @@ test("moving a breast cup moves where the bulge happens", () => {
   assert.equal(whiteAt(atNew, newX), false, "after the cup moves away the new centre is empty background");
 });
 
+test("plus bust style inflates more than lite", () => {
+  const frame = deriveBodyFrame(standingPerson())!;
+  const src: Pixels = { data: new Uint8ClampedArray(W * H * 4), width: W, height: H };
+  for (let i = 3; i < src.data.length; i += 4) src.data[i] = 255;
+  paintDisk(src, frame.breasts.left.x * W, frame.breasts.left.y * H, 5);
+  const lite = warpBody(src, { ...frame, bustStyle: "lite" }, { ...DEFAULT_TUNE, bust: 1 });
+  const plus = warpBody(src, { ...frame, bustStyle: "plus" }, { ...DEFAULT_TUNE, bust: 1 });
+  assert.ok(whiteCount(plus) > whiteCount(lite), "plus grows the cup more than lite");
+});
+
 test("waist still does not pull hanging arms when bust is also on", () => {
   const landmarks = standingPerson();
   for (const [side, x] of [

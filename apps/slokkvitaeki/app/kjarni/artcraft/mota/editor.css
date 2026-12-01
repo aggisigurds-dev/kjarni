@@ -9,9 +9,9 @@
   --mx-faint: #8a8c93;
   --mx-line: #e6e6ea;
   --mx-rail: #d9d9de;
-  --mx-accent: #f05a28;
-  --mx-accent-ink: #b8410e;
-  --mx-accent-bg: #fde9e1;
+  --mx-accent: #ff6a2b;
+  --mx-accent-ink: #ff6a2b;
+  --mx-accent-bg: #fff1ea;
   --mx-shadow: 0 1px 3px rgba(20, 20, 30, 0.14), 0 1px 1px rgba(20, 20, 30, 0.06);
 
   position: fixed;
@@ -516,8 +516,89 @@
 }
 
 .mx-tool.on {
-  color: var(--mx-accent-ink) !important;
+  color: var(--mx-accent) !important;
   font-weight: 600 !important;
+  background: transparent;
+}
+
+.mx-lock-pill {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 36px;
+  padding: 0 14px 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 2px 10px rgba(20, 20, 30, 0.14);
+  color: #3a3b40 !important;
+  font-size: 14px !important;
+  font-weight: 500 !important;
+  transform: translateX(-50%);
+}
+
+.mx-switch {
+  position: relative;
+  width: 36px;
+  height: 20px;
+  border-radius: 999px;
+  background: #d8d8de;
+  flex: none;
+}
+
+.mx-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
+  transition: transform 0.15s ease;
+}
+
+.mx-lock-pill.on .mx-switch {
+  background: var(--mx-accent);
+}
+
+.mx-lock-pill.on .mx-switch::after {
+  transform: translateX(16px);
+}
+
+.mx-variants {
+  display: flex;
+  justify-content: space-around;
+  gap: 4px;
+  padding: 10px 4px 6px;
+}
+
+.mx-variant {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 72px;
+  padding: 8px 4px;
+  border: 0;
+  background: transparent;
+  color: #2b2c30 !important;
+  font-size: 13px !important;
+}
+
+.mx-variant.on {
+  color: var(--mx-accent) !important;
+  font-weight: 600 !important;
+}
+
+.mx-slider-row.air {
+  padding: 2px 4px 6px;
 }
 
 .mx-dot {
@@ -572,7 +653,7 @@
 
 .mx-tab.on {
   background: var(--mx-accent-bg);
-  color: var(--mx-accent-ink) !important;
+  color: var(--mx-accent) !important;
   font-weight: 600 !important;
 }
 

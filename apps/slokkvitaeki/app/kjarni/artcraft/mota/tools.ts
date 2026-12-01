@@ -2,7 +2,7 @@
  *  sleðagilda yfir í líkamsmótun/ljós og liti. Prófað í node. */
 
 import type { LiquifyMode } from "../studio/adjust";
-import { DEFAULT_TUNE, normalizeTune, type BodyTune } from "../likami/bodyWarp";
+import { DEFAULT_TUNE, normalizeTune, type BodyTune, type BustStyle } from "../likami/bodyWarp";
 import { NEUTRAL_LOOKS, normalizeLooks, type Looks } from "./looks";
 import type { RetouchMode } from "./retouch";
 
@@ -13,7 +13,8 @@ export type BrushMode = LiquifyMode | RetouchMode | "restore";
 /** Sleði: gildi á skjá -100..100 (eða 0..100), endamerki útskýra áttina. */
 export type SliderSpec = { min: number; max: number; left: string; right: string };
 
-export type BodyToolId = "auto" | "slim" | "waist" | "hips" | "bust" | "shoulders" | "arms" | "thighs" | "legs" | "head";
+export type BodyToolId = "slim" | "auto" | "sculpt" | "waist" | "arms" | "shoulders" | "bust" | "hips" | "thighs" | "legs" | "head";
+export type { BustStyle };
 export type LookToolId = keyof Looks;
 
 export type ToolItem<Id extends string> = { id: Id; label: string; icon: string; hint: string };
@@ -36,16 +37,24 @@ export const TAB_TITLES: Record<TabId, string> = {
 };
 
 export const BODY_TOOLS: Array<ToolItem<BodyToolId> & { slider: SliderSpec }> = [
-  { id: "auto", label: "Sjálfvirkt", icon: "✨", hint: "Grennir búk, mitti og mjaðmir og lengir fótleggi örlítið, allt í einu", slider: { min: 0, max: 100, left: "", right: "meira" } },
-  { id: "slim", label: "Búkur", icon: "⧖", hint: "Allur búkurinn, frá öxlum niður á læri", slider: { min: -100, max: 100, left: "grennri", right: "fyllri" } },
-  { id: "waist", label: "Mitti", icon: ")(", hint: "Mitti og magi — hendir ekki hendur", slider: { min: -100, max: 100, left: "mjórra", right: "breiðara" } },
-  { id: "hips", label: "Mjaðmir", icon: "◖◗", hint: "Mjaðmir og rass — hendir ekki hendur", slider: { min: -100, max: 100, left: "mjórri", right: "breiðari" } },
-  { id: "bust", label: "Brjóst", icon: "◡◡", hint: "Tveir hringir á brjóstkassa: færðu, stækkaðu, sleðinn þenur út í 3D eða dregur saman", slider: { min: -100, max: 100, left: "minni", right: "stærri" } },
-  { id: "shoulders", label: "Axlir", icon: "⌒", hint: "Axlabreidd", slider: { min: -100, max: 100, left: "mjórri", right: "breiðari" } },
-  { id: "arms", label: "Hendur", icon: "╰╮", hint: "Handleggir einir — mitti og mjaðmir snerta þá ekki", slider: { min: -100, max: 100, left: "mjórri", right: "þykkari" } },
-  { id: "thighs", label: "Læri", icon: "⌒⌒", hint: "Breidd læra, neðan mjaðma", slider: { min: -100, max: 100, left: "mjórri", right: "fyllri" } },
-  { id: "legs", label: "Fótleggir", icon: "⇕", hint: "Lengir fótleggina (hnén þurfa að sjást)", slider: { min: 0, max: 100, left: "", right: "lengri" } },
-  { id: "head", label: "Höfuð", icon: "◯", hint: "Stærð höfuðs", slider: { min: -100, max: 100, left: "minna", right: "stærra" } },
+  { id: "slim", label: "Lögun", icon: "slim", hint: "Allur búkurinn, frá öxlum niður á læri", slider: { min: -100, max: 100, left: "grennri", right: "fyllri" } },
+  { id: "auto", label: "Sjálfvirkt", icon: "auto", hint: "Grennir búk, mitti og mjaðmir og lengir fótleggi örlítið", slider: { min: 0, max: 100, left: "", right: "meira" } },
+  { id: "sculpt", label: "Sníða", icon: "sculpt", hint: "S-kúrva: mjórra mitti, fyllri mjaðmir", slider: { min: -100, max: 100, left: "minna", right: "meira" } },
+  { id: "waist", label: "Mitti", icon: "waist", hint: "Mitti og magi — hendir ekki hendur", slider: { min: -100, max: 100, left: "inn", right: "út" } },
+  { id: "arms", label: "Hendur", icon: "arms", hint: "Handleggir einir — mitti og mjaðmir snerta þá ekki", slider: { min: -100, max: 100, left: "mjórri", right: "þykkari" } },
+  { id: "shoulders", label: "Axlir", icon: "shoulders", hint: "Axlabreidd", slider: { min: -100, max: 100, left: "mjórri", right: "breiðari" } },
+  { id: "bust", label: "Brjóst", icon: "bust", hint: "Tveir hringir: færðu og stækkaðu. Létt / Brjóst / Plús", slider: { min: -100, max: 100, left: "inn", right: "út" } },
+  { id: "hips", label: "Mjaðmir", icon: "hips", hint: "Mjaðmir og rass — hendir ekki hendur", slider: { min: -100, max: 100, left: "mjórri", right: "breiðari" } },
+  { id: "thighs", label: "Læri", icon: "thighs", hint: "Breidd læra, neðan mjaðma", slider: { min: -100, max: 100, left: "mjórri", right: "fyllri" } },
+  { id: "legs", label: "Lengd", icon: "legs", hint: "Lengir fótleggina (hnén þurfa að sjást)", slider: { min: 0, max: 100, left: "", right: "lengri" } },
+  { id: "head", label: "Höfuð", icon: "head", hint: "Stærð höfuðs", slider: { min: -100, max: 100, left: "minna", right: "stærra" } },
+];
+
+/** Brjóst-útgáfur eins og Airbrush: Létt / Brjóst / Plús. */
+export const BUST_STYLES: Array<{ id: BustStyle; label: string; icon: string }> = [
+  { id: "lite", label: "Létt", icon: "bustLite" },
+  { id: "normal", label: "Brjóst", icon: "bust" },
+  { id: "plus", label: "Plús", icon: "bustPlus" },
 ];
 
 export const BRUSH_TABS: Record<"mota" | "lagfaera", Array<ToolItem<BrushMode>>> = {
@@ -82,17 +91,22 @@ export const LOOK_TOOLS: Array<ToolItem<LookToolId> & { slider: SliderSpec }> = 
 ];
 
 export type BodyValues = Record<BodyToolId, number>;
-export const ZERO_BODY: BodyValues = { auto: 0, slim: 0, waist: 0, hips: 0, bust: 0, shoulders: 0, arms: 0, thighs: 0, legs: 0, head: 0 };
+export const ZERO_BODY: BodyValues = { slim: 0, auto: 0, sculpt: 0, waist: 0, arms: 0, shoulders: 0, bust: 0, hips: 0, thighs: 0, legs: 0, head: 0 };
 
 /** „Sjálfvirkt“ á 100: hófleg grennkun + aðeins lengri fótleggir. */
 const AUTO_PRESET: Partial<BodyTune> = { slim: -0.35, waist: -0.4, hips: -0.25, legs: 0.3 };
 
-/** Sleðagildi (-100..100) → líkamsmótun. Sjálfvirkt leggst ofan á hin. */
+/** Sleðagildi (-100..100) → líkamsmótun. Sjálfvirkt og sníða leggjast ofan á hin. */
 export function bodyTuneFromValues(values: BodyValues): BodyTune {
   const a = values.auto / 100;
   const tune: BodyTune = { ...DEFAULT_TUNE };
   for (const key of Object.keys(DEFAULT_TUNE) as Array<keyof BodyTune>) {
     tune[key] = (values[key as BodyToolId] ?? 0) / 100 + (AUTO_PRESET[key] ?? 0) * a;
+  }
+  const sc = (values.sculpt ?? 0) / 100;
+  if (sc) {
+    tune.waist -= 0.6 * sc;
+    tune.hips += 0.45 * sc;
   }
   return normalizeTune(tune);
 }

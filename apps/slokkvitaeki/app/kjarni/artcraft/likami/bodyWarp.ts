@@ -93,6 +93,18 @@ export type BodyFrame = {
   thighs: Band | null;
   /** Tveir hringir á brjóstkassa — færanlegir og stækkanlegir. */
   breasts: BreastCups;
+  /** Létt / venjulegt / plús — styrkur 3D-hringjanna. */
+  bustStyle?: BustStyle;
+  /** true/óskilgreint = bakgrunnur læstur (þröngt REACH). false = bakgrunnur fylgir. */
+  lockBackground?: boolean;
+};
+
+export type BustStyle = "lite" | "normal" | "plus";
+/** Brjóst-útgáfur: Létt er hóflegt, Plús þenur meira út á við. */
+export const BUST_STYLE: Record<BustStyle, { strength: number; lateral: number; lift: number; r: number }> = {
+  lite: { strength: 0.28, lateral: 0.1, lift: 0.06, r: 0.85 },
+  normal: { strength: 0.46, lateral: 0.18, lift: 0.1, r: 1 },
+  plus: { strength: 0.62, lateral: 0.26, lift: 0.14, r: 1.28 },
 };
 
 const STRENGTH = {
@@ -121,10 +133,9 @@ const HEAD_STRENGTH = 0.22;
 const HEAD_NEAR = 1;
 const HEAD_FAR = 1.8;
 /** 3D-hvel: sterkast í miðju, deyr á brún hringsins. Út á við frá bringumiðju. */
-const BUST_LATERAL = 0.18;
-const BUST_LIFT = 0.1;
 const BUST_NEAR = 0.12;
 const BUST_FAR = 1.1;
+const UNLOCK_FAR = 1.45;
 /** Hámarks teygja á fótleggjasvæðinu (18%). */
 const LEG_STRENGTH = 0.18;
 /** Samanlagður samdráttur á einum stað. Varpanin u ↦ u/(1+Σcₖ·Hₖ) helst
@@ -391,15 +402,17 @@ export function breastSource(
   width: number,
   height: number,
   midlineX: number,
+  style: BustStyle = "normal",
 ): { x: number; y: number } {
   if (amount === 0) return { x, y };
+  const st = BUST_STYLE[style] ?? BUST_STYLE.normal;
   let px = x;
   let py = y;
   for (const side of ["right", "left"] as const) {
     const c = breasts[side];
     const cx = c.x * width - 0.5;
     const cy = c.y * height - 0.5;
-    const R = Math.max(2, c.r * width);
+    const R = Math.max(2, c.r * width) * st.r;
     const dx = px - cx;
     const dy = py - cy;
     const dist = Math.hypot(dx, dy);
@@ -408,10 +421,10 @@ export function breastSource(
     const t = falloff(u, BUST_NEAR, BUST_FAR);
     const uClamped = Math.min(1, u);
     const z = Math.sqrt(Math.max(0, 1 - uClamped * uClamped));
-    const s = clamp(1 + amount * STRENGTH.bust * (0.32 + 0.68 * z) * t, 0.55, 1.7);
+    const s = clamp(1 + amount * st.strength * (0.32 + 0.68 * z) * t, 0.55, 1.7);
     const outward = Math.sign(cx - midlineX) || (side === "left" ? 1 : -1);
-    px = cx + dx / s - amount * BUST_LATERAL * t * R * outward;
-    py = cy + dy / s + amount * BUST_LIFT * t * R;
+    px = cx + dx / s - amount * st.lateral * t * R * outward;
+    py = cy + dy / s + amount * st.lift * t * R;
   }
   return { x: px, y: py };
 }
@@ -500,12 +513,13 @@ type BandPlan = {
   fade: number;
   center: Array<{ y: number; x: number }>;
   bands: Array<{ name: BandName; y: number; sigma: number; half: number; c: number; near: number; far: number }>;
-  slim: { c: number; from0: number; from1: number; to0: number; to1: number; halves: Array<{ y: number; half: number }> } | null;
+  slim: { c: number; from0: number; from1: number; to0: number; to1: number; far: number; halves: Array<{ y: number; half: number }> } | null;
 };
 
 function planBands(frame: BodyFrame, tune: BodyTune, width: number, height: number): BandPlan {
   const torsoPx = frame.torso * height;
   const toPx = (b: Band) => ({ y: b.y * height - 0.5, half: Math.max(2, b.half * width) });
+  const farMul = frame.lockBackground === false ? UNLOCK_FAR : 1;
   const bands: BandPlan["bands"] = [];
   for (const name of ["shoulders", "bust", "waist", "hips"] as BandName[]) {
     // Brjóstkassi er 3D-hringir, ekki lárétt band — bandið togaði hendur og bringuskil.
@@ -514,7 +528,7 @@ function planBands(frame: BodyFrame, tune: BodyTune, width: number, height: numb
     if (c === 0) continue;
     const px = toPx(frame.bands[name]);
     const reach = REACH[name];
-    bands.push({ name, y: px.y, half: px.half, sigma: SIGMA[name] * torsoPx, c, near: reach.near, far: reach.far });
+    bands.push({ name, y: px.y, half: px.half, sigma: SIGMA[name] * torsoPx, c, near: reach.near, far: reach.far * farMul });
   }
   if (tune.thighs !== 0 && frame.thighs) {
     const px = toPx(frame.thighs);
@@ -525,7 +539,7 @@ function planBands(frame: BodyFrame, tune: BodyTune, width: number, height: numb
       sigma: 0.14 * torsoPx,
       c: tune.thighs * STRENGTH.thighs,
       near: THIGH_REACH.near,
-      far: THIGH_REACH.far,
+      far: THIGH_REACH.far * farMul,
     });
   }
   let slim: BandPlan["slim"] = null;
@@ -538,6 +552,7 @@ function planBands(frame: BodyFrame, tune: BodyTune, width: number, height: numb
       from1: s + 0.2 * torsoPx,
       to0: h + 0.25 * torsoPx,
       to1: h + 0.6 * torsoPx,
+      far: 1.45 * farMul,
       halves: (["shoulders", "bust", "waist", "hips"] as BandName[]).map((n) => toPx(frame.bands[n])),
     };
   }
@@ -576,7 +591,7 @@ function termsAt(plan: BandPlan, y: number): Term[] {
   if (plan.slim) {
     const s = plan.slim;
     const g = smoothstep(s.from0, s.from1, y) * (1 - smoothstep(s.to0, s.to1, y));
-    if (g > 1e-3) terms.push({ c: s.c * g, half: interpolateHalf(s.halves, y), near: 0.9, far: 1.45 });
+    if (g > 1e-3) terms.push({ c: s.c * g, half: interpolateHalf(s.halves, y), near: 0.9, far: s.far });
   }
   const shrink = terms.reduce((sum, t) => sum + Math.min(0, t.c), 0);
   if (shrink < -MAX_SHRINK) {
@@ -687,12 +702,13 @@ export function warpBody(src: Pixels, frame: BodyFrame, tuneIn: BodyTune): Pixel
         }
       : null;
   const headZone = head ? head.r * HEAD_FAR : 0;
+  const bustStyle = frame.bustStyle ?? "normal";
   const breasts = tune.bust !== 0 ? frame.breasts : null;
   const breastPx = breasts
     ? ([breasts.left, breasts.right] as const).map((c) => ({
         x: c.x * width - 0.5,
         y: c.y * height - 0.5,
-        r: Math.max(2, c.r * width) * BUST_FAR,
+        r: Math.max(2, c.r * width) * BUST_STYLE[bustStyle].r * BUST_FAR,
       }))
     : [];
 
@@ -755,7 +771,7 @@ export function warpBody(src: Pixels, frame: BodyFrame, tuneIn: BodyTune): Pixel
         bx1 = Math.max(bx1, Math.min(width - 1, Math.ceil(c.x + c.r)));
       }
       for (let x = bx0; x <= bx1; x++) {
-        const mapped = breastSource(x, y, breasts, tune.bust, width, height, cxMid);
+        const mapped = breastSource(x, y, breasts, tune.bust, width, height, cxMid, bustStyle);
         const bTerms = termsAt(plan, mapped.y);
         const bArms = armBounds(plan.arms, (mapped.y + 0.5) / height).map(
           ([l, r]): [number, number] => [l * width - 0.5, r * width - 0.5],

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import type { Raster } from "../studio/adjust.ts";
 import { EditHistory, clipRect, cutRect, unionRect } from "./history.ts";
 import { NEUTRAL_LOOKS, TAN_PRESETS, applyLooks, looksIsNeutral, normalizeLooks, toneCurve } from "./looks.ts";
-import { BODY_TOOLS, LOOK_TOOLS, ZERO_BODY, ZERO_LOOKS, bodyTuneFromValues, looksFromValues } from "./tools.ts";
+import { BODY_TOOLS, BUST_STYLES, LOOK_TOOLS, ZERO_BODY, ZERO_LOOKS, bodyTuneFromValues, looksFromValues } from "./tools.ts";
 import { clampView, fitView, pinchView, toImage, toScreen, toggleZoom, zoomAt, zoomLimits } from "./viewport.ts";
 
 const near = (a: number, b: number, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} ≉ ${b}`);
@@ -246,6 +246,11 @@ test("body sliders map onto the body tune; auto adds a gentle preset", () => {
   assert.ok(auto.waist < 0 && auto.slim < 0 && auto.hips < 0 && auto.legs > 0);
   const capped = bodyTuneFromValues({ ...ZERO_BODY, auto: 100, waist: -100 });
   assert.equal(capped.waist, -1);
+  const sculpt = bodyTuneFromValues({ ...ZERO_BODY, sculpt: 100 });
+  assert.ok(sculpt.waist < 0 && sculpt.hips > 0);
+  assert.equal(BODY_TOOLS[0].id, "slim");
+  assert.ok(BODY_TOOLS.some((t) => t.id === "sculpt"));
+  assert.equal(BUST_STYLES.length, 3);
 });
 
 test("every tool has a slider spec and look values map to looks", () => {
