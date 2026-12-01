@@ -10,6 +10,7 @@ import { useStagedSource } from "../useStagedSource";
 import "../artcraft.css";
 import BreastOverlay from "./BreastOverlay";
 import {
+  buildRowMap,
   centerAt,
   DEFAULT_TUNE,
   normalizeTune,
@@ -206,6 +207,9 @@ export default function LikamiClient() {
   }
 
   const baseName = file?.name.replace(/\.[^.]+$/, "") || "mynd";
+  const sourceHeight = previewRef.current?.height ?? 0;
+  const displayHeight =
+    sourceHeight && frame && !compare && !placingWaist ? buildRowMap(sourceHeight, frame, tune).length : sourceHeight;
 
   return (
     <StationChrome tool="artcraft">
@@ -285,6 +289,8 @@ export default function LikamiClient() {
                     <BreastOverlay
                       frame={frame}
                       hidden={compare}
+                      sourceHeight={sourceHeight}
+                      displayHeight={displayHeight}
                       onChange={(next) => {
                         clearResult();
                         setFrame(next);

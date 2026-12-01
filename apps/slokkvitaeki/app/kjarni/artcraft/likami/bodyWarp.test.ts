@@ -6,6 +6,7 @@ import {
   deriveBodyFrame,
   hitBreast,
   horizontalRowMap,
+  overlayYCover,
   measureSilhouette,
   normalizeTune,
   POSE,
@@ -282,15 +283,26 @@ test("deriveBodyFrame places two breast cups left and right of the chest", () =>
   assert.ok(frame.breasts.left.x > mid && frame.breasts.right.x < mid);
 });
 
-test("hitBreast prefers the resize handle over moving the cup", () => {
+test("hitBreast prefers move in the cup centre even when the handle is large", () => {
   const frame = deriveBodyFrame(standingPerson())!;
   const c = frame.breasts.left;
-  const inside = hitBreast(frame.breasts, c.x, c.y, 0.02);
-  assert.deepEqual(inside, { side: "left", mode: "move" });
+  assert.deepEqual(hitBreast(frame.breasts, c.x, c.y, W, H, 22), { side: "left", mode: "move" });
   const hx = c.x + c.r * Math.SQRT1_2;
-  const hy = c.y + c.r * Math.SQRT1_2;
-  assert.deepEqual(hitBreast(frame.breasts, hx, hy, 0.02), { side: "left", mode: "resize" });
-  assert.equal(hitBreast(frame.breasts, 0.05, 0.05, 0.02), null);
+  const hy = (c.y * H + c.r * W * Math.SQRT1_2) / H;
+  assert.deepEqual(hitBreast(frame.breasts, hx, hy, W, H, 22), { side: "left", mode: "resize" });
+  assert.equal(hitBreast(frame.breasts, 0.05, 0.05, W, H, 22), null);
+});
+
+test("overlay shrinks vertically when legs lengthen the preview", () => {
+  const frame = deriveBodyFrame(standingPerson())!;
+  assert.equal(overlayYCover(H, H), 1);
+  const outH = buildRowMap(H, frame, { ...DEFAULT_TUNE, legs: 1 }).length;
+  assert.ok(outH > H);
+  const cover = overlayYCover(H, outH);
+  assert.ok(cover < 1 && cover === H / outH);
+  const visualY = frame.breasts.left.y * cover;
+  const outputY = (frame.breasts.left.y * H) / outH;
+  assert.ok(Math.abs(visualY - outputY) < 1e-12);
 });
 
 test("bust slider inflates the cups in 3D and leaves the corners alone", () => {

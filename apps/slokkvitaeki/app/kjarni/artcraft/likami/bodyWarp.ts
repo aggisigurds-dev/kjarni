@@ -338,19 +338,42 @@ export function setBreastCup(frame: BodyFrame, side: BreastSide, cup: BreastCup)
   return { ...frame, breasts: { ...frame.breasts, [side]: clampBreastCup(cup, frame) } };
 }
 
-export function hitBreast(breasts: BreastCups, nx: number, ny: number, handleR: number): BreastHit | null {
-  const handle = Math.max(0.012, handleR);
+/** Hlutfall overlay-hæðar af birtri mynd. < 1 þegar fótleggir hafa lengt úttakið —
+ *  brjóstkassinn situr enn á sömu línu, svo hringirnir mega ekki teygjast niður. */
+export function overlayYCover(sourceHeight: number, displayHeight: number): number {
+  if (sourceHeight <= 0 || displayHeight <= sourceHeight) return 1;
+  return sourceHeight / displayHeight;
+}
+
+/** Grip í skjápixlum: hringurinn er hringur (r × breidd), ekki sporbaugur í 0..1.
+ *  Miðjan er alltaf færa — hornið er stækka, líka þótt 44 px fari inn á diskinn. */
+export function hitBreast(
+  breasts: BreastCups,
+  nx: number,
+  ny: number,
+  overlayW: number,
+  overlayH: number,
+  handlePx = 22,
+): BreastHit | null {
+  const px = nx * overlayW;
+  const py = ny * overlayH;
+  const handle = Math.max(10, handlePx);
+  let resize: { hit: BreastHit; dist: number } | null = null;
+  let move: { hit: BreastHit; dist: number; radius: number } | null = null;
   for (const side of ["left", "right"] as const) {
     const c = breasts[side];
-    const hx = c.x + c.r * Math.SQRT1_2;
-    const hy = c.y + c.r * Math.SQRT1_2;
-    if (Math.hypot(nx - hx, ny - hy) <= handle) return { side, mode: "resize" };
+    const cx = c.x * overlayW;
+    const cy = c.y * overlayH;
+    const radius = Math.max(2, c.r * overlayW);
+    const distCenter = Math.hypot(px - cx, py - cy);
+    const hx = cx + radius * Math.SQRT1_2;
+    const hy = cy + radius * Math.SQRT1_2;
+    const distHandle = Math.hypot(px - hx, py - hy);
+    if (distHandle <= handle && (!resize || distHandle < resize.dist)) resize = { hit: { side, mode: "resize" }, dist: distHandle };
+    if (distCenter <= radius * 1.08 && (!move || distCenter < move.dist)) move = { hit: { side, mode: "move" }, dist: distCenter, radius };
   }
-  for (const side of ["left", "right"] as const) {
-    const c = breasts[side];
-    if (Math.hypot(nx - c.x, ny - c.y) <= c.r * 1.12) return { side, mode: "move" };
-  }
-  return null;
+  if (move && resize) return move.dist <= move.radius * 0.72 ? move.hit : resize.hit;
+  return move?.hit ?? resize?.hit ?? null;
 }
 
 /** Upprunahnit fyrir 3D-þenslu/samdrátt tveggja brjósthringja (andhverfa sýnataka). */

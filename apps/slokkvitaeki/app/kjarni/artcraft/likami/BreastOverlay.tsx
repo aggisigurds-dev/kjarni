@@ -1,49 +1,60 @@
 "use client";
 
 /** Tveir brjósthringir ofan á mynd: draga til að færa, horn til að stækka.
- *  Hnitin eru 0..1 af myndinni svo overlayið situr ofan á CSS-stærð strigans. */
+ *  Hnitin eru 0..1 af upprunalegu myndinni. Ef fótleggir lengja forsýnina
+ *  þekur overlayið aðeins efri hlutann svo hringirnir haldist á bringunni. */
 
 import { useRef, type PointerEvent as RPointerEvent } from "react";
-import { hitBreast, setBreastCup, type BodyFrame, type BreastHit } from "./bodyWarp";
+import { overlayYCover, setBreastCup, type BodyFrame, type BreastHit, type BreastSide } from "./bodyWarp";
 
 type Props = {
   frame: BodyFrame;
   onChange: (frame: BodyFrame) => void;
   /** Fela meðan „sjá fyrir“ er haldið inni. */
   hidden?: boolean;
+  /** Upprunaleg hæð (fyrir fótleggjateygju). */
+  sourceHeight?: number;
+  /** Hæð birtu myndarinnar (eftir teygju). */
+  displayHeight?: number;
 };
 
-export default function BreastOverlay({ frame, onChange, hidden }: Props) {
+export default function BreastOverlay({ frame, onChange, hidden, sourceHeight, displayHeight }: Props) {
+  const overlayRef = useRef<HTMLDivElement>(null);
   const drag = useRef<{ hit: BreastHit; grabX: number; grabY: number; start: BodyFrame; id: number } | null>(null);
+  const cover = overlayYCover(sourceHeight ?? 0, displayHeight ?? 0);
 
-  function localNorm(el: HTMLElement, clientX: number, clientY: number) {
-    const b = el.getBoundingClientRect();
-    const w = Math.max(1, b.width);
-    const h = Math.max(1, b.height);
-    return { x: (clientX - b.left) / w, y: (clientY - b.top) / h, w };
+  function localNorm(clientX: number, clientY: number) {
+    const b = overlayRef.current?.getBoundingClientRect();
+    const w = Math.max(1, b?.width ?? 1);
+    const h = Math.max(1, b?.height ?? 1);
+    return { x: (clientX - (b?.left ?? 0)) / w, y: (clientY - (b?.top ?? 0)) / h, w };
   }
 
-  function down(e: RPointerEvent<HTMLDivElement>) {
-    if (e.button !== 0) return;
-    const { x, y, w } = localNorm(e.currentTarget, e.clientX, e.clientY);
-    const hit = hitBreast(frame.breasts, x, y, 22 / w);
-    if (!hit) return;
-    e.preventDefault();
-    e.stopPropagation();
-    e.currentTarget.setPointerCapture(e.pointerId);
-    drag.current = { hit, grabX: x, grabY: y, start: frame, id: e.pointerId };
+  function down(side: BreastSide, mode: BreastHit["mode"]) {
+    return (e: RPointerEvent<HTMLElement>) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      overlayRef.current?.setPointerCapture(e.pointerId);
+      const { x, y } = localNorm(e.clientX, e.clientY);
+      drag.current = { hit: { side, mode }, grabX: x, grabY: y, start: frame, id: e.pointerId };
+    };
   }
 
   function move(e: RPointerEvent<HTMLDivElement>) {
     const d = drag.current;
     if (!d || d.id !== e.pointerId) return;
     e.stopPropagation();
-    const { x, y } = localNorm(e.currentTarget, e.clientX, e.clientY);
+    const { x, y, w } = localNorm(e.clientX, e.clientY);
     const cup = d.start.breasts[d.hit.side];
     if (d.hit.mode === "move") {
       onChange(setBreastCup(d.start, d.hit.side, { ...cup, x: cup.x + (x - d.grabX), y: cup.y + (y - d.grabY) }));
     } else {
-      onChange(setBreastCup(d.start, d.hit.side, { ...cup, r: Math.hypot(x - cup.x, y - cup.y) }));
+      const cx = cup.x * w;
+      const cy = cup.y * (overlayRef.current?.getBoundingClientRect().height ?? w);
+      const px = x * w;
+      const py = y * (overlayRef.current?.getBoundingClientRect().height ?? w);
+      onChange(setBreastCup(d.start, d.hit.side, { ...cup, r: Math.hypot(px - cx, py - cy) / w }));
     }
   }
 
@@ -52,20 +63,25 @@ export default function BreastOverlay({ frame, onChange, hidden }: Props) {
   }
 
   const { left, right } = frame.breasts;
+  const cups: Array<{ side: BreastSide; cup: typeof left }> = [
+    { side: "left", cup: left },
+    { side: "right", cup: right },
+  ];
 
   return (
     <div
+      ref={overlayRef}
       className="breast-overlay"
       hidden={hidden}
-      onPointerDown={down}
+      style={cover < 1 ? { height: `${cover * 100}%` } : undefined}
       onPointerMove={move}
       onPointerUp={up}
       onPointerCancel={up}
       aria-hidden="true"
     >
-      {([left, right] as const).map((c, i) => (
+      {cups.map(({ side, cup: c }) => (
         <div
-          key={i === 0 ? "left" : "right"}
+          key={side}
           className="breast-cup"
           style={{
             left: `${c.x * 100}%`,
@@ -73,8 +89,9 @@ export default function BreastOverlay({ frame, onChange, hidden }: Props) {
             width: `${c.r * 200}%`,
             transform: "translate(-50%, -50%)",
           }}
+          onPointerDown={down(side, "move")}
         >
-          <span className="breast-handle" />
+          <span className="breast-handle" onPointerDown={down(side, "resize")} />
         </div>
       ))}
     </div>
