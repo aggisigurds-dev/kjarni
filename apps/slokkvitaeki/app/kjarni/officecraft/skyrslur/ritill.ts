@@ -85,8 +85,9 @@ export function lesaFjolda(text: string): string {
 }
 
 export function lesaIlagi(text: string): string {
-  const m = /Í lagi:\s*(\S+)/.exec(text);
-  return m ? m[1] : "";
+  const i = text.indexOf("Í lagi:");
+  if (i < 0) return "";
+  return text.slice(i + "Í lagi:".length).trim();
 }
 
 export function setjaHeiti(text: string, heiti: string): string {
@@ -105,8 +106,9 @@ export function setjaFjolda(text: string, fjoldi: string): string {
 }
 
 export function setjaIlagi(text: string, ilagi: string): string {
-  if (!/Í lagi:/.test(text)) return text;
-  return text.replace(/Í lagi:\s*\S+/, `Í lagi: ${ilagi.trim() || "x"}`);
+  const i = text.indexOf("Í lagi:");
+  if (i < 0) return text;
+  return `${text.slice(0, i)}Í lagi: ${ilagi.trim() || "x"}`;
 }
 
 export function breyttar(lines: Line[], edits: Record<string, string>): Edit[] {
