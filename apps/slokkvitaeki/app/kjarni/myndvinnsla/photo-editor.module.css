@@ -1,13 +1,13 @@
 .editor {
   min-height: 100dvh;
-  background: #0e1118;
+  background: #0b0e17;
   color: #f4f6fb;
   color-scheme: dark;
-  padding: 24px 16px 36px;
+  padding: 18px 16px 26px;
 }
 
 .shell {
-  max-width: 1120px;
+  width: min(100%, 1240px);
   margin-inline: auto;
 }
 
@@ -16,119 +16,112 @@
 .switcher {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  gap: 8px;
 }
 
 .header {
-  margin-bottom: 18px;
+  margin-bottom: 14px;
 }
 
 .header h1 {
-  font-size: clamp(1.35rem, 4vw, 2rem);
+  flex: 1;
+  font-size: clamp(1.15rem, 4vw, 1.6rem);
   font-weight: 700;
   letter-spacing: -0.035em;
 }
 
-.toolRow {
-  margin-bottom: 14px;
+.editor button,
+.toolLink,
+.iconButton,
+.select select {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 7px 11px;
+  border: 1px solid #323d55;
+  border-radius: 10px;
+  background: #1a2234;
+  color: #eff4ff;
+  font-size: 0.84rem;
+  font-weight: 650;
 }
 
 .toolLink {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 6px 12px;
-  border: 1px solid #506a93;
-  border-radius: 8px;
-  color: #c6ddff;
-  font-size: 0.875rem;
-  font-weight: 650;
+  color: #c3d8ff;
 }
 
-.toolLink:hover,
-.toolLink:focus-visible {
-  background: #253854;
-}
-
-.editor button,
-.select select {
-  min-height: 44px;
-  border: 1px solid #394557;
-  border-radius: 8px;
-  background: #1b2230;
-  padding: 7px 13px;
-  font-size: 0.875rem;
-  font-weight: 600;
-}
-
-.editor button:focus-visible,
-.slider input:focus-visible,
-.select select:focus-visible {
-  outline: 2px solid #91b9ff;
-  outline-offset: 3px;
+.editor :is(button, a, input, select):focus-visible {
+  outline: 2px solid #a8c7ff;
+  outline-offset: 2px;
 }
 
 .editor button[aria-pressed='true'] {
-  border-color: #8cb6ff;
-  background: #243653;
-  color: #dbe8ff;
+  border-color: #88aafa;
+  background: #2c426f;
+  color: #f5f8ff;
 }
 
 .editor button.primary {
-  background: #a8c7ff;
-  color: #12203a;
-  border-color: #a8c7ff;
+  background: #b5cdff;
+  color: #09172f;
+  border-color: #b5cdff;
 }
 
 .editor button:disabled {
-  opacity: 0.5;
-  cursor: default;
+  opacity: 0.45;
 }
 
-.empty,
-.preview,
-.controls {
-  border: 1px solid #303848;
-  border-radius: 14px;
-  background: #151b25;
+.editor button.empty {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: min(410px, 55dvh);
+  border: 1px dashed #6277a0;
+  border-radius: 18px;
+  color: #b5cdff;
+  background: radial-gradient(ellipse at top, #23365a, #101625 70%);
 }
 
-.empty {
-  padding: clamp(28px, 8vw, 84px) 20px;
-  text-align: center;
+.empty strong {
+  font-size: 1.25rem;
+  color: #fff;
 }
 
-.empty h2 {
-  font-size: 1.2rem;
-  font-weight: 650;
-}
-
-.empty p,
-.hint {
-  color: #b7c3d7;
-  margin-top: 7px;
-  font-size: 0.875rem;
+.empty span,
+.hint,
+.dimensions {
+  color: #a9b7d0;
+  font-size: 0.8rem;
 }
 
 .workspace {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(240px, 290px);
+  grid-template-columns: minmax(0, 1fr) minmax(275px, 340px);
   align-items: start;
-  gap: 16px;
+  gap: 14px;
 }
 
 .preview,
 .controls {
-  padding: 12px;
+  min-width: 0;
+  padding: 9px;
+  border: 1px solid #2a3348;
+  border-radius: 15px;
+  background: #121827;
 }
 
 .stage {
+  position: relative;
   display: grid;
   place-items: center;
   overflow: hidden;
-  border-radius: 8px;
-  background: #080b10;
+  border-radius: 9px;
+  background: #080a12;
 }
 
 .stage canvas {
@@ -146,57 +139,113 @@
   cursor: crosshair;
 }
 
+.brushRing {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  border: 1px solid white;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #000, inset 0 0 0 1px #0008;
+}
+
+.previewLabel {
+  position: absolute;
+  inset: 8px auto auto 8px;
+  pointer-events: none;
+  padding: 5px 8px;
+  border-radius: 6px;
+  background: #080a12dc;
+  font-size: 0.75rem;
+}
+
 .actions {
-  margin-top: 10px;
+  margin-top: 8px;
+}
+
+.actions .primary {
+  margin-left: auto;
+}
+
+.iconButton {
+  flex: none;
+  width: 44px;
+  padding-inline: 0;
+}
+
+.dimensions {
+  margin-top: 5px;
+  font-size: 0.7rem;
+  text-align: right;
 }
 
 .controls {
   display: grid;
-  gap: 12px;
+  gap: 9px;
 }
 
-.switcher > * {
+.switcher > button {
   flex: 1;
 }
 
-.brushes {
+.brushes,
+.pairedSliders {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 7px;
 }
 
-.slider {
-  display: grid;
-  gap: 2px;
-  font-size: 0.875rem;
+.brushes {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
-.slider span {
+.brushes button {
+  flex-direction: column;
+  min-height: 54px;
+  padding: 5px 2px;
+  font-size: 0.72rem;
+}
+
+.choices {
   display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.choices button {
+  flex: 1 0 auto;
+  padding-inline: 7px;
+  font-size: 0.75rem;
+}
+
+.slider {
+  display: grid;
+  min-width: 0;
+  font-size: 0.82rem;
+}
+
+.slider span,
+.select {
+  display: flex;
+  align-items: center;
   justify-content: space-between;
+  gap: 7px;
 }
 
 .slider output {
-  color: #a8c7ff;
+  color: #b5cdff;
   font-variant-numeric: tabular-nums;
 }
 
 .slider input {
   width: 100%;
-  min-height: 30px;
-  accent-color: #a8c7ff;
-}
-
-.select {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  height: 44px;
+  margin: 0;
+  accent-color: #b5cdff;
 }
 
 .notice {
   padding: 9px 12px;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
   border: 1px solid #9f5050;
   border-radius: 8px;
   color: #ffd2d2;
@@ -204,25 +253,30 @@
 
 @media (max-width: 680px) {
   .editor {
-    padding: 12px 8px 28px;
+    padding: 8px 8px max(12px, env(safe-area-inset-bottom));
   }
 
   .header {
-    padding-inline: 4px;
-    margin-bottom: 10px;
+    margin-bottom: 7px;
   }
 
   .workspace {
     grid-template-columns: minmax(0, 1fr);
-    gap: 8px;
+    gap: 7px;
+  }
+
+  .preview {
+    position: sticky;
+    top: 0;
+    z-index: 1;
   }
 
   .preview,
   .controls {
-    padding: 8px;
+    padding: 7px;
   }
 
   .stage canvas {
-    max-height: 47dvh;
+    max-height: 42dvh;
   }
 }

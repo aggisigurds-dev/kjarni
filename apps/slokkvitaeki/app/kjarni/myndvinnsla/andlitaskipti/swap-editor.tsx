@@ -1,5 +1,6 @@
 'use client';
 
+import { ArrowLeft, ArrowRightLeft, Download, ImagePlus, ScanLine } from 'lucide-react';
 import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { createFaceDetector } from '../face-detector';
 import styles from '../photo-editor.module.css';
@@ -10,7 +11,7 @@ import swapStyles from './swap.module.css';
 type Slot = 'source' | 'target';
 type Photo = { image: HTMLImageElement; name: string; url: string };
 type Detection = Awaited<ReturnType<typeof createFaceDetector>>;
-const labels = { source: '1. Andlitið sem þú vilt nota', target: '2. Myndin sem á að breyta' } as const;
+const labels = { source: 'Velja andlit', target: 'Velja markmynd' } as const;
 
 export function FaceSwapEditor() {
   const [photos, setPhotos] = useState<Partial<Record<Slot, Photo>>>({});
@@ -157,48 +158,50 @@ export function FaceSwapEditor() {
     <main className={styles.editor} lang="is">
       <div className={styles.shell}>
         <header className={styles.header}>
+          <a className={styles.iconButton} href="/kjarni/myndvinnsla" aria-label="Til baka í Myndvinnslu"><ArrowLeft size={19} /></a>
           <h1>Andlitaskipti</h1>
-          <a className={styles.toolLink} href="/kjarni/myndvinnsla">← Myndvinnsla</a>
         </header>
-        <p className={swapStyles.intro}>Veldu tvær myndir. Svipað sjónarhorn gefur betri blöndun. Myndirnar eru unnar í vafranum á tækinu.</p>
         {error && <p className={styles.notice} role="alert">{error}</p>}
         <div className={styles.workspace}>
           {target && (
             <section className={styles.preview} aria-label="Forskoðun">
               <div className={styles.stage}>
                 <canvas ref={canvas} aria-label="Forskoðun andlitaskipta" />
+                {before && <span className={styles.previewLabel}>Upprunaleg mynd</span>}
               </div>
               <div className={styles.actions}>
                 <button type="button" disabled={!patch} aria-pressed={before} onClick={() => setBefore(!before)}>
-                  {before ? 'Sýna breytingu' : 'Sýna upprunalega'}
+                  <ScanLine size={16} aria-hidden="true" /> {before ? 'Eftir' : 'Fyrir'}
                 </button>
                 <button type="button" className={styles.primary} disabled={!patch || saving} onClick={save}>
-                  {saving ? 'Vista…' : 'Vista PNG'}
+                  <Download size={16} aria-hidden="true" /> {saving ? 'Vista…' : 'Vista PNG'}
                 </button>
               </div>
-              <p className={styles.hint}>Útflutningur · {target.image.naturalWidth} × {target.image.naturalHeight} px</p>
+              <p className={styles.dimensions}>{target.image.naturalWidth} × {target.image.naturalHeight} px</p>
             </section>
           )}
           <section className={[styles.controls, !target ? swapStyles.firstPanel : ''].join(' ')} aria-label="Myndir og stillingar">
-            {(['source', 'target'] as const).map((slot) => (
-              <div key={slot} className={swapStyles.photo}>
-                <label>
-                  <span>{labels[slot]}</span>
-                  <input type="file" accept="image/*" disabled={busy || saving} onChange={(event) => selectPhoto(slot, event)} />
-                </label>
-                {photos[slot] && (
-                  <div className={swapStyles.selected}>
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
+            <div className={swapStyles.photos}>
+              {(['source', 'target'] as const).map((slot) => (
+                <label key={slot} className={swapStyles.photo} title={photos[slot]?.name}>
+                  <input type="file" aria-label={labels[slot]} accept="image/*" disabled={busy || saving} onChange={(event) => selectPhoto(slot, event)} />
+                  {photos[slot] ? (
+                    /* eslint-disable-next-line @next/next/no-img-element */
                     <img src={photos[slot].url} alt="" />
-                    <span>{photos[slot].name}</span>
-                  </div>
-                )}
-              </div>
-            ))}
-            {busy && <p role="status">Greini andlit í myndunum…</p>}
-            <button type="button" className={styles.primary} disabled={!source || !target || busy || saving} onClick={swap}>
-              Skipta um andlit
-            </button>
+                  ) : <ImagePlus size={25} aria-hidden="true" />}
+                  <span>
+                    <strong>{slot === 'source' ? 'Andlit' : 'Markmynd'}</strong>
+                    <small>{photos[slot] ? 'Skipta um mynd' : labels[slot]}</small>
+                  </span>
+                </label>
+              ))}
+            </div>
+            {!target && <p className={styles.hint}>Veldu andlitið sem þú vilt nota og myndina sem á að breyta. Svipað sjónarhorn gefur betri blöndun.</p>}
+            {(!faces || busy) && (
+              <button type="button" className={styles.primary} disabled={!source || !target || busy || saving} onClick={swap}>
+                <ArrowRightLeft size={17} aria-hidden="true" /> {busy ? 'Greini andlit…' : 'Skipta um andlit'}
+              </button>
+            )}
             {faces && (
               <>
                 {faces.source.length > 1 && (
