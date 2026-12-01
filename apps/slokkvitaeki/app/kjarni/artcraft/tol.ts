@@ -245,7 +245,7 @@ export const AUTO_TOOLS = [
     id: "likami",
     name: "Líkamsmótun",
     role: "Líkami",
-    desc: "Finnur líkamann sjálfkrafa — mitti, mjaðmir, axlir, fótleggir og höfuð með sleðum. Í vafranum, vistað í fullri upplausn.",
+    desc: "Finnur líkamann sjálfkrafa. Mitti og mjaðmir snerta aðeins búkinn; hendur og læri hafa eigin sleða. Í vafranum, vistað í fullri upplausn.",
     icon: "🧍",
     href: "/kjarni/artcraft/likami",
     ready: true,

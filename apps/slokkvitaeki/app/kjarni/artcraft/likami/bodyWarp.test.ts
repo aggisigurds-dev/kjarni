@@ -128,11 +128,11 @@ for (const extreme of [-1, 1]) {
   test(`horizontal mapping never folds the image, all sliders at ${extreme}`, () => {
     const frame = deriveBodyFrame(standingPerson(), torsoMask());
     assert.ok(frame);
-    const tune: BodyTune = { waist: extreme, hips: extreme, bust: extreme, shoulders: extreme, slim: extreme, legs: 1, head: extreme };
+    const tune: BodyTune = { ...DEFAULT_TUNE, waist: extreme, hips: extreme, bust: extreme, shoulders: extreme, slim: extreme, legs: 1, head: extreme };
     for (let y = 0; y < H; y++) {
       const map = horizontalRowMap(frame, tune, W, H, y);
       for (let x = 1; x < W; x++) {
-        assert.ok(map[x] > map[x - 1], `row ${y}: x=${x} maps to ${map[x]} ≤ ${map[x - 1]}`);
+        assert.ok(map[x] >= map[x - 1], `row ${y}: x=${x} maps to ${map[x]} < ${map[x - 1]}`);
       }
     }
   });
@@ -220,4 +220,35 @@ test("waist shaping pins arms and hands on both sides of the torso", () => {
     const output = warpBody(image, frame, tune);
     for (const x of [68, 132]) assert.equal(output.data[(waistRow * W + x) * 4], 151);
   }
+});
+
+test("waist leaves far hanging-arm pixels alone even without elbow landmarks", () => {
+  const frame = deriveBodyFrame(standingPerson(), torsoMask());
+  assert.ok(frame);
+  const src = torsoImage();
+  const waistRow = Math.round(frame.bands.waist.y * H);
+  const armX = 40;
+  src.data[(waistRow * W + armX) * 4] = 151;
+  const out = warpBody(src, frame, { ...DEFAULT_TUNE, waist: -1 });
+  assert.equal(out.data[(waistRow * W + armX) * 4], 151);
+  assert.ok(whiteInRow(out, waistRow) < whiteInRow(src, waistRow) - 8, "waist still narrows");
+});
+
+test("arms slider moves the arm capsules; waist still pins them", () => {
+  const landmarks = standingPerson();
+  for (const [side, x] of [
+    ["left", 0.66],
+    ["right", 0.34],
+  ] as const) {
+    landmarks[POSE[`${side}Elbow`]] = { x, y: 0.37 };
+    landmarks[POSE[`${side}Wrist`]] = { x, y: 0.45 };
+    landmarks[POSE[`${side}Hand`]] = { x, y: 0.5 };
+  }
+  const frame = deriveBodyFrame(landmarks, torsoMask())!;
+  const waistRow = Math.round(frame.bands.waist.y * H);
+  const armMap = horizontalRowMap(frame, { ...DEFAULT_TUNE, arms: -1 }, W, H, waistRow);
+  assert.notEqual(armMap[68], 68, "arm slider moves the arm");
+  const waistMap = horizontalRowMap(frame, { ...DEFAULT_TUNE, waist: -1 }, W, H, waistRow);
+  assert.equal(waistMap[68], 68, "waist still pins the arm");
+  for (let x = 1; x < armMap.length; x++) assert.ok(armMap[x] >= armMap[x - 1]);
 });

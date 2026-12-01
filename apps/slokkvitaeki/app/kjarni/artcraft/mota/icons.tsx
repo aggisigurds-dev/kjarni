@@ -20,6 +20,8 @@ const PATHS: Record<string, string> = {
   hips: "M8 3c0 5-3 7-2 11l2 7M16 3c0 5 3 7 2 11l-2 7M9 12h6",
   bust: "M4 9c0 6 7 6 7 1.5M13 10.5c0 4.5 7 4.5 7-1.5M6 4L4 9M18 4l2 5",
   shoulders: "M3 15c1.5-5 5-6 9-6s7.5 1 9 6M12 4a2 2 0 1 1 0 4 2 2 0 0 1 0-4z",
+  arms: "M8 5c-3 3-4 8-3 14M16 5c3 3 4 8 3 14M5 10h3M16 10h3",
+  thighs: "M8 3v8c-2 4-2 8-1 10M16 3v8c2 4 2 8 1 10M9 14h6",
   legs: "M9 3l-1 18M15 3l1 18M4 7l2-2 2 2M4 17l2 2 2-2M6 5v14",
   head: "M12 4a5 5 0 1 1 0 10 5 5 0 0 1 0-10zM8 21c0-3 1.8-5 4-5s4 2 4 5",
   // Burstar

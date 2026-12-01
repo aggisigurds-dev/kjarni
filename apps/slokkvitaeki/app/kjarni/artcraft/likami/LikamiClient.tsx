@@ -32,7 +32,9 @@ const SLIDERS: Array<{ key: keyof BodyTune; label: string; min: number; less: st
   { key: "hips", label: "Mjaðmir", min: -100, less: "mjórri", more: "breiðari" },
   { key: "bust", label: "Brjóstkassi", min: -100, less: "minni", more: "stærri" },
   { key: "shoulders", label: "Axlir", min: -100, less: "mjórri", more: "breiðari" },
+  { key: "arms", label: "Hendur", min: -100, less: "mjórri", more: "þykkari" },
   { key: "slim", label: "Búkur í heild", min: -100, less: "grennri", more: "þrýstnari" },
+  { key: "thighs", label: "Læri", min: -100, less: "mjórri", more: "fyllri" },
   { key: "legs", label: "Fótleggir", min: 0, less: "", more: "lengri" },
   { key: "head", label: "Höfuð", min: -100, less: "minna", more: "stærra" },
 ];
@@ -216,9 +218,9 @@ export default function LikamiClient() {
           </p>
           <h1>Líkamsmótun</h1>
           <p className="ac-lead">
-            Eins og „Body Tuner“ í Picsart, YouCam og PhotoDirector: finnur líkamann sjálfkrafa og þú
-            stillir mitti, mjaðmir, axlir, fótleggi og höfuð með sleðum. Allt keyrir í vafranum —
-            engin mynd er send neitt og ekkert kostar. Vistað í fullri upplausn.
+            Eins og „Body Tuner“ í Picsart og YouCam: finnur líkamann sjálfkrafa. Mitti og mjaðmir
+            snerta aðeins búkinn — hendur hreyfast ekki með. Hendur og læri hafa eigin sleða.
+            Allt keyrir í vafranum, vistað í fullri upplausn.
           </p>
 
           <section
@@ -316,7 +318,11 @@ export default function LikamiClient() {
 
                   <div className="ac-settings">
                     {SLIDERS.map((s) => {
-                      const disabled = (s.key === "legs" && !frame.legs) || (s.key === "head" && !frame.head);
+                      const disabled =
+                        (s.key === "legs" && !frame.legs) ||
+                        (s.key === "head" && !frame.head) ||
+                        (s.key === "arms" && !frame.arms?.length) ||
+                        (s.key === "thighs" && !frame.thighs);
                       const value = Math.round(tune[s.key] * 100);
                       return (
                         <label key={s.key} className={disabled ? "ac-range dim" : undefined}>

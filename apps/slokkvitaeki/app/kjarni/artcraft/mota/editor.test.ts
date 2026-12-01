@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Raster } from "../studio/adjust.ts";
 import { EditHistory, clipRect, cutRect, unionRect } from "./history.ts";
-import { NEUTRAL_LOOKS, applyLooks, looksIsNeutral, normalizeLooks, toneCurve } from "./looks.ts";
+import { NEUTRAL_LOOKS, TAN_PRESETS, applyLooks, looksIsNeutral, normalizeLooks, toneCurve } from "./looks.ts";
 import { BODY_TOOLS, LOOK_TOOLS, ZERO_BODY, ZERO_LOOKS, bodyTuneFromValues, looksFromValues } from "./tools.ts";
 import { clampView, fitView, pinchView, toImage, toScreen, toggleZoom, zoomAt, zoomLimits } from "./viewport.ts";
 
@@ -228,7 +228,17 @@ test("normalizeLooks clamps one-sided sliders to 0..1", () => {
 // ---------------------------------------------------------------- tools
 
 test("body sliders map onto the body tune; auto adds a gentle preset", () => {
-  assert.deepEqual(bodyTuneFromValues(ZERO_BODY), { waist: 0, hips: 0, bust: 0, shoulders: 0, slim: 0, legs: 0, head: 0 });
+  assert.deepEqual(bodyTuneFromValues(ZERO_BODY), {
+    waist: 0,
+    hips: 0,
+    bust: 0,
+    shoulders: 0,
+    slim: 0,
+    legs: 0,
+    head: 0,
+    arms: 0,
+    thighs: 0,
+  });
   const t = bodyTuneFromValues({ ...ZERO_BODY, waist: -50, legs: 40 });
   near(t.waist, -0.5);
   near(t.legs, 0.4);
@@ -240,9 +250,19 @@ test("body sliders map onto the body tune; auto adds a gentle preset", () => {
 
 test("every tool has a slider spec and look values map to looks", () => {
   for (const tool of [...BODY_TOOLS, ...LOOK_TOOLS]) assert.ok(tool.slider.max > tool.slider.min, tool.id);
+  assert.ok(BODY_TOOLS.some((t) => t.id === "arms") && BODY_TOOLS.some((t) => t.id === "thighs"));
   const looks = looksFromValues({ ...ZERO_LOOKS, brightness: 50, sharpen: 30 });
   near(looks.brightness, 0.5);
   near(looks.sharpen, 0.3);
+});
+
+test("tan presets are brown variants, not yellow or red sprays", () => {
+  assert.equal(TAN_PRESETS.length, 3);
+  for (const p of TAN_PRESETS) {
+    assert.ok(p.tan > 0 && p.tan <= 100, p.id);
+    assert.ok(p.tone >= 0 && p.tone <= 20, `${p.id} tone stays on the brown side`);
+  }
+  assert.ok(TAN_PRESETS[2].tan > TAN_PRESETS[0].tan);
 });
 
 // ---------------------------------------------------------------- snjallt

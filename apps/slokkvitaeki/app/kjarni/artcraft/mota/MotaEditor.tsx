@@ -54,7 +54,7 @@ import { motaFileName, restoreDetail, sameAspect, transferLighting } from "./det
 import { addBackground, listBackgrounds, removeBackground, type SavedBackground } from "./bgStore";
 import CropView from "./CropView";
 import { cropPixels, type CropRect } from "./crop";
-import { applyLooks, looksIsNeutral } from "./looks";
+import { applyLooks, looksIsNeutral, TAN_PRESETS } from "./looks";
 import { applyRetouch, restoreRegion } from "./retouch";
 import {
   BODY_TOOLS,
@@ -1628,6 +1628,20 @@ export default function MotaEditor({ initial, name, mime, onClose, onReplace, ac
               onReset={() => setLookValues((l) => ({ ...l, [lookTool]: 0 }))}
               label={lookSpec.label}
             />
+            {(lookTool === "skinTan" || lookTool === "skinTone") && (
+              <div className="mx-chips scroll" role="group" aria-label="Sólbruna-útgáfur">
+                {TAN_PRESETS.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    className={`mx-chip${lookValues.skinTan === p.tan && lookValues.skinTone === p.tone ? " on" : ""}`}
+                    onClick={() => setLookValues((l) => ({ ...l, skinTan: p.tan, skinTone: p.tone, skinLight: p.light }))}
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         )}
         {session?.kind === "brush" && (
