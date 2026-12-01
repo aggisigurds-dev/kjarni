@@ -1,5 +1,6 @@
 "use client";
 
+import "../../turbopaint/lib/board/polyfills";
 import { get, set } from "idb-keyval";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { StationChrome } from "../../StationChrome";

@@ -77,8 +77,11 @@ export function lesaHeiti(text: string): string {
 }
 
 export function lesaFjolda(text: string): string {
-  const m = /Fjöldi:\s*(\S+)/.exec(text);
-  return m ? m[1] : "";
+  const i = text.indexOf("Fjöldi:");
+  if (i < 0) return "";
+  const rest = text.slice(i + "Fjöldi:".length);
+  const j = rest.search(/Í lagi:/);
+  return (j < 0 ? rest : rest.slice(0, j)).trim();
 }
 
 export function lesaIlagi(text: string): string {
@@ -93,8 +96,12 @@ export function setjaHeiti(text: string, heiti: string): string {
 }
 
 export function setjaFjolda(text: string, fjoldi: string): string {
-  if (!/Fjöldi:/.test(text)) return text;
-  return text.replace(/Fjöldi:\s*\S+/, `Fjöldi: ${fjoldi.trim() || "x"}`);
+  const i = text.indexOf("Fjöldi:");
+  if (i < 0) return text;
+  const rest = text.slice(i + "Fjöldi:".length);
+  const j = rest.search(/Í lagi:/);
+  const tail = j < 0 ? "" : rest.slice(j);
+  return `${text.slice(0, i)}Fjöldi: ${fjoldi.trim() || "x"}${tail ? "  " : ""}${tail}`;
 }
 
 export function setjaIlagi(text: string, ilagi: string): string {

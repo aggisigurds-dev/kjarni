@@ -37,6 +37,9 @@ test("equipment row splits into name, count and status and writes back", () => {
   assert.equal(lesaIlagi(LINA), "Já");
   const next = setjaIlagi(setjaFjolda(setjaHeiti(LINA, "Brunaslöngur"), "1"), "Nei");
   assert.equal(next, "Brunaslöngur  Fjöldi: 1  Í lagi: Nei");
+  const tom = "Brunaslöngur  Fjöldi:  Í lagi: Já";
+  assert.equal(lesaFjolda(tom), "");
+  assert.equal(setjaFjolda(tom, "1"), "Brunaslöngur  Fjöldi: 1  Í lagi: Já");
 });
 
 test("only changed lines are sent to the PDF", () => {
