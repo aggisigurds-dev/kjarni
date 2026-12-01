@@ -552,6 +552,27 @@
    "app": "slokkvitaeki"
   },
   {
+   "id": "slokkvitaeki:/kjarni/officecraft/skyrslur",
+   "titill": "Skýrslur — PDF-ritill",
+   "tegund": "sida",
+   "leid": "/kjarni/officecraft/skyrslur",
+   "skilgreind": [
+    "apps/slokkvitaeki/app/kjarni/officecraft/skyrslur/page.tsx"
+   ],
+   "yfir": "slokkvitaeki:/kjarni/officecraft",
+   "eigandi": "artcraft",
+   "undiragentar": [
+    "kjarni-vefur",
+    "skjol"
+   ],
+   "kveikjuord": [
+    "Skýrslur",
+    "PDF-ritill",
+    "úttektarskýrsla"
+   ],
+   "app": "slokkvitaeki"
+  },
+  {
    "id": "slokkvitaeki:/kjarni/officecraft/[app]",
    "titill": "<forrit> — OfficeCraft — Kjarni (8: wordcraft, gridcraft, deckcraft, pdfcraft, cadcraft, figcraft, vectorcraft, soundcraft)",
    "tegund": "sida",
