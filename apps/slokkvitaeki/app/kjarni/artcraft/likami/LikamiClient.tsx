@@ -1,5 +1,6 @@
 "use client";
 
+import { ArrowDownToLine, ArrowLeft, ArrowLeftRight, ScanFace, Ruler, MoveHorizontal, Scan, Focus, Shirt, ImagePlus } from "lucide-react";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { StationChrome } from "../../StationChrome";
 import { artcraftHubHref, artcraftToolsHref } from "../apps";
@@ -28,15 +29,15 @@ const PREVIEW_MAX = 1024;
 
 type Phase = "empty" | "detecting" | "ready" | "nobody" | "failed";
 
-const SLIDERS: Array<{ key: keyof BodyTune; label: string; min: number; less: string; more: string }> = [
-  { key: "waist", label: "Mitti", min: -100, less: "mjórra", more: "breiðara" },
-  { key: "hips", label: "Mjaðmir", min: -100, less: "mjórri", more: "breiðari" },
-  { key: "bust", label: "Brjóstkassi", min: -100, less: "minni", more: "stærri" },
-  { key: "shoulders", label: "Axlir", min: -100, less: "mjórri", more: "breiðari" },
-  { key: "slim", label: "Búkur í heild", min: -100, less: "grennri", more: "þrýstnari" },
-  { key: "legs", label: "Fótleggir", min: 0, less: "", more: "lengri" },
-  { key: "head", label: "Höfuð", min: -100, less: "minna", more: "stærra" },
-];
+const SLIDERS = [
+  { key: "waist", icon: MoveHorizontal, label: "Mitti", min: -100, less: "mjórra", more: "breiðara" },
+  { key: "hips", icon: ArrowLeftRight, label: "Mjaðmir", min: -100, less: "mjórri", more: "breiðari" },
+  { key: "bust", icon: Shirt, label: "Brjóstkassi", min: -100, less: "minni", more: "stærri" },
+  { key: "shoulders", icon: Scan, label: "Axlir", min: -100, less: "mjórri", more: "breiðari" },
+  { key: "slim", icon: Focus, label: "Búkur í heild", min: -100, less: "grennri", more: "þrýstnari" },
+  { key: "legs", icon: Ruler, label: "Fótleggir", min: 0, less: "", more: "lengri" },
+  { key: "head", icon: ScanFace, label: "Höfuð", min: -100, less: "minna", more: "stærra" },
+] as const;
 
 function isPhotoFile(file: { type: string; name: string }): boolean {
   if (/^image\/(jpeg|png|webp)$/i.test(file.type)) return true;
@@ -96,6 +97,7 @@ function sliderLabel(value: number, less: string, more: string): string {
 
 export default function LikamiClient() {
   const inputRef = useRef<HTMLInputElement>(null);
+  const resultRef = useRef<HTMLElement>(null);
   const viewRef = useRef<HTMLCanvasElement>(null);
   const previewRef = useRef<Pixels | null>(null);
   const resultUrlRef = useRef("");
@@ -105,6 +107,7 @@ export default function LikamiClient() {
   const [previewVersion, setPreviewVersion] = useState(0);
   const [phase, setPhase] = useState<Phase>("empty");
   const [frame, setFrame] = useState<BodyFrame | null>(null);
+  const [selectedTool, setSelectedTool] = useState<keyof BodyTune>("waist");
   const [tune, setTune] = useState<BodyTune>(DEFAULT_TUNE);
   const [compare, setCompare] = useState(false);
   const [placingWaist, setPlacingWaist] = useState(false);
@@ -128,6 +131,7 @@ export default function LikamiClient() {
     setError("");
     clearResult();
     setTune(DEFAULT_TUNE);
+    setSelectedTool("waist");
     setFrame(null);
     setPlacingWaist(false);
     previewRef.current = null;
@@ -181,6 +185,10 @@ export default function LikamiClient() {
     setPlacingWaist(false);
   }
 
+  useEffect(() => {
+    if (result) resultRef.current?.scrollIntoView({ block: "start" });
+  }, [result]);
+
   function updateTune(key: keyof BodyTune, value: number) {
     clearResult();
     setTune((t) => normalizeTune({ ...t, [key]: value / 100 }));
@@ -205,10 +213,16 @@ export default function LikamiClient() {
 
   const baseName = file?.name.replace(/\.[^.]+$/, "") || "mynd";
 
+  const tool = SLIDERS.find((option) => option.key === selectedTool) ?? SLIDERS[0];
+  const value = Math.round(tune[tool.key] * 100);
+  const editing = phase !== "empty";
+  const saveDisabled = phase !== "ready" || tuneIsIdentity(tune) || saving;
+
   return (
     <StationChrome tool="artcraft">
-      <div className="ac-hub">
+      <div className={`ac-hub ${editing ? styles.editing : ""}`}>
         <div className="ac-hub-in ac-studio">
+          {!editing && (<>
           <p className="ac-kicker">
             <a href={artcraftHubHref()}>ArtCraft</a>
             {" · "}
@@ -216,13 +230,33 @@ export default function LikamiClient() {
             {" · Líkamsmótun"}
           </p>
           <h1>Líkamsmótun</h1>
-          <p className="ac-lead">
-            Eins og „Body Tuner“ í Picsart, YouCam og PhotoDirector: finnur líkamann sjálfkrafa og þú
-            stillir mitti, mjaðmir, axlir, fótleggi og höfuð með sleðum. Allt keyrir í vafranum —
-            engin mynd er send neitt og ekkert kostar. Vistað í fullri upplausn.
-          </p>
+          <p className="ac-lead">Veldu mynd til að stilla lögun líkamans.</p>
+          </>)}
 
-          <section
+          {editing && (
+            <header className={styles.header}>
+              <a href={artcraftToolsHref()} className={styles.headerIcon} aria-label="Til baka í ArtCraft-tól"><ArrowLeft size={19} aria-hidden="true" /></a>
+              <h1>Líkamsmótun</h1>
+              <button type="button" className={styles.headerIcon} onClick={() => inputRef.current?.click()} aria-label="Velja aðra mynd" disabled={saving}><ImagePlus size={19} aria-hidden="true" /></button>
+              <button type="button" className={styles.save} disabled={saveDisabled} onClick={() => void save()} title={`Vista í fullri upplausn (${fullSize.width}×${fullSize.height})`}>
+                <ArrowDownToLine size={16} aria-hidden="true" /> {saving ? "Vista…" : "Vista"}
+              </button>
+            </header>
+          )}
+
+          <input
+            ref={inputRef}
+            type="file"
+            accept={PHOTO_ACCEPT}
+            hidden
+            onChange={(e) => {
+              const picked = e.target.files?.[0];
+              if (picked) void addFile(picked);
+              e.target.value = "";
+            }}
+          />
+          {!editing && error && <p className="ac-error" role="alert">{error}</p>}
+          {!editing && <section
             className={`ac-drop ${drag ? "on" : ""}`}
             onDragOver={(e) => {
               e.preventDefault();
@@ -240,17 +274,6 @@ export default function LikamiClient() {
             <button type="button" className="ac-btn" onClick={() => inputRef.current?.click()}>
               Velja mynd
             </button>
-            <input
-              ref={inputRef}
-              type="file"
-              accept={PHOTO_ACCEPT}
-              hidden
-              onChange={(e) => {
-                const picked = e.target.files?.[0];
-                if (picked) void addFile(picked);
-                e.target.value = "";
-              }}
-            />
             <div style={{ marginTop: 8 }}>
               <StagingPicker
                 accepts="image"
@@ -259,15 +282,12 @@ export default function LikamiClient() {
                 }}
               />
             </div>
-          </section>
+          </section>}
 
-          {phase !== "empty" && (
-            <section className="ac-panel ac-adjust">
+          {editing && (
+            <section className={styles.workspace}>
               {phase === "detecting" && (
-                <p className="ac-status">
-                  Finn líkamann… (í fyrsta skipti sækir vafrinn greiningarlíkanið, um 24MB — síðan er það
-                  geymt)
-                </p>
+                <p className={styles.status} role="status">Finn líkamann…</p>
               )}
               {phase === "nobody" && (
                 <p className="ac-error">
@@ -276,15 +296,52 @@ export default function LikamiClient() {
                 </p>
               )}
               {error && <p className="ac-error">{error}</p>}
-              <div className="ac-adjust-stage">
+              <div className={styles.stage}>
                 <canvas ref={viewRef} className="ac-adjust-canvas" style={{ cursor: placingWaist ? "crosshair" : "default" }} onPointerDown={placeWaist} />
               </div>
               {phase === "ready" && frame && (
-                <>
+                <div className={styles.dock}>
+                  {placingWaist && <p className={styles.placement} role="status">Snertu myndina í mittishæð.</p>}
+                  <div className={styles.adjustment}>
+                    <label htmlFor="body-strength">{tool.label}</label>
+                    <input
+                      id="body-strength"
+                      type="range"
+                      min={tool.min}
+                      max={100}
+                      step={1}
+                      value={value}
+                      aria-valuetext={sliderLabel(value, tool.less, tool.more)}
+                      onChange={(e) => updateTune(tool.key, e.target.valueAsNumber)}
+                      disabled={saving || placingWaist}
+                    />
+                    <output htmlFor="body-strength">{value > 0 ? "+" : ""}{value}</output>
+                  </div>
+                  <div className={styles.tools} role="group" aria-label="Velja líkamssvæði">
+                    {SLIDERS.map((option) => {
+                      const Icon = option.icon;
+                      const available = (option.key !== "legs" || frame.legs) && (option.key !== "head" || frame.head);
+                      return (
+                        <button
+                          key={option.key}
+                          type="button"
+                          aria-pressed={tool.key === option.key}
+                          disabled={!available || saving}
+                          title={available ? undefined : "Svæðið fannst ekki á myndinni"}
+                          onClick={(event) => {
+                            setSelectedTool(option.key);
+                            event.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" });
+                          }}
+                        >
+                          <Icon size={19} aria-hidden="true" />
+                          {option.key === "slim" ? "Búkur" : option.label}
+                        </button>
+                      );
+                    })}
+                  </div>
                   <div className={styles.toolbar} role="group" aria-label="Stýringar líkamsmótunar">
                     <button
                       type="button"
-                      className="ac-btn ghost"
                       title="Haltu inni til að sjá upprunalegu myndina"
                       aria-label="Haltu inni til að sjá upprunalegu myndina"
                       onPointerDown={() => setCompare(true)}
@@ -299,16 +356,15 @@ export default function LikamiClient() {
                     >
                       Fyrir
                     </button>
-                    <button type="button" className="ac-btn ghost" title="Færa mittisviðmið" aria-label={placingWaist ? "Hætta við að færa mittisviðmið" : "Færa mittisviðmið"} aria-pressed={placingWaist} onClick={() => setPlacingWaist(!placingWaist)}>
+                    <button type="button" title="Færa mittisviðmið" aria-label={placingWaist ? "Hætta við að færa mittisviðmið" : "Færa mittisviðmið"} aria-pressed={placingWaist} onClick={() => setPlacingWaist(!placingWaist)}>
                       {placingWaist ? "Hætta" : "Færa mitti"}
                     </button>
-                    <button type="button" className="ac-btn ghost" aria-pressed={guides} onClick={() => setGuides((g) => !g)}>
+                    <button type="button" aria-pressed={guides} onClick={() => setGuides((g) => !g)}>
                       Línur
                     </button>
                     <button
                       type="button"
-                      className="ac-btn ghost"
-                      disabled={tuneIsIdentity(tune)}
+                      disabled={tuneIsIdentity(tune) || saving}
                       onClick={() => {
                         clearResult();
                         setTune(DEFAULT_TUNE);
@@ -317,48 +373,13 @@ export default function LikamiClient() {
                       Núllstilla
                     </button>
                   </div>
-                  {placingWaist && <p className="ac-hint">Snertu myndina á þeirri hæð sem mittið á að vera.</p>}
-
-                  <div className="ac-settings">
-                    {SLIDERS.map((s) => {
-                      const disabled = (s.key === "legs" && !frame.legs) || (s.key === "head" && !frame.head);
-                      const value = Math.round(tune[s.key] * 100);
-                      return (
-                        <label key={s.key} className={disabled ? "ac-range dim" : undefined}>
-                          {s.label} ({disabled ? "sést ekki" : sliderLabel(value, s.less, s.more)})
-                          <input
-                            type="range"
-                            min={s.min}
-                            max={100}
-                            step={1}
-                            value={value}
-                            disabled={disabled}
-                            onChange={(e) => updateTune(s.key, Number(e.target.value))}
-                          />
-                        </label>
-                      );
-                    })}
-                  </div>
-                  {!frame.legs && (
-                    <p className="ac-hint">Hnén sjást ekki á myndinni, svo ekki er hægt að lengja fótleggina.</p>
-                  )}
-                  <p className="ac-hint">
-                    Þarftu að laga einn stað nákvæmar? Vistaðu og sendu myndina í Móta til að fínstilla
-                    með bursta.
-                  </p>
-
-                  <div className="ac-row">
-                    <button type="button" className="ac-btn" onClick={() => void save()} disabled={saving || tuneIsIdentity(tune)}>
-                      {saving ? "Vista…" : `Vista í fullri upplausn (${fullSize.width}×${fullSize.height})`}
-                    </button>
-                  </div>
-                </>
+                </div>
               )}
             </section>
           )}
 
           {result && (
-            <section className="ac-panel">
+            <section ref={resultRef} className="ac-panel">
               <h2>
                 Útkoma ({result.width}×{result.height}px)
               </h2>
