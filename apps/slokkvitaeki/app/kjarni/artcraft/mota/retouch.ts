@@ -462,7 +462,7 @@ export function adjustContrastGlobal(raster: Raster, factor: number): void {
 
 // --- Skin tone ----------------------------------------------------------
 // Húð er greind í YCbCr (ekki HSL-hue ~20°) svo ólífa, brún og föl húð
-// teljist með. Sólbruni er melanín (þéttni sem gleypir blátt meira) — ekki
+// teljist með. Sólbrúnka er melanín (þéttni sem gleypir blátt meira) — ekki
 // hue-snúningur sem gerir húðina gula eða rauða. Jöfnun togar birtu og
 // litni að miðgildi húðarinnar, ekki að meðal-hue.
 
@@ -500,14 +500,38 @@ export type SkinAdjust = {
   warmth?: number;
   /** -1 dekkra … +1 bjartara, aðeins Y. */
   light?: number;
-  /** 0..1 melanín-sólbruni. */
+  /** 0..1 melanín-sólbrúnka. */
   tan?: number;
 };
 
-/** Melanín: styttri bylgjulengdir gleypast meira — dekkir og hlýnar án
- *  þess að snúa hue í gult. */
+/** Brún sólbrúnka: dekkir Y og togar Cb/Cr að melanín-brúnum (ekki gult
+ *  sprey né rautt). G/R er svo klemmt á brúna ásinn. */
+const BROWN_CB = 110;
+const BROWN_CR = 146;
+
 function melaninRgb(r: number, g: number, b: number, t: number): [number, number, number] {
-  return [r * (1 - 0.22 * t), g * (1 - 0.3 * t), b * (1 - 0.42 * t)];
+  const ycc = ycbcr(r, g, b);
+  const y2 = ycc.y * (1 - 0.36 * t);
+  const cb = ycc.cb + (BROWN_CB - ycc.cb) * t * 0.72;
+  const cr = ycc.cr + (BROWN_CR - ycc.cr) * t * 0.72;
+  return clampBrownRgb(...rgbFromYcbcr(y2, cb, cr), t);
+}
+
+function clampBrownRgb(r: number, g: number, b: number, amount: number): [number, number, number] {
+  const t = Math.max(0, Math.min(1, amount));
+  if (r < 8 || t <= 0) return [r, g, b];
+  const mix = (from: number, to: number) => from + (to - from) * t;
+  const gr = g / r;
+  if (gr < 0.58) g = mix(g, r * 0.62);
+  else if (gr > 0.86) g = mix(g, r * 0.78);
+  const br = b / r;
+  if (br < 0.3) b = mix(b, r * 0.4);
+  else if (br > 0.58) b = mix(b, r * 0.5);
+  return [
+    Math.max(0, Math.min(255, r)),
+    Math.max(0, Math.min(255, g)),
+    Math.max(0, Math.min(255, b)),
+  ];
 }
 
 export function adjustSkin(
@@ -533,9 +557,11 @@ export function adjustSkin(
     if (warmth || light) {
       const ycc = ycbcr(r, g, b);
       ycc.y += light * 28 * w;
-      ycc.cr += warmth * 9 * w;
-      ycc.cb -= warmth * 6 * w;
+      // Hlýja → brún (minna blátt), ekki +Cr sem gerir rautt.
+      ycc.cr += warmth * 3 * w;
+      ycc.cb -= warmth * 9 * w;
       [r, g, b] = rgbFromYcbcr(ycc.y, ycc.cb, ycc.cr);
+      if (warmth) [r, g, b] = clampBrownRgb(r, g, b, Math.abs(warmth) * w);
     }
     data[i] = r;
     data[i + 1] = g;
@@ -563,7 +589,7 @@ function medianFromHist(hist: Uint32Array, total: number): number {
   return 128;
 }
 
-/** Jafnar sólbruna og roða: togar birtu húðarinnar að miðgildi og dregur
+/** Jafnar sólbrúnku og roða: togar birtu húðarinnar að miðgildi og dregur
  *  litni (Cr/Cb) saman — án hue-snúnings sem gerir allt gult. */
 export function equalizeSkinTone(raster: Raster, strength: number): void {
   const data = raster.data;

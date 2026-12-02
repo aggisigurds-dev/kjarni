@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowDownToLine, ArrowLeft, ArrowLeftRight, ScanFace, Ruler, MoveHorizontal, Scan, Focus, Shirt, ImagePlus, Sun } from "lucide-react";
+import { ArrowDownToLine, ArrowLeft, ArrowLeftRight, ScanFace, Ruler, MoveHorizontal, Scan, Focus, Shirt, ImagePlus, Sun, Hand, StretchHorizontal } from "lucide-react";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { StationChrome } from "../../StationChrome";
 import { artcraftHubHref, artcraftToolsHref } from "../apps";
@@ -40,6 +40,8 @@ const SLIDERS = [
   { key: "bust", icon: Shirt, label: "Brjóstkassi", min: -100, less: "minni", more: "stærri" },
   { key: "shoulders", icon: Scan, label: "Axlir", min: -100, less: "mjórri", more: "breiðari" },
   { key: "slim", icon: Focus, label: "Búkur í heild", min: -100, less: "grennri", more: "þrýstnari" },
+  { key: "arms", icon: Hand, label: "Hendur", min: -100, less: "mjórri", more: "breiðari" },
+  { key: "thighs", icon: StretchHorizontal, label: "Læri", min: -100, less: "mjórri", more: "breiðari" },
   { key: "legs", icon: Ruler, label: "Fótleggir", min: 0, less: "", more: "lengri" },
   { key: "head", icon: ScanFace, label: "Höfuð", min: -100, less: "minna", more: "stærra" },
 ] as const;
@@ -401,7 +403,11 @@ export default function LikamiClient({ embedded }: { embedded?: EmbeddedEditor }
                     {SLIDERS.map((option) => {
                       const Icon = option.icon;
                       const available = option.key === "tan" || Boolean(
-                        frame && (option.key !== "legs" || frame.legs) && (option.key !== "head" || frame.head),
+                        frame &&
+                          (option.key !== "legs" || frame.legs) &&
+                          (option.key !== "head" || frame.head) &&
+                          (option.key !== "arms" || frame.arms?.length) &&
+                          (option.key !== "thighs" || frame.thighs),
                       );
                       return (
                         <button

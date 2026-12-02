@@ -19,6 +19,7 @@ import { cloneRaster, createRaster, fitSize, liquifyLocal, strokePoints, type Ra
 import { maskCoverage, paintCircle } from "../skyjastudio/maskPaint";
 import { upscaleMaskToBlob } from "../maskUpscale";
 import { SKY_PRESETS } from "../himinn/sky";
+import BreastOverlay from "../likami/BreastOverlay";
 import { tuneIsIdentity, warpBody, type BodyFrame } from "../likami/bodyWarp";
 import { detectBody } from "../likami/pose";
 import { RETOUCH_OPTIONS } from "../andlitsfegrun/retouch";
@@ -54,11 +55,12 @@ import { motaFileName, restoreDetail, sameAspect, transferLighting } from "./det
 import { addBackground, listBackgrounds, removeBackground, type SavedBackground } from "./bgStore";
 import CropView from "./CropView";
 import { cropPixels, type CropRect } from "./crop";
-import { applyLooks, looksIsNeutral } from "./looks";
-import { applyRetouch, restoreRegion } from "./retouch";
+import { applyLooks, looksIsNeutral, TAN_PRESETS } from "./looks";
+import { adjustSkin, applyRetouch, restoreRegion } from "./retouch";
 import {
   BODY_TOOLS,
   BRUSH_TABS,
+  BUST_STYLES,
   LOOK_TOOLS,
   TABS,
   TAB_TITLES,
@@ -66,10 +68,14 @@ import {
   ZERO_LOOKS,
   bodyTuneFromValues,
   isLiquify,
+  isSkinTool,
   looksFromValues,
+  skinAdjustFromValues,
+  skinIsNeutral,
   type BodyToolId,
   type BodyValues,
   type BrushMode,
+  type BustStyle,
   type LookToolId,
   type LookValues,
   type SliderSpec,
@@ -191,8 +197,10 @@ export default function MotaEditor({ initial, name, mime, onClose, onReplace, ac
   const rerender = () => setTick((t) => t + 1);
   const [tab, setTab] = useState<TabId>("likami");
   const [session, setSession] = useState<Session | null>(null);
-  const [bodyTool, setBodyTool] = useState<BodyToolId>("auto");
+  const [bodyTool, setBodyTool] = useState<BodyToolId>("slim");
   const [bodyValues, setBodyValues] = useState<BodyValues>(ZERO_BODY);
+  const [bustStyle, setBustStyle] = useState<BustStyle>("lite");
+  const [lockBackground, setLockBackground] = useState(true);
   const [lookTool, setLookTool] = useState<LookToolId>("brightness");
   const [lookValues, setLookValues] = useState<LookValues>(ZERO_LOOKS);
   const [brushMode, setBrushMode] = useState<BrushMode>("shrink");
@@ -258,8 +266,8 @@ export default function MotaEditor({ initial, name, mime, onClose, onReplace, ac
   const maskSnapRef = useRef<{ data: Uint8ClampedArray; overlay: ImageData | null; painted: boolean } | null>(null);
 
   // Nýjustu gildi fyrir rAF/native hlustara.
-  const live = useRef({ session, brushMode, brushSize, strength: brushStrength / 100, cloneAnchor, cloneSource, handMode, picking, bodyValues, lookValues, busy, aiTool });
-  live.current = { session, brushMode, brushSize, strength: brushStrength / 100, cloneAnchor, cloneSource, handMode, picking, bodyValues, lookValues, busy, aiTool };
+  const live = useRef({ session, brushMode, brushSize, strength: brushStrength / 100, cloneAnchor, cloneSource, handMode, picking, bodyValues, lookValues, busy, aiTool, bustStyle, lockBackground });
+  live.current = { session, brushMode, brushSize, strength: brushStrength / 100, cloneAnchor, cloneSource, handMode, picking, bodyValues, lookValues, busy, aiTool, bustStyle, lockBackground };
 
   const history = historyRef.current;
   const working = workingRef.current;
@@ -943,6 +951,8 @@ export default function MotaEditor({ initial, name, mime, onClose, onReplace, ac
     if (!levels) return;
     setSession({ kind: "body", mark: history.mark(), status: "detecting", frame: null });
     setBodyValues(ZERO_BODY);
+    setBustStyle("lite");
+    setLockBackground(true);
     setPreviewShown(false);
     setBusy("Finn líkamann…");
     try {
@@ -973,6 +983,8 @@ export default function MotaEditor({ initial, name, mime, onClose, onReplace, ac
     setPreviewShown(false);
     previewBaseRef.current = null;
     setBodyValues(ZERO_BODY);
+    setBustStyle("lite");
+    setLockBackground(true);
     setLookValues(ZERO_LOOKS);
     setPicking(false);
     setHandMode(false);
@@ -1003,7 +1015,10 @@ export default function MotaEditor({ initial, name, mime, onClose, onReplace, ac
     }
     if (s.kind === "body") {
       const tune = bodyTuneFromValues(bodyValues);
-      if (!s.frame || tuneIsIdentity(tune)) {
+      const skin = skinAdjustFromValues(bodyValues);
+      const warp = s.frame && !tuneIsIdentity(tune);
+      const tint = !skinIsNeutral(bodyValues);
+      if (!warp && !tint) {
         endSession();
         return;
       }
@@ -1011,7 +1026,8 @@ export default function MotaEditor({ initial, name, mime, onClose, onReplace, ac
       await nextPaint();
       try {
         const before = workingRef.current;
-        const out = warpBody(before, s.frame, tune);
+        const out = warp ? warpBody(before, { ...s.frame!, bustStyle, lockBackground }, tune) : cloneRaster(before);
+        if (tint) adjustSkin(out, skin);
         history.pushFull(before);
         setWorking(out);
       } finally {
@@ -1047,9 +1063,16 @@ export default function MotaEditor({ initial, name, mime, onClose, onReplace, ac
     const canvas = previewRef.current;
     if (!s || !base || !canvas) return;
     let out: Raster | null = null;
-    if (s.kind === "body" && s.frame) {
-      const tune = bodyTuneFromValues(live.current.bodyValues);
-      if (!tuneIsIdentity(tune)) out = warpBody(base, s.frame, tune);
+    if (s.kind === "body") {
+      const values = live.current.bodyValues;
+      const tune = bodyTuneFromValues(values);
+      if (s.frame && !tuneIsIdentity(tune)) {
+        out = warpBody(base, { ...s.frame, bustStyle: live.current.bustStyle, lockBackground: live.current.lockBackground }, tune);
+      }
+      if (!skinIsNeutral(values)) {
+        out = out ?? cloneRaster(base);
+        adjustSkin(out, skinAdjustFromValues(values));
+      }
     } else if (s.kind === "looks") {
       const looks = looksFromValues(live.current.lookValues);
       if (!looksIsNeutral(looks)) {
@@ -1075,7 +1098,7 @@ export default function MotaEditor({ initial, name, mime, onClose, onReplace, ac
       requestAnimationFrame(renderPreview);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bodyValues, lookValues, session]);
+  }, [bodyValues, lookValues, session, bustStyle, lockBackground]);
 
   useEffect(() => {
     positionMarkers();
@@ -1404,7 +1427,16 @@ export default function MotaEditor({ initial, name, mime, onClose, onReplace, ac
           ? aiTool
           : brushMode;
   const aiSpec = AI_TOOLS.find((t) => t.id === aiTool)!;
-  const sessionTitle = session?.kind === "ai" ? aiSpec.label : TAB_TITLES[activeTab];
+  const bodySpec = BODY_TOOLS.find((t) => t.id === bodyTool)!;
+  const lookSpec = LOOK_TOOLS.find((t) => t.id === lookTool)!;
+  const sessionTitle =
+    session?.kind === "ai"
+      ? aiSpec.label
+      : session?.kind === "body" && bodyTool === "bust"
+        ? "Brjóst"
+        : session?.kind === "body" && isSkinTool(bodyTool)
+          ? bodySpec.label
+          : TAB_TITLES[activeTab];
 
   const showOriginal = comparing && !previewSession;
   const showPreview = previewSession && previewShown && !comparing;
@@ -1412,8 +1444,6 @@ export default function MotaEditor({ initial, name, mime, onClose, onReplace, ac
   const showMain = !showOriginal && !showPreview && !showRef;
   const undoable = canUndoNow();
   const redoable = !busy && !previewSession && history.canRedo;
-  const bodySpec = BODY_TOOLS.find((t) => t.id === bodyTool)!;
-  const lookSpec = LOOK_TOOLS.find((t) => t.id === lookTool)!;
   const brushHint = (BRUSH_TABS.mota.find((t) => t.id === brushMode) ?? BRUSH_TABS.lagfaera.find((t) => t.id === brushMode))?.hint;
 
   function toolHasValue(id: string): boolean {
@@ -1520,6 +1550,13 @@ export default function MotaEditor({ initial, name, mime, onClose, onReplace, ac
           <canvas ref={previewRef} className="mx-preview" style={{ visibility: showPreview ? "visible" : "hidden" }} />
           <canvas ref={maskCanvasRef} className="mx-mask" style={{ visibility: session?.kind === "ai" && MASK_TOOLS.has(aiTool) && !comparing ? "visible" : "hidden" }} />
           <canvas ref={refCanvasRef} className="mx-preview" style={{ visibility: showRef ? "visible" : "hidden", height: refRasterRef.current ? `${(refRasterRef.current.height / refRasterRef.current.width) * working.width}px` : undefined }} />
+          {session?.kind === "body" && session.frame && bodyTool === "bust" && (
+            <BreastOverlay
+              frame={session.frame}
+              hidden={comparing}
+              onChange={(next) => setSession((s) => (s?.kind === "body" && s.frame ? { ...s, frame: next } : s))}
+            />
+          )}
         </div>
 
         <div ref={cursorRef} className="mx-cursor" />
@@ -1535,6 +1572,18 @@ export default function MotaEditor({ initial, name, mime, onClose, onReplace, ac
         )}
         {comparing && <div className="mx-banner subtle">{previewSession ? "Fyrir" : "Upprunalega myndin"}</div>}
         {toast && <div className="mx-toast">{toast}</div>}
+        {session?.kind === "body" && session.status === "ready" && (
+          <button
+            type="button"
+            className={`mx-lock-pill${lockBackground ? " on" : ""}`}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={() => setLockBackground((v) => !v)}
+            aria-pressed={lockBackground}
+          >
+            <span className="mx-switch" aria-hidden="true" />
+            Læsa bakgrunn
+          </button>
+        )}
 
         {!previewSession && (
           <div className="mx-float left" onPointerDown={(e) => e.stopPropagation()} onPointerMove={(e) => e.stopPropagation()} onPointerEnter={() => showCursor(null)}>
@@ -1590,13 +1639,46 @@ export default function MotaEditor({ initial, name, mime, onClose, onReplace, ac
         {session?.kind === "body" && (
           <div className="mx-controls">
             {session.status === "ready" ? (
-              <SliderRow
-                spec={bodySpec.slider}
-                value={bodyValues[bodyTool]}
-                onChange={(v) => setBodyValues((b) => ({ ...b, [bodyTool]: v }))}
-                onReset={() => setBodyValues((b) => ({ ...b, [bodyTool]: 0 }))}
-                label={bodySpec.label}
-              />
+              <>
+                <SliderRow
+                  spec={bodySpec.slider}
+                  value={bodyValues[bodyTool]}
+                  onChange={(v) => setBodyValues((b) => ({ ...b, [bodyTool]: v }))}
+                  onReset={() => setBodyValues((b) => ({ ...b, [bodyTool]: 0 }))}
+                  label={bodySpec.label}
+                  plain
+                />
+                {bodyTool === "bust" && (
+                  <div className="mx-variants" role="group" aria-label="Brjóst-útgáfur">
+                    {BUST_STYLES.map((s) => (
+                      <button
+                        key={s.id}
+                        type="button"
+                        className={`mx-variant${bustStyle === s.id ? " on" : ""}`}
+                        onClick={() => setBustStyle(s.id)}
+                      >
+                        <Icon name={s.icon} size={28} />
+                        <span>{s.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {isSkinTool(bodyTool) && (
+                  <div className="mx-variants" role="group" aria-label="Sólbrúnku-útgáfur">
+                    {TAN_PRESETS.map((p) => (
+                      <button
+                        key={p.id}
+                        type="button"
+                        className={`mx-variant${bodyValues.skinTan === p.tan && bodyValues.skinTone === p.tone ? " on" : ""}`}
+                        onClick={() => setBodyValues((b) => ({ ...b, skinTan: p.tan, skinTone: p.tone, skinLight: p.light }))}
+                      >
+                        <Icon name="skinTan" size={28} />
+                        <span>{p.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </>
             ) : session.status === "detecting" ? (
               <p className="mx-note">Finn líkamann á myndinni…</p>
             ) : (
@@ -1628,6 +1710,20 @@ export default function MotaEditor({ initial, name, mime, onClose, onReplace, ac
               onReset={() => setLookValues((l) => ({ ...l, [lookTool]: 0 }))}
               label={lookSpec.label}
             />
+            {(lookTool === "skinTan" || lookTool === "skinTone") && (
+              <div className="mx-chips scroll" role="group" aria-label="Sólbrúnku-útgáfur">
+                {TAN_PRESETS.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    className={`mx-chip${lookValues.skinTan === p.tan && lookValues.skinTone === p.tone ? " on" : ""}`}
+                    onClick={() => setLookValues((l) => ({ ...l, skinTan: p.tan, skinTone: p.tone, skinLight: p.light }))}
+                  >
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         )}
         {session?.kind === "brush" && (
@@ -2077,7 +2173,7 @@ export default function MotaEditor({ initial, name, mime, onClose, onReplace, ac
                 <Icon name="close" />
               </button>
               <span className="mx-session-title">{sessionTitle}</span>
-              <button type="button" className="mx-icon-btn accent" onClick={() => void commitSession()} aria-label="Nota" disabled={!!busy}>
+              <button type="button" className="mx-icon-btn" onClick={() => void commitSession()} aria-label="Nota" disabled={!!busy}>
                 <Icon name="check" />
               </button>
             </>
@@ -2152,16 +2248,18 @@ function SliderRow({
   onChange,
   onReset,
   label,
+  plain,
 }: {
   spec: SliderSpec;
   value: number;
   onChange: (v: number) => void;
   onReset: () => void;
   label: string;
+  plain?: boolean;
 }) {
   return (
     <>
-      <div className="mx-slider-row">
+      <div className={`mx-slider-row${plain ? " air" : ""}`}>
         <button type="button" className="mx-reset" onClick={onReset} disabled={value === 0} aria-label={`Núllstilla ${label}`}>
           <Icon name="reset" size={20} />
         </button>
@@ -2176,12 +2274,14 @@ function SliderRow({
           onDoubleClick={onReset}
           aria-label={label}
         />
-        <span className="mx-val">{signed(value)}</span>
+        {!plain && <span className="mx-val">{signed(value)}</span>}
       </div>
-      <div className="mx-ends">
-        <span>{spec.left}</span>
-        <span>{spec.right}</span>
-      </div>
+      {!plain && (
+        <div className="mx-ends">
+          <span>{spec.left}</span>
+          <span>{spec.right}</span>
+        </div>
+      )}
     </>
   );
 }

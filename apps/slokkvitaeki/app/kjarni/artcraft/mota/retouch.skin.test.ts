@@ -44,7 +44,6 @@ test("skinLikelihood accepts pale, olive and deep skin, rejects blue", () => {
 
 test("melanin tan darkens without swinging hue into yellow or red", () => {
   const img = solid(4, 4, PALE);
-  const before = hue(...PALE);
   adjustSkin(img, { tan: 0.8 });
   const r = img.data[0];
   const g = img.data[1];
@@ -52,9 +51,22 @@ test("melanin tan darkens without swinging hue into yellow or red", () => {
   assert.ok(r < PALE[0] && g < PALE[1] && b < PALE[2], "all channels darken");
   assert.ok(b / r < PALE[2] / PALE[0], "blue drops more than red (warm, not gray)");
   const after = hue(r, g, b);
-  assert.ok(after < 45, `hue ${after} stayed out of yellow (~50–60)`);
-  assert.ok(Math.abs(after - before) < 18, `hue shift ${after - before} is small`);
-  assert.ok(g / r < 0.9, "not yellow (yellow has G/R ≈ 1)");
+  assert.ok(after >= 16 && after <= 38, `hue ${after} is brown, not yellow (~50) or red (~0–10)`);
+  const gr = g / r;
+  const br = b / r;
+  assert.ok(gr >= 0.58 && gr <= 0.84, `G/R ${gr} is brown, not yellow (~1) or red (~0.5)`);
+  assert.ok(br >= 0.32 && br <= 0.58, `B/R ${br} stays on the brown axis`);
+});
+
+test("skin light does not snap chroma onto the brown axis", () => {
+  const img = solid(2, 2, PALE);
+  const gr0 = PALE[1] / PALE[0];
+  const br0 = PALE[2] / PALE[0];
+  adjustSkin(img, { light: 0.25 });
+  const gr = img.data[1] / Math.max(1, img.data[0]);
+  const br = img.data[2] / Math.max(1, img.data[0]);
+  assert.ok(Math.abs(gr - gr0) < 0.04, `G/R ${gr} stayed near ${gr0}`);
+  assert.ok(Math.abs(br - br0) < 0.04, `B/R ${br} stayed near ${br0}`);
 });
 
 test("warmth slider does not turn pale skin yellow", () => {

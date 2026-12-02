@@ -217,6 +217,10 @@
   font-size: 0.75rem;
 }
 
+.hint {
+  margin: 0;
+}
+
 .slider {
   display: grid;
   min-width: 0;

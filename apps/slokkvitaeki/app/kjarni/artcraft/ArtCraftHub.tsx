@@ -51,6 +51,12 @@ export default function ArtCraftHub() {
             <a className="ac-btn ghost" href="/kjarni/myndvinnsla">Myndvinnsla</a>
           </div>
           <div className="ac-featured">
+            <a className="ac-card ac-card-studio" href="/kjarni/myndvinnsla">
+              <span className="ac-ico" aria-hidden="true">🧍</span>
+              <b>Myndvinnsla</b>
+              <span className="ac-role">Líkams- og andlitsmótun</span>
+              <p>Sleðar á mitti, mjaðmir, brjóst og fótleggi — og pensill til að mála ofan á.</p>
+            </a>
             <a className="ac-card ac-card-studio" href="/kjarni/myndvinnsla/andlitaskipti">
               <span className="ac-ico" aria-hidden="true">🎭</span>
               <b>Andlitaskipti</b>

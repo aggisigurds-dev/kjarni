@@ -1,10 +1,13 @@
 'use client';
 
 import { ArrowLeft, ArrowRightLeft, ImagePlus, ScanFace, PersonStanding, Pipette, Undo2, Download, ScanLine, Move, Minimize2, Maximize2, Eraser } from 'lucide-react';
-import { type ChangeEvent, type PointerEvent, useEffect, useRef, useState } from 'react';
+import { type ChangeEvent, type PointerEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { bodyDisplacementField, tuneIsIdentity, type BodyFrame } from '../artcraft/likami/bodyWarp';
+import { ZERO_BODY, bodyTuneFromValues, type BodyValues } from '../artcraft/mota/tools';
+import { createBodyDetector } from './body-detector';
 import { createFaceDetector } from './face-detector';
 import { exportFullResolutionPng } from './png-export';
-import { applyBrush, type Brush, type Color, createRenderer, emptyWarp, faceControls, faceRegions, type FaceSettings, initialFace, initialSkin, type Point, skinControls, type SkinSettings } from './reshape';
+import { addWarp, applyBrush, type Brush, type Color, createRenderer, emptyWarp, faceControls, faceRegions, type FaceSettings, initialFace, initialSkin, type Point, skinControls, type SkinSettings } from './reshape';
 import styles from './photo-editor.module.css';
 
 const brushes: Record<Brush, string> = {
@@ -16,7 +19,41 @@ const brushes: Record<Brush, string> = {
 
 const brushIcons = { push: Move, pinch: Minimize2, expand: Maximize2, restore: Eraser };
 
+const bodyControls = {
+  slim: 'Lögun',
+  sculpt: 'Sníða',
+  waist: 'Mitti',
+  hips: 'Mjaðmir',
+  bust: 'Brjóst',
+  shoulders: 'Axlir',
+  arms: 'Hendur',
+  thighs: 'Læri',
+  legs: 'Lengd',
+  head: 'Höfuð',
+} as const;
+
+type BodyControl = keyof typeof bodyControls;
+const initialBody: Record<BodyControl, number> = {
+  slim: 0, sculpt: 0, waist: 0, hips: 0, bust: 0,
+  shoulders: 0, arms: 0, thighs: 0, legs: 0, head: 0,
+};
+
+function bodyTune(edits: Record<BodyControl, number>) {
+  return bodyTuneFromValues({ ...ZERO_BODY, ...edits } as BodyValues);
+}
+
+function bodyToolDisabled(id: BodyControl, frame: BodyFrame) {
+  return (
+    (id === 'legs' && !frame.legs) ||
+    (id === 'head' && !frame.head) ||
+    (id === 'arms' && !frame.arms?.length) ||
+    (id === 'thighs' && !frame.thighs)
+  );
+}
+
 type FaceStatus = 'idle' | 'loading' | 'ready' | 'empty' | 'error';
+type BodyStatus = FaceStatus;
+type BodyPanel = 'sliders' | 'brush';
 
 export function PhotoEditor() {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -24,8 +61,10 @@ export function PhotoEditor() {
   const picker = useRef<HTMLInputElement>(null);
   const renderer = useRef<ReturnType<typeof createRenderer> | null>(null);
   const faceDetector = useRef<ReturnType<typeof createFaceDetector> | null>(null);
+  const bodyDetector = useRef<ReturnType<typeof createBodyDetector> | null>(null);
   const [originalWarp] = useState(emptyWarp);
   const warp = useRef(originalWarp);
+  const bodyField = useRef<Float32Array>(emptyWarp());
   const history = useRef<ReturnType<typeof emptyWarp>[]>([]);
   const activeStroke = useRef<{ id: number; point: Point; started: boolean } | null>(null);
   const loadId = useRef(0);
@@ -35,6 +74,11 @@ export function PhotoEditor() {
   const [image, setImage] = useState<HTMLImageElement | null>(null);
   const [filename, setFilename] = useState('');
   const [mode, setMode] = useState<'body' | 'face' | 'skin'>('body');
+  const [bodyPanel, setBodyPanel] = useState<BodyPanel>('sliders');
+  const [bodyControl, setBodyControl] = useState<BodyControl>('waist');
+  const [bodyEdits, setBodyEdits] = useState(initialBody);
+  const [bodyFrame, setBodyFrame] = useState<BodyFrame | null>(null);
+  const [bodyStatus, setBodyStatus] = useState<BodyStatus>('idle');
   const [faceControl, setFaceControl] = useState<keyof FaceSettings>('eyes');
   const [skinControl, setSkinControl] = useState<keyof SkinSettings>('tan');
   const [brush, setBrush] = useState<Brush>('push');
@@ -53,7 +97,17 @@ export function PhotoEditor() {
   const [saving, setSaving] = useState(false);
 
   const faceSettings = faceEdits[person] ?? initialFace;
+  const poseField = useMemo((): Float32Array => {
+    if (!bodyFrame || !image) return emptyWarp();
+    const tune = bodyTune(bodyEdits);
+    if (tuneIsIdentity(tune)) return emptyWarp();
+    return bodyDisplacementField(bodyFrame, tune, image.naturalWidth / image.naturalHeight);
+  }, [bodyFrame, bodyEdits, image]);
   const currentDraw = useRef({ before, faces, faceEdits, skinSample, skinSettings });
+
+  function liveWarp() {
+    return addWarp(warp.current, bodyField.current);
+  }
 
   function scheduleDraw() {
     if (animation.current) return;
@@ -61,9 +115,14 @@ export function PhotoEditor() {
       animation.current = 0;
       const settings = currentDraw.current;
       const skin = settings.skinSample ? { sample: settings.skinSample, settings: settings.skinSettings } : undefined;
-      renderer.current?.draw(warp.current, getRegions(settings.faces, settings.faceEdits), settings.before, skin);
+      renderer.current?.draw(liveWarp(), getRegions(settings.faces, settings.faceEdits), settings.before, skin);
     });
   }
+
+  useEffect(() => {
+    bodyField.current = poseField;
+    scheduleDraw();
+  }, [poseField]);
 
   useEffect(() => {
     currentDraw.current = { before, faces, faceEdits, skinSample, skinSettings };
@@ -94,9 +153,12 @@ export function PhotoEditor() {
   useEffect(() => () => {
     loadId.current++;
     selectionId.current++;
-    const detector = faceDetector.current;
+    const facesPending = faceDetector.current;
     faceDetector.current = null;
-    void detector?.then((instance) => instance.close()).catch(() => {});
+    void facesPending?.then((instance) => instance.close()).catch(() => {});
+    const bodyPending = bodyDetector.current;
+    bodyDetector.current = null;
+    void bodyPending?.then((instance) => instance.close()).catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -120,6 +182,27 @@ export function PhotoEditor() {
     });
   }, [mode, image, faceStatus]);
 
+  useEffect(() => {
+    if (!image || bodyStatus !== 'idle') return;
+
+    setBodyStatus('loading');
+    const requestId = loadId.current;
+    const pending = bodyDetector.current ?? createBodyDetector();
+    bodyDetector.current = pending;
+    void pending.then((instance) => {
+      if (requestId !== loadId.current) return;
+      const detected = instance.detect(image);
+      setBodyFrame(detected);
+      setBodyStatus(detected ? 'ready' : 'empty');
+    }).catch(() => {
+      if (bodyDetector.current === pending) {
+        bodyDetector.current = null;
+        void pending.then((instance) => instance.close()).catch(() => {});
+      }
+      if (requestId === loadId.current) setBodyStatus('error');
+    });
+  }, [image, bodyStatus]);
+
   async function openPhoto(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = '';
@@ -135,12 +218,18 @@ export function PhotoEditor() {
       if (request !== selectionId.current) return;
       loadId.current++;
       warp.current = emptyWarp();
+      bodyField.current = emptyWarp();
       history.current = [];
       activeStroke.current = null;
       setUndoCount(0);
       setFaces([]);
       setPerson(0);
       setFaceEdits([]);
+      setBodyEdits(initialBody);
+      setBodyFrame(null);
+      setBodyStatus('idle');
+      setBodyPanel('sliders');
+      setBodyControl('waist');
       setFaceStatus('idle');
       setSkinSample(null);
       setSkinSettings(initialSkin);
@@ -201,7 +290,7 @@ export function PhotoEditor() {
 
   function startStroke(event: PointerEvent<HTMLCanvasElement>) {
     if (mode === 'skin' && pickingSkin && renderer.current) {
-      renderer.current.draw(warp.current, getRegions(faces, faceEdits), false);
+      renderer.current.draw(liveWarp(), getRegions(faces, faceEdits), false);
       const color = renderer.current.sampleColor(pointerPoint(event));
       if (color) {
         setSkinSample(color);
@@ -210,7 +299,7 @@ export function PhotoEditor() {
       scheduleDraw();
       return;
     }
-    if (mode !== 'body' || before || event.button !== 0 || activeStroke.current || !renderer.current) return;
+    if (mode !== 'body' || bodyPanel !== 'brush' || before || event.button !== 0 || activeStroke.current || !renderer.current) return;
     showBrush(event);
     const point = pointerPoint(event);
     event.currentTarget.setPointerCapture(event.pointerId);
@@ -218,7 +307,7 @@ export function PhotoEditor() {
   }
 
   function moveStroke(event: PointerEvent<HTMLCanvasElement>) {
-    if (mode === 'body' && !before && (event.pointerType === 'mouse' || activeStroke.current?.id === event.pointerId)) showBrush(event);
+    if (mode === 'body' && bodyPanel === 'brush' && !before && (event.pointerType === 'mouse' || activeStroke.current?.id === event.pointerId)) showBrush(event);
     const stroke = activeStroke.current;
     if (!stroke || stroke.id !== event.pointerId) return;
     const point = pointerPoint(event);
@@ -261,7 +350,7 @@ export function PhotoEditor() {
     setError('');
     try {
       const skin = skinSample ? { sample: skinSample, settings: skinSettings } : undefined;
-      const blob = await exportFullResolutionPng(image, warp.current, getRegions(faces, faceEdits), skin);
+      const blob = await exportFullResolutionPng(image, liveWarp(), getRegions(faces, faceEdits), skin);
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
@@ -291,7 +380,7 @@ export function PhotoEditor() {
           <button type="button" className={styles.empty} onClick={() => picker.current?.click()}>
             <ImagePlus size={34} aria-hidden="true" />
             <strong>Velja mynd</strong>
-            <span>Mótaðu líkama, andlit og húðlit.</span>
+            <span>Grenndu mitti, mótaðu mjaðmir og brjóst, eða málaðu með pensli.</span>
           </button>
         ) : (
           <div className={styles.workspace}>
@@ -299,7 +388,7 @@ export function PhotoEditor() {
               <div className={styles.stage}>
                 <canvas
                   ref={canvas}
-                  className={((mode === 'body' && !before) || (mode === 'skin' && pickingSkin)) ? styles.paint : undefined}
+                  className={((mode === 'body' && bodyPanel === 'brush' && !before) || (mode === 'skin' && pickingSkin)) ? styles.paint : undefined}
                   aria-label="Forskoðun myndar"
                   onPointerDown={startStroke}
                   onPointerMove={moveStroke}
@@ -333,17 +422,60 @@ export function PhotoEditor() {
 
               {mode === 'body' ? (
                 <>
-                  <div className={styles.brushes}>
-                    {(Object.keys(brushes) as Brush[]).map((tool) => {
-                      const Icon = brushIcons[tool];
-                      return <button type="button" key={tool} aria-pressed={brush === tool} onClick={() => setBrush(tool)}><Icon size={17} aria-hidden="true" />{brushes[tool]}</button>;
-                    })}
+                  <div className={styles.switcher}>
+                    <button type="button" aria-pressed={bodyPanel === 'sliders'} onClick={() => { setBodyPanel('sliders'); hideBrush(); }}>Sleðar</button>
+                    <button type="button" aria-pressed={bodyPanel === 'brush'} onClick={() => setBodyPanel('brush')}>Pensill</button>
                   </div>
-                  <div className={styles.pairedSliders}>
-                    <Slider label="Stærð" min={6} max={60} value={size} onChange={updateBrushSize} />
-                    <Slider label="Styrkur" min={5} max={100} value={strength} onChange={setStrength} />
-                  </div>
-                  <button type="button" disabled={!undoCount} onClick={undoBody}><Undo2 size={16} aria-hidden="true" /> Afturkalla strok</button>
+                  {bodyPanel === 'sliders' ? (
+                    <>
+                      {bodyStatus === 'loading' && <p role="status">Greini líkama…</p>}
+                      {bodyStatus === 'empty' && <p role="status">Enginn búkur fannst. Prófaðu heildarmynd þar sem axlir og mjaðmir sjást, eða notaðu pensilinn.</p>}
+                      {bodyStatus === 'error' && (
+                        <>
+                          <p role="status">Ekki tókst að hlaða líkamsgreiningu.</p>
+                          <button type="button" onClick={() => setBodyStatus('idle')}>Reyna aftur</button>
+                        </>
+                      )}
+                      {bodyStatus === 'ready' && bodyFrame && (
+                        <>
+                          <p className={styles.hint}>Finnur líkamann og breytir mitti, mjöðmum, brjóstum og fótleggjum — eins og Airbrush.</p>
+                          <ControlChoices
+                            controls={bodyControls}
+                            selected={bodyControl}
+                            onSelect={setBodyControl}
+                            disabled={{
+                              legs: bodyToolDisabled('legs', bodyFrame),
+                              head: bodyToolDisabled('head', bodyFrame),
+                              arms: bodyToolDisabled('arms', bodyFrame),
+                              thighs: bodyToolDisabled('thighs', bodyFrame),
+                            }}
+                          />
+                          <Slider
+                            label={bodyControls[bodyControl]}
+                            min={bodyControl === 'legs' ? 0 : -100}
+                            max={100}
+                            value={bodyEdits[bodyControl]}
+                            onChange={(value) => setBodyEdits((previous) => ({ ...previous, [bodyControl]: value }))}
+                          />
+                          <button type="button" disabled={Object.values(bodyEdits).every((value) => value === 0)} onClick={() => setBodyEdits(initialBody)}>Núllstilla líkama</button>
+                        </>
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      <div className={styles.brushes}>
+                        {(Object.keys(brushes) as Brush[]).map((tool) => {
+                          const Icon = brushIcons[tool];
+                          return <button type="button" key={tool} aria-pressed={brush === tool} onClick={() => setBrush(tool)}><Icon size={17} aria-hidden="true" />{brushes[tool]}</button>;
+                        })}
+                      </div>
+                      <div className={styles.pairedSliders}>
+                        <Slider label="Stærð" min={6} max={60} value={size} onChange={updateBrushSize} />
+                        <Slider label="Styrkur" min={5} max={100} value={strength} onChange={setStrength} />
+                      </div>
+                      <button type="button" disabled={!undoCount} onClick={undoBody}><Undo2 size={16} aria-hidden="true" /> Afturkalla strok</button>
+                    </>
+                  )}
                 </>
               ) : mode === 'face' ? (
                 <>
@@ -417,15 +549,24 @@ function Slider({ label, min, max, value, onChange }: {
   );
 }
 
-function ControlChoices<Key extends string>({ controls, selected, onSelect }: {
+function ControlChoices<Key extends string>({ controls, selected, onSelect, disabled }: {
   controls: Record<Key, string>;
   selected: Key;
   onSelect: (key: Key) => void;
+  disabled?: Partial<Record<Key, boolean>>;
 }) {
   return (
     <div className={styles.choices}>
       {(Object.keys(controls) as Key[]).map((key) => (
-        <button key={key} type="button" aria-pressed={selected === key} onClick={() => onSelect(key)}>{controls[key]}</button>
+        <button
+          key={key}
+          type="button"
+          aria-pressed={selected === key}
+          disabled={disabled?.[key]}
+          onClick={() => onSelect(key)}
+        >
+          {controls[key]}
+        </button>
       ))}
     </div>
   );
