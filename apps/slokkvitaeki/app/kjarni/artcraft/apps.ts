@@ -309,6 +309,14 @@ export function artcraftVidgerdHref(): string {
   return "/kjarni/artcraft/vidgerd";
 }
 
+export function artcraftHeilmyndHref(): string {
+  return "/kjarni/artcraft/heilmynd";
+}
+
+export function artcraftDiffbirHref(): string {
+  return "/kjarni/artcraft/diffbir";
+}
+
 export function artcraftMotaHref(): string {
   return "/kjarni/artcraft/mota";
 }
@@ -482,6 +490,8 @@ export const ARTCRAFT_INTERFACES = [
   { id: "studio", name: "Einkastúdíó", href: artcraftStudioHref(), icon: "🔓", role: "Staðbundið líkan", desc: "Texti → mynd á þinni vél (Automatic1111/Forge/SD.Next). Ekkert fer í skýið, engin ritskoðun.", uses: ["Mynd úr texta án skýs — allt helst á vélinni"] as readonly string[] },
   { id: "kastljos", name: "Kastljós", href: artcraftKastljosHref(), icon: "🔦", role: "Birta", desc: "Finnur persónuna og stillir birtu sitt í hvoru lagi á henni og bakgrunninum — hverja hlið sér.", uses: ["Dekkja bakgrunn á vörumynd án þess að snerta vöruna", "Bjarta persónuna frá einni hlið í hóps-mynd"] as readonly string[] },
   { id: "vidgerd", name: "Ljósmyndaviðgerð", href: artcraftVidgerdHref(), icon: "🩹", role: "Andlit & áferð", desc: "Laga óskýr andlit, rauð augu og áferð — staðbundinn netþjónn, skýjaþjónusta eða í vafra.", uses: ["Laga gamla, óskýra fjölskyldumynd", "Skerpa starfsmannamynd fyrir vefsíðu"] as readonly string[] },
+  { id: "heilmynd", name: "Heilmynd", href: artcraftHeilmyndHref(), icon: "💎", role: "Öll myndin", desc: "SeedVR2 (ByteDance, Apache 2.0) lagar alla myndina — húð á búk og handleggjum, fatnað, bakgrunn og texta, ekki bara andlitið. Tekur líka stutt myndbönd.", uses: ["Laga pixlaða húð á búk, ekki bara andlit", "Endurheimta gamla ljósmynd sem er pixluð um allan rammann", "Skerpa stutt myndband án þess að senda bara andlitið"] as readonly string[] },
+  { id: "diffbir", name: "DiffBIR", href: artcraftDiffbirHref(), icon: "🔬", role: "Blind viðgerð", desc: "DiffBIR (XPixelGroup, Apache 2.0) á Replicate — blind myndviðgerð á allri myndinni. Sjálfgefið almenn sena svo húð á búk og bakgrunnur fá sömu meðferð og andlitið.", uses: ["Laga pixlaða húð á búk og bakgrunn", "2× eða 4× stækkun um leið og viðgerð", "Gamlar skoðunarmyndir sem GFPGAN sleppir"] as readonly string[] },
   { id: "mota", name: "Móta", href: artcraftMotaHref(), icon: "🖌️", role: "Ritill", desc: "Mynd- og myndbandaritill eins og í símanum: líkamsmótun, burstar, ljós og litir, 12 gervigreindartól (bakgrunnur, endurljós, fjarlægja hlut …) og myndbandshamur með framhaldi frá völdum ramma.", uses: ["Fínstilla fatasnið fyrir vörumynd"] as readonly string[] },
   { id: "pusla", name: "Púsla", href: artcraftPuslaHref(), icon: "🧩", role: "Samsetning", desc: "Hreint borð: innsetja bakgrunn, PNG-hluti og klipptar persónur. Stækka og minnka án þess að mylja myndina. Birta á hverju lagi. Vista PNG í fullri stærð.", uses: ["Setja klippta persónu ofan á bakgrunn", "Púsla vörumynd úr PNG-hlutum", "Stilla birtu bakgrunns og persónu sitt í hvoru lagi"] as readonly string[] },
   { id: "likami", name: "Líkamsmótun", href: artcraftLikamiHref(), icon: "🧍", role: "Líkami", desc: "Picsart/YouCam „Body Tuner“ V2: mitti og mjaðmir snerta aðeins búkinn (hendur hreyfast ekki með), plús eigin sleðar fyrir hendur og læri — í vafranum, vistað í fullri upplausn.", uses: ["Lengri fótleggir og mjórra mitti á tískumynd", "Jafna axlir og mjaðmir á starfsmannamynd í fullri lengd"] as readonly string[] },
@@ -521,6 +531,8 @@ export function artcraftInterfaceFromPath(pathname: string): ArtcraftInterfaceId
   if (path === "/kjarni/artcraft/studio") return "studio";
   if (path === "/kjarni/artcraft/kastljos") return "kastljos";
   if (path === "/kjarni/artcraft/vidgerd") return "vidgerd";
+  if (path === "/kjarni/artcraft/heilmynd") return "heilmynd";
+  if (path === "/kjarni/artcraft/diffbir") return "diffbir";
   if (path === "/kjarni/artcraft/mota") return "mota";
   if (path === "/kjarni/artcraft/pusla") return "pusla";
   if (path === "/kjarni/artcraft/likami") return "likami";

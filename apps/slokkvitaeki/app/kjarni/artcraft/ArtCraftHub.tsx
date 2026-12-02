@@ -90,6 +90,20 @@ export default function ArtCraftHub() {
                 <span className="ac-meta">{craftAnything.version} · {craftAnything.status}</span>
               </a>
             ) : null}
+            <a className="ac-card ac-card-studio" href="/kjarni/artcraft/heilmynd">
+              <span className="ac-ico" aria-hidden="true">💎</span>
+              <b>Heilmynd</b>
+              <span className="ac-role">Öll myndin — SeedVR2</span>
+              <p>Lagar pixlaða húð á búk og bakgrunn, ekki bara andlitið. ByteDance, Apache 2.0. Tekur líka stutt myndbönd.</p>
+              <span className="ac-meta">~8 sek · ~0,01 $</span>
+            </a>
+            <a className="ac-card ac-card-studio" href="/kjarni/artcraft/diffbir">
+              <span className="ac-ico" aria-hidden="true">🔬</span>
+              <b>DiffBIR</b>
+              <span className="ac-role">Blind viðgerð — öll myndin</span>
+              <p>Almenn sena sjálfgefin svo húð á búk og bakgrunnur fá sömu meðferð og andlitið. XPixelGroup, Apache 2.0.</p>
+              <span className="ac-meta">1–2 mín · ~0,08 $</span>
+            </a>
             <a className="ac-card ac-card-studio" href={artcraftToolsHref()}>
               <span className="ac-ico" aria-hidden="true">⚡</span>
               <b>Autogenerator</b>
