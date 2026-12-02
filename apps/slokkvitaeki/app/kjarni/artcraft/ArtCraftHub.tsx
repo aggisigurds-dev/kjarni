@@ -69,6 +69,12 @@ export default function ArtCraftHub() {
               <span className="ac-role">Heill myndritill</span>
               <p>Andlitsmótun, húðlagfæring og Liquify-penslar í síma og tölvu.</p>
             </a>
+            <a className="ac-card ac-card-studio" href="/kjarni/artcraft/minipaint">
+              <span className="ac-ico" aria-hidden="true">🖍️</span>
+              <b>miniPaint</b>
+              <span className="ac-role">Heill myndritill</span>
+              <p>Vinna með lög, liti og myndbrellur. Opnaðu líkamsmótun fyrir valið myndlag.</p>
+            </a>
             {craftAnything ? (
               <a className="ac-card ac-card-studio" href={artcraftAppHref(craftAnything.id)}>
                 <span className="ac-ico" aria-hidden="true">{craftAnything.icon}</span>

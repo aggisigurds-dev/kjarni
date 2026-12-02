@@ -95,7 +95,13 @@ function sliderLabel(value: number, less: string, more: string): string {
   return `${value > 0 ? "+" : "−"}${Math.abs(value)} · ${value > 0 ? more : less}`;
 }
 
-export default function LikamiClient() {
+type EmbeddedEditor = {
+  source: File;
+  onApply: (blob: Blob) => Promise<void>;
+  onCancel: () => void;
+};
+
+export default function LikamiClient({ embedded }: { embedded?: EmbeddedEditor } = {}) {
   const inputRef = useRef<HTMLInputElement>(null);
   const resultRef = useRef<HTMLElement>(null);
   const viewRef = useRef<HTMLCanvasElement>(null);
@@ -105,7 +111,7 @@ export default function LikamiClient() {
   const [file, setFile] = useState<File | null>(null);
   const [fullSize, setFullSize] = useState({ width: 0, height: 0 });
   const [previewVersion, setPreviewVersion] = useState(0);
-  const [phase, setPhase] = useState<Phase>("empty");
+  const [phase, setPhase] = useState<Phase>(embedded ? "detecting" : "empty");
   const [frame, setFrame] = useState<BodyFrame | null>(null);
   const [selectedTool, setSelectedTool] = useState<keyof BodyTune>("waist");
   const [tune, setTune] = useState<BodyTune>(DEFAULT_TUNE);
@@ -158,7 +164,15 @@ export default function LikamiClient() {
     }
   }
 
+  const embeddedSource = embedded?.source;
+  useEffect(() => {
+    if (embeddedSource) void addFile(embeddedSource);
+    // The editor is mounted once per selected layer.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [embeddedSource]);
+
   useStagedSource(async (blob, item) => {
+    if (embeddedSource) return;
     await addFile(new File([blob], item.name || `from-${item.sourceTool}.png`, { type: blob.type || "image/png" }));
   });
 
@@ -200,7 +214,11 @@ export default function LikamiClient() {
     setError("");
     clearResult();
     try {
-      const out = await renderFullResolution(file, frame, tune);
+      const out = await renderFullResolution(file, frame, tune, embedded ? "image/png" : "image/jpeg");
+      if (embedded) {
+        await embedded.onApply(out.blob);
+        return;
+      }
       const url = URL.createObjectURL(out.blob);
       resultUrlRef.current = url;
       setResult({ url, ...out });
@@ -215,11 +233,10 @@ export default function LikamiClient() {
 
   const tool = SLIDERS.find((option) => option.key === selectedTool) ?? SLIDERS[0];
   const value = Math.round(tune[tool.key] * 100);
-  const editing = phase !== "empty";
+  const editing = Boolean(embedded) || phase !== "empty";
   const saveDisabled = phase !== "ready" || tuneIsIdentity(tune) || saving;
 
-  return (
-    <StationChrome tool="artcraft">
+  const editor = (
       <div className={`ac-hub ${editing ? styles.editing : ""}`}>
         <div className="ac-hub-in ac-studio">
           {!editing && (<>
@@ -235,11 +252,15 @@ export default function LikamiClient() {
 
           {editing && (
             <header className={styles.header}>
-              <a href={artcraftToolsHref()} className={styles.headerIcon} aria-label="Til baka í ArtCraft-tól"><ArrowLeft size={19} aria-hidden="true" /></a>
+              {embedded ? (
+                <button type="button" className={styles.headerIcon} onClick={embedded.onCancel} aria-label="Hætta við og fara aftur í miniPaint" disabled={saving}><ArrowLeft size={19} aria-hidden="true" /></button>
+              ) : (
+                <a href={artcraftToolsHref()} className={styles.headerIcon} aria-label="Til baka í ArtCraft-tól"><ArrowLeft size={19} aria-hidden="true" /></a>
+              )}
               <h1>Líkamsmótun</h1>
-              <button type="button" className={styles.headerIcon} onClick={() => inputRef.current?.click()} aria-label="Velja aðra mynd" disabled={saving}><ImagePlus size={19} aria-hidden="true" /></button>
+              {!embedded && <button type="button" className={styles.headerIcon} onClick={() => inputRef.current?.click()} aria-label="Velja aðra mynd" disabled={saving}><ImagePlus size={19} aria-hidden="true" /></button>}
               <button type="button" className={styles.save} disabled={saveDisabled} onClick={() => void save()} title={`Vista í fullri upplausn (${fullSize.width}×${fullSize.height})`}>
-                <ArrowDownToLine size={16} aria-hidden="true" /> {saving ? "Vista…" : "Vista"}
+                <ArrowDownToLine size={16} aria-hidden="true" /> {saving ? "Vista…" : embedded ? "Nota breytingar" : "Vista"}
               </button>
             </header>
           )}
@@ -400,6 +421,6 @@ export default function LikamiClient() {
           )}
         </div>
       </div>
-    </StationChrome>
   );
+  return embedded ? editor : <StationChrome tool="artcraft">{editor}</StationChrome>;
 }

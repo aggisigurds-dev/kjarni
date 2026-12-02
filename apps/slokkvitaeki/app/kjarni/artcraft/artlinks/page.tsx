@@ -16,6 +16,7 @@ const featured: Shortcut[] = [
   { href: "/kjarni/artcraft/mota", name: "Móta", icon: "🖌️" },
   { href: "/kjarni/artcraft/likami", name: "Líkamsmótun", icon: "🧍" },
   { href: "/artcraft/photoditor-buddy/index.html", name: "Photoditor Buddy", icon: "🎨" },
+  { href: "/kjarni/artcraft/minipaint", name: "miniPaint", icon: "🖍️" },
   { href: "/kjarni/artcraft/myndritlar", name: "FaceStudio", icon: "🪞" },
   { href: "/kjarni/artcraft/myndritlar?app=pikado", name: "Pikado", icon: "🖼️" },
 ];

@@ -8,7 +8,7 @@
   "scripts": {
     "dev": "next dev",
     "prebuild": "npm run artcraft:install",
-    "artcraft:install": "node scripts/install-artcraft.mjs && node scripts/install-photoditor.mjs",
+    "artcraft:install": "node scripts/install-artcraft.mjs && node scripts/install-photoditor.mjs && node scripts/install-minipaint.mjs",
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit"

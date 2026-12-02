@@ -98,6 +98,7 @@ export async function renderFullResolution(
   file: Blob,
   frame: BodyFrame,
   tune: BodyTune,
+  format: "image/jpeg" | "image/png" = "image/jpeg",
 ): Promise<{ blob: Blob; width: number; height: number }> {
   const src = await readPixels(file);
   const out = warpBody(src, frame, tune);
@@ -107,6 +108,6 @@ export async function renderFullResolution(
   const image = ctx.createImageData(out.width, out.height);
   image.data.set(out.data);
   ctx.putImageData(image, 0, 0);
-  const blob = await canvas.convertToBlob({ type: "image/jpeg", quality: EXPORT_JPEG_QUALITY });
+  const blob = await canvas.convertToBlob({ type: format, quality: EXPORT_JPEG_QUALITY });
   return { blob, width: out.width, height: out.height };
 }
