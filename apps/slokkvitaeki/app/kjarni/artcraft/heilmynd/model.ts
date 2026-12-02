@@ -31,6 +31,18 @@ export const DEFAULT_HEILMYND_SETTINGS: HeilmyndSettings = {
 
 export const HEILMYND_SETTINGS_KEY = "kjarni_private_heilmynd_settings";
 
+/** Útkoma-tegund fylgir blobsinu (eða vistaðri tegund), aldrei núverandi inntaki.
+ *  Annars verður gömul mynd sýnd sem óspilanlegt myndband þegar notandi velur
+ *  næsta inntak sem myndband. */
+export function heilmyndResultIsVideo(
+  blob: { type: string } | null | undefined,
+  savedMediaType?: "image" | "video" | "audio" | null,
+): boolean {
+  if (blob?.type.startsWith("video/")) return true;
+  if (blob?.type.startsWith("image/")) return false;
+  return savedMediaType === "video";
+}
+
 function clampInt(n: unknown, fallback: number, min: number, max: number): number {
   const v = typeof n === "number" && Number.isFinite(n) ? Math.round(n) : fallback;
   return Math.min(max, Math.max(min, v));

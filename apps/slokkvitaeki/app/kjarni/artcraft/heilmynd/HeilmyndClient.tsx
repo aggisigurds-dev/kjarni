@@ -19,6 +19,7 @@ import {
   HEILMYND_VARIANTS,
   normalizeHeilmyndSettings,
   readStoredHeilmyndSettings,
+  heilmyndResultIsVideo,
   restoreWithSeedVr,
   type HeilmyndFormat,
   type HeilmyndSettings,
@@ -64,7 +65,11 @@ export default function HeilmyndClient() {
   } | null>(null);
   const [result, setResult] = useState("");
   const [resultBlob, setResultBlob] = useState<Blob | null>(null);
-  const [savedMeta, setSavedMeta] = useState<{ timestamp: number; sourceName?: string } | null>(null);
+  const [savedMeta, setSavedMeta] = useState<{
+    timestamp: number;
+    sourceName?: string;
+    mediaType?: "image" | "video";
+  } | null>(null);
   const sourceUrlRef = useRef("");
   const sourceDataUrlRef = useRef("");
   const resultUrlRef = useRef("");
@@ -82,7 +87,11 @@ export default function HeilmyndClient() {
         resultUrlRef.current = url;
         setResult(url);
         setResultBlob(saved.blobs[0]);
-        setSavedMeta({ timestamp: saved.timestamp, sourceName: saved.sourceName });
+        setSavedMeta({
+          timestamp: saved.timestamp,
+          sourceName: saved.sourceName,
+          mediaType: saved.mediaType === "video" ? "video" : "image",
+        });
       }
     })();
   }, []);
@@ -159,11 +168,12 @@ export default function HeilmyndClient() {
       setResult(url);
       setResultBlob(blob);
       const now = Date.now();
-      setSavedMeta({ timestamp: now, sourceName: source.name });
+      const mediaType: "image" | "video" = blob.type.startsWith("video/") ? "video" : source.kind;
+      setSavedMeta({ timestamp: now, sourceName: source.name, mediaType });
       void saveResult({
         key: SAVED_KEY,
         timestamp: now,
-        mediaType: source.kind,
+        mediaType,
         blobs: [blob],
         prompt: `Heilmynd á ${source.name}`,
         mode: settings.variant,
@@ -186,10 +196,9 @@ export default function HeilmyndClient() {
     await clearResult(SAVED_KEY);
   }
 
-  const resultIsVideo = Boolean(resultBlob?.type.startsWith("video/") || source?.kind === "video");
-  const outName = source
-    ? `heilmynd-${source.name.replace(/\.[^.]+$/, "")}.${resultIsVideo ? "mp4" : settings.format}`
-    : `heilmynd.${settings.format}`;
+  const resultIsVideo = heilmyndResultIsVideo(resultBlob, savedMeta?.mediaType);
+  const nameBase = (savedMeta?.sourceName || source?.name || "mynd").replace(/\.[^.]+$/, "");
+  const outName = `heilmynd-${nameBase}.${resultIsVideo ? "mp4" : settings.format}`;
 
   if (!ready) {
     return (

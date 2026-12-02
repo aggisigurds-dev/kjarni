@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DEFAULT_HEILMYND_SETTINGS, normalizeHeilmyndSettings } from "./model.ts";
+import { DEFAULT_HEILMYND_SETTINGS, heilmyndResultIsVideo, normalizeHeilmyndSettings } from "./model.ts";
 
 test("normalizeHeilmyndSettings fills defaults", () => {
   assert.deepEqual(normalizeHeilmyndSettings(undefined), DEFAULT_HEILMYND_SETTINGS);
@@ -26,4 +26,16 @@ test("unknown variant and format fall back", () => {
   const out = normalizeHeilmyndSettings({ variant: "12b" as never, format: "tiff" as never });
   assert.equal(out.variant, "3b");
   assert.equal(out.format, "png");
+});
+
+test("heilmyndResultIsVideo follows the result blob, not the next source kind", () => {
+  const image = { type: "image/png" };
+  const video = { type: "video/mp4" };
+  assert.equal(heilmyndResultIsVideo(image), false);
+  assert.equal(heilmyndResultIsVideo(image, "video"), false);
+  assert.equal(heilmyndResultIsVideo(video), true);
+  assert.equal(heilmyndResultIsVideo(video, "image"), true);
+  assert.equal(heilmyndResultIsVideo({ type: "" }, "video"), true);
+  assert.equal(heilmyndResultIsVideo({ type: "" }, "image"), false);
+  assert.equal(heilmyndResultIsVideo(null, "video"), true);
 });
