@@ -2056,16 +2056,6 @@ html[data-kjarni-skin] { color-scheme: light; }
   color:var(--m-ink, #102038); flex:none;
 }
 .stn-home span { color:var(--m-hud, #0ea5b7); }
-.stn-photo-link {
-  display:inline-flex; align-items:center; gap:6px; flex:none; min-height:44px;
-  padding:0 12px; border-radius:8px; background:#b9d9ff; color:#12203a;
-  font-size:0.82rem; font-weight:750; white-space:nowrap;
-}
-.stn-photo-link:hover { background:#d2e7ff; }
-.stn-photo-link:focus-visible { outline:2px solid #7bb7ff; outline-offset:3px; }
-@media (max-width:640px) {
-  .stn-bar:has(.stn-photo-link) .stn-tools { flex:0 0 100%; order:1; }
-}
 .stn-tools {
   display:flex; gap:4px; overflow-x:auto; flex:1; min-width:0;
   -webkit-overflow-scrolling:touch; scrollbar-width:none;
