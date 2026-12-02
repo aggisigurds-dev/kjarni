@@ -32,6 +32,8 @@ test("auto tools live on their own Kjarni page", () => {
       "likami",
       "vidgerd",
       "upplyfting",
+      "heilmynd",
+      "diffbir",
       "skyjahreyfimynd",
       "hreyfimynd",
       "myndband-framhald",

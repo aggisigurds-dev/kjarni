@@ -21,6 +21,8 @@ const DESTINATIONS: Destination[] = [
   { id: "mota-myndband", label: "Móta (myndbandshamur)", path: "/kjarni/artcraft/mota", accepts: ["video"] },
   // Image destinations
   { id: "upplyfting", label: "Upplyfting", path: "/kjarni/artcraft/upplyfting", accepts: ["image"] },
+  { id: "heilmynd", label: "Heilmynd", path: "/kjarni/artcraft/heilmynd", accepts: ["image", "video"] },
+  { id: "diffbir", label: "DiffBIR", path: "/kjarni/artcraft/diffbir", accepts: ["image"] },
   { id: "endurljos", label: "Endurljós", path: "/kjarni/artcraft/endurljos", accepts: ["image"] },
   { id: "breyta", label: "Breyta mynd", path: "/kjarni/artcraft/breyta", accepts: ["image"] },
   { id: "innblastur", label: "Innblástur", path: "/kjarni/artcraft/innblastur", accepts: ["image"] },

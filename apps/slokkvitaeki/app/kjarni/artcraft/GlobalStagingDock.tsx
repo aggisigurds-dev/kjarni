@@ -25,6 +25,8 @@ type Destination = {
 
 const IMAGE_DESTINATIONS: Destination[] = [
   { id: "upplyfting", label: "Upplyfting", path: "/kjarni/artcraft/upplyfting" },
+  { id: "heilmynd", label: "Heilmynd", path: "/kjarni/artcraft/heilmynd" },
+  { id: "diffbir", label: "DiffBIR", path: "/kjarni/artcraft/diffbir" },
   { id: "endurljos", label: "Endurljós", path: "/kjarni/artcraft/endurljos" },
   { id: "breyta", label: "Breyta mynd", path: "/kjarni/artcraft/breyta" },
   { id: "innblastur", label: "Innblástur", path: "/kjarni/artcraft/innblastur" },
@@ -49,6 +51,7 @@ const IMAGE_DESTINATIONS: Destination[] = [
 
 const VIDEO_DESTINATIONS: Destination[] = [
   { id: "video-upplyfting", label: "Myndbanda-upplyfting", path: "/kjarni/artcraft/video-upplyfting" },
+  { id: "heilmynd", label: "Heilmynd", path: "/kjarni/artcraft/heilmynd" },
   { id: "myndband-andlit", label: "Myndband-andlit", path: "/kjarni/artcraft/myndband-andlit" },
   { id: "myndband-portret-andlit", label: "Myndband-portret-andlit", path: "/kjarni/artcraft/myndband-portret-andlit" },
   { id: "myndband-framhald", label: "Myndband-framhald (teygja)", path: "/kjarni/artcraft/myndband-framhald" },

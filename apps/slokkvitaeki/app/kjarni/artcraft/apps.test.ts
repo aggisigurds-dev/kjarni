@@ -86,6 +86,8 @@ test("kjarni can open every ArtCraft interface from one list", () => {
       "studio",
       "kastljos",
       "vidgerd",
+      "heilmynd",
+      "diffbir",
       "mota",
       "pusla",
       "likami",
@@ -121,6 +123,8 @@ test("kjarni can open every ArtCraft interface from one list", () => {
   assert.equal(artcraftInterfaceFromPath("/kjarni/artcraft/hreyfimynd"), "hreyfimynd");
   assert.equal(artcraftInterfaceFromPath("/kjarni/artcraft/skyjastudio"), "skyjastudio");
   assert.equal(artcraftInterfaceFromPath("/kjarni/artcraft/skyjahreyfimynd"), "skyjahreyfimynd");
+  assert.equal(artcraftInterfaceFromPath("/kjarni/artcraft/heilmynd"), "heilmynd");
+  assert.equal(artcraftInterfaceFromPath("/kjarni/artcraft/diffbir"), "diffbir");
   assert.equal(artcraftInterfaceFromPath("/kjarni/artcraft/upplyfting"), "upplyfting");
   assert.equal(artcraftInterfaceFromPath("/kjarni/artcraft/breyta"), "breyta");
   assert.equal(artcraftInterfaceFromPath("/kjarni/artcraft/tonsmid"), "tonsmid");

@@ -39,7 +39,16 @@ const SUGGESTIONS: Record<string, Verkhringur[]> = {
     { label: "Endurljós", detail: "fyrir nýja/stílíska lýsingu" },
   ],
   vidgerd: [
+    { label: "Heilmynd", detail: "ef húðin á búknum er enn pixluð — GFPGAN lagar bara andlit" },
     { label: "Upplyfting", detail: "fyrir prent-gæða útgáfu" },
+    { label: "Endurljós", detail: "ef lýsingin þarf líka að laga" },
+  ],
+  heilmynd: [
+    { label: "Upplyfting", detail: "ef þú vilt Topaz-stækkun ofan á SeedVR2-áferðina" },
+    { label: "DiffBIR", detail: "ef húðin þarf ennþá meiri viðgerð (hægara, dýrara)" },
+  ],
+  diffbir: [
+    { label: "Upplyfting", detail: "ef þú vilt Topaz-stækkun ofan á DiffBIR" },
     { label: "Endurljós", detail: "ef lýsingin þarf líka að laga" },
   ],
   bakgrunnur: [

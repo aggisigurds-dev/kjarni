@@ -880,6 +880,30 @@
   margin: 0 0 6px;
 }
 
+.ac-source-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+  text-align: left;
+  width: 100%;
+}
+
+.ac-source-thumb {
+  width: 120px;
+  height: 120px;
+  object-fit: cover;
+  border-radius: 10px;
+  background: #e8eef4;
+}
+
+.ac-source-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
 .ac-settings {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
