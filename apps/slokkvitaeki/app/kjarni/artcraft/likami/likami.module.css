@@ -166,7 +166,7 @@
 
 .toolbar {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(84px, 1.25fr);
   border-top: 1px solid var(--editor-border);
 }
 
@@ -195,4 +195,12 @@
     height: calc(100dvh - 52px);
     padding-bottom: 0;
   }
+}
+
+.toolbar .cutout {
+  color: var(--editor-accent);
+}
+
+.transparency {
+  background: repeating-conic-gradient(#233044 0% 25%, #35455c 0% 50%) 0 0 / 16px 16px;
 }

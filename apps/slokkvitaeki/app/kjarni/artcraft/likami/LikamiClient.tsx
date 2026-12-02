@@ -4,6 +4,7 @@ import { ArrowDownToLine, ArrowLeft, ArrowLeftRight, ScanFace, Ruler, MoveHorizo
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { StationChrome } from "../../StationChrome";
 import { artcraftHubHref, artcraftToolsHref } from "../apps";
+import { cutoutFilename } from "../bakgrunnur/cut";
 import ImageZoom from "../ImageZoom";
 import SendTo from "../SendTo";
 import StagingPicker from "../StagingPicker";
@@ -125,8 +126,9 @@ export default function LikamiClient({ embedded }: { embedded?: EmbeddedEditor }
   const [compare, setCompare] = useState(false);
   const [placingWaist, setPlacingWaist] = useState(false);
   const [guides, setGuides] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [result, setResult] = useState<{ url: string; blob: Blob; width: number; height: number } | null>(null);
+  const [exportMode, setExportMode] = useState<"photo" | "cutout" | null>(null);
+  const saving = exportMode !== null;
+  const [result, setResult] = useState<{ url: string; blob: Blob; width: number; height: number; cutout: boolean } | null>(null);
   const [error, setError] = useState("");
 
   function clearResult() {
@@ -142,6 +144,7 @@ export default function LikamiClient({ embedded }: { embedded?: EmbeddedEditor }
   async function addFile(next: File) {
     if (!isPhotoFile(next)) return;
     const revision = ++sourceRevision.current;
+    setFile(null);
     setError("");
     clearResult();
     setTune(DEFAULT_TUNE);
@@ -239,27 +242,35 @@ export default function LikamiClient({ embedded }: { embedded?: EmbeddedEditor }
     else setTune((t) => normalizeTune({ ...t, [key]: value / 100 }));
   }
 
-  async function save() {
-    if (!file || saveDisabled) return;
-    setSaving(true);
+  async function save(mode: "photo" | "cutout") {
+    const cutout = mode === "cutout";
+    if (!file || saving || (!cutout && !hasChanges)) return;
+    const revision = sourceRevision.current;
+    setExportMode(mode);
     setError("");
     clearResult();
     try {
       const skinEdit = skin.phase === "ready" && tan > 0 ? { mask: skin.mask, strength: tan } : undefined;
-      const out = await renderFullResolution(
-        file, frame, tune, embedded || skinEdit ? "image/png" : "image/jpeg", skinEdit,
-      );
+      const { blob, width, height } = await renderFullResolution(file, frame, tune, {
+        png: Boolean(embedded || skinEdit),
+        skin: skinEdit,
+        cutout,
+      });
+      if (revision !== sourceRevision.current) return;
       if (embedded) {
-        await embedded.onApply(out.blob);
+        await embedded.onApply(blob);
         return;
       }
-      const url = URL.createObjectURL(out.blob);
+      const url = URL.createObjectURL(blob);
       resultUrlRef.current = url;
-      setResult({ url, ...out });
+      setResult({ url, blob, width, height, cutout });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Vistun mistókst.");
+      if (revision === sourceRevision.current) {
+        setError(cutout ? "Tókst ekki að fjarlægja bakgrunninn. Athugaðu nettenginguna og reyndu aftur."
+          : err instanceof Error ? err.message : "Vistun mistókst.");
+      }
     } finally {
-      setSaving(false);
+      setExportMode(null);
     }
   }
 
@@ -269,7 +280,9 @@ export default function LikamiClient({ embedded }: { embedded?: EmbeddedEditor }
   const tool = SLIDERS.find((option) => option.key === activeTool) ?? SLIDERS[0];
   const value = Math.round((tool.key === "tan" ? tan : tune[tool.key]) * 100);
   const hasChanges = (frame !== null && !tuneIsIdentity(tune)) || (skin.phase === "ready" && tan > 0);
-  const resultName = `${baseName}-likamsmotun.${result?.blob.type === "image/png" ? "png" : "jpg"}`;
+  const resultName = result?.cutout
+    ? cutoutFilename(file?.name || baseName)
+    : `${baseName}-likamsmotun.${result?.blob.type === "image/png" ? "png" : "jpg"}`;
   const editing = Boolean(embedded) || phase !== "empty";
   const saveDisabled = !hasChanges || saving;
 
@@ -296,8 +309,8 @@ export default function LikamiClient({ embedded }: { embedded?: EmbeddedEditor }
               )}
               <h1>Líkamsmótun</h1>
               {!embedded && <button type="button" className={styles.headerIcon} onClick={() => inputRef.current?.click()} aria-label="Velja aðra mynd" disabled={saving}><ImagePlus size={19} aria-hidden="true" /></button>}
-              <button type="button" className={styles.save} disabled={saveDisabled} onClick={() => void save()} title={`Vista í fullri upplausn (${fullSize.width}×${fullSize.height})`}>
-                <ArrowDownToLine size={16} aria-hidden="true" /> {saving ? "Vista…" : embedded ? "Nota breytingar" : "Vista"}
+              <button type="button" className={styles.save} disabled={saveDisabled} onClick={() => void save("photo")} title={`Vista í fullri upplausn (${fullSize.width}×${fullSize.height})`}>
+                <ArrowDownToLine size={16} aria-hidden="true" /> {exportMode === "photo" ? "Vista…" : embedded ? "Nota breytingar" : "Vista"}
               </button>
             </header>
           )}
@@ -344,6 +357,7 @@ export default function LikamiClient({ embedded }: { embedded?: EmbeddedEditor }
 
           {editing && (
             <section className={styles.workspace}>
+              {exportMode === "cutout" && <p className={styles.status} role="status">Fjarlægi bakgrunn…</p>}
               {phase === "detecting" && (
                 <p className={styles.status} role="status">Finn líkamann…</p>
               )}
@@ -443,6 +457,9 @@ export default function LikamiClient({ embedded }: { embedded?: EmbeddedEditor }
                     >
                       Núllstilla
                     </button>
+                    <button type="button" className={styles.cutout} disabled={saving} onClick={() => void save("cutout")}>
+                      Án bakgrunns
+                    </button>
                   </div>
                 </div>
               )}
@@ -452,12 +469,16 @@ export default function LikamiClient({ embedded }: { embedded?: EmbeddedEditor }
           {result && (
             <section ref={resultRef} className="ac-panel">
               <h2>
-                Útkoma ({result.width}×{result.height}px)
+                {result.cutout ? "Án bakgrunns" : "Útkoma"} ({result.width}×{result.height}px)
               </h2>
-              <ImageZoom src={result.url} alt={`Líkamsmótun: ${baseName}`} />
+              <ImageZoom
+                src={result.url}
+                alt={result.cutout ? `Án bakgrunns: ${baseName}` : `Líkamsmótun: ${baseName}`}
+                className={result.cutout ? styles.transparency : undefined}
+              />
               <div className="ac-row">
                 <button type="button" className="ac-btn" onClick={() => downloadBlob(result.url, resultName)}>
-                  Sækja mynd
+                  {result.cutout ? "Sækja PNG" : "Sækja mynd"}
                 </button>
                 <SendTo
                   blob={result.blob}

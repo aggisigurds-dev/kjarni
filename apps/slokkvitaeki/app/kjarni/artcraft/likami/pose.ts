@@ -4,6 +4,7 @@
  * engin mynd er send neitt og engin Replicate-tenging þarf. Stærðfræðin
  * sjálf er í bodyWarp.ts. */
 
+import { segmentImageForeground } from "../bakgrunnur/cut";
 import { adjustSkin } from "../mota/retouch";
 import { skinMaskWeight } from "./skinTan";
 import { EXPORT_JPEG_QUALITY } from "../nativePixels";
@@ -158,8 +159,7 @@ export async function renderFullResolution(
   file: Blob,
   frame: BodyFrame | null,
   tune: BodyTune,
-  format: "image/jpeg" | "image/png" = "image/jpeg",
-  skin?: SkinEdit,
+  { png, skin, cutout }: { png: boolean; skin?: SkinEdit; cutout: boolean },
 ): Promise<{ blob: Blob; width: number; height: number }> {
   const src = await readPixels(file);
   const out = renderBodyEdit(src, frame, tune, skin);
@@ -169,6 +169,17 @@ export async function renderFullResolution(
   const image = ctx.createImageData(out.width, out.height);
   image.data.set(out.data);
   ctx.putImageData(image, 0, 0);
-  const blob = await canvas.convertToBlob({ type: format, quality: EXPORT_JPEG_QUALITY });
+  if (cutout) {
+    const source = await canvas.convertToBlob({ type: "image/png" });
+    const mask = await createImageBitmap(await segmentImageForeground(source));
+    try {
+      // Combine the mask with existing transparency instead of replacing alpha.
+      ctx.globalCompositeOperation = "destination-in";
+      ctx.drawImage(mask, 0, 0, out.width, out.height);
+    } finally {
+      mask.close();
+    }
+  }
+  const blob = await canvas.convertToBlob({ type: png || cutout ? "image/png" : "image/jpeg", quality: EXPORT_JPEG_QUALITY });
   return { blob, width: out.width, height: out.height };
 }
