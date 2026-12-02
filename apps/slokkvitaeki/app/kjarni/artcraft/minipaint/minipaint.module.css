@@ -1,0 +1,57 @@
+.workspace {
+  min-height: 100dvh;
+  background: #0b101b;
+}
+
+.editor:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 10px;
+  background: #151e2e;
+  color: #edf3ff;
+}
+
+.bar :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding-inline: 8px;
+  font-size: .875rem;
+  font-weight: 650;
+}
+
+.bar button {
+  border-radius: 8px;
+  background: #a7d7ff;
+  color: #101b2c;
+}
+
+.bar button:disabled {
+  opacity: .6;
+}
+
+.bar :is(a, button):focus-visible {
+  outline: 2px solid #edf3ff;
+}
+
+.editor iframe {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  border: 0;
+}
+
+.error {
+  margin: 0;
+  padding: 8px 12px;
+  color: #ffc7b7;
+}
