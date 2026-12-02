@@ -653,6 +653,95 @@ function rowMapFromPlan(plan: BandPlan, y: number): Float32Array {
   return map;
 }
 
+/** Fótleggjalengd inni í sömu rammahæð — höfuð helst, læri teygjast, gólf þjappast. */
+function inPlaceLegY(y: number, height: number, frame: BodyFrame, tune: BodyTune): number {
+  const legs = frame.legs;
+  if (!legs || tune.legs <= 0) return y;
+  const y0 = legs.from * height;
+  const y1 = Math.max(y0 + 1, legs.to * height);
+  if (y <= y0) return y;
+  const span = y1 - y0;
+  const stretched = span * (1 + LEG_STRENGTH * tune.legs);
+  const yEnd = Math.min(height, y0 + stretched);
+  if (y <= yEnd) return y0 + ((y - y0) / Math.max(1e-6, yEnd - y0)) * span;
+  const srcRemain = height - y1;
+  const outRemain = height - yEnd;
+  if (outRemain <= 0) return y1;
+  return y1 + (y - yEnd) * (srcRemain / outRemain);
+}
+
+/** Andhverft úttakshnit → upprunahnit (pixel-miðja), án þess að breyta rammahæð.
+ *  Sama röð og warpBody: fótleggir, brjóst, höfuð, svo lárétt bönd/hendur. */
+export function warpSource(
+  frame: BodyFrame,
+  tuneIn: BodyTune,
+  width: number,
+  height: number,
+  x: number,
+  y: number,
+): { x: number; y: number } {
+  const tune = normalizeTune(tuneIn);
+  if (tuneIsIdentity(tune)) return { x, y };
+
+  let px = x;
+  let py = inPlaceLegY(y, height, frame, tune);
+  const plan = planBands(frame, tune, width, height);
+  const bustStyle = frame.bustStyle ?? "normal";
+
+  if (tune.bust !== 0) {
+    const mapped = breastSource(px, py, frame.breasts, tune.bust, width, height, centerAt(plan.center, py), bustStyle);
+    px = mapped.x;
+    py = mapped.y;
+  }
+
+  if (frame.head && tune.head !== 0) {
+    const hx = frame.head.x * width - 0.5;
+    const hy = frame.head.y * height - 0.5;
+    const hr = Math.max(2, frame.head.r * width);
+    const dx = px - hx;
+    const dy = py - hy;
+    const d = Math.hypot(dx, dy);
+    const zone = hr * HEAD_FAR;
+    if (d < zone) {
+      const s = 1 + tune.head * HEAD_STRENGTH * falloff(d / hr, HEAD_NEAR, HEAD_FAR);
+      px = hx + dx / s;
+      py = hy + dy / s;
+    }
+  }
+
+  const terms = termsAt(plan, py);
+  const arms = armBounds(plan.arms, (py + 0.5) / height).map(
+    ([l, r]): [number, number] => [l * width - 0.5, r * width - 0.5],
+  );
+  if (terms.length || plan.armC !== 0) {
+    px = mapX(px, centerAt(plan.center, py), terms, arms, plan);
+  }
+  return { x: px, y: py };
+}
+
+/** 128×128 mesh eins og Myndvinnsla: úttak UV → hliðrun í upprunamynd (0..1). */
+export const BODY_MESH_GRID = 128;
+
+export function bodyDisplacementField(frame: BodyFrame, tuneIn: BodyTune, aspect: number, gridSize = BODY_MESH_GRID): Float32Array {
+  const tune = normalizeTune(tuneIn);
+  const stride = gridSize + 1;
+  const field = new Float32Array(stride * stride * 2);
+  if (tuneIsIdentity(tune)) return field;
+  const height = gridSize;
+  const width = Math.max(16, Math.round(gridSize * Math.max(0.2, aspect)));
+  for (let gy = 0; gy < stride; gy++) {
+    for (let gx = 0; gx < stride; gx++) {
+      const x = (gx / gridSize) * width - 0.5;
+      const y = (gy / gridSize) * height - 0.5;
+      const src = warpSource(frame, tune, width, height, x, y);
+      const i = (gy * stride + gx) * 2;
+      field[i] = (src.x + 0.5) / width - gx / gridSize;
+      field[i + 1] = (src.y + 0.5) / height - gy / gridSize;
+    }
+  }
+  return field;
+}
+
 function sample(src: Pixels, x: number, y: number, out: Uint8ClampedArray, o: number): void {
   const maxX = src.width - 1;
   const maxY = src.height - 1;

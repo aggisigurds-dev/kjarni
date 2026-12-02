@@ -50,7 +50,7 @@ export const GALLERY: { group: string; sub: string; items: GItem[] }[] = [
       { icon: "💡", nafn: "Ljós — Langamýri 22", desc: "Ljósastýring með grunnmynd — Hue, IKEA og Luminus", tag: "Tól", ready: true, href: "/ljos" },
       { icon: "🎬", nafn: "Bíó", desc: "Plex-safnið — þættir sem fylgst er með, hvað vantar, nýir þættir og nýjar myndir", tag: "Tól", ready: true, href: "/bio" },
       { icon: "🖌️", nafn: "TurboPaint", desc: "Gólfplön — leita eftir heimilisfangi, svo teikning á borð", tag: "Tól", ready: true, href: "/kjarni/turbopaint" },
-      { icon: "📷", nafn: "Myndvinnsla", desc: "Móta andlit og líkama á myndum", tag: "Tól", ready: true, href: "/kjarni/myndvinnsla" },
+      { icon: "📷", nafn: "Myndvinnsla", desc: "Sleðar á líkama, andlit og húð — og pensill ofan á", tag: "Tól", ready: true, href: "/kjarni/myndvinnsla" },
       { icon: "🎨", nafn: "ArtCraft", desc: "Mynd- og myndbandatól, bakgrunnstól og einkastúdíó", tag: "Tól", ready: true, href: "/kjarni/artcraft" },
       { icon: "⚡", nafn: "Autogenerator", desc: "Fjarlægja bakgrunn og önnur sjálfvirk tól", tag: "Tól", ready: true, href: "/kjarni/artcraft/tol" },
       { icon: "🗂️", nafn: "OfficeCraft", desc: "Ritvinnsla, töflur, kynningar, PDF, CAD, viðmót, vektorar og hljóð", tag: "Tól", ready: true, href: "/kjarni/officecraft" },

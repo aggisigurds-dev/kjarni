@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  BODY_MESH_GRID,
+  bodyDisplacementField,
   buildRowMap,
   DEFAULT_TUNE,
   deriveBodyFrame,
@@ -13,6 +15,7 @@ import {
   POSE,
   setBreastCup,
   warpBody,
+  warpSource,
   type BodyTune,
   type Landmark,
   type Pixels,
@@ -368,5 +371,37 @@ test("waist still does not pull hanging arms when bust is also on", () => {
   const waistRow = Math.round(frame.bands.waist.y * H);
   const map = horizontalRowMap(frame, { ...DEFAULT_TUNE, waist: -1, bust: 1 }, W, H, waistRow);
   assert.equal(map[68], 68);
+});
+
+test("warpSource is identity when every slider is zero", () => {
+  const frame = deriveBodyFrame(standingPerson())!;
+  const src = warpSource(frame, DEFAULT_TUNE, W, H, 40.5, 120.5);
+  assert.equal(src.x, 40.5);
+  assert.equal(src.y, 120.5);
+});
+
+test("warpSource slims the waist toward the midline, not the arms", () => {
+  const frame = deriveBodyFrame(standingPerson(), torsoMask())!;
+  const y = frame.bands.waist.y * H - 0.5;
+  const cx = 0.5 * W - 0.5;
+  const left = cx - frame.bands.waist.half * W * 0.7;
+  const slim = warpSource(frame, { ...DEFAULT_TUNE, waist: -1 }, W, H, left, y);
+  assert.ok(slim.x < left, "output left of waist samples further out (inverse shrink)");
+  const farArm = cx + W * 0.32;
+  const arm = warpSource(frame, { ...DEFAULT_TUNE, waist: -1 }, W, H, farArm, y);
+  assert.ok(Math.abs(arm.x - farArm) < 1.5, "pixels well outside the torso stay put");
+});
+
+test("bodyDisplacementField matches the PhotoEditor mesh and is zero at rest", () => {
+  const frame = deriveBodyFrame(standingPerson())!;
+  const rest = bodyDisplacementField(frame, DEFAULT_TUNE, W / H);
+  assert.equal(rest.length, (BODY_MESH_GRID + 1) ** 2 * 2);
+  assert.ok(rest.every((n) => n === 0));
+  const slim = bodyDisplacementField(frame, { ...DEFAULT_TUNE, waist: -1 }, W / H);
+  const waistRow = Math.round(frame.bands.waist.y * BODY_MESH_GRID);
+  const mid = BODY_MESH_GRID / 2;
+  const left = Math.round(mid - frame.bands.waist.half * BODY_MESH_GRID * 0.7);
+  const i = (waistRow * (BODY_MESH_GRID + 1) + left) * 2;
+  assert.ok(slim[i] < -0.002, "waist vertices pull source outward");
 });
 

@@ -25,9 +25,16 @@ export type Color = [number, number, number];
 export type SkinEdit = { sample: Color; settings: SkinSettings };
 export const initialSkin: SkinSettings = { tan: 0, even: 0, red: 0, yellow: 0, light: 0 };
 
-const gridSize = 128;
+export const WARP_GRID = 128;
+const gridSize = WARP_GRID;
 const stride = gridSize + 1;
-export const emptyWarp = () => new Float32Array(stride * stride * 2);
+export const emptyWarp = (): Float32Array => new Float32Array(stride * stride * 2);
+
+export function addWarp(a: Float32Array, b: Float32Array): Float32Array {
+  const out = new Float32Array(a.length);
+  for (let i = 0; i < a.length; i++) out[i] = a[i] + b[i];
+  return out;
+}
 
 function falloff(distance: number) {
   return Math.max(0, 1 - distance ** 2) ** 2;
