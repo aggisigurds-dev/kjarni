@@ -1,0 +1,197 @@
+.home {
+  --fg: #f2f5ff;
+  --muted: #b6c6df;
+  --panel: #192641;
+  --line: #405478;
+  --accent: #c4dfff;
+  flex: 1;
+  min-width: 0;
+  min-height: 75dvh;
+  padding: 12px clamp(8px, 3vw, 32px) 32px;
+  color: var(--fg);
+  background: radial-gradient(ellipse at 95% 4%, #324068 0, transparent 46%), radial-gradient(ellipse at 0% 58%, #242d53 0, transparent 49%), #10192d;
+  font-family: var(--font-sans, system-ui, sans-serif);
+}
+
+.header, .grid, .hint {
+  width: min(100%, 900px);
+  margin-inline: auto;
+}
+
+.header, .brand, .actions, .drawerHeader {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.header, .drawerHeader {
+  justify-content: space-between;
+}
+
+.brand {
+  color: var(--accent);
+}
+
+.brand h1 {
+  margin: 0;
+  color: var(--fg);
+  font-size: clamp(1.05rem, 4vw, 1.55rem);
+  font-weight: 750;
+}
+
+.actions button, .drawer button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 5px 8px;
+  color: var(--fg);
+  background: var(--panel);
+  font-size: 0.76rem;
+  font-weight: 650;
+}
+
+.actions .primary {
+  background: var(--accent);
+  color: #172441;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px 3px;
+  padding: 16px 0 0;
+  list-style: none;
+}
+
+.tile {
+  position: relative;
+  min-width: 0;
+  border-radius: 10px;
+}
+
+.tile[data-target="true"] {
+  outline: 1px dashed var(--accent);
+  background: #adcfff24;
+}
+
+.tile a, .handle {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 5px;
+  width: 100%;
+  min-width: 0;
+  padding: 4px 0;
+  border-radius: 10px;
+  text-decoration: none;
+  color: var(--fg);
+}
+
+.handle {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.icon {
+  display: grid;
+  width: min(86%, 54px);
+  aspect-ratio: 1;
+  place-items: center;
+  border: 1px solid #ffffff42;
+  border-radius: 24%;
+  background: linear-gradient(150deg, var(--tile-bg, #4064b0), #172741);
+  box-shadow: inset 0 1px 0 #ffffff30, 0 3px 8px #060b1970;
+  font-size: clamp(1.3rem, 5vw, 1.7rem);
+  line-height: 1;
+}
+
+.icon[data-color="1"] { --tile-bg: #9a4d87; }
+.icon[data-color="2"] { --tile-bg: #437857; }
+.icon[data-color="3"] { --tile-bg: #4c70b2; }
+.icon[data-color="4"] { --tile-bg: #936b35; }
+.icon[data-color="5"] { --tile-bg: #386c77; }
+.icon[data-color="6"] { --tile-bg: #774c9c; }
+.icon[data-color="7"] { --tile-bg: #974b59; }
+
+.name {
+  max-width: 100%;
+  min-height: 2.4em;
+  padding-inline: 1px;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-align: center;
+  font-size: clamp(0.63rem, 2.7vw, 0.78rem);
+  line-height: 1.2;
+}
+
+.remove {
+  position: absolute;
+  top: -3px;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 2px solid #18243a;
+  border-radius: 50%;
+  background: #ffd4dd;
+  color: #6e2235;
+}
+
+.dragGhost {
+  position: fixed;
+  z-index: 100;
+  width: 60px;
+  transform: translate(-50%, -60%);
+  pointer-events: none;
+}
+
+.dragGhost .icon {
+  width: 100%;
+}
+
+.hint {
+  color: var(--muted);
+  padding-top: 8px;
+  font-size: 0.8rem;
+}
+
+.drawer {
+  width: min(92vw, 465px);
+  max-height: 76dvh;
+  margin: auto;
+  padding: 12px;
+  color: var(--fg);
+  background: #151f36;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+}
+
+.drawer::backdrop { background: #071027bb; }
+.drawerHeader h2 { font-size: 1.05rem; }
+.restoreList { list-style: none; padding: 8px 0 0; margin: 0; }
+.restoreList li + li { margin-top: 5px; }
+.restoreList button { display: flex; width: 100%; justify-content: flex-start; gap: 10px; text-align: left; }
+.restoreList button svg { margin-left: auto; }
+.home :is(a, button):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+@media (min-width: 700px) {
+  .grid { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 12px; }
+  .icon { width: min(86%, 64px); }
+}

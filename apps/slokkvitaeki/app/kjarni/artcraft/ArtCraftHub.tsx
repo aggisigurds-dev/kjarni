@@ -46,6 +46,10 @@ export default function ArtCraftHub() {
             Skrifstofuforritin (ritvinnsla, töflur, kynningar, PDF, CAD …) eru nú í{" "}
             <a href={officecraftHubHref()}>OfficeCraft</a>.
           </p>
+          <div className="ac-row">
+            <a className="ac-btn" href="/kjarni/artcraft/artlinks">▦ ArtLinks</a>
+            <a className="ac-btn ghost" href="/kjarni/myndvinnsla">Myndvinnsla</a>
+          </div>
           <div className="ac-featured">
             <a className="ac-card ac-card-studio" href="/kjarni/myndvinnsla/andlitaskipti">
               <span className="ac-ico" aria-hidden="true">🎭</span>
