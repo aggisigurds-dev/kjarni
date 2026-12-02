@@ -19,8 +19,8 @@ function scrollContainer(element: HTMLElement) {
   return document.scrollingElement as HTMLElement | null;
 }
 
-export function ArtLinks({ catalog }: { catalog: Shortcut[] }) {
-  const [layout, setLayout] = useState(() => parseLayout(null, catalog));
+export function ArtLinks({ catalog, pin = [] }: { catalog: Shortcut[]; pin?: readonly string[] }) {
+  const [layout, setLayout] = useState(() => parseLayout(null, catalog, pin));
   const [ready, setReady] = useState(false);
   const [editing, setEditing] = useState(false);
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -35,13 +35,13 @@ export function ArtLinks({ catalog }: { catalog: Shortcut[] }) {
 
   useEffect(() => {
     try {
-      setLayout(parseLayout(localStorage.getItem(storageKey), catalog));
+      setLayout(parseLayout(localStorage.getItem(storageKey), catalog, pin));
     } catch {
       // Storage is optional in browsers that block it.
     } finally {
       setReady(true);
     }
-  }, [catalog]);
+  }, [catalog, pin]);
 
   useEffect(() => {
     if (!ready) return;
