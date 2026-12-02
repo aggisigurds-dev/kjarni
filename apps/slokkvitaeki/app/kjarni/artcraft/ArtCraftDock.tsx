@@ -31,7 +31,8 @@ const PRIMARY_SET = new Set<ArtcraftInterfaceId>(PRIMARY_IDS);
 
 export function ArtCraftDock() {
   const pathname = usePathname() || "";
-  const current = artcraftInterfaceFromPath(pathname);
+  const inArtLinks = pathname === "/kjarni/artcraft/artlinks";
+  const current = inArtLinks ? null : artcraftInterfaceFromPath(pathname);
   const [moreOpen, setMoreOpen] = useState(false);
   const moreRef = useRef<HTMLDetailsElement>(null);
 
@@ -61,6 +62,10 @@ export function ArtCraftDock() {
 
   return (
     <nav className="ac-dock" aria-label="ArtCraft-viðmót">
+      <a href="/kjarni/artcraft/artlinks" className={inArtLinks ? "on" : undefined} aria-current={inArtLinks ? "page" : undefined}>
+        <span aria-hidden="true">▦</span>
+        ArtLinks
+      </a>
       {primary.map((item) => (
         <a
           key={item.id}

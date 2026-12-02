@@ -1,0 +1,199 @@
+"use client";
+
+import { Check, LayoutGrid, Minus, Pencil, Plus, X } from "lucide-react";
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { moveShortcut, parseLayout, type Layout, type Shortcut } from "./layout-state";
+import styles from "./artlinks.module.css";
+
+const storageKey = "kjarni_artlinks_v1";
+type Drag = { href: string; target: string | null; x: number; y: number; pointer: number };
+
+function shortcutAt(x: number, y: number) {
+  return document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-shortcut]")?.dataset.shortcut ?? null;
+}
+
+function scrollContainer(element: HTMLElement) {
+  for (let parent = element.parentElement; parent; parent = parent.parentElement) {
+    if (/^(auto|scroll)$/.test(getComputedStyle(parent).overflowY) && parent.scrollHeight > parent.clientHeight) return parent;
+  }
+  return document.scrollingElement as HTMLElement | null;
+}
+
+export function ArtLinks({ catalog }: { catalog: Shortcut[] }) {
+  const [layout, setLayout] = useState(() => parseLayout(null, catalog));
+  const [ready, setReady] = useState(false);
+  const [editing, setEditing] = useState(false);
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const [announcement, setAnnouncement] = useState("");
+  const latestDrag = useRef<Drag | null>(null);
+  const animation = useRef(0);
+  const grid = useRef<HTMLUListElement>(null);
+  const drawer = useRef<HTMLDialogElement>(null);
+
+  const shortcuts = new Map(catalog.map((item, index) => [item.href, { ...item, color: index % 8 }]));
+  const shown = layout.order.filter((href) => !layout.hidden.includes(href));
+
+  useEffect(() => {
+    try {
+      setLayout(parseLayout(localStorage.getItem(storageKey), catalog));
+    } catch {
+      // Storage is optional in browsers that block it.
+    } finally {
+      setReady(true);
+    }
+  }, [catalog]);
+
+  useEffect(() => {
+    if (!ready) return;
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(layout));
+    } catch {
+      // The page can still be arranged while this tab is open.
+    }
+  }, [layout, ready]);
+
+  useEffect(() => () => cancelAnimationFrame(animation.current), []);
+
+  function hide(href: string) {
+    setLayout((current) => ({ ...current, hidden: [...current.hidden, href] }));
+    setAnnouncement(shortcuts.get(href)?.name + " falið");
+  }
+
+  function restore(href: string) {
+    setLayout((current) => ({ ...current, hidden: current.hidden.filter((item) => item !== href) }));
+    setAnnouncement(shortcuts.get(href)?.name + " bætt við");
+  }
+
+  function reorder(from: string, to: string) {
+    if (from === to) return;
+    setLayout((current) => ({ ...current, order: moveShortcut(current.order, from, to) }));
+    setAnnouncement(shortcuts.get(from)?.name + " fært");
+  }
+
+  function updateDrag(next: Drag | null) {
+    latestDrag.current = next;
+    setDrag(next);
+  }
+
+  function beginDrag(event: PointerEvent<HTMLButtonElement>, href: string) {
+    if (event.button !== 0 || latestDrag.current || !grid.current) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    updateDrag({ href, target: href, x: event.clientX, y: event.clientY, pointer: event.pointerId });
+    const scroller = scrollContainer(grid.current);
+    const viewport = document.scrollingElement;
+    function scrollNearEdge() {
+      const current = latestDrag.current;
+      if (!current || !scroller) return;
+      const rect = scroller.getBoundingClientRect();
+      const top = scroller === viewport ? 0 : Math.max(0, rect.top);
+      const bottom = scroller === viewport ? innerHeight : Math.min(innerHeight, rect.bottom);
+      const edge = 44;
+      const delta = current.y < top + edge ? -9 : current.y > bottom - edge ? 9 : 0;
+      if (delta) {
+        const previous = scroller.scrollTop;
+        scroller.scrollTop += delta;
+        if (previous !== scroller.scrollTop) {
+          const target = shortcutAt(current.x, current.y);
+          if (target) updateDrag({ ...current, target });
+        }
+      }
+      animation.current = requestAnimationFrame(scrollNearEdge);
+    }
+    animation.current = requestAnimationFrame(scrollNearEdge);
+  }
+
+  function trackDrag(event: PointerEvent<HTMLButtonElement>) {
+    const current = latestDrag.current;
+    if (current?.pointer !== event.pointerId) return;
+    const { clientX: x, clientY: y } = event;
+    updateDrag({ ...current, x, y, target: shortcutAt(x, y) ?? current.target });
+  }
+
+  function finishDrag(event: PointerEvent<HTMLButtonElement>, commit = false) {
+    const current = latestDrag.current;
+    if (current?.pointer !== event.pointerId) return;
+    cancelAnimationFrame(animation.current);
+    if (commit && current.target) reorder(current.href, current.target);
+    updateDrag(null);
+  }
+
+  function moveWithKeyboard(event: KeyboardEvent<HTMLButtonElement>, href: string) {
+    const columns = grid.current ? getComputedStyle(grid.current).gridTemplateColumns.split(" ").length : 1;
+    const directions: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -columns, ArrowDown: columns };
+    const offset = directions[event.key];
+    if (!offset) return;
+    event.preventDefault();
+    const target = shown[shown.indexOf(href) + offset];
+    if (target) reorder(href, target);
+  }
+
+  return (
+    <main className={styles.home}>
+      <header className={styles.header}>
+        <div className={styles.brand}><LayoutGrid size={22} aria-hidden="true" /><h1>ArtLinks</h1></div>
+        <div className={styles.actions}>
+          <button type="button" onClick={() => drawer.current?.showModal()} disabled={!ready}><Plus size={17} aria-hidden="true" />Bæta við{layout.hidden.length > 0 ? " (" + layout.hidden.length + ")" : ""}</button>
+          <button type="button" className={styles.primary} onClick={() => setEditing(!editing)} disabled={!ready}>
+            {editing ? <Check size={16} aria-hidden="true" /> : <Pencil size={15} aria-hidden="true" />}
+            {editing ? "Lokið" : "Raða"}
+          </button>
+        </div>
+      </header>
+      {editing && <p className={styles.hint}>Dragðu tákn til að raða. Ýttu á mínus til að fela.</p>}
+      <ul ref={grid} className={styles.grid} aria-label="Flýtileiðir">
+        {shown.map((href) => {
+          const item = shortcuts.get(href)!;
+          const face = <><span className={styles.icon} data-color={item.color} aria-hidden="true">{item.icon}</span><span className={styles.name}>{item.name}</span></>;
+          return (
+            <li key={href} data-shortcut={href} className={styles.tile} data-target={drag?.target === href && drag.href !== href}>
+              {editing ? (
+                <>
+                  <button
+                    type="button"
+                    className={styles.handle}
+                    aria-label={"Færa " + item.name}
+                    title={"Færa " + item.name}
+                    onKeyDown={(event) => moveWithKeyboard(event, href)}
+                    onPointerDown={(event) => beginDrag(event, href)}
+                    onPointerMove={trackDrag}
+                    onPointerUp={(event) => finishDrag(event, true)}
+                    onPointerCancel={(event) => finishDrag(event)}
+                    onLostPointerCapture={(event) => finishDrag(event)}
+                  >{face}</button>
+                  <button type="button" className={styles.remove} aria-label={"Fela " + item.name} onClick={() => hide(href)}><Minus size={14} aria-hidden="true" /></button>
+                </>
+              ) : <a href={href} title={item.name}>{face}</a>}
+            </li>
+          );
+        })}
+      </ul>
+      {shown.length === 0 && <p className={styles.hint}>Engar flýtileiðir sýnilegar. Veldu „Bæta við“.</p>}
+      {drag && (
+        <span className={styles.dragGhost} aria-hidden="true" style={{ left: drag.x, top: drag.y }}>
+          <span className={styles.icon} data-color={shortcuts.get(drag.href)?.color}>{shortcuts.get(drag.href)?.icon}</span>
+        </span>
+      )}
+      <p className={styles.srOnly} role="status">{announcement}</p>
+      <dialog ref={drawer} className={styles.drawer} aria-labelledby="artlinks-drawer-title">
+        <div className={styles.drawerHeader}>
+          <h2 id="artlinks-drawer-title">Faldar flýtileiðir</h2>
+          <button type="button" aria-label="Loka" onClick={() => drawer.current?.close()}><X size={20} aria-hidden="true" /></button>
+        </div>
+        {layout.hidden.length ? (
+          <ul className={styles.restoreList}>
+            {layout.hidden.map((href) => {
+              const item = shortcuts.get(href)!;
+              return (
+                <li key={href}>
+                  <button type="button" aria-label={"Bæta við " + item.name} onClick={() => restore(href)}>
+                    <span aria-hidden="true">{item.icon}</span>{item.name}<Plus size={17} aria-hidden="true" />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        ) : <p className={styles.hint}>Öll forritin eru sýnileg.</p>}
+      </dialog>
+    </main>
+  );
+}

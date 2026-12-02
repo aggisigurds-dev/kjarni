@@ -1,38 +1,27 @@
 "use client";
 
+import { ArrowDownToLine, ArrowLeft, ArrowLeftRight, ScanFace, Ruler, MoveHorizontal, Scan, Focus, Shirt, ImagePlus, Sun, Hand, StretchHorizontal } from "lucide-react";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import { StationChrome } from "../../StationChrome";
 import { artcraftHubHref, artcraftToolsHref } from "../apps";
+import { cutoutFilename } from "../bakgrunnur/cut";
 import ImageZoom from "../ImageZoom";
 import SendTo from "../SendTo";
 import StagingPicker from "../StagingPicker";
 import { useStagedSource } from "../useStagedSource";
 import "../artcraft.css";
-import { Icon } from "../mota/icons";
-import { TAN_PRESETS } from "../mota/looks";
-import { adjustSkin } from "../mota/retouch";
+import styles from "./likami.module.css";
 import {
-  BODY_TOOLS,
-  BUST_STYLES,
-  ZERO_BODY,
-  bodyTuneFromValues,
-  isSkinTool,
-  skinAdjustFromValues,
-  skinIsNeutral,
-  type BodyToolId,
-  type BodyValues,
-  type BustStyle,
-} from "../mota/tools";
-import BreastOverlay from "./BreastOverlay";
-import {
-  buildRowMap,
   centerAt,
+  DEFAULT_TUNE,
+  normalizeTune,
   tuneIsIdentity,
-  warpBody,
   type BodyFrame,
+  type BodyTune,
   type Pixels,
+  type SilhouetteMask,
 } from "./bodyWarp";
-import { detectBody, readPixels, renderFullResolution } from "./pose";
+import { detectBody, detectSkin, readPixels, renderBodyEdit, renderFullResolution } from "./pose";
 
 const PHOTO_ACCEPT = "image/jpeg,image/png,image/webp";
 /** Lifandi forsýn er minnkuð svo sleðarnir svari strax, líka á síma; vistun
@@ -41,19 +30,21 @@ const PREVIEW_MAX = 1024;
 
 type Phase = "empty" | "detecting" | "ready" | "nobody" | "failed";
 
-function toolDisabled(id: BodyToolId, frame: BodyFrame): boolean {
-  if (isSkinTool(id)) return false;
-  return (
-    (id === "legs" && !frame.legs) ||
-    (id === "head" && !frame.head) ||
-    (id === "arms" && !frame.arms?.length) ||
-    (id === "thighs" && !frame.thighs)
-  );
-}
+type Tool = keyof BodyTune | "tan";
+type SkinAnalysis = { phase: "idle" | "loading" | "empty" | "failed" } | { phase: "ready"; mask: SilhouetteMask };
 
-function clonePixels(src: Pixels): Pixels {
-  return { data: new Uint8ClampedArray(src.data), width: src.width, height: src.height };
-}
+const SLIDERS = [
+  { key: "tan", icon: Sun, label: "Sólbrúnka", min: 0, less: "", more: "meiri brúnka" },
+  { key: "waist", icon: MoveHorizontal, label: "Mitti", min: -100, less: "mjórra", more: "breiðara" },
+  { key: "hips", icon: ArrowLeftRight, label: "Mjaðmir", min: -100, less: "mjórri", more: "breiðari" },
+  { key: "bust", icon: Shirt, label: "Brjóstkassi", min: -100, less: "minni", more: "stærri" },
+  { key: "shoulders", icon: Scan, label: "Axlir", min: -100, less: "mjórri", more: "breiðari" },
+  { key: "slim", icon: Focus, label: "Búkur í heild", min: -100, less: "grennri", more: "þrýstnari" },
+  { key: "arms", icon: Hand, label: "Hendur", min: -100, less: "mjórri", more: "breiðari" },
+  { key: "thighs", icon: StretchHorizontal, label: "Læri", min: -100, less: "mjórri", more: "breiðari" },
+  { key: "legs", icon: Ruler, label: "Fótleggir", min: 0, less: "", more: "lengri" },
+  { key: "head", icon: ScanFace, label: "Höfuð", min: -100, less: "minna", more: "stærra" },
+] as const;
 
 function isPhotoFile(file: { type: string; name: string }): boolean {
   if (/^image\/(jpeg|png|webp)$/i.test(file.type)) return true;
@@ -106,28 +97,40 @@ function downloadBlob(url: string, name: string) {
   a.click();
 }
 
+function sliderLabel(value: number, less: string, more: string): string {
+  if (value === 0) return "0";
+  return `${value > 0 ? "+" : "−"}${Math.abs(value)} · ${value > 0 ? more : less}`;
+}
 
-export default function LikamiClient() {
+type EmbeddedEditor = {
+  source: File;
+  onApply: (blob: Blob) => Promise<void>;
+  onCancel: () => void;
+};
+
+export default function LikamiClient({ embedded }: { embedded?: EmbeddedEditor } = {}) {
   const inputRef = useRef<HTMLInputElement>(null);
+  const resultRef = useRef<HTMLElement>(null);
   const viewRef = useRef<HTMLCanvasElement>(null);
   const previewRef = useRef<Pixels | null>(null);
   const resultUrlRef = useRef("");
+  const sourceRevision = useRef(0);
   const [drag, setDrag] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [fullSize, setFullSize] = useState({ width: 0, height: 0 });
   const [previewVersion, setPreviewVersion] = useState(0);
-  const [phase, setPhase] = useState<Phase>("empty");
+  const [phase, setPhase] = useState<Phase>(embedded ? "detecting" : "empty");
   const [frame, setFrame] = useState<BodyFrame | null>(null);
-  const [bodyTool, setBodyTool] = useState<BodyToolId>("slim");
-  const [bodyValues, setBodyValues] = useState<BodyValues>(ZERO_BODY);
-  const [bustStyle, setBustStyle] = useState<BustStyle>("lite");
-  const [lockBackground, setLockBackground] = useState(true);
-  const tune = bodyTuneFromValues(bodyValues);
+  const [selectedTool, setSelectedTool] = useState<Tool>("waist");
+  const [tune, setTune] = useState<BodyTune>(DEFAULT_TUNE);
+  const [tan, setTan] = useState(0);
+  const [skin, setSkin] = useState<SkinAnalysis>({ phase: "idle" });
   const [compare, setCompare] = useState(false);
   const [placingWaist, setPlacingWaist] = useState(false);
   const [guides, setGuides] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [result, setResult] = useState<{ url: string; blob: Blob; width: number; height: number } | null>(null);
+  const [exportMode, setExportMode] = useState<"photo" | "cutout" | null>(null);
+  const saving = exportMode !== null;
+  const [result, setResult] = useState<{ url: string; blob: Blob; width: number; height: number; cutout: boolean } | null>(null);
   const [error, setError] = useState("");
 
   function clearResult() {
@@ -142,12 +145,14 @@ export default function LikamiClient() {
 
   async function addFile(next: File) {
     if (!isPhotoFile(next)) return;
+    const revision = ++sourceRevision.current;
+    setFile(null);
     setError("");
     clearResult();
-    setBodyValues(ZERO_BODY);
-    setBodyTool("slim");
-    setBustStyle("lite");
-    setLockBackground(true);
+    setTune(DEFAULT_TUNE);
+    setTan(0);
+    setSkin({ phase: "idle" });
+    setSelectedTool("waist");
     setFrame(null);
     setPlacingWaist(false);
     previewRef.current = null;
@@ -155,8 +160,10 @@ export default function LikamiClient() {
     try {
       const preview = await readPixels(next, PREVIEW_MAX);
       const bitmap = await createImageBitmap(next);
-      setFullSize({ width: bitmap.width, height: bitmap.height });
+      const size = { width: bitmap.width, height: bitmap.height };
       bitmap.close();
+      if (revision !== sourceRevision.current) return;
+      setFullSize(size);
       previewRef.current = preview;
       setFile(next);
       setPreviewVersion((v) => v + 1);
@@ -164,9 +171,11 @@ export default function LikamiClient() {
       const detectCanvas = document.createElement("canvas");
       drawPixels(detectCanvas, preview);
       const found = await detectBody(detectCanvas);
+      if (revision !== sourceRevision.current) return;
       setFrame(found);
       setPhase(found ? "ready" : "nobody");
     } catch (err) {
+      if (revision !== sourceRevision.current) return;
       setPhase(previewRef.current ? "failed" : "empty");
       setError(
         `Greining mistókst: ${err instanceof Error ? err.message : "óþekkt villa"}. Athugaðu nettenginguna — líkanið er sótt einu sinni af CDN.`,
@@ -174,7 +183,15 @@ export default function LikamiClient() {
     }
   }
 
+  const embeddedSource = embedded?.source;
+  useEffect(() => {
+    if (embeddedSource) void addFile(embeddedSource);
+    // The editor is mounted once per selected layer.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [embeddedSource]);
+
   useStagedSource(async (blob, item) => {
+    if (embeddedSource) return;
     await addFile(new File([blob], item.name || `from-${item.sourceTool}.png`, { type: blob.type || "image/png" }));
   });
 
@@ -185,19 +202,13 @@ export default function LikamiClient() {
     const canvas = viewRef.current;
     if (!src || !canvas) return;
     const id = requestAnimationFrame(() => {
-      let img: Pixels =
-        compare || placingWaist || !frame ? src : warpBody(src, { ...frame, bustStyle, lockBackground }, tune);
-      if (!compare && !placingWaist && !skinIsNeutral(bodyValues)) {
-        img = img === src ? clonePixels(src) : img;
-        adjustSkin(img, skinAdjustFromValues(bodyValues));
-      }
+      const skinEdit = skin.phase === "ready" ? { mask: skin.mask, strength: tan } : undefined;
+      const img = compare || placingWaist ? src : renderBodyEdit(src, frame, tune, skinEdit);
       drawPixels(canvas, img);
-      if (frame && (placingWaist || (guides && (compare || (tuneIsIdentity(tune) && skinIsNeutral(bodyValues)))))) {
-        drawGuides(canvas, frame);
-      }
+      if (frame && (placingWaist || (guides && (compare || tuneIsIdentity(tune))))) drawGuides(canvas, frame);
     });
     return () => cancelAnimationFrame(id);
-  }, [tune, compare, frame, guides, placingWaist, previewVersion, bustStyle, lockBackground, bodyValues]);
+  }, [tune, tan, skin, compare, frame, guides, placingWaist, previewVersion]);
 
   function placeWaist(event: PointerEvent<HTMLCanvasElement>) {
     if (!placingWaist || event.button !== 0 || !frame) return;
@@ -208,42 +219,79 @@ export default function LikamiClient() {
     setPlacingWaist(false);
   }
 
-  function updateValue(value: number) {
-    clearResult();
-    setBodyValues((cur) => ({ ...cur, [bodyTool]: value }));
+  useEffect(() => {
+    if (result) resultRef.current?.scrollIntoView({ block: "start" });
+  }, [result]);
+
+  async function analyseSkin() {
+    const source = previewRef.current;
+    if (!source || skin.phase === "loading" || skin.phase === "ready" || skin.phase === "empty") return;
+    const revision = sourceRevision.current;
+    setSkin({ phase: "loading" });
+    try {
+      const canvas = document.createElement("canvas");
+      drawPixels(canvas, source);
+      const mask = await detectSkin(canvas);
+      if (revision === sourceRevision.current) setSkin(mask ? { phase: "ready", mask } : { phase: "empty" });
+    } catch {
+      if (revision === sourceRevision.current) setSkin({ phase: "failed" });
+    }
   }
 
-  async function save() {
-    if (!file || !frame) return;
-    setSaving(true);
+  function updateTune(key: Tool, value: number) {
+    clearResult();
+    if (key === "tan") setTan(value / 100);
+    else setTune((t) => normalizeTune({ ...t, [key]: value / 100 }));
+  }
+
+  async function save(mode: "photo" | "cutout") {
+    const cutout = mode === "cutout";
+    if (!file || saving || (!cutout && !hasChanges)) return;
+    const revision = sourceRevision.current;
+    setExportMode(mode);
     setError("");
     clearResult();
     try {
-      const out = await renderFullResolution(
-        file,
-        { ...frame, bustStyle, lockBackground },
-        tune,
-        skinIsNeutral(bodyValues) ? undefined : skinAdjustFromValues(bodyValues),
-      );
-      const url = URL.createObjectURL(out.blob);
+      const skinEdit = skin.phase === "ready" && tan > 0 ? { mask: skin.mask, strength: tan } : undefined;
+      const { blob, width, height } = await renderFullResolution(file, frame, tune, {
+        png: Boolean(embedded || skinEdit),
+        skin: skinEdit,
+        cutout,
+      });
+      if (revision !== sourceRevision.current) return;
+      if (embedded) {
+        await embedded.onApply(blob);
+        return;
+      }
+      const url = URL.createObjectURL(blob);
       resultUrlRef.current = url;
-      setResult({ url, ...out });
+      setResult({ url, blob, width, height, cutout });
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Vistun mistókst.");
+      if (revision === sourceRevision.current) {
+        setError(cutout ? "Tókst ekki að fjarlægja bakgrunninn. Athugaðu nettenginguna og reyndu aftur."
+          : err instanceof Error ? err.message : "Vistun mistókst.");
+      }
     } finally {
-      setSaving(false);
+      setExportMode(null);
     }
   }
 
   const baseName = file?.name.replace(/\.[^.]+$/, "") || "mynd";
-  const sourceHeight = previewRef.current?.height ?? 0;
-  const displayHeight =
-    sourceHeight && frame && !compare && !placingWaist ? buildRowMap(sourceHeight, frame, tune).length : sourceHeight;
 
-  return (
-    <StationChrome tool="artcraft">
-      <div className="ac-hub">
+  const activeTool = !frame && phase !== "detecting" ? "tan" : selectedTool;
+  const tool = SLIDERS.find((option) => option.key === activeTool) ?? SLIDERS[0];
+  const value = Math.round((tool.key === "tan" ? tan : tune[tool.key]) * 100);
+  const hasChanges = (frame !== null && !tuneIsIdentity(tune)) || (skin.phase === "ready" && tan > 0);
+  const resultName = result?.cutout
+    ? cutoutFilename(file?.name || baseName)
+    : `${baseName}-likamsmotun.${result?.blob.type === "image/png" ? "png" : "jpg"}`;
+  const editing = Boolean(embedded) || phase !== "empty";
+  const saveDisabled = !hasChanges || saving;
+
+  const editor = (
+      <div className={`ac-hub ${editing ? styles.editing : ""}`}>
         <div className="ac-hub-in ac-studio">
+          {!editing && (<>
           <p className="ac-kicker">
             <a href={artcraftHubHref()}>ArtCraft</a>
             {" · "}
@@ -251,12 +299,37 @@ export default function LikamiClient() {
             {" · Líkamsmótun"}
           </p>
           <h1>Líkamsmótun</h1>
-          <p className="ac-lead">
-            Eins og Airbrush: tól röð, einn sleði, læstur bakgrunnur. Mitti og mjaðmir snerta
-            aðeins búkinn. Brjóst eru tveir hringir — Létt, Brjóst eða Plús. Allt keyrir í vafranum.
-          </p>
+          <p className="ac-lead">Veldu mynd til að stilla lögun líkamans.</p>
+          </>)}
 
-          <section
+          {editing && (
+            <header className={styles.header}>
+              {embedded ? (
+                <button type="button" className={styles.headerIcon} onClick={embedded.onCancel} aria-label="Hætta við og fara aftur í miniPaint" disabled={saving}><ArrowLeft size={19} aria-hidden="true" /></button>
+              ) : (
+                <a href={artcraftToolsHref()} className={styles.headerIcon} aria-label="Til baka í ArtCraft-tól"><ArrowLeft size={19} aria-hidden="true" /></a>
+              )}
+              <h1>Líkamsmótun</h1>
+              {!embedded && <button type="button" className={styles.headerIcon} onClick={() => inputRef.current?.click()} aria-label="Velja aðra mynd" disabled={saving}><ImagePlus size={19} aria-hidden="true" /></button>}
+              <button type="button" className={styles.save} disabled={saveDisabled} onClick={() => void save("photo")} title={`Vista í fullri upplausn (${fullSize.width}×${fullSize.height})`}>
+                <ArrowDownToLine size={16} aria-hidden="true" /> {exportMode === "photo" ? "Vista…" : embedded ? "Nota breytingar" : "Vista"}
+              </button>
+            </header>
+          )}
+
+          <input
+            ref={inputRef}
+            type="file"
+            accept={PHOTO_ACCEPT}
+            hidden
+            onChange={(e) => {
+              const picked = e.target.files?.[0];
+              if (picked) void addFile(picked);
+              e.target.value = "";
+            }}
+          />
+          {!editing && error && <p className="ac-error" role="alert">{error}</p>}
+          {!editing && <section
             className={`ac-drop ${drag ? "on" : ""}`}
             onDragOver={(e) => {
               e.preventDefault();
@@ -274,17 +347,6 @@ export default function LikamiClient() {
             <button type="button" className="ac-btn" onClick={() => inputRef.current?.click()}>
               Velja mynd
             </button>
-            <input
-              ref={inputRef}
-              type="file"
-              accept={PHOTO_ACCEPT}
-              hidden
-              onChange={(e) => {
-                const picked = e.target.files?.[0];
-                if (picked) void addFile(picked);
-                e.target.value = "";
-              }}
-            />
             <div style={{ marginTop: 8 }}>
               <StagingPicker
                 accepts="image"
@@ -293,15 +355,13 @@ export default function LikamiClient() {
                 }}
               />
             </div>
-          </section>
+          </section>}
 
-          {phase !== "empty" && (
-            <section className="ac-panel ac-adjust">
+          {editing && (
+            <section className={styles.workspace}>
+              {exportMode === "cutout" && <p className={styles.status} role="status">Fjarlægi bakgrunn…</p>}
               {phase === "detecting" && (
-                <p className="ac-status">
-                  Finn líkamann… (í fyrsta skipti sækir vafrinn greiningarlíkanið, um 24MB — síðan er það
-                  geymt)
-                </p>
+                <p className={styles.status} role="status">Finn líkamann…</p>
               )}
               {phase === "nobody" && (
                 <p className="ac-error">
@@ -310,197 +370,134 @@ export default function LikamiClient() {
                 </p>
               )}
               {error && <p className="ac-error">{error}</p>}
-              <div className="ac-adjust-stage">
-                <div className="ac-adjust-photo">
-                  <canvas ref={viewRef} className="ac-adjust-canvas" style={{ cursor: placingWaist ? "crosshair" : "default" }} onPointerDown={placeWaist} />
-                  {phase === "ready" && frame && !placingWaist && (
-                    <button
-                      type="button"
-                      className={`lk-lock-pill${lockBackground ? " on" : ""}`}
-                      onClick={() => {
-                        clearResult();
-                        setLockBackground((v) => !v);
-                      }}
-                      aria-pressed={lockBackground}
-                    >
-                      <span className="lk-switch" aria-hidden="true" />
-                      Læsa bakgrunn
-                    </button>
-                  )}
-                  {phase === "ready" && frame && !placingWaist && bodyTool === "bust" && (
-                    <BreastOverlay
-                      frame={frame}
-                      hidden={compare}
-                      sourceHeight={sourceHeight}
-                      displayHeight={displayHeight}
-                      onChange={(next) => {
-                        clearResult();
-                        setFrame(next);
-                      }}
-                    />
-                  )}
-                </div>
+              <div className={styles.stage}>
+                <canvas ref={viewRef} className="ac-adjust-canvas" style={{ cursor: placingWaist ? "crosshair" : "default" }} onPointerDown={placeWaist} />
               </div>
-              {phase === "ready" && frame && (
-                <>
-                  <div className="ac-row">
+              {phase !== "detecting" && file && (
+                <div className={styles.dock}>
+                  {placingWaist && <p className={styles.placement} role="status">Snertu myndina í mittishæð.</p>}
+                  {tool.key === "tan" && skin.phase !== "ready" && (
+                    <p className={styles.status} role="status">
+                      {skin.phase === "loading" ? "Greini húðsvæði…"
+                        : skin.phase === "empty" ? "Fann enga greinilega húð á myndinni."
+                        : skin.phase === "failed" ? "Húðgreining mistókst. Ýttu aftur á Sólbrúnku."
+                        : "Veldu Sólbrúnku til að greina húðsvæðin."}
+                    </p>
+                  )}
+                  <div className={styles.adjustment}>
+                    <label htmlFor="body-strength">{tool.label}</label>
+                    <input
+                      id="body-strength"
+                      type="range"
+                      min={tool.min}
+                      max={100}
+                      step={1}
+                      value={value}
+                      aria-valuetext={sliderLabel(value, tool.less, tool.more)}
+                      onChange={(e) => updateTune(tool.key, e.target.valueAsNumber)}
+                      disabled={saving || placingWaist || (tool.key === "tan" && skin.phase !== "ready")}
+                    />
+                    <output htmlFor="body-strength">{value > 0 ? "+" : ""}{value}</output>
+                  </div>
+                  <div className={styles.tools} role="group" aria-label="Velja líkamssvæði">
+                    {SLIDERS.map((option) => {
+                      const Icon = option.icon;
+                      const available = option.key === "tan" || Boolean(
+                        frame &&
+                          (option.key !== "legs" || frame.legs) &&
+                          (option.key !== "head" || frame.head) &&
+                          (option.key !== "arms" || frame.arms?.length) &&
+                          (option.key !== "thighs" || frame.thighs),
+                      );
+                      return (
+                        <button
+                          key={option.key}
+                          type="button"
+                          aria-pressed={tool.key === option.key}
+                          disabled={!available || saving}
+                          title={available ? undefined : "Svæðið fannst ekki á myndinni"}
+                          onClick={(event) => {
+                            setSelectedTool(option.key);
+                            setPlacingWaist(false);
+                            if (option.key === "tan") void analyseSkin();
+                            event.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" });
+                          }}
+                        >
+                          <Icon size={19} aria-hidden="true" />
+                          {option.key === "slim" ? "Búkur" : option.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className={styles.toolbar} role="group" aria-label="Stýringar líkamsmótunar">
                     <button
                       type="button"
-                      className="ac-btn ghost"
+                      title="Haltu inni til að sjá upprunalegu myndina"
+                      aria-label="Haltu inni til að sjá upprunalegu myndina"
                       onPointerDown={() => setCompare(true)}
                       onPointerUp={() => setCompare(false)}
                       onPointerLeave={() => setCompare(false)}
                       onPointerCancel={() => setCompare(false)}
+                      onKeyDown={(event) => {
+                        if (event.key === " " || event.key === "Enter") setCompare(true);
+                      }}
+                      onKeyUp={() => setCompare(false)}
+                      onBlur={() => setCompare(false)}
                     >
-                      Halda inni: sjá fyrir
+                      Fyrir
                     </button>
-                    <button type="button" className="ac-btn ghost" aria-pressed={placingWaist} onClick={() => setPlacingWaist(!placingWaist)}>
-                      {placingWaist ? "Hætta við" : "Færa mittisviðmið"}
+                    <button type="button" disabled={!frame || saving} title="Færa mittisviðmið" aria-label={placingWaist ? "Hætta við að færa mittisviðmið" : "Færa mittisviðmið"} aria-pressed={placingWaist} onClick={() => setPlacingWaist(!placingWaist)}>
+                      {placingWaist ? "Hætta" : "Færa mitti"}
                     </button>
-                    <button type="button" className="ac-btn ghost" onClick={() => setGuides((g) => !g)}>
-                      {guides ? "Fela greiningu" : "Sýna greiningu"}
+                    <button type="button" disabled={!frame} aria-pressed={guides} onClick={() => setGuides((g) => !g)}>
+                      Línur
                     </button>
                     <button
                       type="button"
-                      className="ac-btn ghost"
-                      disabled={tuneIsIdentity(tune) && skinIsNeutral(bodyValues)}
+                      disabled={!hasChanges || saving}
                       onClick={() => {
                         clearResult();
-                        setBodyValues(ZERO_BODY);
+                        setTune(DEFAULT_TUNE);
+                        setTan(0);
                       }}
                     >
                       Núllstilla
                     </button>
-                  </div>
-                  {placingWaist && <p className="ac-hint">Snertu myndina á þeirri hæð sem mittið á að vera.</p>}
-                  {guides && !placingWaist && !(tuneIsIdentity(tune) && skinIsNeutral(bodyValues)) && (
-                    <p className="ac-hint">Greiningarlínur sjást á upprunalegu myndinni — haltu inni „sjá fyrir“.</p>
-                  )}
-
-                  <div className="lk-air">
-                    {(() => {
-                      const spec = BODY_TOOLS.find((t) => t.id === bodyTool)!;
-                      const disabled = toolDisabled(bodyTool, frame);
-                      return (
-                        <div className="lk-air-slider">
-                          <button
-                            type="button"
-                            className="lk-air-reset"
-                            disabled={bodyValues[bodyTool] === 0 || disabled}
-                            onClick={() => updateValue(0)}
-                            aria-label={`Núllstilla ${spec.label}`}
-                          >
-                            <Icon name="reset" size={20} />
-                          </button>
-                          <input
-                            type="range"
-                            min={spec.slider.min}
-                            max={spec.slider.max}
-                            step={1}
-                            value={bodyValues[bodyTool]}
-                            disabled={disabled}
-                            onChange={(e) => updateValue(Number(e.target.value))}
-                            aria-label={spec.label}
-                          />
-                        </div>
-                      );
-                    })()}
-                    {bodyTool === "bust" && (
-                      <div className="lk-air-variants" role="group" aria-label="Brjóst-útgáfur">
-                        {BUST_STYLES.map((s) => (
-                          <button
-                            key={s.id}
-                            type="button"
-                            className={`lk-air-tool${bustStyle === s.id ? " on" : ""}`}
-                            onClick={() => {
-                              clearResult();
-                              setBustStyle(s.id);
-                            }}
-                          >
-                            <Icon name={s.icon} size={28} />
-                            <span>{s.label}</span>
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                    {isSkinTool(bodyTool) && (
-                      <div className="lk-air-variants" role="group" aria-label="Sólbrúnku-útgáfur">
-                        {TAN_PRESETS.map((p) => (
-                          <button
-                            key={p.id}
-                            type="button"
-                            className={`lk-air-tool${bodyValues.skinTan === p.tan && bodyValues.skinTone === p.tone ? " on" : ""}`}
-                            onClick={() => {
-                              clearResult();
-                              setBodyValues((b) => ({ ...b, skinTan: p.tan, skinTone: p.tone, skinLight: p.light }));
-                            }}
-                          >
-                            <Icon name="skinTan" size={28} />
-                            <span>{p.label}</span>
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                    <div className="lk-air-tools" role="toolbar" aria-label="Líkami">
-                      {BODY_TOOLS.map((t) => {
-                        const disabled = toolDisabled(t.id, frame);
-                        return (
-                          <button
-                            key={t.id}
-                            type="button"
-                            className={`lk-air-tool${bodyTool === t.id ? " on" : ""}`}
-                            disabled={disabled}
-                            title={disabled ? "Sést ekki á myndinni" : t.hint}
-                            onClick={() => setBodyTool(t.id)}
-                          >
-                            <Icon name={t.id} size={26} />
-                            <span>{t.label}</span>
-                            {bodyValues[t.id] !== 0 && <i className="lk-air-dot" />}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                  {!frame.legs && (
-                    <p className="ac-hint">Hnén sjást ekki á myndinni, svo ekki er hægt að lengja fótleggina.</p>
-                  )}
-                  <p className="ac-hint">
-                    Þarftu að laga einn stað nákvæmar? Vistaðu og sendu myndina í Móta til að fínstilla
-                    með bursta.
-                  </p>
-
-                  <div className="ac-row">
-                    <button type="button" className="ac-btn" onClick={() => void save()} disabled={saving || (tuneIsIdentity(tune) && skinIsNeutral(bodyValues))}>
-                      {saving ? "Vista…" : `Vista í fullri upplausn (${fullSize.width}×${fullSize.height})`}
+                    <button type="button" className={styles.cutout} disabled={saving} onClick={() => void save("cutout")}>
+                      Án bakgrunns
                     </button>
                   </div>
-                </>
+                </div>
               )}
             </section>
           )}
 
           {result && (
-            <section className="ac-panel">
+            <section ref={resultRef} className="ac-panel">
               <h2>
-                Útkoma ({result.width}×{result.height}px)
+                {result.cutout ? "Án bakgrunns" : "Útkoma"} ({result.width}×{result.height}px)
               </h2>
-              <ImageZoom src={result.url} alt={`Líkamsmótun: ${baseName}`} />
+              <ImageZoom
+                src={result.url}
+                alt={result.cutout ? `Án bakgrunns: ${baseName}` : `Líkamsmótun: ${baseName}`}
+                className={result.cutout ? styles.transparency : undefined}
+              />
               <div className="ac-row">
-                <button type="button" className="ac-btn" onClick={() => downloadBlob(result.url, `${baseName}-likamsmotun.jpg`)}>
-                  Sækja mynd
+                <button type="button" className="ac-btn" onClick={() => downloadBlob(result.url, resultName)}>
+                  {result.cutout ? "Sækja PNG" : "Sækja mynd"}
                 </button>
                 <SendTo
                   blob={result.blob}
                   mediaType="image"
                   sourceTool="likami"
                   sourceToolName="Líkamsmótun"
-                  name={`${baseName}-likamsmotun.jpg`}
+                  name={resultName}
                 />
               </div>
             </section>
           )}
         </div>
       </div>
-    </StationChrome>
   );
+  return embedded ? editor : <StationChrome tool="artcraft">{editor}</StationChrome>;
 }

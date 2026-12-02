@@ -46,6 +46,10 @@ export default function ArtCraftHub() {
             Skrifstofuforritin (ritvinnsla, töflur, kynningar, PDF, CAD …) eru nú í{" "}
             <a href={officecraftHubHref()}>OfficeCraft</a>.
           </p>
+          <div className="ac-row">
+            <a className="ac-btn" href="/kjarni/artcraft/artlinks">▦ ArtLinks</a>
+            <a className="ac-btn ghost" href="/kjarni/myndvinnsla">Myndvinnsla</a>
+          </div>
           <div className="ac-featured">
             <a className="ac-card ac-card-studio" href="/kjarni/myndvinnsla">
               <span className="ac-ico" aria-hidden="true">🧍</span>
@@ -64,6 +68,18 @@ export default function ArtCraftHub() {
               <b>FaceStudio og Pikado</b>
               <span className="ac-role">Heilir myndritlar</span>
               <p>Opnaðu upprunalegu viðmótin fyrir andlitsvinnslu og handvirka mótun.</p>
+            </a>
+            <a className="ac-card ac-card-studio" href="/artcraft/photoditor-buddy/index.html">
+              <span className="ac-ico" aria-hidden="true">🎨</span>
+              <b>Photoditor Buddy</b>
+              <span className="ac-role">Heill myndritill</span>
+              <p>Andlitsmótun, húðlagfæring og Liquify-penslar í síma og tölvu.</p>
+            </a>
+            <a className="ac-card ac-card-studio" href="/kjarni/artcraft/minipaint">
+              <span className="ac-ico" aria-hidden="true">🖍️</span>
+              <b>miniPaint</b>
+              <span className="ac-role">Heill myndritill</span>
+              <p>Vinna með lög, liti og myndbrellur. Opnaðu líkamsmótun fyrir valið myndlag.</p>
             </a>
             {craftAnything ? (
               <a className="ac-card ac-card-studio" href={artcraftAppHref(craftAnything.id)}>

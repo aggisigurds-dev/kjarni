@@ -534,7 +534,11 @@ function clampBrownRgb(r: number, g: number, b: number, amount: number): [number
   ];
 }
 
-export function adjustSkin(raster: Raster, adj: SkinAdjust): void {
+export function adjustSkin(
+  raster: Raster,
+  adj: SkinAdjust,
+  maskWeight?: (rgbaOffset: number) => number,
+): void {
   const warmth = Math.max(-1, Math.min(1, adj.warmth ?? 0));
   const light = Math.max(-1, Math.min(1, adj.light ?? 0));
   const tan = Math.max(0, Math.min(1, adj.tan ?? 0));
@@ -544,7 +548,7 @@ export function adjustSkin(raster: Raster, adj: SkinAdjust): void {
     let r = data[i];
     let g = data[i + 1];
     let b = data[i + 2];
-    const w = skinLikelihood(r, g, b);
+    const w = maskWeight ? maskWeight(i) * (data[i + 3] / 255) : skinLikelihood(r, g, b);
     if (w <= 0.02) continue;
     if (tan) {
       const t = tan * w;

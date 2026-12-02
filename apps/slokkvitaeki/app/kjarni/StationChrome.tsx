@@ -1,6 +1,5 @@
 "use client";
 
-import { ImageIcon } from "lucide-react";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { ArtCraftDock } from "./artcraft/ArtCraftDock";
 import { DesktopView } from "./DesktopView";
@@ -58,12 +57,6 @@ export function StationChrome({
               <span className="stn-mark" aria-hidden="true"><i /><i /></span>
               <span aria-hidden="true">◉</span> Kjarni
             </a>
-            {(tool === "kjarni" || tool === "bord") && (
-              <a className="stn-photo-link" href="/kjarni/myndvinnsla">
-                <ImageIcon size={16} aria-hidden="true" />
-                Myndvinnsla
-              </a>
-            )}
             <nav className="stn-tools" aria-label="Kjarni-tól">
               {TOOLS.map((item) => (
                 <a
