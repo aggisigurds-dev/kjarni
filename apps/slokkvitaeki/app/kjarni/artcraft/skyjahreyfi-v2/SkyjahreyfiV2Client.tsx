@@ -46,7 +46,7 @@ import {
   type WanEngine,
   type WanSettings,
 } from "./wan";
-import { LORA_PRESETS, loraPreset } from "./lora";
+import { applyLoraTrigger, LORA_PRESETS, loraPreset } from "./lora";
 
 const WAN_PROMPT_SLOTS_KEY = "kjarni_private_skyjahreyfi_v2_wan_prompt_slots";
 const KLING_PROMPT_SLOTS_KEY = "kjarni_private_skyjahreyfi_v2_kling_prompt_slots";
@@ -963,9 +963,10 @@ export default function SkyjahreyfiV2Client() {
 
             {settings.wanEngine === "a14b" ? (
               <p className="ac-hint">
-                LoRA (Low-Rank Adaptation) er lítið aukalíkan ofan á Wan: Instagirl beygir
-                portrett-stíl, LightX2V flýtir með 4 skrefum (oft plastískt). Það hækkar ekki
-                upplausn. A14B á Replicate tekur ekki LoRA — veldu hraðlíkan til að tengja það.
+                LoRA (Low-Rank Adaptation) er lítið aukalíkan ofan á Wan: Instareal beygir
+                raunsæishúð, Instagirl portrett-stíl, LightX2V flýtir með 4 skrefum (oft plastískt).
+                Það hækkar ekki upplausn. A14B á Replicate tekur ekki LoRA — veldu hraðlíkan til
+                að tengja það.
               </p>
             ) : (
               <>
@@ -982,6 +983,16 @@ export default function SkyjahreyfiV2Client() {
                       loraScale: preset.defaultScale,
                       loraScale2: preset.defaultScale,
                     });
+                    if (preset.trigger) {
+                      const i = wanSlots.active;
+                      const current = wanSlots.slots[i] ?? "";
+                      const withTrigger = applyLoraTrigger(current, next);
+                      if (withTrigger !== current) {
+                        const slots = [...wanSlots.slots];
+                        slots[i] = withTrigger;
+                        updateWanSlots({ ...wanSlots, slots });
+                      }
+                    }
                   }}
                 >
                   {LORA_PRESETS.map((preset) => (

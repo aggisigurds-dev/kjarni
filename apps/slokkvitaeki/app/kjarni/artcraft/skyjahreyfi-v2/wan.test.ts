@@ -15,6 +15,8 @@ test("V2 defaults to no LoRA so the fast engine is not auto-distilled", () => {
   assert.equal(normalizeWanSettings({}).loraPreset, "none");
   assert.equal(normalizeWanSettings({ sampleShift: 99 }).sampleShift, 20);
   assert.equal(normalizeWanSettings({ loraPreset: "instagirl" }).loraScale, 0.8);
+  assert.equal(normalizeWanSettings({ loraPreset: "instareal" }).loraPreset, "instareal");
+  assert.equal(normalizeWanSettings({ loraPreset: "instareal" }).loraScale, 0.8);
   assert.equal(normalizeWanSettings({ loraPreset: "lightx2v" }).loraPreset, "lightx2v");
 });
 

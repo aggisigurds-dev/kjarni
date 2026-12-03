@@ -1,7 +1,12 @@
 /** Sameiginleg Wan 2.2 i2v-sending. Sjálfgefið er fullt A14B — Pruna
  *  i2v-fast þjappar 720p niður í ~1 MB og var notað alls staðar. */
 
-import { isAllowedLoraUrl, isLoraPresetId, resolveLoraInput } from "@/app/kjarni/artcraft/skyjahreyfi-v2/lora";
+import {
+  applyLoraTrigger,
+  isAllowedLoraUrl,
+  isLoraPresetId,
+  resolveLoraInput,
+} from "@/app/kjarni/artcraft/skyjahreyfi-v2/lora";
 import { isOwnStorageUrl } from "./storageUrl";
 import { submitReplicate, type ReplicatePrediction } from "./replicateAsync";
 
@@ -44,8 +49,8 @@ function clampNumber(n: unknown, fallback: number, min: number, max: number): nu
 }
 
 export function buildWanI2vJob(body: WanI2vRequest): { ok: true; job: WanI2vJob } | { ok: false; status: number; error: string } {
-  const prompt = body.prompt?.trim();
-  if (!prompt) return { ok: false, status: 400, error: "prompt vantar" };
+  const rawPrompt = body.prompt?.trim();
+  if (!rawPrompt) return { ok: false, status: 400, error: "prompt vantar" };
   if (typeof body.image !== "string" || !isOwnStorageUrl(body.image)) {
     return { ok: false, status: 400, error: "image vantar" };
   }
@@ -54,6 +59,7 @@ export function buildWanI2vJob(body: WanI2vRequest): { ok: true; job: WanI2vJob 
     ? body.resolution
     : "720p";
   const engine = body.wanEngine === "fast" ? "fast" : "a14b";
+  const prompt = engine === "fast" ? applyLoraTrigger(rawPrompt, body.loraPreset) : rawPrompt;
 
   if (engine === "a14b") {
     const input: Record<string, unknown> = {

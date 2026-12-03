@@ -1,4 +1,5 @@
-export const LORA_PRESET_IDS = ["none", "lightx2v", "instagirl", "custom"] as const;
+/** Haltu í takti við LORA_PRESET_IDS í lora.ts. */
+export const LORA_PRESET_IDS = ["none", "instareal", "instagirl", "lightx2v", "custom"] as const;
 export type LoraPresetId = (typeof LORA_PRESET_IDS)[number];
 
 function isLoraPresetId(value: unknown): value is LoraPresetId {
@@ -12,7 +13,7 @@ function clampLoraScale(n: unknown, fallback = 1): number {
 }
 
 function defaultLoraScale(preset: LoraPresetId): number {
-  return preset === "instagirl" ? 0.8 : 1;
+  return preset === "instagirl" || preset === "instareal" ? 0.8 : 1;
 }
 
 export const WAN_RESOLUTIONS = ["720p", "480p"] as const;
