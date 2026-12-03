@@ -54,7 +54,7 @@ export async function placeOnWhite(cutout: Blob): Promise<Blob> {
   }
 }
 
-const CUTOUT_MODEL = "isnet_quint8";
+const CUTOUT_MODEL = "isnet_fp16";
 
 export async function segmentImageForeground(source: Blob): Promise<Blob> {
   const { segmentForeground } = await import("@imgly/background-removal");
@@ -71,7 +71,7 @@ export async function cutProductBackground(
   const { removeBackground } = await import("@imgly/background-removal");
   return removeBackground(source, {
     model: CUTOUT_MODEL,
-    output: { format: "image/png", quality: 0.92 },
+    output: { format: "image/png" },
     progress: (key, current, total) => {
       onProgress?.({ key, current, total });
     },

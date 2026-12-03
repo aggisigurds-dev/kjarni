@@ -288,6 +288,10 @@ test("AI tools and presets are complete and unambiguous", async () => {
     else assert.equal(c.prompt, undefined, `${c.id} needs no prompt`);
   }
   for (const p of [...LIGHT_PRESETS, ...QUICK_EDITS, ...PORTRAIT_PRESETS]) assert.ok(p.prompt.trim().length > 10, p.label);
+  const byLabel = Object.fromEntries(QUICK_EDITS.map((p) => [p.label, p]));
+  assert.equal(byLabel["Bros"]?.keepForeground, undefined);
+  assert.equal(byLabel["Svarthvít"]?.keepForeground, undefined);
+  assert.equal(byLabel["Fjarlægja fólk í bakgrunni"]?.keepForeground, true);
 });
 
 test("Replicate throttling is recognised and waits as long as Replicate asks", async () => {

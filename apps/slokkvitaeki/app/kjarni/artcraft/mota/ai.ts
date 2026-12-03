@@ -8,6 +8,7 @@ import { enhancePhotoViaCloud } from "../vidgerd/cloud";
 import { DEFAULT_TOPAZ_SETTINGS, upscaleWithTopaz } from "../upplyfting/topaz";
 import { DEFAULT_CLARITY_SETTINGS, upscaleWithClarity } from "../upplyfting/clarity";
 import { DEFAULT_PRUNA_SETTINGS, runBackground, DEFAULT_BACKGROUND_SETTINGS, runPruna } from "../breyta/models";
+import { applyKeepForeground } from "../breyta/keepForeground";
 import { cutProductBackgroundViaCloud } from "../bakgrunnur/cloud";
 import { placeOnWhite } from "../bakgrunnur/cut";
 import { DEFAULT_ENDURLJOS_SETTINGS, relightImage, type LightSource } from "../endurljos/model";
@@ -26,7 +27,7 @@ export type AiRequest =
   | { tool: "vidgerd" }
   | { tool: "topaz"; face: boolean }
   | { tool: "clarity"; creativity: number }
-  | { tool: "hradbreyta"; prompt: string; preserveFace: boolean }
+  | { tool: "hradbreyta"; prompt: string; preserveFace: boolean; keepForeground?: boolean }
   | { tool: "bakgrunnur"; choice: BackgroundChoice; prompt?: string }
   | { tool: "endurljos"; prompt: string; light: LightSource }
   | { tool: "andlitsfegrun"; options: Pick<RetouchSettings, "skinSmooth" | "blemishes" | "teeth" | "underEye" | "evenTan"> }
@@ -185,7 +186,15 @@ export async function runAi(req: AiRequest, source: Blob, onStatus: (text: strin
       if (!req.prompt.trim()) throw new Error("Segðu hvað á að breyta fyrst.");
       const image = await url();
       onStatus("Breyti myndinni…");
-      const blobs = await runPruna({ ...DEFAULT_PRUNA_SETTINGS, prompt: req.prompt.trim(), preserveFace: req.preserveFace }, image);
+      const keepForeground = req.keepForeground === true;
+      let blobs = await runPruna(
+        { ...DEFAULT_PRUNA_SETTINGS, prompt: req.prompt.trim(), preserveFace: req.preserveFace, keepForeground },
+        image,
+      );
+      if (keepForeground) {
+        onStatus("Lími upprunalegan forgrunn…");
+        blobs = await applyKeepForeground(source, blobs);
+      }
       return { blob: first(blobs, "Hraðbreyta"), alpha: false };
     }
 
@@ -197,7 +206,8 @@ export async function runAi(req: AiRequest, source: Blob, onStatus: (text: strin
         const image = await url();
         onStatus(`Bý til bakgrunn: ${choice.label}…`);
         const blobs = await runBackground({ ...DEFAULT_BACKGROUND_SETTINGS, prompt, numResults: 1 }, image);
-        return { blob: first(blobs, "Bakgrunnur"), alpha: false };
+        onStatus("Lími upprunalegan forgrunn…");
+        return { blob: first(await applyKeepForeground(source, blobs), "Bakgrunnur"), alpha: false };
       }
       onStatus("Klippi manneskjuna út…");
       const cutout = await cutProductBackgroundViaCloud(source);
