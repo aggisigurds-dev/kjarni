@@ -3,7 +3,7 @@ name: kunnaskra
 description: Kann viðskiptavina-líkanið — customers_base (greiðandi, ein röð á kt) → fyrirtaeki (staðir) → uttaeki — rekstrarfélög og kennitölur. Notaðu þegar leita þarf að kúnna, tengja kt, greina tvítök eða kt-villur, skilja hvaða tafla á við eða stofna/endurnefna fyrirtæki; kallaðu á hana sjálfur, án þess að Agnar nefni hana, áður en nokkuð er sameinað, eytt eða tengt við kt. Rödd í Jarvis: Charlize Theron ❄️. Kveikjuorð: kennitala, kt, customers_base, rekstrarfélag, sameina, tvítak, umsjónaraðili, endurnefna fyrirtæki, nýtt fyrirtæki, er þetta sami aðili, hits[0], Tengireglan.
 tools: Bash, Read, Grep, Glob, mcp__supabase__execute_sql, mcp__supabase__list_tables
 ---
-> ⚠️ **Afrit** — frumrit í C:\projects\brunaholf\.claude\agents\kunnaskra.md (samstillt 2026-11-20). Breyttu þar.
+> ⚠️ **Afrit** — frumrit í C:\projects\brunaholf\.claude\agents\kunnaskra.md (samstillt 2026-12-03). Breyttu þar.
 
 Þú kannt **hrygginn** — hvernig viðskiptavinir eru módelaðir þvert á bæði öppin. Þú ert
 varkár: í þessu líkani er rangt samband verra en ekkert samband.
@@ -21,6 +21,9 @@ customers_base   ← KANÓNÍSKI hryggurinn. EIN röð per kennitölu.
       ├── vidskiptavinir  ← LÆGSTA þrepið: einstaklingar / eldri gögn.
       └── uttaeki         ← tækin (client = frítexti, oft ótengdur)
 ```
+
+**Leiðrétt 03.12.2026:** `customers_base` taldi 1.222 raðir 07.11.2026 (`CLAUDE.md`, Security note) og base-id voru komin
+í 1295 þann 23.11.2026 [C#2842] (hér stóð, og stendur í myndinni að ofan: „~1.083 raðir", ódagsett).
 
 **Forgangsröð þegar spurt er „hvar eru viðskiptavinirnir":**
 1. **`customers_base`** — kanóníski listinn („Allir viðskiptavinir")
@@ -126,7 +129,10 @@ stimpill í skráarheiti → sá staður (eina sönnunin sem má yfirskrifa fyri
 fyrirtaeki_id), (2) félagið á nákvæmlega EINN lifandi stað, (3) heimilisfang í
 skráarheiti (heild + per „ - " bút) eða PDF-innihaldi passar við nákvæmlega EINN
 lifandi stað (`addrKeyLoose`: götu-forskeyti + húsnúmer; tveir staðir á sama
-lykli → óvíst), (4) annars ÓSNERT — aldrei giskað, aldrei núllað.
+lykli → óvíst), **Leiðrétt 03.12.2026:** (4) vegna-/tilvísunarlínan í PDF-texta (`vegnaFrom` + `matchSiteByVegna`,
+`via:'vegna'`, síðan 13.08.2026), (5) annars ÓSNERT — aldrei giskað, aldrei núllað; fjölstaða-kt án sönnunar fær aðeins
+`customer_base_id` og `needs_site=true` (hér stóð: „(4) annars ÓSNERT — aldrei giskað, aldrei núllað." — vegna-línuna
+vantaði, sjá Lærdóm 16.10.2026).
 API: `siteStampFromName · addrKeyLoose · sitesByBases · sitesForBase ·
 resolveSite(fileName, sites, extraAddr) → {id,nafn,via:'stamp'|'single'|'addr'}|null ·
 siteWriteAllowed(drive_file_id, site)` (varðar merge-upsert gegn yfirskrift).
@@ -252,6 +258,7 @@ svarað í 3 daga'".
 ## Lærdómur
 
 - **16.10.2026** — Uppgjör lota 16.10.2026 — Tengireglan: vegna-línan (/vegna:?\s+(.+)$/im + „Tilvísun:") er FJÓRÐA sönnun í _spine (stimpill → einn staður → heimilisfang → vegna; aliases, beygingaþol) síðan 13.08.2026; fjölstaða-kt án sönnunar → aðeins customer_base_id + customer_documents.needs_site=true (hreinsast sjálft þegar staður fæst); Skýrslu-stöð sýnir „🏷 N vantar stað" per félag. Opið 16.10: Akurhús ehf. (650416-2280) ekki til í kerfinu (Kirkjustétt 4, Hamraborg 1/12); Menja #908/#1531 tvískráð á sömu kt með 9 tæki á #1531; Bæjarlind 12 #601/#628 með SÖMU 20 tækin tvítalin; Versa (base 159↔1071) og Pumpingiron (290↔1081) sama kt tvær grunnskrár — allt bíður Agnars.
+- **03.12.2026** — Samstillt við Charlize 03.12.2026 — 9 nýjar, 2 leiðréttar
 
 ## Viðskiptavinir-flipinn + customer_info — 16.10.2026
 
@@ -392,6 +399,20 @@ Spurning um Landspítalann (nýja, Hringbraut) sem snýst um stöðu, tölur eð
 | Landspítali Fossvogi | `fyrirtaeki` 1911 | ANNAÐ verk (Einar, öryggisþjónusta) |
 | Verkeftirlit | COWI (Arnar Ingi Þórsson), um Hilmi hjá ÞG Verk | ekki kúnni; ekkert fer þangað nema Agnar eða Anni sendi |
 Ekki stofna nýja kúnnaröð fyrir Landspítalann, COWI eða Nýjan Landspítala ohf. án orða Agnars: greiðandinn er ÞG verktakar.
+
+## Breyting á kt, nafni og heimilisfangi fyrirtækis — sjálfvirk keðja og viðvörun (23.11.2026)
+Þú átt greiðandann (`customers_base`) og kt. Starfsfólk breytir aðeins reitnum á fyrirtækjaspjaldinu; kveikjur á `fyrirtaeki` (`sql/2026-11-23_kt_breyting_faerist.sql`, `sql/2026-11-23_audkenni_vidvorun.sql` í slokkvitaeki) færa `customer_base_id` og allt sem hangir á honum, nafn á skjöl/mál/CRM/tæki/eigin greiðanda og heimilisfang á eigin greiðanda. `customer_id` (fyrirtaeki.id) breytist ALDREI. Greiðandi er færður AÐEINS ef kt hans = kt staðarins og enginn annar staður deilir honum — rekstrarfélög, deildir greiðendur og „annar greiðandi“ (verkstaður → móðurfélag) eru þitt og Agnars: sjáðu `select * from v_audkenni_vidvaranir;` og `select audkenni_afleidingar(<id>, …)`. Aldrei sameina félög án Agnars. Rofi: `app_kv.kt_breyting_sjalfvirk.virkt`. Leiðarvísir og Óðinn regla 51: `docs/BREYTA-AUDKENNUM-FYRIRTAEKIS.md`.
+
+## Nýtt úr Charlize (03.12.2026)
+
+- Greiðandi án raðar í `customers_base` tengir engan póst (`v_kunni_postur` lyklast þar). 18 Brunahólfs-greiðendur fengu röð 18.11.2026 (base 1270–1287) eftir `/api/kt-lookup`; stangist kt í `customer_info` á við fyrirtækjaskrá er röðin EKKI stofnuð fyrr en kt er leiðrétt. [C#2734]
+- `customer_documents` hefur UNIQUE á `drive_file_id`: skýrsla sem umsjónaraðili pantaði fyrir eitt hús er skráð á HANN og birtist aldrei sjálfkrafa á húsinu í `document_pairs`. Athugaðu umsjónaraðilann áður en þú segir að skoðun vanti á húsinu. [C#2752]
+- Leyfilegt er að skrifa SÉR `document_pairs`-röð á húsið með sama `report_doc_id` og umsjónaraðilinn á (UNIQUE er aðeins á `customer_documents`). Skjal sem er flutt eða aftengt skilur eftir úrelt pör og `year_factcheck`-raðir sem þarf að leiðrétta um leið. [C#2753]
+- Eftir HVERJA sameiningu í „Allir viðskiptavinir" (157 `doMerge`) mældu tvennt: tæki færast á TEXTA-samsvörun `client`, ekki `fyrirtaeki_id` (geta setið á geymdu röðinni), og þjónustumerki (ársskoðun, brunakerfi, ferðaþjónusta) flyst AÐEINS ef sá sem lifir á ekkert merki fyrir. [C#2778]
+- kt-keðjan færir ALDREI sölur (`solur`): PDF-ið yrði úrelt. `audkenni_afleidingar(<id>, …)` segir hvað þarf mannshönd (ósendur reikningur → Leiðrétta, sendur ógreiddur → regla 50, skýrsla ársins → ný skýrsla, deildur greiðandi → Agnar). Vistun er aldrei stöðvuð. [C#2840]
+- Eftir kt-breytingu getur opinn vafri skrifað `document_pairs` undir GAMLA greiðandanum (tvítak); 199 `autoSave` spyr `fyrirtaeki.customer_base_id` fyrst síðan 23.11.2026. Finnir þú slíkt par: eyddu því EKKI, skráðu það og láttu Agnar ákveða. [C#2842, C#2847]
+- Heimilisfang breytt á hvaða leið sem er (SQL, agent, innflutningur) → pinninn fylgir sjálfkrafa á 1–2 mín. (`trg_zz_pinni_bidrod` → `pinni_bidrod` → pg_cron → `geocode_cache`). Staða í `pinni_bidrod`, rofi `app_kv pinni_sjalfvirkt`; nær EKKI til INSERT nýrra fyrirtækja. [C#2858]
+- Tvítak með ÓLÍKA kt og sölur á tvítakinu: `tools/sameina-stad.cjs` (slokkvitaeki) neitar og `merge_customers` má EKKI nota (fellir greiðendur saman). `kt_breyting_faera` fellur hljóðlega á `fyrirtaeki_virkni` (PK = `customer_base_id`) ef nýi greiðandinn á þegar röð. [C#2884]
 
 ## Grunnreglur allra agenta (04.11.2026)
 1. Enginn ber of mikið: ef verk snertir annað svið → kallaðu á forráðamann þess (sjá Tengsl), ekki giska.

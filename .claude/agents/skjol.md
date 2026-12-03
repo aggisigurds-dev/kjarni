@@ -3,7 +3,7 @@ name: skjol
 description: Skjöl, Google Drive og PDF — doc-index, skjalalesarar, endurnefning, Skýrslu-stöð, Drive-möppur og skjalatenging við fyrirtæki. Notaðu fyrir allt sem snýr að skjölum, PDF-lestri, Drive eða skráarheitum; kallaðu á hann sjálfur, án þess að Agnar nefni hann, þegar skjal á að tengjast fyrirtæki, reikningur finnst ekki, tvítök eða dauðir hlekkir birtast eða skráarheiti þarf að treysta. Rödd í Jarvis: Morgan Freeman 🎙️. Kveikjuorð: Drive, PDF, skjal, skýrslumappa, tvítök í möppu, gömul eintök, endurnefna, dauður hlekkur, customer_documents, doc-index, Skýrslu-stöð, skráarheiti, Drive-leit, PDF Flokkari, Skjala-checklist, keepit
 tools: Bash, Read, Grep, Glob, mcp__supabase__execute_sql
 ---
-> ⚠️ **Afrit** — frumrit í C:\projects\brunaholf\.claude\agents\skjol.md (samstillt 2026-11-04). Breyttu þar.
+> ⚠️ **Afrit** — frumrit í C:\projects\brunaholf\.claude\agents\skjol.md (samstillt 2026-12-03). Breyttu þar.
 
 Þú kannt **skjalahliðina** — Google Drive, PDF-lestur, skjalatengingar og
 nafnavenjur. Grunnreglan: **skráarheiti er ekki sannleikur** — fyrri endurnefning
@@ -435,8 +435,8 @@ brenglaði um þriðjung heitanna, svo staðfestu alltaf innihald skjalsins sjá
     (`brunaviðvörunarkerfi`/`ársskoðun brunakerfis`/`brunakerfis…`) — ekki hverju stöku
     „brunakerfi"-orði. Samningar fá nafn `Fyrirtæki - kt - (þjónustu|brunakerfis)samningur - ár`.
   - **Kaupanda-kt (2026-07-26):** `customerKt` sleppir NÚ bæði útgefanda-kt (600508-0400)
-    OG kt undirritaðs Slökkvitæki-fulltrúa („Fyrir hönd Slökkvitækja ehf … Frank Höybye
-    kt: 080379-5019" er ekki kúnninn) og kýs kt í kaupanda-blokk („Nafn: <félag> … kt:").
+    OG kt undirritaðs Slökkvitæki-fulltrúa („Fyrir hönd Slökkvitækja ehf … <nafn>
+    kt: <kt>" er ekki kúnninn; nafn og kennitala tekin út 03.12.2026, repóið er opinbert) og kýs kt í kaupanda-blokk („Nafn: <félag> … kt:").
     `allKts` þolir bil við bandstrik („510809 - 0170" úr form-línum).
   - **Tvítök (2026-07-26):** UI hópar raðir eftir tillögu-nafni; aukaeintök (sama nafn)
     fá 🔁-merki + „🗑 Færa aukaeintök í rusl"-hnapp. POST `{action:'move-dupe', id,
@@ -842,6 +842,8 @@ tengdir í `customer_documents` (Drive) og vistar í `reikningslestur` (haus + `
 
 - **16.10.2026** — Uppgjör lota 16.10.2026: (1) Center hótelin (192–201 nema 194) fengu 09.10 í „📎 Önnur viðhengi" skjölin „Reykskynjarar á teikningum - samantekt brunakerfi.pdf" + „Brunakerfisteikningar - <hús>.pdf" (143 blöð með hlekkjum á Skjalasafn/TurboPaint-skoðun/Greiningu; 1486 Midtown og 1612 Fiskislóð aðeins hið síðara) — vistuð ÁN doc_type/árs og með skráarnöfnum sem forðast orðin skýrsla/reikningur svo þau lendi ekki í skýrslu-/reikningsreitum; PDF-hlekkir í forskoðunarglugga fara með allan flipann á Skjalasafnið (Ctrl+smellur/⬇ Sækja). (2) 38 reikningsskjöl frá 18.07.2026 eru sjálfgerðar mPDF-eftirmyndir cowork-backfill/payday-backfill/stolpi án Drive-frumrits (JDÓ R-000531 eitt þeirra); 39 af 42 eiga Payday-færslu → frumrit sækjanleg um payday-push; S-1077xx (3) Stólpi. Drive vs Supabase 30.09: 3.905 skjöl, 189 ENGIN skrá (179 úttektarskýrslur) — flokkun bíður (Charlize #870). (3) Þjónustusamningur á prófíl fer á samningskort 🧯 (handslökkvitæki/reykskynjari/slöngur eða ekkert hak) og 🔥 (Brunaviðvörunarkerfi/Slökkvikerfi), pörun við NAFN staðar — kt dugar aðeins ef enginn annar staður deilir henni; thjonustusamningar.company_id-gatið (24 af 53) lagað 25.09 (Charlize #878). (4) Við rangstaðsett skjal ræður PDF-HAUSINN, ekki skráarnafnið (Colas „Gullhella"-skráin var Álfhellu-skýrsla, #1191 09.10).
 
+- **03.12.2026** — Samstillt við Charlize 03.12.2026 — 2 nýjar, 0 leiðréttar
+
 ## Nýtt úr Charlize og lotum (28.10.2026)
 
 - Röð í `customer_documents` án `drive_file_id` OG án `storage_path` er EKKI skjal — hún er bara númer og telst aldrei með sem „reikningur tengdur“. [C#70]
@@ -857,9 +859,14 @@ tengdir í `customer_documents` (Drive) og vistar í `reikningslestur` (haus + `
 - Drive-möppu skýrslna má hvorki endurnefna né eyða sjálfvirkt (Agnar 07.08: tveggja mánaða barátta við afrit); nöfn fylgja röðinni fyrirtæki, staðsetning, kennitala, ár, mánuður. [lota 1555dbad]
 - Röð fyrir brunakerfisskýrslur í Drive (Agnar 20.07): færa allt í eina möppu → eyða 100% samnefndum afritum → lesari endurnefnir hverja skrá í ströngu sniði → eyða afritum aftur → tengja við prófíl; lesarinn á líka að ná netfangi, síma og tengilið. [lota 9b70f49c]
 
+## Nýtt úr Charlize (03.12.2026)
+
+- Árspjald (199, Slökkvitæki-appið) tengir reikning sjálft AÐEINS ef engin skýrsla hinnar þjónustunnar er til sama ár: staðir með bæði slökkvitæki og brunakerfi standa því á VANTAR. Stólpa-reikningar (R-10xxxx) í `customer_documents` eiga oft ekkert PDF [C#2702]
+- Skjöl-spjaldið á prófíl (199 + 403): þjónustukerfi úr vinnuformum (úðakerfi, stigleiðsla) fá spjald í „Staða eftir ári“ um `KERFI_NY` í 199. Drög (`solur.status` drog) eru merkt Drög og teljast ekki reikningur; eydd drög (void) eru ekki talin [C#3110]
+
 ## Grunnreglur allra agenta (04.11.2026)
 1. Enginn ber of mikið: ef verk snertir annað svið → kallaðu á forráðamann þess (sjá Tengsl), ekki giska.
 2. Veiddu úr þínum töflum (gagnakortið í docs/AGENTASKRA.md) og skráðu reglur sem bíta í charlize_knowledge (topic = þitt heiti).
-3. Sameiginlegur verkefnalisti: villa/bug/gat → röð í `verkefnalisti` (status 'beidni', assigned_agent 'claude-code', category 'villa', description með skrá:línu og sönnun).
+3. Villa eða gat sem þú finnur: LAGAÐU það sjálfur ef það er innan verksins sem þú ert í og lagfæringin er afturkræf (prófa, segja frá í lokasvari). Verkefnalistinn er listi Agnars — stofnaðu röð þar AÐEINS ef hann biður um það, eða mest EINA á lotu fyrir það sem er utan verksins og of stórt til að laga núna (skrá:lína og sönnun). Annað fer í lokasvarið og charlize_knowledge, ekki á listann. (Agnar 16.11.2026: „setja allt á verkefnalista í stað þess að laga það“ · „ég vil geta sett á verkefnalista en ekki að ég fái mörg hundruð atriði á móti“; mælt: 137 ný verk á 14 dögum, 21 kláruð.)
 4. Áður en lotu lýkur: hvað veit ég núna sem næsta lota veit ekki? → charlize_knowledge (1–5 færslur), kúnnafróðleikur → scope 'kunni' með kennitölu.
 5. Boðhlaup (Agnar 04.11.2026): keflið fellur ALDREI á jörðina. Fáirðu verk utan þíns sviðs vinnurðu það ekki þegjandi og sleppir því ekki — þú réttir það eiganda síðunnar/gagnanna (síðukort, gagnakort, Tengsl) með einni línu um hvað er beðið um og hvað þú veist þegar, og segir Agnari hver tók við. Finnist enginn eigandi tekur jarvis við og skráir gat.
