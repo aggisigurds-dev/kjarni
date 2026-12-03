@@ -12,6 +12,7 @@ import FramePicker from "../video/FramePicker";
 import { extractFrameAt, loadVideoMeta, stitchSegments } from "../video/frames";
 import { defaultContinueTime, formatSeconds } from "../video/timeline";
 import "../artcraft.css";
+import SafetyMark from "../SafetyMark";
 
 /** Myndband-framhald — teygja myndband með því að sækja síðasta frame-ið og
  *  nota það sem image-input í Wan 2.2 i2v (gegnum /api/skyjahreyfimynd).
@@ -269,7 +270,10 @@ export default function MyndbandFramhaldClient() {
             <a href={artcraftToolsHref()}>Tól</a>
             {" · Myndband-framhald"}
           </p>
-          <h1>Myndband-framhald</h1>
+          <div className="ac-title-row">
+            <h1>Myndband-framhald</h1>
+            <SafetyMark kind="toggle" />
+          </div>
           <p className="ac-lead">
             Teygja myndband með síðasta ramma sem byrjunarmynd á nýjan Wan 2.2 bút. Sjálfgefið
             er A14B gæði — hraðlíkanið þjappar 720p niður í ~1 MB.
@@ -432,6 +436,7 @@ export default function MyndbandFramhaldClient() {
                     onChange={(e) => setDisableSafety(e.target.checked)}
                   />
                   Slökkva á safety checker
+                  {disableSafety ? <SafetyMark kind="unrestricted" /> : <SafetyMark kind="toggle" />}
                   <small className="ac-rec" style={{ marginLeft: 8 }}>mælt: Á — Wan 2.2 filter er oft of varkár á framhöld sem fylgja upprunamyndinni</small>
                 </label>
                 )}

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { StationChrome } from "../../StationChrome";
 import { artcraftHubHref, artcraftToolsHref } from "../apps";
 import "../artcraft.css";
+import SafetyMark from "../SafetyMark";
 import { uploadForReplicate } from "../uploadToStorage";
 import FramePicker from "../video/FramePicker";
 import { extractFrameAt, formatMediaBytes, loadVideoMeta, stitchSegments } from "../video/frames";
@@ -579,10 +580,15 @@ export default function SkyjahreyfiV2Client() {
             <a href={artcraftToolsHref()}>Tól</a>
             {" · Skýjahreyfi V2"}
           </p>
-          <h1>Skýjahreyfi V2</h1>
+          <div className="ac-title-row">
+            <h1>Skýjahreyfi V2</h1>
+            <SafetyMark kind="toggle" />
+          </div>
           <p className="ac-lead">
             Afrit af Skýjahreyfimynd. Sjálfgefið er fullt Wan 2.2 A14B. LoRA er aukastýring
-            (stíll eða hraði), ekki skýrari 720p — og virkar aðeins á hraðlíkaninu.
+            (stíll eða hraði), ekki skýrari 720p. Unrestricted er aðeins á hraðlíkani með
+            öryggissíu slökkt. Kling er alltaf síað. Wan getur breytt andliti — notaðu
+            Myndband-andlit til að læsa dráttum.
           </p>
 
           <section className="ac-panel">
@@ -1045,6 +1051,11 @@ export default function SkyjahreyfiV2Client() {
                 onChange={(e) => updateSettings({ disableSafetyChecker: e.target.checked })}
               />
               Slökkva á öryggissíu (disable_safety_checker)
+              {settings.disableSafetyChecker ? (
+                <SafetyMark kind="unrestricted" />
+              ) : (
+                <SafetyMark kind="toggle" />
+              )}
               <small className="ac-rec" style={{ marginLeft: 8 }}>mælt: ON (Kjarni-reglur: aðeins CSAM blokkað)</small>
             </label>
             <p className="ac-hint">

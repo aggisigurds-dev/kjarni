@@ -11,6 +11,8 @@ import SendTo from "../SendTo";
 import StagingPicker from "../StagingPicker";
 import VerkhringirHint from "../VerkhringirHint";
 import { useStagedSource } from "../useStagedSource";
+import SafetyMark from "../SafetyMark";
+import { protectOriginalFaces } from "../faceProtect";
 import {
   DEFAULT_HEILMYND_SETTINGS,
   HEILMYND_FORMATS,
@@ -164,7 +166,14 @@ export default function HeilmyndClient() {
     setStatus("Hleð upp…");
     setError("");
     try {
-      const blob = await restoreWithSeedVr(settings, sourceDataUrlRef.current, setStatus);
+      let blob = await restoreWithSeedVr(settings, sourceDataUrlRef.current, setStatus);
+      if (settings.keepFace && source.kind === "image") {
+        const protectedFace = await protectOriginalFaces(source.url, blob, setStatus);
+        blob = protectedFace.blob;
+        if (protectedFace.faces > 0) {
+          setStatus(`Klárað · ${protectedFace.faces} andlit óbreytt`);
+        }
+      }
       if (resultUrlRef.current) URL.revokeObjectURL(resultUrlRef.current);
       const url = URL.createObjectURL(blob);
       resultUrlRef.current = url;
@@ -223,11 +232,14 @@ export default function HeilmyndClient() {
             <a href={artcraftToolsHref()}>Tól</a>
             {" · Heilmynd"}
           </p>
-          <h1>Heilmynd</h1>
+          <div className="ac-title-row">
+            <h1>Heilmynd</h1>
+            <SafetyMark kind="unrestricted" />
+          </div>
           <p className="ac-lead">
             SeedVR2 (ByteDance, Apache 2.0) lagar <b>alla myndina</b> — húð á búk og
-            handleggjum, fatnað, bakgrunn og texta, ekki bara andlitið. Hentar pixlaðri
-            húð. Sjálfgefið 7B og 2 skref (meiri húðáferð). 3B er ódýrara. Tekur líka stutt myndbönd.
+            handleggjum, fatnað, bakgrunn og texta. Unrestricted: engin NSFW-skýjasía.
+            Sjálfgefið er andlitið límt aftur ofan á svo drættirnir breytast ekki.
           </p>
 
           <section className="ac-panel">
@@ -361,9 +373,20 @@ export default function HeilmyndClient() {
               />
               Halda húðlit (wavelet litaleiðrétting)
             </label>
+            {source?.kind !== "video" && (
+              <label className="ac-check">
+                <input
+                  type="checkbox"
+                  checked={settings.keepFace}
+                  onChange={(e) => updateSettings({ keepFace: e.target.checked })}
+                />
+                Halda upprunalegu andliti
+              </label>
+            )}
             <p className="ac-hint">
-              Lita-leiðrétting heldur brúnum húðtónum sem voru á upprunalegu myndinni.
-              Slökktu á henni ef þú vilt að líkanið skapi nýja áferð.
+              Lita-leiðrétting heldur brúnum húðtónum. Andlitsvörn límir frumritsandlitið
+              aftur ofan á eftir viðgerð (kyrrmyndir). Myndband fær ekki andlitsvörn — notaðu
+              Myndband-andlit ef Wan breytti dráttunum.
             </p>
 
             {error && <p className="ac-error">{error}</p>}

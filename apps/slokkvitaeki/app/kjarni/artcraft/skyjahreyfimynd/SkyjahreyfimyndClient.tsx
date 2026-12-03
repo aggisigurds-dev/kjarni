@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { StationChrome } from "../../StationChrome";
 import { artcraftHubHref, artcraftToolsHref } from "../apps";
 import "../artcraft.css";
+import SafetyMark from "../SafetyMark";
 import { uploadForReplicate } from "../uploadToStorage";
 import FramePicker from "../video/FramePicker";
 import { extractFrameAt, formatMediaBytes, loadVideoMeta, stitchSegments } from "../video/frames";
@@ -530,7 +531,10 @@ export default function SkyjahreyfimyndClient() {
             <a href={artcraftToolsHref()}>Tól</a>
             {" · Skýjahreyfimynd"}
           </p>
-          <h1>Skýjahreyfimynd</h1>
+          <div className="ac-title-row">
+            <h1>Skýjahreyfimynd</h1>
+            <SafetyMark kind="toggle" />
+          </div>
           <p className="ac-lead">
             Mynd → myndband í skýinu (Replicate). Sjálfgefið er fullt Wan 2.2 A14B — hraðlíkanið
             þjappar 720p niður í ~1 MB. Kling 2.1 er cinematic. Þegar fyrsti bútur er tilbúinn
@@ -862,6 +866,11 @@ export default function SkyjahreyfimyndClient() {
                 onChange={(e) => updateSettings({ disableSafetyChecker: e.target.checked })}
               />
               Slökkva á öryggissíu (disable_safety_checker)
+              {settings.disableSafetyChecker ? (
+                <SafetyMark kind="unrestricted" />
+              ) : (
+                <SafetyMark kind="toggle" />
+              )}
               <small className="ac-rec" style={{ marginLeft: 8 }}>mælt: ON (Kjarni-reglur: aðeins CSAM blokkað)</small>
             </label>
             <p className="ac-hint">

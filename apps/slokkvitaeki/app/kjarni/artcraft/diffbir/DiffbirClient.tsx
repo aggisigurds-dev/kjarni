@@ -11,6 +11,8 @@ import SendTo from "../SendTo";
 import StagingPicker from "../StagingPicker";
 import VerkhringirHint from "../VerkhringirHint";
 import { useStagedSource } from "../useStagedSource";
+import SafetyMark from "../SafetyMark";
+import { protectOriginalFaces } from "../faceProtect";
 import {
   DEFAULT_DIFFBIR_SETTINGS,
   DIFFBIR_COLOR,
@@ -128,7 +130,14 @@ export default function DiffbirClient() {
     setStatus("Hleð upp…");
     setError("");
     try {
-      const blob = await restoreWithDiffbir(settings, sourceDataUrlRef.current, setStatus);
+      let blob = await restoreWithDiffbir(settings, sourceDataUrlRef.current, setStatus);
+      if (settings.keepFace && settings.scope === "general_scenes") {
+        const protectedFace = await protectOriginalFaces(source.url, blob, setStatus);
+        blob = protectedFace.blob;
+        if (protectedFace.faces > 0) {
+          setStatus(`Klárað · ${protectedFace.faces} andlit óbreytt`);
+        }
+      }
       if (resultUrlRef.current) URL.revokeObjectURL(resultUrlRef.current);
       const url = URL.createObjectURL(blob);
       resultUrlRef.current = url;
@@ -184,11 +193,14 @@ export default function DiffbirClient() {
             <a href={artcraftToolsHref()}>Tól</a>
             {" · DiffBIR"}
           </p>
-          <h1>DiffBIR</h1>
+          <div className="ac-title-row">
+            <h1>DiffBIR</h1>
+            <SafetyMark kind="unrestricted" />
+          </div>
           <p className="ac-lead">
             Blind myndviðgerð (XPixelGroup, Apache 2.0) sem vinnur á <b>allri myndinni</b>.
-            Sjálfgefið er almenn sena svo pixluð húð á búk og bakgrunnur fá sömu meðferð og
-            andlitið — ekki GFPGAN-andlitsklón. Um 1–2 mínútur og ~0,08 dollarar per mynd.
+            Unrestricted: engin NSFW-skýjasía. Sjálfgefið er andlitið límt aftur ofan á
+            þegar svæðið er „Öll myndin“. Um 1–2 mínútur og ~0,08 dollarar per mynd.
           </p>
 
           <section className="ac-panel">
@@ -315,8 +327,19 @@ export default function DiffbirClient() {
               />
               Flísa stórar myndir (minna minni, lengri tími)
             </label>
+            {settings.scope === "general_scenes" && (
+              <label className="ac-check">
+                <input
+                  type="checkbox"
+                  checked={settings.keepFace}
+                  onChange={(e) => updateSettings({ keepFace: e.target.checked })}
+                />
+                Halda upprunalegu andliti
+              </label>
+            )}
             <p className="ac-hint">
-              Haltu „Öll myndin“ — „Andlit“ er bara GFPGAN-stíll sem sleppir pixlaðri húð á búk.
+              Haltu „Öll myndin“ — „Andlit“ er GFPGAN-stíll sem sleppir búknum og breytir
+              dráttum. Andlitsvörn límir frumritið aftur ofan á eftir viðgerð.
             </p>
 
             {error && <p className="ac-error">{error}</p>}

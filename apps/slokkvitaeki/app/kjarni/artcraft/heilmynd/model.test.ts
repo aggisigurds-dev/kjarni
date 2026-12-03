@@ -20,6 +20,11 @@ test("normalizeHeilmyndSettings clamps steps and cfg and keeps color fix", () =>
   assert.equal(out.cfg, 0.5);
   assert.equal(out.colorFix, false);
   assert.equal(out.format, "jpg");
+  assert.equal(out.keepFace, true);
+});
+
+test("normalizeHeilmyndSettings keeps keepFace off when set", () => {
+  assert.equal(normalizeHeilmyndSettings({ keepFace: false }).keepFace, false);
 });
 
 test("unknown variant and format fall back", () => {

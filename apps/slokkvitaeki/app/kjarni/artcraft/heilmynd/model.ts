@@ -18,6 +18,7 @@ export type HeilmyndSettings = {
   steps: number;
   cfg: number;
   colorFix: boolean;
+  keepFace: boolean;
   format: HeilmyndFormat;
 };
 
@@ -26,6 +27,7 @@ export const DEFAULT_HEILMYND_SETTINGS: HeilmyndSettings = {
   steps: 2,
   cfg: 1,
   colorFix: true,
+  keepFace: true,
   format: "png",
 };
 
@@ -64,6 +66,7 @@ export function normalizeHeilmyndSettings(
     steps: clampInt(src.steps, DEFAULT_HEILMYND_SETTINGS.steps, 1, 4),
     cfg: clampNum(src.cfg, DEFAULT_HEILMYND_SETTINGS.cfg, 0.5, 8),
     colorFix: typeof src.colorFix === "boolean" ? src.colorFix : DEFAULT_HEILMYND_SETTINGS.colorFix,
+    keepFace: typeof src.keepFace === "boolean" ? src.keepFace : DEFAULT_HEILMYND_SETTINGS.keepFace,
     format: HEILMYND_FORMATS.includes(src.format as HeilmyndFormat)
       ? (src.format as HeilmyndFormat)
       : DEFAULT_HEILMYND_SETTINGS.format,

@@ -13,6 +13,8 @@ import { uploadForReplicate } from "../uploadToStorage";
 import { formatEta } from "../replicateProgress";
 import { clearResult, formatSavedTime, loadResult, saveResult } from "../savedResults";
 import { useStagedSource } from "../useStagedSource";
+import SafetyMark from "../SafetyMark";
+import { protectOriginalFaces } from "../faceProtect";
 import {
   CLARITY_OUTPUT_FORMATS,
   CLARITY_SCALES,
@@ -45,10 +47,16 @@ import {
 type UpscaleMode = "topaz" | "clarity";
 
 const UPSCALE_MODE_KEY = "kjarni_private_upplyfting_mode";
+const KEEP_FACE_KEY = "kjarni_private_upplyfting_keep_face";
 
 function readStoredMode(): UpscaleMode {
   if (typeof window === "undefined") return "topaz";
   return window.localStorage.getItem(UPSCALE_MODE_KEY) === "clarity" ? "clarity" : "topaz";
+}
+
+function readStoredKeepFace(): boolean {
+  if (typeof window === "undefined") return true;
+  return window.localStorage.getItem(KEEP_FACE_KEY) !== "0";
 }
 
 const PHOTO_ACCEPT = "image/jpeg,image/png,image/webp";
@@ -136,12 +144,14 @@ export default function UpplyftingClient() {
   const sourceDataUrlRef = useRef<string>("");
   const inputRef = useRef<HTMLInputElement>(null);
   const [drag, setDrag] = useState(false);
+  const [keepFace, setKeepFace] = useState(true);
 
   useEffect(() => {
     setSettings(readStoredTopazSettings());
     const storedClarity = readStoredClaritySettings();
     setClarity(storedClarity);
     setMode(readStoredMode());
+    setKeepFace(readStoredKeepFace());
     setReady(true);
     void (async () => {
       const saved = await loadResult(SAVED_KEY);
@@ -280,7 +290,7 @@ export default function UpplyftingClient() {
     setError("");
     setProgress(mode === "clarity" ? { status: "starting", elapsed: 0 } : null);
     try {
-      const blob =
+      let blob =
         mode === "clarity"
           ? await upscaleWithClarity(clarity, sourceDataUrlRef.current, {
               onStatus: (p) =>
@@ -304,6 +314,11 @@ export default function UpplyftingClient() {
               },
             })
           : await upscaleWithTopaz(settings, sourceDataUrlRef.current);
+      const skipFaceLock = mode === "topaz" && settings.faceEnhancement;
+      if (keepFace && source.url && !skipFaceLock) {
+        const protectedFace = await protectOriginalFaces(source.url, blob);
+        blob = protectedFace.blob;
+      }
       if (resultUrlRef.current) URL.revokeObjectURL(resultUrlRef.current);
       const url = URL.createObjectURL(blob);
       resultUrlRef.current = url;
@@ -364,11 +379,14 @@ export default function UpplyftingClient() {
             <a href={artcraftToolsHref()}>Tól</a>
             {" · Upplyfting"}
           </p>
-          <h1>Upplyfting</h1>
+          <div className="ac-title-row">
+            <h1>Upplyfting</h1>
+            <SafetyMark kind="unrestricted" />
+          </div>
           <p className="ac-lead">
-            Faglegt myndupplyfting með Topaz Labs á Replicate — það sama og í Topaz Photo AI, en gegnum
-            skýið. Hleðurðu inn mynd, veldu enhance-líkan og stækkunarstuðul; úttakið er stærri, skarpari
-            mynd. Reiknað eftir útkomuflatarmáli ($0.05 per 12 MP), svo stór myndaukning kostar meira.
+            Faglegt myndupplyfting með Topaz Labs á Replicate. Unrestricted: engin NSFW-skýjasía.
+            Sjálfgefið er andlitið límt aftur ofan á svo drættirnir breytast ekki (nema þú kveikir
+            á face enhancement).
           </p>
 
           {!source && (
@@ -471,6 +489,22 @@ export default function UpplyftingClient() {
                 ? "Topaz Labs — klassískur pixel-upscaler, trú upprunalegri mynd. Enhance-líkön og face enhancement passa sig við hvað er á myndinni."
                 : "philz1337x Clarity Pro — creative upscaler sem heldur sjálfsmynd. Creativity: neikvætt = tryggara, jákvætt = meira endursköpuð áferð. Default 3 gefur sýnilega betri áferð án of mikillar túlkunar."}
             </p>
+            <label className="ac-check">
+              <input
+                type="checkbox"
+                checked={keepFace}
+                onChange={(e) => {
+                  const next = e.target.checked;
+                  setKeepFace(next);
+                  try {
+                    window.localStorage.setItem(KEEP_FACE_KEY, next ? "1" : "0");
+                  } catch {
+                    /* ignore */
+                  }
+                }}
+              />
+              Halda upprunalegu andliti
+            </label>
           </section>
 
           <section className="ac-panel">
