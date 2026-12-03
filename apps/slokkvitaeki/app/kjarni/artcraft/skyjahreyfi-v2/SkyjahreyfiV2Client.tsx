@@ -795,6 +795,7 @@ export default function SkyjahreyfiV2Client() {
               placeholder="cinematic motion, subtle camera push-in…"
               count={5}
             />
+            {settings.wanEngine === "fast" && (
             <label>
               Neikvæð lýsing (má sleppa)
               <textarea
@@ -803,6 +804,7 @@ export default function SkyjahreyfiV2Client() {
                 rows={2}
               />
             </label>
+            )}
 
             <div className="ac-settings">
               <label>
@@ -910,6 +912,7 @@ export default function SkyjahreyfiV2Client() {
                   720p er sjálfgefið. 480p með „Hraðari“ þjappast niður í ~600 kB á 5 sek (móða).
                 </small>
               </label>
+              {settings.wanEngine === "fast" && (
               <label>
                 Hlutfall
                 <select
@@ -924,6 +927,7 @@ export default function SkyjahreyfiV2Client() {
                 </select>
                 <small className="ac-rec">mælt: 16:9 (lárétt — video); 9:16 fyrir Reels/TikTok; 1:1 fyrir Instagram</small>
               </label>
+              )}
               <label>
                 Seed ({settings.seed === -1 ? "slembið" : settings.seed})
                 <input

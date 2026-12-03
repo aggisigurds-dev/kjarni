@@ -707,6 +707,7 @@ export default function SkyjahreyfimyndClient() {
               placeholder="cinematic motion, subtle camera push-in…"
               count={5}
             />
+            {settings.wanEngine === "fast" && (
             <label>
               Neikvæð lýsing (má sleppa)
               <textarea
@@ -715,6 +716,7 @@ export default function SkyjahreyfimyndClient() {
                 rows={2}
               />
             </label>
+            )}
 
             <div className="ac-settings">
               <label>
