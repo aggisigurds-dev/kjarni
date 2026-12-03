@@ -341,6 +341,10 @@ export function artcraftSkyjahreyfimyndHref(): string {
   return "/kjarni/artcraft/skyjahreyfimynd";
 }
 
+export function artcraftSkyjahreyfiV2Href(): string {
+  return "/kjarni/artcraft/skyjahreyfi-v2";
+}
+
 export function artcraftVideoUpplyftingHref(): string {
   return "/kjarni/artcraft/video-upplyfting";
 }
@@ -499,6 +503,7 @@ export const ARTCRAFT_INTERFACES = [
   { id: "hreyfimynd", name: "Hreyfimynd", href: artcraftHreyfimyndHref(), icon: "🎞️", role: "Mynd → myndband", desc: "Vekur mynd til lífsins (Wan 2.1) gegnum þitt eigið ComfyUI — lýstu hreyfingunni, hún hreyfist.", uses: ["Láta kyrrmynd af starfsfólki hreyfa sig í stuttu kynningarmyndbandi"] as readonly string[] },
   { id: "skyjastudio", name: "Skýjastúdíó", href: artcraftSkyjastudioHref(), icon: "☁️", role: "Texti → mynd", desc: "Teiknar með Stability SDXL, Juggernaut XL v7 eða Flux Fill á Replicate — engin uppsetning, kostar smá upphæð per mynd.", uses: ["Hugmyndavinna þegar engin ComfyUI/Forge-vél er við höndina", "Portrett með Juggernaut-stíl (minni plastic áferð)"] as readonly string[] },
   { id: "skyjahreyfimynd", name: "Skýjahreyfimynd", href: artcraftSkyjahreyfimyndHref(), icon: "🌥️", role: "Mynd → myndband", desc: "Mynd → myndband með Wan 2.2 á Replicate — opin uppspretta úr Alibaba, ~$0.05 per myndband. Skýja-mótvægi við Hreyfimynd.", uses: ["Láta kyrrmynd af vöru hreyfa sig í stuttu Facebook-videói", "Vekja staðreyndamynd til lífsins án ComfyUI uppsetningar"] as readonly string[] },
+  { id: "skyjahreyfi-v2", name: "Skýjahreyfi V2", href: artcraftSkyjahreyfiV2Href(), icon: "🌀", role: "Mynd → myndband", desc: "Afrit af Skýjahreyfimynd með LoRA á Wan 2.2 (LightX2V eða Instagirl), sample shift og valfrjálsum lokaramma.", uses: ["Sama Wan 2.2 en með LightX2V distill-LoRA", "Prófa Instagirl-stíl á portrett-hreyfingu", "Loka klippu á ákveðinni mynd"] as readonly string[] },
   { id: "video-upplyfting", name: "Myndbanda-upplyfting", href: artcraftVideoUpplyftingHref(), icon: "📼", role: "Video upscale", desc: "Real-ESRGAN video (lucataco/real-esrgan-video) á Replicate — stækkar og skerpir myndbönd upp í FHD, 2K eða 4K. Frame-for-frame upscale með mannsmyndum eða anime-stillingu.", uses: ["Skýjahreyfimynd 480p útkoma stækkuð í FHD", "Gamalt vefmyndband úr 720p í 4K", "Lágupplausnar skjáupptaka endurbætt"] as readonly string[] },
   { id: "myndband-andlit", name: "Myndband-andlit", href: artcraftMyndbandAndlitHref(), icon: "🎭", role: "Video face-lock", desc: "Setur eitt andlit á allt myndband frame-fyrir-frame (arabyai-replicate/roop_face_swap). Lagfæra Skýjahreyfimynd-útkomur sem breyttu andlitinu, eða læsa persónu í stuttum stiklu.", uses: ["Skýjahreyfimynd útkoma þar sem andlitið drift-aði — lagfæra", "Rammalásuð persóna í stuttu kynningarmyndbandi", "Face-lock á gömul myndbönd með óskýrum andlitum"] as readonly string[] },
   { id: "myndband-framhald", name: "Myndband-framhald", href: artcraftMyndbandFramhaldHref(), icon: "➕", role: "Video extend", desc: "Teygja myndband með því að taka síðasta frame-ið og nota sem byrjunarmynd á nýja Wan 2.2 klippu. Lýstu hvað eigi að gerast næst.", uses: ["Skýjahreyfimynd 5s klippa teygð í 10s eða lengra", "Framhald á sömu persónu án nýrrar myndatöku", "Ítrað framhald af framhaldi fyrir heila senu"] as readonly string[] },
@@ -540,6 +545,7 @@ export function artcraftInterfaceFromPath(pathname: string): ArtcraftInterfaceId
   if (path === "/kjarni/artcraft/hreyfimynd") return "hreyfimynd";
   if (path === "/kjarni/artcraft/skyjastudio") return "skyjastudio";
   if (path === "/kjarni/artcraft/skyjahreyfimynd") return "skyjahreyfimynd";
+  if (path === "/kjarni/artcraft/skyjahreyfi-v2") return "skyjahreyfi-v2";
   if (path === "/kjarni/artcraft/video-upplyfting") return "video-upplyfting";
   if (path === "/kjarni/artcraft/myndband-andlit") return "myndband-andlit";
   if (path === "/kjarni/artcraft/myndband-framhald") return "myndband-framhald";

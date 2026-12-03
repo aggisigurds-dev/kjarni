@@ -61,6 +61,11 @@ const SUGGESTIONS: Record<string, Verkhringur[]> = {
     { label: "Myndband-andlit", detail: "læsa persónu ef andlitið drift-aði í Wan 2.2" },
     { label: "Myndbanda-upplyfting", detail: "stækka 480p útkomuna í 4K" },
   ],
+  "skyjahreyfi-v2": [
+    { label: "Myndband-framhald", detail: "teygja í lengri klippu með því að taka last-frame" },
+    { label: "Myndband-andlit", detail: "læsa persónu ef andlitið drift-aði í Wan 2.2" },
+    { label: "Myndbanda-upplyfting", detail: "stækka 480p útkomuna í 4K" },
+  ],
   "myndband-framhald": [
     { label: "Myndband-framhald", detail: "ítrað framhald af framhaldi fyrir lengri senu" },
     { label: "Myndbanda-saumur", detail: "sauma öll framhöld saman í eina klippu" },

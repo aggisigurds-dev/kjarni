@@ -17,12 +17,14 @@ const pin = [
   "/kjarni/artcraft/diffbir",
 ];
 
-test("ArtLinks featured includes Heilmynd and DiffBIR", () => {
+test("ArtLinks featured includes Heilmynd, DiffBIR and Skýjahreyfi V2", () => {
   const hrefs = ARTLINKS_FEATURED.map((item) => item.href);
   assert.ok(hrefs.includes("/kjarni/artcraft/heilmynd"));
   assert.ok(hrefs.includes("/kjarni/artcraft/diffbir"));
+  assert.ok(hrefs.includes("/kjarni/artcraft/skyjahreyfi-v2"));
   assert.ok(hrefs.indexOf("/kjarni/artcraft/likami") < hrefs.indexOf("/kjarni/artcraft/heilmynd"));
   assert.ok(hrefs.indexOf("/kjarni/artcraft/heilmynd") < hrefs.indexOf("/kjarni/artcraft/diffbir"));
+  assert.ok(hrefs.indexOf("/kjarni/artcraft/diffbir") < hrefs.indexOf("/kjarni/artcraft/skyjahreyfi-v2"));
 });
 
 test("v1 layouts pull featured apps to the front even if they were already in the catalog", () => {

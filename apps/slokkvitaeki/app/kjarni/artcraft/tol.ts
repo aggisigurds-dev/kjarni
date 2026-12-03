@@ -302,6 +302,16 @@ export const AUTO_TOOLS = [
     category: "video" as ToolCategory,
   },
   {
+    id: "skyjahreyfi-v2",
+    name: "Skýjahreyfi V2",
+    role: "Mynd → myndband + LoRA",
+    desc: "Afrit af Skýjahreyfimynd með LoRA á Wan 2.2 (LightX2V eða Instagirl), sample shift og valfrjálsum lokaramma.",
+    icon: "🌀",
+    href: "/kjarni/artcraft/skyjahreyfi-v2",
+    ready: true,
+    category: "video" as ToolCategory,
+  },
+  {
     id: "hreyfimynd",
     name: "Hreyfimynd",
     role: "Mynd → myndband",

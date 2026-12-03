@@ -40,6 +40,7 @@ const DESTINATIONS: Destination[] = [
   { id: "andlitsfegrun", label: "Andlitsfegrun", path: "/kjarni/artcraft/andlitsfegrun", accepts: ["image"] },
   { id: "himinn", label: "Himinn", path: "/kjarni/artcraft/himinn", accepts: ["image"] },
   { id: "skyjahreyfimynd", label: "Skýjahreyfimynd (í video)", path: "/kjarni/artcraft/skyjahreyfimynd", accepts: ["image"] },
+  { id: "skyjahreyfi-v2", label: "Skýjahreyfi V2 (í video + LoRA)", path: "/kjarni/artcraft/skyjahreyfi-v2", accepts: ["image"] },
   // Video destinations
   { id: "video-upplyfting", label: "Myndbanda-upplyfting", path: "/kjarni/artcraft/video-upplyfting", accepts: ["video"] },
   { id: "myndband-andlit-video", label: "Myndband-andlit (sem source video)", path: "/kjarni/artcraft/myndband-andlit", accepts: ["video"] },
