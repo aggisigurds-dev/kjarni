@@ -27,7 +27,7 @@ export type AiRequest =
   | { tool: "vidgerd" }
   | { tool: "topaz"; face: boolean }
   | { tool: "clarity"; creativity: number }
-  | { tool: "hradbreyta"; prompt: string; preserveFace: boolean }
+  | { tool: "hradbreyta"; prompt: string; preserveFace: boolean; keepForeground?: boolean }
   | { tool: "bakgrunnur"; choice: BackgroundChoice; prompt?: string }
   | { tool: "endurljos"; prompt: string; light: LightSource }
   | { tool: "andlitsfegrun"; options: Pick<RetouchSettings, "skinSmooth" | "blemishes" | "teeth" | "underEye" | "evenTan"> }
@@ -186,9 +186,15 @@ export async function runAi(req: AiRequest, source: Blob, onStatus: (text: strin
       if (!req.prompt.trim()) throw new Error("Segðu hvað á að breyta fyrst.");
       const image = await url();
       onStatus("Breyti myndinni…");
-      let blobs = await runPruna({ ...DEFAULT_PRUNA_SETTINGS, prompt: req.prompt.trim(), preserveFace: req.preserveFace }, image);
-      onStatus("Lími upprunalegan forgrunn…");
-      blobs = await applyKeepForeground(source, blobs);
+      const keepForeground = req.keepForeground === true;
+      let blobs = await runPruna(
+        { ...DEFAULT_PRUNA_SETTINGS, prompt: req.prompt.trim(), preserveFace: req.preserveFace, keepForeground },
+        image,
+      );
+      if (keepForeground) {
+        onStatus("Lími upprunalegan forgrunn…");
+        blobs = await applyKeepForeground(source, blobs);
+      }
       return { blob: first(blobs, "Hraðbreyta"), alpha: false };
     }
 

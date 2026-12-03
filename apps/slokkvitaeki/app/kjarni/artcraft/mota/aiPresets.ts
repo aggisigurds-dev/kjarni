@@ -78,9 +78,9 @@ export const BACKGROUND_CHOICES: BackgroundChoice[] = [
   { id: "kaffi", label: "Kaffihús", kind: "scene", prompt: "a cozy cafe interior with warm light and a blurred background", swatch: "linear-gradient(160deg, #c89b6d, #7a5236 60%, #3e2a1f)" },
 ];
 
-export const QUICK_EDITS: Array<{ label: string; prompt: string }> = [
-  { label: "Fjarlægja fólk í bakgrunni", prompt: "remove all other people in the background, keep the main person and everything else unchanged" },
-  { label: "Hreinsa drasl", prompt: "remove clutter and distracting objects from the background, keep the main subject unchanged" },
+export const QUICK_EDITS: Array<{ label: string; prompt: string; keepForeground?: boolean }> = [
+  { label: "Fjarlægja fólk í bakgrunni", prompt: "remove all other people in the background, keep the main person and everything else unchanged", keepForeground: true },
+  { label: "Hreinsa drasl", prompt: "remove clutter and distracting objects from the background, keep the main subject unchanged", keepForeground: true },
   { label: "Sólríkur dagur", prompt: "make it a bright sunny day with a clear blue sky, keep the people and everything else the same" },
   { label: "Bros", prompt: "make the person smile naturally, keep the face identity, hair and everything else the same" },
   { label: "Svarthvít", prompt: "turn this into an elegant black and white photograph" },
