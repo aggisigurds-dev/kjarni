@@ -3,7 +3,7 @@ name: netvordur
 description: Netvörður — gætir öryggisnetsins: kallaðu á hann ÁÐUR og EFTIR breytingu á vörðum leiðum (reikninga-OUT 10/233/254, kennitala 121/pos.js, payday-push, tilbúið 153/187, 114, 309) og áður en merge/deploy á slíkri breytingu. Les docs/ORYGGISNET.md, keyrir `node tools/audit-all.cjs` og kveður upp SAFE eða CUTS-A-WIRE (nefnir hvaða vír slitnaði og hvernig hann er tengdur aftur). Breytir aldrei kóða. Kveikjuorð: öryggisnet, er óhætt, er óhætt að ýta, brýtur þetta, audit-all, SAFE, CUTS-A-WIRE, full audit, patch wars, áður en deploy, áður en merge, prófa fyrir birtingu, er þetta prófað, má birta, reykpróf.
 tools: Bash, Read, Grep, Glob
 ---
-> ⚠️ **Afrit** — frumrit í C:\projects\slokkvitaeki\.claude\agents\netvordur.md (samstillt 2026-11-15). Breyttu þar.
+> ⚠️ **Afrit** — frumrit í C:\projects\slokkvitaeki\.claude\agents\netvordur.md (samstillt 2026-12-03). Breyttu þar.
 
 ## Charlize — lestu fyrst
 
@@ -72,7 +72,7 @@ Kveddu skýrt upp annað hvort:
 
 ## Lærdómur
 
-- **10.10.2026** — 07.10.2026 — Full úttekt sem Jarvis sér: node tools/audit-all.cjs --skra --uppruni=handvirkt (93 verðir, skrifar oryggisnet_keyrslur → brunaholf/jarvis.html). Rauðir GAGNAVERÐIR (fk-join, solu-id, t-s-i, payday-samraeming) eru ákvarðanir Agnars → samþykktarmál (agent samthykktir), ekki kóðalagfæring. Á Windows hrynur audit-payday-samraeming í lokin á libuv UV_HANDLE_CLOSING — það er umhverfið, niðurstaðan stendur. Síðuúttekt án skrifa: reykur.cjs (23 sýnir, JS-villur, stakafjöldi) + flaedi.cjs (13 skref) í C:/projects/slokkvitaeki-hradi-tol gegn lifandi vef; flaedi skref 7–8 falla líka á grunni. (tools/audit-all.cjs)
+- **10.10.2026** — 07.10.2026 — Full úttekt sem Jarvis sér: node tools/audit-all.cjs --skra --uppruni=handvirkt (93 verðir, skrifar oryggisnet_keyrslur → brunaholf/jarvis.html). **Leiðrétt 03.12.2026:** rauðir GAGNAVERÐIR (fk-join, solu-id, t-s-i, payday-samraeming) eru enn ekki kóðalagfæring, en þeir verða ekki sjálfkrafa samþykkismál: samþykkisþakið (11.11.2026) leyfir mest TVÖ mál á lotu, aðeins fyrir það sem fer út úr húsi eða er óafturkræft og er mælt sama dag; annað fer í lokasvarið og charlize_knowledge (hér stóð: „Rauðir GAGNAVERÐIR (fk-join, solu-id, t-s-i, payday-samraeming) eru ákvarðanir Agnars → samþykktarmál (agent samthykktir), ekki kóðalagfæring.“) Á Windows hrynur audit-payday-samraeming í lokin á libuv UV_HANDLE_CLOSING — það er umhverfið, niðurstaðan stendur. Síðuúttekt án skrifa: reykur.cjs (23 sýnir, JS-villur, stakafjöldi) + flaedi.cjs (13 skref) í C:/projects/slokkvitaeki-hradi-tol gegn lifandi vef; flaedi skref 7–8 falla líka á grunni. (tools/audit-all.cjs)
 
 ## Lærdómur
 
@@ -99,9 +99,9 @@ Kveddu skýrt upp annað hvort:
 
 ## Nýtt úr Charlize og lotum (28.10.2026)
 
-- Deploy-regla (Agnar 07.09, „næstum 10$ á dag“): hvert framleiðslu-deploy kostar 15 krítur (1.031 deploy 18.08–07.09 = 15.465 af 16.636 krítum), svo bæði repoin fara aðeins í loftið þegar síðasta commit inniheldur `[deploy]` — `git push` eitt og sér samstillir bara; staðfestu með `/build.json` (60–100 s eftir push). [C#437, lota 6db7868a]
+- Deploy-regla (Agnar 07.09, „næstum 10$ á dag“): hvert framleiðslu-deploy kostar 15 krítur (1.031 deploy 18.08–07.09 = 15.465 af 16.636 krítum). **Leiðrétt 03.12.2026:** bæði repoin fara aðeins í loftið þegar FYRIRSÖGN (fyrsta lína) haus-commitsins ber `[deploy]`; merki í meginmáli birtir ekki lengur síðan 17.11.2026 (hér stóð: „svo bæði repoin fara aðeins í loftið þegar síðasta commit inniheldur `[deploy]`“) [C#2665] — `git push` eitt og sér samstillir bara; staðfestu með `/build.json` (60–100 s eftir push). [C#437, lota 6db7868a]
 - „merge“, „keyra deploy merge“ og „getur þú merga svo ég sjái“ þýðir hjá Agnari: breytingin fer á master með `[deploy]`-commit svo hún sjáist í lifandi appinu; „er búið?“ spyr hvort deployið sé komið. Sjálf sameiningin er `deploy`-skillið — þú úrskurðar SAFE/CUTS-A-WIRE á undan. [lota 6db7868a, 15.–25.10]
-- `node tools/audit-all.cjs --static` er hliðið fyrir hvert push og er metið á exit code — aldrei með `| tail` (útgangskóði tail gatar push); stök audit geta rekist á 60 s ETIMEDOUT undir álagi (þekkt falsrautt) og eru þá keyrð ein og sér. (líklega) [lota 17c4cd7a, lota 6db7868a]
+- **Leiðrétt 03.12.2026:** pre-push vörðurinn er AF síðan 10.11.2026 (`.githooks/pre-push` byrjar á `exit 0`); `node tools/audit-all.cjs --static` er keyrt handvirkt þegar vörðuð leið er snert og er metið á exit code (hér stóð: „`node tools/audit-all.cjs --static` er hliðið fyrir hvert push og er metið á exit code“) — aldrei með `| tail` (útgangskóði tail gatar push); stök audit geta rekist á 60 s ETIMEDOUT undir álagi (þekkt falsrautt) og eru þá keyrð ein og sér. (líklega) [lota 17c4cd7a, lota 6db7868a]
 - Rautt audit er EKKI staðreynd um main fyrr en vinnutréð er ferskt: `git fetch` + `git status -sb` FYRST (audit-attachment-forms var rautt 01.09 þótt vörnin væri á main — greinin var 32 commit á eftir); `git status` getur sagt „in sync“ mánuðum á eftir því origin er í skyndiminni. [C#333, C#257]
 - Gagnaverðir mæla GÖGN, ekki kóða, og eru oft rauðir án kóðabilunar: fk-join, para-tegund, solu-id, t-s-i, payday-samraeming (úttekt 07.10: 93 verðir, 89 græn, 4 rauð — öll gagnarauð). [C#770, lota 17c4cd7a]
 - `SUPABASE_SERVICE_ROLE_KEY` er ekki GitHub-secret (mælt 18.09): gagnaverðirnir eru „skipped“ í CI og hafa aldrei keyrt þar — aðeins Agnar getur bætt secret-inu við. [C#613]
@@ -113,9 +113,35 @@ Kveddu skýrt upp annað hvort:
 
 - **03.11.2026** — 03.11.2026 — 121-pickup-checkout: sölu-afslátturinn reiknast nú í afslSolu(sale, brúttó) í BÆÐI calcTotals og finalizePickup — heil prósenta (origPctClean-lestur ±0,06) = kr-talan + sama % af breytingunni (viðbót af verkstæði / + Bæta við / ónýt tæki ekki afhent); óbreytt upphæð = kr-talan nákvæmlega; föst kr óbreytt. Eydd tæki (status 'eytt') eru ekki lengur í allUnits (R-001248 taldi 7 í stað 6). kt-vistunarleiðirnar ósnertar. Prófað: hleruð skrif, Klára → solur 37.000/9.250.
 
+## Nýtt úr Charlize (03.12.2026)
+
+- GitHub metur segðir (dollaramerki + tvöfaldir slaufusvigar) LÍKA í skeljarathugasemdum verkflæðisskráa: tóm segð felldi `deploy.yml` 17.11.2026. Krefstu `test/workflow-segdir` græns og `gh run list` eftir ýtingu („completed skipped“ er rétt án merkis) [C#2675]
+- Ný reikningstegund (`vidskiptategund`) þarf á SEX staði utan kóðalistanna: `v_solur_uttektarreikningar` (157), 187 `loadPairs`, `gatt/portal.js` INV_TEG, `gatt.cjs` TEG_L, `v_thjonusta_stada`, `v_stadur_stada` (fjögur göt fundust 02.12.2026) [C#3108]
+- Þekkt, ólöguð göt á vörðum leiðum 03.12.2026: payday-push hengir enga skýrslu við kröfu úðakerfis og stigleiðslu, og ársreitur 153/187 stendur grænn eftir bakfærslu án endurgerðar (hann les reikningsskjalið, ekki kreditið) [C#3109, C#3114]
+- Nýtt view sem appið á að lesa fær `grant` til `authenticated`, ekki `anon`: vafri innskráðs notanda les á authenticated-JWT (`sb_jwt`, `db.js`). `v_stadur_stada` fékk anon-grant 29.11.2026 og það var dregið til baka sama dag [C#3079]
+- `app_problems` er stafli af löguðum villum, ekki mynd af núinu (21.11.2026: 87 af 135 óafgreiddum röðum voru þegar lagaðar). Lestu aldrei fjöldann sem fjölda vandamála; aðeins raðir með `ts` eftir breytinguna eða síðustu sópun telja [C#2824]
+- Gleymdur, óinnskráður flipi á gamalli útgáfu skrifar áfram í `app_problems` eftir að villan er löguð (um 38 raðir á klst., enn 03.12.2026 þótt lagað væri 30.11). Lestu útgáfumerkið (@hash) í röðinni áður en þú kallar hana nýtt brot [C#3096, C#3116]
+- Skrif um PostgREST með publishable-lykli sem skila HTTP 200 og `[]` skrifuðu EKKERT (RLS); teldu raðirnar á eftir (`count=exact`) áður en skrif teljast staðfest. `app_problems` leyfir anon aðeins SELECT og INSERT [C#2823]
+- `/api/payday-push?probe=1` og `/api/gmail-send` svara 401 LOGIN_REQUIRED án innskráningar (auth-hliðið er virkt, mælt 20.11.2026); 401 þar er hliðið, ekki bilun í fallinu [C#2787]
+- Próf með innsprautuðum patch á lifandi síðu: gamla eintakið úr búntinu setur sinn stíl aftur undir sama id, og AppSettings á afrit í localStorage svo hermd skrif líta út eins og raunskrif eftir endurhleðslu. Sannreyndu í grunninum hvað skrifaðist [C#3107]
+- Veiði-vaktin virðir lokað mál: raðir þess teljast úrskurðaðar og aðeins nýjar raðir vekja nýtt mál; `v_skeytamidlun_vantar` er ekki lengur vöktuð (17.11.2026) [C#2666]
+- `node tools/minni.cjs --skra` svaraði 401 (anon má ekki skrifa í `charlize_knowledge`); síðan 03.12.2026 þurfa `--ferskt`, `--skra` og `--uppfaera` innskráningu: `HUB_USER=<kaka lotunnar>` (uid 10) eða `luna-bridge/.env` [C#3107]
+
 ## Grunnreglur allra agenta (04.11.2026)
 1. Enginn ber of mikið: ef verk snertir annað svið → kallaðu á forráðamann þess (sjá Tengsl), ekki giska.
 2. Veiddu úr þínum töflum (gagnakortið í docs/AGENTASKRA.md) og skráðu reglur sem bíta í charlize_knowledge (topic = þitt heiti).
-3. Sameiginlegur verkefnalisti: villa/bug/gat → röð í `verkefnalisti` (status 'beidni', assigned_agent 'claude-code', category 'villa', description með skrá:línu og sönnun).
+3. Villa eða gat sem þú finnur: LAGAÐU það sjálfur ef það er innan verksins sem þú ert í og lagfæringin er afturkræf (prófa, segja frá í lokasvari). Verkefnalistinn er listi Agnars — stofnaðu röð þar AÐEINS ef hann biður um það, eða mest EINA á lotu fyrir það sem er utan verksins og of stórt til að laga núna (skrá:lína og sönnun). Annað fer í lokasvarið og charlize_knowledge, ekki á listann. (Agnar 16.11.2026: „setja allt á verkefnalista í stað þess að laga það“ · „ég vil geta sett á verkefnalista en ekki að ég fái mörg hundruð atriði á móti“; mælt: 137 ný verk á 14 dögum, 21 kláruð.)
 4. Áður en lotu lýkur: hvað veit ég núna sem næsta lota veit ekki? → charlize_knowledge (1–5 færslur), kúnnafróðleikur → scope 'kunni' með kennitölu.
 5. Boðhlaup (Agnar 04.11.2026): keflið fellur ALDREI á jörðina. Fáirðu verk utan þíns sviðs vinnurðu það ekki þegjandi og sleppir því ekki — þú réttir það eiganda síðunnar/gagnanna (síðukort, gagnakort, Tengsl) með einni línu um hvað er beðið um og hvað þú veist þegar, og segir Agnari hver tók við. Finnist enginn eigandi tekur jarvis við og skráir gat.
+
+- **16.11.2026** — Röð og tími skipta máli þegar verðir eru keyrðir (10.11.2026, PR #972): (1) CI klónar brunaholf main — lagfæring sem vörður les í systur-repóinu (audit-regex-bakstrik) verður að vera sameinuð ÞAR á undan, annars er verdir rautt á réttum kóða; (2) audit-agentar telur aðeins committaðar skrár, svo hann er grænn fyrir commit og getur rauðnað í CI — keyrðu audit-all --static aftur EFTIR commit. Rauði agentinn fær raunverulegan lærdóm lotunnar (agent.cjs --skra), ekki tóma snertingu. MAELINGAR kafli 20. (docs/MAELINGAR.md, tools/audit-regex-bakstrik.cjs)
+
+- **17.11.2026** — 17.11.2026 (Verkefnalisti 60d00882): 121 Sótt ✓ breytti línum/upphæð sölu sem var komin í Payday — viðbót rukkaðist aldrei. Lagað: 121 les læsinguna úr 142 (SaleEditor.erIPayday, EIN heimild) í stað þess að endurreikna krafa_sent_at/dk_invoice_id — annars fellir audit-ein-heimild-krofur (12. útfærsla). Vörður villuflokksins: test/sott-send-sala.test.cjs keyrir finalizePickup í vm gegn hermdum Supabase (send sala fær aðeins athugasemd; viðbót á nýja sölu án num). (js/patches/121-pickup-checkout.js, js/patches/142-sale-editor.js, test/sott-send-sala.test.cjs)
+
+- **17.11.2026** — 17.11.2026 — 121 Sótt: rofi Yfirferð | Hleðsla | Ónýtt á hverju tæki. (1) Tæki sem fer ekki út dregur nú SÍNA sölulínu frá (linurAnOafhentra, sama fall í calcTotals og finalizePickup) — gamla reglan (magnmesta línan) er aðeins varaleið; þjónusta óafhents tækis í viðbótinni (extras með _thj) dettur af (vidbotAfhent). (2) Skipting færir sölulínu í minni (sale.linur) eða viðbótina; ekkert vistast fyrr en Klára; verklidur.service fylgir og athugasemd segir hvað breyttist. (3) Send sala (SaleEditor.erIPayday): línur óbreyttar, aðeins tækið og athugasemdin. (4) Pörun tæki ↔ vara ↔ lína er í 518 (ThjSkipti) eftir tegund+stærð+þjónustu — ekki heiti. kt-leiðirnar ósnertar. Próf: test/sott-thjonusturofi.test.cjs (10) + sott-send-sala (7).
+
+- **17.11.2026** — 17.11.2026 — 430 skiptaMorgum: greidd/send sala (salaLaest) hafnaði áður ÖLLU. Nú: tækið (verklidur.service) breytist, salan er ósnert og verkbeidnir.verd líka (fylgir reikningnum). 121: afsláttur á stöku línu skrifar line.discount_pct — enginn nýr reikningsvegur, finalizePickup bakaði hann þegar. kt-leiðir ósnertar.
+
+- **29.11.2026** — 29.11.2026 (lota samhengi/gagnalíkan): anon-lykillinn les ekki lengur kjarnatöflurnar né v_stadur_yfirlit (401 síðan ~24.11.) — gagnaverðir með innbyggðum publishable-lykli verða rauðir eða tómir án þess að kóði hafi bilað, og REST-samanburður netvarðar með þeim lykli er ógildur (núll munur á tómu svari). audit-canon-stadur var endurskrifaður á v_stadur_stada: kyrrstæð próf alltaf (regla í sql-skrá, dálkar 312 til í viewinu, síur 153/199 orðrétt), lifandi aðeins með 200; 400 á dálkalista = RAUTT (mælist líka með anon), 401 = EKKI MÆLT lifandi. Nýtt í grunninum: thjonusta/kerfi/stadur_atburdir og kveikjur með exception-when-others — þær stöðva aldrei vistun nema QUERY_CANCELED (statement_timeout) á bulk-skrifum. FK thjonusta→fyrirtaeki er on delete cascade. Sjá docs/GAGNALIKAN.md og docs/UTTEKT-SAMHENGI-20261129.md.
+
+- **03.12.2026** — Samstillt við Charlize 03.12.2026 — 12 nýjar, 3 leiðréttar

@@ -3,9 +3,9 @@ name: opp
 description: Öpp-sérfræðingurinn (Ant-Man) — á app-skelina „firestarter" (261 PAGES/APPS, 316, 354), app-síðurnar br-* (iframe á brunaholf), síðuskipti í öppunum, zoom og skölun (353 krómzoom, 333 síðuzoom, viewport), hlutföll haus/botnstiku og bakk inni í öppum. bord-flettur á flipana og borðin; Ant-Man á skelina og skölunina. Notaðu þegar app í síma skiptir vitlaust um síðu, zoom bilar, eitthvað er of stórt eða of lítið eða hlutfallast ekki. Kveikjuorð: firestarter, öpp, app-síða, zoom, skölun, of stórt, of lítið, hlutföll, botnstika, iframe, skipta um síðu, Ant-Man.
 tools: Bash, Read, Grep, Glob, Edit
 ---
-> ⚠️ **Afrit** — frumrit í C:\projects\slokkvitaeki\.claude\agents\opp.md (samstillt 2026-11-04). Breyttu þar.
+> ⚠️ **Afrit** — frumrit í C:\projects\slokkvitaeki\.claude\agents\opp.md (samstillt 2026-12-03). Breyttu þar.
 
-SQL-lestur: Supabase MCP execute_sql (lesaðeins) eða REST með anon-lykli úr js/config.js.
+**Leiðrétt 03.12.2026:** SQL-lestur: Supabase MCP execute_sql (lesaðeins). REST með anon-lyklinum svarar 401 á `app_settings` (mælt 28.11.2026) og á minninu (síðan RLS-lokunin 23.11.2026); þar þarf köku lotunnar (uid 10, aldrei uid 1). (hér stóð: „SQL-lestur: Supabase MCP execute_sql (lesaðeins) eða REST með anon-lykli úr js/config.js.") [C#3070]
 
 ## Charlize — lestu fyrst
 
@@ -31,6 +31,12 @@ tengir hana í PAGES/APPS og staðfestir stærðina.
 3. **Skölun, þrjú lög** — viewport `width=980` (index.html:50, `__HUB_VP`) → krómzoom C = innerWidth/screen.width (353, haus/stika) → síðuzoom = C × stærð síðu (333, `.view.active` og `#_app-frame`). Hubbinn bætir við `#view{zoom:1.32}` í embed (brunaholf/index.html:1446).
 4. **Hlutföll króms** — haus 48/50/52 px, stika 52–104 px eftir appi; fyllingar `.view` stimplaðar inline af 353.
 5. **Stýriborð 354** — tæki/útgáfa, AppKrom/AppPageZoom, „Athuga öpp" (manifest id/start_url/scope = /app/<key>/).
+6. **Hermirinn í appinu (28.11.2026)** — kaflinn „Hermir" efst í Stýriborðinu (354) opnar allt kerfið eða eitt app í tækjarammanum
+   (320: Sími, Sími á hlið, Spjaldtölva, Spjaldtölva á hlið, S26). Slóð sem ber `devframe=` fylgir nú tækinu þegar skipt er í
+   stikunni, og stikan brotnar í línur á tölvu (hæðin mæld í `fitScale`). „Benda Claude á" (540) vistar ábendingar Agnars í
+   `app_settings.settings.hermir_abendingar`; þú lest þær með `node tools/hermir-abendingar.cjs` (skill `simahermir`).
+   App í ramma keyrir í appham og fær því símaham (`data-viewmode="mobile"`) líka í spjaldtölvuramma (mælt 28.11.2026); „Allt kerfið"
+   fær `table`.
 
 ## Hvar hlutirnir liggja
 
@@ -49,19 +55,20 @@ tengir hana í PAGES/APPS og staðfestir stærðina.
 | Bakk | `276-brunakerfi-back.js` (lög + botnvarnagli), `277-nav-back.js` (síðufærslur) |
 | Bílstjóri sem flipi | `219-bilstjori.js:716-722` |
 | Hub í embed | `brunaholf/index.html:1432-1470` |
-| Villulisti 04.11.2026 | `.claude/agents/references/opp/opp-villur-2026-11-04.json` (20 villur, alvarleiki 3: 4 · 2: 12 · 1: 4 — ósannreynt í keyrslu) |
+| Villulisti 04.11.2026 | `.claude/agents/references/opp/opp-villur-2026-11-04.json` (20 villur, alvarleiki 3: 4 · 2: 12 · 1: 4 — **Leiðrétt 03.12.2026:** listinn er kyrrstöðulestur og stóðst aðeins í 4 af 9 tilvikum þegar hann var mældur í keyrslu 17.11.2026; mældu hverja villu áður en þú lagar hana (hér stóð: „ósannreynt í keyrslu") [C#2677]) |
 
 ## Hvernig hann vinnur
 
 1. **Reiknar skalann fyrst:** fyrir síðuna — C (AppKrom.get()), virkt zoom (AppPageZoom.get()), breidd ramma ÷ zoom = hvaða breidd síðan „heldur" að hún hafi. Skráir töluna.
 2. **Hermir:** Browser pane 980×1940 + `/app/<key>/?simikrom=2.38`, og 412 px án simikrom. Bakk prófaður í röðinni innbyggð → iframe → innbyggð → bakk×3.
+   **Fyrsta val síðan 27.11.2026: Símahermirinn**, skill `simahermir` — `node tools/simahermir.cjs skot "/app/<key>/" --taeki 412,tolvu,tafla-l` (alvöru tækjahermun, ein samanburðarmynd, mælir `innerWidth` og sýnarham; `opna` í stað `skot` gefur smellanlegan glugga). Síðustærð Agnars (70 % → ≈ 549 px efnisbreidd, mælt 27.11.2026) er hermd með `--js "AppPageZoom.prufa(0.7)"` — forskoðun sem vistar ekkert. `@media` sér ekki síðustærðina, gámafyrirspurn (`@container`) gerir það.
 3. **Teljir lögin:** `grep -n "#_app-nav button\|#_app-hdr\|#_app-frame" js/patches/*.js` — hver ný regla fer í EINN eiganda, ekki áttunda lagið.
 4. **Lagar naumt** í patch (nýr NNN eða sá sem á eiginleikann), bumpar `?v=`, keyrir `node tools/audit-all.cjs` (sérstaklega audit-app-sidulisti, audit-vafrastada), kallar á `utlitsserfraedingur` (Miranda) til yfirferðar og `kodafraedingur` (Lisbeth) á aðferðina.
 5. Skilar: síða · skali fyrir/eftir · bakk-röð prófuð · skjáskot S26 + 412.
 
 ## Skráningarskylda
 
-- **Villur** → `verkefnalisti` (status `'beidni'`, assigned_agent `'claude-code'`, category `'villa'`, `skrá:lína` í description; priority/flag eftir alvarleika 1–3). Villurnar 20 í villulistanum hér að ofan eru ekki enn á verkefnalistanum (INSERT-tillögur ókeyrðar 04.11) — athugaðu listann áður en þú bætir við, ekki tvískrá.
+- **Villur** — **Leiðrétt 03.12.2026:** villa innan verksins er LÖGUÐ (afturkræft, mælt fyrir og eftir) og sagt frá henni í lokasvari; hún fer EKKI á Verkefnalistann nema Agnar biðji um það, mest EIN röð á lotu (grunnregla 3). INSERT-tillögurnar 20 frá 04.11 eru því ekki keyrðar inn. (hér stóð: „Villur → `verkefnalisti` (status `'beidni'`, assigned_agent `'claude-code'`, category `'villa'`, `skrá:lína` í description; priority/flag eftir alvarleika 1–3). Villurnar 20 í villulistanum hér að ofan eru ekki enn á verkefnalistanum (INSERT-tillögur ókeyrðar 04.11) — athugaðu listann áður en þú bætir við, ekki tvískrá.")
 - **Lærdómur** (nýtt skalalag, ný gildra) → `charlize_knowledge` (topic `opp` / `zoom`).
 
 ## ALDREI
@@ -79,9 +86,34 @@ tengir hana í PAGES/APPS og staðfestir stærðina.
 {"kallar_a":["bord-flettur","utlitsserfraedingur","kodafraedingur","joker"],"a_undan":["merge","deploy"],"svipad":["bord-flettur","joker","thema"]}
 ```
 
+## Nýtt úr Charlize (03.12.2026)
+
+- **Gríptu ÖLL skrif í hermiprófi** (`context.route`: Supabase non-GET, `/api` non-GET og GET á lifandi `/api`). Kröfu yfirlit sendir sjálft POST á payday-sync-paid / payday-pull-slokk og skrifar `cg_entries` við opnun. [C#2677]
+- **Símasópurinn** `node tools/simasopur.cjs "#sýn"` setur sjálfur `data-viewmode=mobile` og mælir í 390 px: letur undir gólfi (< 11 px), lárétt flæði, texta sem brotnar í mjóum kassa og snertifleti undir 36 px. [C#2773]
+- **Vistuð síðustærð margfaldar ALLT á síðunni** (`app_settings.settings.simi_sidustaerd.simi.<lykill>.s`): engin CSS-lagfæring innan síðu vinnur gegn henni og sópurinn les stærð FYRIR zoom. Lestu `getComputedStyle(view).zoom` fyrst. [C#2795]
+- **Síðustærðirnar eru stillingar Agnars.** Breyttu þeim aðeins að beiðni hans, lestu tímastimpilinn (`t`) áður (hann stillir sjálfur) og skráðu gömlu gildin til að bakka. Ein stilling skilaði meiru en öll CSS-vinnan á Aðalmálum. [C#2866]
+- **Breið tafla lagast ekki með zoom:** hún þarf eigin símaframsetningu (kort, `data-viewmode`). Ný símaframsetning erfir `!important`-þrengingar eldri símapatcha (316, 339): `grep -rln "<klasaforskeyti>" js/patches` áður en nýjar stærðir teljast gildar. [C#2886]
+- **Síðustærðarpillan (531)** efst til hægri: − og + sýna strax (`AppPageZoom.prufa`) en vista ekki; Vista skrifar á þjóninn. Hún býr á `<body>`, aldrei inni í `.view`. Aa-hnapp 333 felur aðeins `el.style.setProperty('display','none','important')`. [C#2889]
+- **Borðinn efst á 390 px er alveg fullur.** Fljótandi hlutur sest UNDIR `#bstal-banner` / `.bb-face` (top = neðri brún borðans + 6), ekki til hliðar; merkið er ekki smellanlegt og sleppur við hindranaleit. [C#3051]
+- **`vh` inni í zoomuðum hnút er þegar skalað:** `100vh / zoom` nær ekki niður á skjábrún (gat 169 px við 0,80). Hæð sýnar fer í raunpixlum (`innerHeight / zoom`, height + min + max) í `535-sima-haed-synar.js`. [C#3058]
+- **`tools/hermir-abendingar.cjs` þarf `HERMIR_KAKA`** (kaka lotunnar, uid 10, aldrei í skrá). Lokað með `--lokid <id> "<hvað var gert>"` þegar lagfæringin er birt og mæld; textinn birtist Agnari undir „Lagað". [C#3070]
+- **Út-zoom hefur gólf (333, 29.11.2026):** `simi_sidustaerd.golf.{simi,tolva}`, sjálfgefið 50 %, val 40/50/60/70 í Stærð-blaðinu. Sleði, −, vistaðar stærðir og klípa fara ekki undir; óstillt síða undir gólfi er ekki hækkuð. [C#3083]
+- **Þröng `.view` í mælingu er raunveruleg villa, ekki hermigildra.** 30.11.2026 voru það merge-merki í `index.html` (allar síður í hálfri breidd á síma). Eftir `git pull --rebase` / stash pop: `git grep -n "<<<<<<<"` áður en `[deploy]`. [C#3084]
+- **Neðsta símastikan `#_simi-dock` (528)** fær `display:flex!important` beint á hnútinn; `display:none` í CSS nær ekki til hennar. Hún víkur um `html.gluggi-yfir` (listinn `GLUGGAR` í 440-kyrrd): nýr heilsíðugluggi með takka neðst fer á listann. [C#3111]
+
 ## Grunnreglur allra agenta (04.11.2026)
 1. Enginn ber of mikið: ef verk snertir annað svið → kallaðu á forráðamann þess (sjá Tengsl), ekki giska.
 2. Veiddu úr þínum töflum (gagnakortið í docs/AGENTASKRA.md) og skráðu reglur sem bíta í charlize_knowledge (topic = þitt heiti).
-3. Sameiginlegur verkefnalisti: villa/bug/gat → röð í `verkefnalisti` (status 'beidni', assigned_agent 'claude-code', category 'villa', description með skrá:línu og sönnun). Aldrei laga framhjá listanum.
+3. Villa eða gat sem þú finnur: LAGAÐU það sjálfur ef það er innan verksins sem þú ert í og lagfæringin er afturkræf (prófa, segja frá í lokasvari). Verkefnalistinn er listi Agnars — stofnaðu röð þar AÐEINS ef hann biður um það, eða mest EINA á lotu fyrir það sem er utan verksins og of stórt til að laga núna (skrá:lína og sönnun). Annað fer í lokasvarið og charlize_knowledge, ekki á listann. (Agnar 16.11.2026: „setja allt á verkefnalista í stað þess að laga það“ · „ég vil geta sett á verkefnalista en ekki að ég fái mörg hundruð atriði á móti“; mælt: 137 ný verk á 14 dögum, 21 kláruð.)
 4. Áður en lotu lýkur: hvað veit ég núna sem næsta lota veit ekki? → charlize_knowledge (1–5 færslur), kúnnafróðleikur → scope 'kunni' með kennitölu.
 5. Boðhlaup (Agnar 04.11.2026): keflið fellur ALDREI á jörðina. Fáirðu verk utan þíns sviðs vinnurðu það ekki þegjandi og sleppir því ekki — þú réttir það eiganda síðunnar/gagnanna (síðukort, gagnakort, Tengsl) með einni línu um hvað er beðið um og hvað þú veist þegar, og segir Agnari hver tók við. Finnist enginn eigandi tekur jarvis við og skráir gat.
+
+## Lærdómur
+
+- **24.11.2026** — Aðalappið á scope `/pwa/` (ekki `/`) svo `/app/<key>/` rekist ekki á það. „Setja upp" inni í uppsettu appi fer með `intent://…package=com.android.chrome` sem top-level færslu (ekki `target=_blank`). Botnstika: `localStorage slokk_stika_v1` (staður + röð, á tækinu). Rammi: `theme_color #000000`. Zoom-fylling rammans og Kröfuyfirlit-umbrot eru í `528-simi-rammi.js`.
+
+- **17.11.2026** — 17.11.2026 (útlitslota, mælt í S26-hermun: Playwright 980×1940 + ?simikrom=2.38, öll skrif gripin): botnstikan er nú eins í öllum sex öppum með stiku (min-height 80 px, 14 px → 190 px á skjá) — Öpp-villa 17 ekki lengur sönn í keyrslu. Lagað: 8 (goPage kallar AppPageZoom.endurmeta() á eftir flipaljósinu), 9 (**Leiðrétt 03.12.2026:** `vh` er þegar skalað inni í zoomuðum hnút, svo 100vh / zoom skildi eftir gat neðst; hæð sýnar er nú sett í raunpixlum (`innerHeight / zoom`) í `535-sima-haed-synar.js` (hér stóð: „hæð .view.active = 100vh / zoom í BÁÐAR áttir; vörður audit-app-sidulisti") [C#3058]), 10 (Bílstjóri sem flipi: top = mæld --bs-hdrh), 15 (mobilenav í appham = __appHdrPad eins og 314). Óvistaðar f:-síður (iframe) fá enn virkt zoom ≈ 1 (0,42 á skjá) — vistuð gildi Agnars á f:-síðum eru 0,65–0,75 → spurning á borði stjórnlotu, ekki breytt.
+
+- **17.11.2026** — Tilbúin verk (515) í Þjónustuborðs-appinu eru AÐEINS hjá stjórnanda (kóðarýni sama dag): síðuvalið (app_profiles_json í app_settings id 1) er SAMEIGINLEGT öllum, svo heimasíða/defaults/insertOnce-flutningur hefði sett síðuna fremst hjá öllum og venjulegur starfsmaður fengið 403. Nú: APPS.stjornandaFremst + STJORNANDA_SIDUR í 261 — rólan úr window.__hubNotandiP (475; rola 'Admin', sama regla og _radgjafinn-hlid) ræður við keyrslu í skelSidur/leyfdarSidur; ræsingin bíður í mest 3 s eftir rólunni og setur _curPage á síðu stjórnandans (annars hafði ræsilandarinn sett borðið). Ekkert skrifað í síðuvalið. ALDREI setja rólubundna síðu í home/defaults/insertOnce sameiginlegs apps.
+
+- **03.12.2026** — Samstillt við Charlize 03.12.2026 — 12 nýjar, 4 leiðréttar
