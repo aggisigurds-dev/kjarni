@@ -909,7 +909,9 @@ export default function SkyjahreyfiV2Client() {
                   ))}
                 </select>
                 <small className="ac-rec">
-                  720p er sjálfgefið. 480p með „Hraðari“ þjappast niður í ~600 kB á 5 sek (móða).
+                  {settings.wanEngine === "a14b"
+                    ? "720p er sjálfgefið á A14B. 480p er ódýrara en mýkra."
+                    : "720p er sjálfgefið. 480p með „Hraðari“ þjappast niður í ~600 kB á 5 sek (móða)."}
                 </small>
               </label>
               {settings.wanEngine === "fast" && (

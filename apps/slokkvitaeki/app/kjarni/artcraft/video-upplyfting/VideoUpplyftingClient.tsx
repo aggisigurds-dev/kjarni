@@ -121,11 +121,11 @@ export default function VideoUpplyftingClient() {
   });
 
   async function pollStatus(predictionId: string, submittedAt: number) {
-    const maxWait = 10 * 60 * 1000; // 10 mín
+    const maxWait = 2 * 60 * 60 * 1000;
     const elapsed = Date.now() - submittedAt;
     if (elapsed > maxWait) {
       setBusy(false);
-      setError("Tímamörk — Replicate skilaði ekki innan 10 mínútna.");
+      setError("Tímamörk — Replicate skilaði ekki innan 2 klst.");
       return;
     }
     try {

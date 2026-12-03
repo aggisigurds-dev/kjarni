@@ -540,12 +540,12 @@ export default function MyndbandPortretAndlitClient() {
     onNote: (note: string, pct: number) => void,
   ): Promise<string> {
     const startedAt = Date.now();
-    const timeoutMs = 10 * 60 * 1000; // 10 mín max
+    const timeoutMs = 2 * 60 * 60 * 1000;
     let lastStatus = "";
     while (true) {
       await new Promise((r) => setTimeout(r, 3000));
       const elapsed = Date.now() - startedAt;
-      if (elapsed > timeoutMs) throw new Error("Tímaveldi — náðist ekki á 10 mín");
+      if (elapsed > timeoutMs) throw new Error("Tímamörk — Replicate skilaði ekki innan 2 klst.");
 
       const res = await fetch(`/api/myndband-andlit/status?id=${encodeURIComponent(predictionId)}`);
       const json = (await res.json()) as StatusResponse;

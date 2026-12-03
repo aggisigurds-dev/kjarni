@@ -74,11 +74,13 @@ const MAX_UPSCALE_INPUT_DIM = 3200;
 async function clampForUpscaleInput(
   img: HTMLImageElement,
   file: File,
-): Promise<{ blob: Blob; width: number; height: number }> {
+): Promise<{ blob: Blob; width: number; height: number; originalWidth: number; originalHeight: number; clamped: boolean }> {
   const w = img.naturalWidth || img.width;
   const h = img.naturalHeight || img.height;
   const longest = Math.max(w, h);
-  if (longest <= MAX_UPSCALE_INPUT_DIM) return { blob: file, width: w, height: h };
+  if (longest <= MAX_UPSCALE_INPUT_DIM) {
+    return { blob: file, width: w, height: h, originalWidth: w, originalHeight: h, clamped: false };
+  }
   const scale = MAX_UPSCALE_INPUT_DIM / longest;
   const tw = Math.round(w * scale);
   const th = Math.round(h * scale);
@@ -86,12 +88,12 @@ async function clampForUpscaleInput(
   canvas.width = tw;
   canvas.height = th;
   const ctx = canvas.getContext("2d");
-  if (!ctx) return { blob: file, width: w, height: h };
+  if (!ctx) return { blob: file, width: w, height: h, originalWidth: w, originalHeight: h, clamped: false };
   ctx.drawImage(img, 0, 0, tw, th);
   const blob = await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Gat ekki vistað mynd"))), "image/jpeg", 1);
   });
-  return { blob, width: tw, height: th };
+  return { blob, width: tw, height: th, originalWidth: w, originalHeight: h, clamped: true };
 }
 
 function downloadBlob(url: string, name: string) {
@@ -117,7 +119,15 @@ export default function UpplyftingClient() {
     logTail?: string;
   } | null>(null);
   const [error, setError] = useState("");
-  const [source, setSource] = useState<{ url: string; name: string; width: number; height: number } | null>(null);
+  const [source, setSource] = useState<{
+    url: string;
+    name: string;
+    width: number;
+    height: number;
+    originalWidth?: number;
+    originalHeight?: number;
+    clamped?: boolean;
+  } | null>(null);
   const [result, setResult] = useState<string>("");
   const [resultBlob, setResultBlob] = useState<Blob | null>(null);
   const [savedMeta, setSavedMeta] = useState<{ timestamp: number; mode?: string } | null>(null);
@@ -243,7 +253,15 @@ export default function UpplyftingClient() {
       const img = await loadImage(url);
       const clamped = await clampForUpscaleInput(img, file);
       sourceDataUrlRef.current = await uploadForReplicate(clamped.blob, "reference-images");
-      setSource({ url, name: file.name, width: clamped.width, height: clamped.height });
+      setSource({
+        url,
+        name: file.name,
+        width: clamped.width,
+        height: clamped.height,
+        originalWidth: clamped.originalWidth,
+        originalHeight: clamped.originalHeight,
+        clamped: clamped.clamped,
+      });
       if (resultUrlRef.current) URL.revokeObjectURL(resultUrlRef.current);
       resultUrlRef.current = "";
       setResult("");
@@ -401,6 +419,9 @@ export default function UpplyftingClient() {
               <h2>Mynd</h2>
               <p className="ac-hint">
                 {source.name} · {source.width}×{source.height}px
+                {source.clamped && source.originalWidth && source.originalHeight
+                  ? ` — skert úr ${source.originalWidth}×${source.originalHeight}px (Replicate þak ${MAX_UPSCALE_INPUT_DIM}px)`
+                  : ""}
               </p>
               <div className="ac-row">
                 <button
@@ -497,15 +518,6 @@ export default function UpplyftingClient() {
                       ))}
                     </select>
                     <small className="ac-rec">mælt: PNG (lossless, trúari upprunalegu)</small>
-                  </label>
-                  <label title="-1 = slembið (nýtt í hvert sinn). Settu fasta tölu til að endurtaka sama útkomu.">
-                    Seed ({clarity.seed === -1 ? "slembið" : clarity.seed})
-                    <input
-                      type="number"
-                      value={clarity.seed}
-                      onChange={(e) => updateClarity({ seed: Number(e.target.value) })}
-                    />
-                    <small className="ac-rec">mælt: -1 (slembið; nota fasta tölu bara ef þú vilt endurtaka)</small>
                   </label>
                 </div>
 

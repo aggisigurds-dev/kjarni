@@ -97,7 +97,10 @@ export default function HeilmyndClient() {
   }, []);
 
   useStagedSource(async (blob, item) => {
-    const file = new File([blob], item.name || `from-${item.sourceTool}.png`, { type: blob.type || "image/png" });
+    const video = item.mediaType === "video" || blob.type.startsWith("video/");
+    const file = new File([blob], item.name || `from-${item.sourceTool}${video ? ".mp4" : ".png"}`, {
+      type: blob.type || (video ? "video/mp4" : "image/png"),
+    });
     await handleFile(file);
   });
 
@@ -254,10 +257,11 @@ export default function HeilmyndClient() {
                 />
                 <div style={{ marginTop: 8 }} onClick={(e) => e.stopPropagation()}>
                   <StagingPicker
-                    accepts="image"
+                    accepts={["image", "video"]}
                     onPick={async (blob, item) => {
-                      const file = new File([blob], item.name || `from-${item.sourceTool}.png`, {
-                        type: blob.type || "image/png",
+                      const video = item.mediaType === "video" || blob.type.startsWith("video/");
+                      const file = new File([blob], item.name || `from-${item.sourceTool}${video ? ".mp4" : ".png"}`, {
+                        type: blob.type || (video ? "video/mp4" : "image/png"),
                       });
                       await handleFile(file);
                     }}
@@ -333,7 +337,8 @@ export default function HeilmyndClient() {
                   onChange={(e) => updateSettings({ cfg: e.target.valueAsNumber })}
                 />
               </label>
-              <label title="PNG er taplaust. JPG/WebP er minni skrá.">
+              {source?.kind !== "video" && (
+              <label title="PNG er taplaust. JPG/WebP er minni skrá. Gildir aðeins fyrir myndir — myndband kemur sem MP4.">
                 Snið
                 <select
                   value={settings.format}
@@ -346,6 +351,7 @@ export default function HeilmyndClient() {
                   ))}
                 </select>
               </label>
+              )}
             </div>
             <label className="ac-check">
               <input

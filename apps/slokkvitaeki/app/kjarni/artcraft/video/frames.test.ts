@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { formatMediaBytes, recorderBitrate, recorderFps } from "./bitrate.ts";
+import { chooseStitchFps, formatMediaBytes, recorderBitrate, recorderFps } from "./bitrate.ts";
 
 test("recorderBitrate follows source so a 5s continuation stitch is not 10 MB", () => {
   // Tvær 600 kB × 5 sek klippur (Wan 480p go_fast) soðnar í ~10 sek.
@@ -28,4 +28,11 @@ test("recorderFps keeps interpolate 30 and Kling 24, defaults to Wan 16", () => 
   assert.equal(recorderFps(24), 24);
   assert.equal(recorderFps(30), 30);
   assert.equal(recorderFps(60), 30);
+});
+
+test("chooseStitchFps prefers the fastest clip so Kling is not played at 16 fps", () => {
+  assert.equal(chooseStitchFps([]), 24);
+  assert.equal(chooseStitchFps([16]), 16);
+  assert.equal(chooseStitchFps([16, 24]), 24);
+  assert.equal(chooseStitchFps([16, 30]), 30);
 });

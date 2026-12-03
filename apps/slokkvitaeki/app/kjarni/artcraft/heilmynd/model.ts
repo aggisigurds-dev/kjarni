@@ -94,9 +94,9 @@ type StatusResponse =
   | { error: string };
 
 async function waitForPrediction(predictionId: string, onStatus: (text: string) => void): Promise<string> {
-  const deadline = Date.now() + 10 * 60 * 1000;
+  const deadline = Date.now() + 2 * 60 * 60 * 1000;
   for (;;) {
-    if (Date.now() > deadline) throw new Error("Tímamörk — SeedVR2 skilaði ekki innan 10 mínútna.");
+    if (Date.now() > deadline) throw new Error("Tímamörk — SeedVR2 skilaði ekki innan 2 klst.");
     await new Promise((r) => setTimeout(r, 4000));
     const res = await fetch(`/api/heilmynd/status?id=${encodeURIComponent(predictionId)}`);
     const data = (await res.json()) as StatusResponse;

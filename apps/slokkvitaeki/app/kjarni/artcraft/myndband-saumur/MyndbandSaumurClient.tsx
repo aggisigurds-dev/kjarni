@@ -7,8 +7,8 @@ import SendTo from "../SendTo";
 import VerkhringirHint from "../VerkhringirHint";
 import StagingPicker from "../StagingPicker";
 import { useStagedSource } from "../useStagedSource";
-import { recorderBitrate, recorderFps } from "../video/bitrate";
-import { loadVideoMeta } from "../video/frames";
+import { chooseStitchFps, recorderBitrate } from "../video/bitrate";
+import { estimateVideoFps, loadVideoMeta } from "../video/frames";
 import "../artcraft.css";
 
 /** Myndbanda-saumur — in-browser video stitcher.
@@ -34,9 +34,9 @@ const MAX_PER_CLIP = 20 * 1024 * 1024;
 const MAX_CLIPS = 8;
 
 const TRANSITIONS = [
-  { id: "cut", label: "Harðar klippur (engin yfirgangur)", frames: 0 },
-  { id: "fade-short", label: "Stutt cross-fade (~0.3s)", frames: 10 },
-  { id: "fade-long", label: "Lang cross-fade (~0.7s)", frames: 20 },
+  { id: "cut", label: "Harðar klippur (engin yfirgangur)", seconds: 0 },
+  { id: "fade-short", label: "Stutt cross-fade (~0.3s)", seconds: 0.3 },
+  { id: "fade-long", label: "Lang cross-fade (~0.7s)", seconds: 0.7 },
 ] as const;
 type TransitionId = (typeof TRANSITIONS)[number]["id"];
 
@@ -47,6 +47,7 @@ type Clip = {
   width: number;
   height: number;
   duration: number;
+  fps: number;
 };
 
 function formatBytes(n: number): string {
@@ -59,6 +60,7 @@ async function loadClipMeta(file: File): Promise<Clip> {
   const url = URL.createObjectURL(file);
   try {
     const meta = await loadVideoMeta(file);
+    const fps = await estimateVideoFps(file);
     return {
       id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       file,
@@ -66,6 +68,7 @@ async function loadClipMeta(file: File): Promise<Clip> {
       width: meta.width,
       height: meta.height,
       duration: meta.duration,
+      fps,
     };
   } catch (err) {
     URL.revokeObjectURL(url);
@@ -104,7 +107,7 @@ async function stitchClips(
 
   const sourceBytes = clips.reduce((s, c) => s + c.file.size, 0);
   const durationSec = clips.reduce((s, c) => s + (Number.isFinite(c.duration) ? c.duration : 0), 0) || 1;
-  const fps = recorderFps();
+  const fps = chooseStitchFps(clips.map((c) => c.fps));
   const stream = canvas.captureStream(fps);
   const mimeType = pickOutputMime();
   const recorder = new MediaRecorder(stream, {
@@ -119,8 +122,7 @@ async function stitchClips(
 
   // Teiknum í canvas eftir röð: fyrir hverja klippu, play video, draw ramma
   // á framesnið miðað við videoTime.
-  const transitionFrames = TRANSITIONS.find((t) => t.id === transition)?.frames ?? 0;
-  const transitionDuration = transitionFrames / fps; // sekúndur
+  const transitionDuration = TRANSITIONS.find((t) => t.id === transition)?.seconds ?? 0;
 
   function drawCovered(video: HTMLVideoElement, alpha = 1) {
     const vw = video.videoWidth;
@@ -343,7 +345,7 @@ export default function MyndbandSaumurClient() {
 
   const totalDuration = clips.reduce((sum, c) => sum + c.duration, 0);
   const transitionMeta = TRANSITIONS.find((t) => t.id === transition);
-  const transitionSeconds = transitionMeta ? transitionMeta.frames / 30 : 0;
+  const transitionSeconds = transitionMeta?.seconds ?? 0;
   const estimatedDuration = Math.max(0, totalDuration - transitionSeconds * Math.max(0, clips.length - 1));
 
   return (

@@ -24,6 +24,11 @@ const TOOL_META: Record<string, { name: string; icon: string; href: string }> = 
   dypt: { name: "Dýpt", icon: "🗺️", href: "/kjarni/artcraft/dypt" },
   litun: { name: "Litun", icon: "🎨", href: "/kjarni/artcraft/litun" },
   utvikka: { name: "Útvíkka", icon: "🖼️", href: "/kjarni/artcraft/utvikka" },
+  heilmynd: { name: "Heilmynd", icon: "💎", href: "/kjarni/artcraft/heilmynd" },
+  diffbir: { name: "DiffBIR", icon: "🔬", href: "/kjarni/artcraft/diffbir" },
+  "video-upplyfting": { name: "Myndbanda-upplyfting", icon: "📼", href: "/kjarni/artcraft/video-upplyfting" },
+  "myndband-framhald": { name: "Myndband-framhald", icon: "➕", href: "/kjarni/artcraft/myndband-framhald" },
+  "myndband-andlit": { name: "Myndband-andlit", icon: "🎭", href: "/kjarni/artcraft/myndband-andlit" },
 };
 
 function toolInfo(key: string) {
@@ -137,9 +142,8 @@ export default function VinnslurClient() {
           </p>
           <h1>Verkbók</h1>
           <p className="ac-lead">
-            Allar vinnslur og tilbúnar útkomur á einum stað. Verkbók pollar sjálf status á
-            Replicate á 5s fresti — þú þarft ekki að opna tólið til að sækja útkomuna. Þegar
-            vinnsla klárast birtist hún beint hér.
+            Vistaðar útkomur og vinnslur sem tólið skráði. Bakgrunnspollun nær yfir Wan, Kling,
+            Clarity og Tónsmíð — önnur Replicate-tól sækja útkomuna á meðan síðan er opin.
           </p>
 
           {!hasAnything && (

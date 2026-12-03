@@ -144,10 +144,10 @@ export default function MyndbandFramhaldClient() {
   });
 
   async function pollStatus(predictionId: string, submittedAt: number) {
-    const maxWait = 10 * 60 * 1000;
+    const maxWait = 2 * 60 * 60 * 1000;
     if (Date.now() - submittedAt > maxWait) {
       setBusy(false);
-      setError("Tímamörk — Replicate skilaði ekki innan 10 mínútna.");
+      setError("Tímamörk — Replicate skilaði ekki innan 2 klst.");
       return;
     }
     try {
