@@ -7,6 +7,7 @@ import "../artcraft.css";
 import SafetyMark from "../SafetyMark";
 import { uploadForReplicate } from "../uploadToStorage";
 import FramePicker from "../video/FramePicker";
+import FrameSave from "../video/FrameSave";
 import { extractFrameAt, formatMediaBytes, loadVideoMeta, stitchSegments } from "../video/frames";
 import { defaultContinueTime, formatSeconds } from "../video/timeline";
 import StagingPicker from "../StagingPicker";
@@ -1148,6 +1149,12 @@ export default function SkyjahreyfiV2Client() {
                         Sækja bút {i + 1} ({formatMediaBytes(clip.blob.size)})
                       </button>
                     </div>
+                    <FrameSave
+                      blob={clip.blob}
+                      fps={stitchFps()}
+                      filenameBase={`skyjahreyfi-v2-${baseName}-${String(i + 1).padStart(2, "0")}`}
+                      clipIndex={i + 1}
+                    />
                   </div>
                 ))}
               </div>
@@ -1311,6 +1318,12 @@ export default function SkyjahreyfiV2Client() {
                           Sækja soðið myndband
                         </button>
                       </div>
+                      <FrameSave
+                        blob={mergedClip.blob}
+                        fps={stitchFps()}
+                        filenameBase={`skyjahreyfi-v2-${baseName}-sodid`}
+                        clipIndex={1}
+                      />
                     </div>
                   )}
                 </div>
