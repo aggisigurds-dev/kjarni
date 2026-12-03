@@ -18,6 +18,9 @@ import {
   type SavedPreset,
 } from "../SavedPresets";
 import { uploadForReplicate } from "../uploadToStorage";
+import { formatMediaBytes } from "../video/bitrate";
+import { EDIT_ENGINE_LABELS, EDIT_ENGINES, type EditEngine } from "./editQuality";
+import { applyKeepForeground } from "./keepForeground";
 import {
   BREYTA_MODE_KEY,
   BREYTA_MODE_LABELS,
@@ -79,6 +82,7 @@ export default function BreytaClient() {
   const resultBlobsRef = useRef<Blob[]>([]);
   const sourceUrlRef = useRef<string>("");
   const sourceDataUrlRef = useRef<string>("");
+  const sourceBlobRef = useRef<Blob | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const [drag, setDrag] = useState(false);
 
@@ -224,6 +228,7 @@ export default function BreytaClient() {
       const url = URL.createObjectURL(file);
       sourceUrlRef.current = url;
       sourceDataUrlRef.current = await uploadForReplicate(file, "reference-images");
+      sourceBlobRef.current = file;
       setSource({ url, name: file.name });
       for (const old of resultUrlsRef.current) URL.revokeObjectURL(old);
       resultUrlsRef.current = [];
@@ -269,6 +274,18 @@ export default function BreytaClient() {
         blobs = await runPruna(prunaWithPrompt, sourceDataUrlRef.current);
         setLastRunPrunaPrompt(activePrompt);
       }
+      const lockForeground = mode === "bakgrunnur" || (mode === "pruna" && pruna.keepForeground);
+      if (lockForeground && sourceBlobRef.current) {
+        try {
+          blobs = await applyKeepForeground(sourceBlobRef.current, blobs);
+        } catch (err) {
+          setError(
+            err instanceof Error
+              ? `Útkoma kom, en forgrunnur varðveittist ekki: ${err.message}`
+              : "Útkoma kom, en forgrunnur varðveittist ekki.",
+          );
+        }
+      }
       for (const old of resultUrlsRef.current) URL.revokeObjectURL(old);
       const urls = blobs.map((b) => URL.createObjectURL(b));
       resultUrlsRef.current = urls;
@@ -305,9 +322,9 @@ export default function BreytaClient() {
           </p>
           <h1>Breyta mynd</h1>
           <p className="ac-lead">
-            Þrjú skýja-líkön á Replicate undir einni UI: faglegt headshot úr hvaða portrett sem er, nýr
-            bakgrunnur á vörumynd með texta, eða hraðvirk/ódýr multi-image breyting. Hvert líkan er
-            opið og rukkar lítið per mynd.
+            Þrjú skýja-líkön á Replicate undir einni UI: faglegt headshot, nýr bakgrunnur (forgrunnurinn
+            er klipptur úr frumritinu svo módelið rýrni ekki), eða Hraðbreyta með Kontext-gæðum
+            sjálfgefið. Pruna-hraðlíkanið er enn til ítrunar — það skilar ~172 kB.
           </p>
 
           <section className="ac-panel">
@@ -387,6 +404,7 @@ export default function BreytaClient() {
                     if (sourceUrlRef.current) URL.revokeObjectURL(sourceUrlRef.current);
                     sourceUrlRef.current = "";
                     sourceDataUrlRef.current = "";
+                    sourceBlobRef.current = null;
                     setSource(null);
                     for (const old of resultUrlsRef.current) URL.revokeObjectURL(old);
                     resultUrlsRef.current = [];
@@ -486,6 +504,9 @@ export default function BreytaClient() {
                     <small className="ac-rec">mælt: -1 (slembið; nota fasta tölu bara til að endurtaka)</small>
                   </label>
                 </div>
+                <p className="ac-hint">
+                  Forgrunnurinn (módel/vara) er alltaf klipptur úr frumritinu og límdur ofan á nýja bakgrunninn — sömu punktar og þú hlóðst inn.
+                </p>
               </>
             )}
 
@@ -497,6 +518,20 @@ export default function BreytaClient() {
                   onChange={updatePrunaSlots}
                   rows={3}
                 />
+                <label>
+                  Gæði
+                  <select
+                    value={pruna.engine}
+                    onChange={(e) => updatePruna({ engine: e.target.value as EditEngine })}
+                  >
+                    {EDIT_ENGINES.map((engine) => (
+                      <option key={engine} value={engine}>
+                        {EDIT_ENGINE_LABELS[engine].label}
+                      </option>
+                    ))}
+                  </select>
+                  <small className="ac-rec">{EDIT_ENGINE_LABELS[pruna.engine].hint}</small>
+                </label>
                 <div className="ac-settings">
                   <label>
                     Seed ({pruna.seed === -1 ? "slembið" : pruna.seed})
@@ -510,21 +545,34 @@ export default function BreytaClient() {
                 <label style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                   <input
                     type="checkbox"
-                    checked={pruna.preserveFace}
-                    onChange={(e) => updatePruna({ preserveFace: e.target.checked })}
+                    checked={pruna.keepForeground}
+                    onChange={(e) => updatePruna({ keepForeground: e.target.checked })}
                   />
-                  Varðveita andlit nákvæmlega (face-swap eftir pruna, 2x kostnaður)
-                  <small className="ac-rec" style={{ flexBasis: "100%" }}>mælt: ON þegar andlit skiptir máli (tvöfaldar kostnað og tíma; keyrir face-swap eftir pruna)</small>
+                  Varðveita forgrunn (klippa frumritið og líma ofan á)
+                  <small className="ac-rec" style={{ flexBasis: "100%" }}>
+                    mælt: ON — módelið/varan heldur punktunum úr 5 MB myndinni. Slökktu aðeins ef þú ert að breyta fötum, búk eða andliti.
+                  </small>
                 </label>
                 <label style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
                   <input
                     type="checkbox"
-                    checked={pruna.autoUpscale}
-                    onChange={(e) => updatePruna({ autoUpscale: e.target.checked })}
+                    checked={pruna.preserveFace}
+                    onChange={(e) => updatePruna({ preserveFace: e.target.checked })}
                   />
-                  Upplyfta sjálfkrafa 2x í lokin (Topaz, +~45s)
-                  <small className="ac-rec" style={{ flexBasis: "100%" }}>mælt: ON þegar þú vilt fullupplausn strax — sleppur við að þurfa að fara í Upplyftingu á eftir</small>
+                  Varðveita andlit nákvæmlega (face-swap eftir pruna, 2x kostnaður)
+                  <small className="ac-rec" style={{ flexBasis: "100%" }}>mælt: ON þegar andlit skiptir máli og forgrunnur er ekki varðveittur (tvöfaldar kostnað og tíma)</small>
                 </label>
+                {pruna.engine === "fast" && !pruna.keepForeground && (
+                  <label style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+                    <input
+                      type="checkbox"
+                      checked={pruna.autoUpscale}
+                      onChange={(e) => updatePruna({ autoUpscale: e.target.checked })}
+                    />
+                    Upplyfta sjálfkrafa 2x í lokin (Topaz, +~45s)
+                    <small className="ac-rec" style={{ flexBasis: "100%" }}>Pruna skilar ~172 kB. Topaz stækkar, en býr ekki til týnda punkta úr frumritinu.</small>
+                  </label>
+                )}
                 <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
                   <input
                     type="checkbox"
@@ -579,9 +627,14 @@ export default function BreytaClient() {
                         <button
                           type="button"
                           className="ac-btn ghost"
-                          onClick={() => downloadBlob(url, `breyta-${mode}-${i + 1}.png`)}
+                          onClick={() => {
+                            const blob = resultBlobsRef.current[i];
+                            const ext = blob?.type.includes("png") ? "png" : "jpg";
+                            downloadBlob(url, `breyta-${mode}-${i + 1}.${ext}`);
+                          }}
                         >
                           Sækja mynd
+                          {resultBlobsRef.current[i] ? ` (${formatMediaBytes(resultBlobsRef.current[i].size)})` : ""}
                         </button>
                         {resultBlobsRef.current[i] && (
                           <SendTo
@@ -589,7 +642,7 @@ export default function BreytaClient() {
                             mediaType="image"
                             sourceTool="breyta"
                             sourceToolName="Breyta mynd"
-                            name={`breyta-${mode}-${i + 1}.png`}
+                            name={`breyta-${mode}-${i + 1}.${resultBlobsRef.current[i].type.includes("png") ? "png" : "jpg"}`}
                           />
                         )}
                       </div>

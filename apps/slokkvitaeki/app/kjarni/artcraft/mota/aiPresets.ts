@@ -26,7 +26,7 @@ export const AI_TOOLS: Array<{ id: AiToolId; label: string; icon: string; hint: 
   { id: "fjarlaegja", label: "Fjarlægja hlut", icon: "eraser", hint: "Málaðu yfir hlut, manneskju eða blett — gervigreindin fyllir í", wait: "~15 sek" },
   { id: "bakgrunnur", label: "Bakgrunnur", icon: "background", hint: "Fjarlægja, gera hvítan eða óskýran, eða velja nýjan bakgrunn", wait: "~15 sek" },
   { id: "himinn", label: "Himinn", icon: "sky", hint: "Málaðu yfir himininn og veldu nýjan", wait: "~20 sek" },
-  { id: "hradbreyta", label: "Hraðbreyta", icon: "wand", hint: "Segðu hvað á að breyta og gervigreindin gerir það", wait: "~10 sek" },
+  { id: "hradbreyta", label: "Hraðbreyta", icon: "wand", hint: "Segðu hvað á að breyta — Kontext gæði, forgrunnur úr frumriti", wait: "~8 sek" },
   { id: "endurljos", label: "Endurljós", icon: "relight", hint: "Ný lýsing á sömu myndina — manneskjan og bakgrunnurinn haldast, bara ljósið breytist", wait: "~1 mín" },
   { id: "andlitsfegrun", label: "Andlitsfegrun", icon: "face", hint: "Jafnar húð, tekur bletti, hvíttar tennur — breytir engu öðru", wait: "~20 sek" },
   { id: "topaz", label: "Topaz", icon: "upscale", hint: "Skerpir og hreinsar alla myndina (Topaz) — eða vistar hana beint í tvöfaldri upplausn", wait: "~30 sek" },

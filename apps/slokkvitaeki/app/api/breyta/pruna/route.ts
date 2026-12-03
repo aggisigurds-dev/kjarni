@@ -1,19 +1,26 @@
 import { NextRequest, NextResponse } from "next/server";
 import { badReplicate, outputToUrls, runReplicate } from "@/app/api/_lib/replicate";
+import {
+  buildKontextEditInput,
+  buildPImageEditInput,
+  isEditEngine,
+  type EditEngine,
+} from "@/app/kjarni/artcraft/breyta/editQuality";
 import { isOwnStorageUrl } from "../../_lib/storageUrl";
 
-// Breyta → Hraðbreyta — prunaai/p-image-edit á Replicate
-// (https://replicate.com/prunaai/p-image-edit). Multi-image edit undir
-// sekúndu, 45M+ keyrslur, $0.01 per mynd — passar vel í ítrun og tilraunir.
+// Breyta → Hraðbreyta
+// quality (sjálfgefið): black-forest-labs/flux-kontext-dev — PNG, go_fast
+//   slökkt. ~$0.025, 4–8s. Forgrunnurinn er svo límdur úr frumritinu í vafranum.
+// fast: prunaai/p-image-edit — turbo alltaf false + match_input_image.
+//   Líkanið skilar samt ~1 MP JPEG (~150–300 kB). Nota aðeins til ítrunar.
 //
 // preserveFace: Þegar ON chain-ast útkoman gegnum noahgsolomon/face-swap
 // með upprunalega myndinni sem andlits-source. Pixel-perfect andlit,
 // tvöfaldar kostnað og tíma. Sama mynstur og Endurljós.
 //
 // autoUpscale: Þegar ON chain-ast útkoman líka gegnum topazlabs/image-upscale
-// 2x (Standard V2) í lokin — fullgæða mynd án þess að notandi þurfi að
-// skipta um tól. Þetta er pre-upscale pipeline-ið: notandi fær úr Breyta
-// strax mynd sem er bæði face-locked og fullupplausn.
+// 2x (Standard V2) í lokin. Sleppum þessu þegar forgrunnurinn er varðveittur
+// í vafranum (þá er útkoman þegar í upprunalegri upplausn).
 
 // 150s þegar bæði face-swap og auto-upscale keyra á eftir.
 export const maxDuration = 150;
@@ -33,7 +40,9 @@ export async function POST(req: NextRequest) {
     image?: string;
     prompt?: string;
     seed?: number;
+    engine?: EditEngine;
     preserveFace?: boolean;
+    keepForeground?: boolean;
     autoUpscale?: boolean;
     disableSafetyChecker?: boolean;
   };
@@ -49,33 +58,34 @@ export async function POST(req: NextRequest) {
     return bad(400, "image vantar");
   }
 
-  // prunaai/p-image-edit tekur `images` (array af uri) ekki `image`
-  // (staðfest 2026-10-28: 422 „input: images is required"). Við sendum enn
-  // eina mynd frá client-inu og vefjum í array hér.
-  //
-  // turbo: Replicate default er TRUE sem gaf aðeins ~150-300kb myndir út
-  // (lágupplausn). Við hardcodum ALLTAF FALSE til að fá fullgæða útkomu.
-  // Notandi þarf ekki að hugsa um þennan parameter — Kjarni fer alltaf á
-  // fullgæði.
-  const input: Record<string, unknown> = {
-    images: [body.image],
-    prompt,
-    turbo: false,
-    disable_safety_checker: body.disableSafetyChecker === true,
-  };
-  if (typeof body.seed === "number" && body.seed >= 0) input.seed = Math.trunc(body.seed);
+  const engine: EditEngine = isEditEngine(body.engine) ? body.engine : "quality";
+  const keepForeground = body.keepForeground !== false;
+  const input =
+    engine === "quality"
+      ? buildKontextEditInput({
+          image: body.image,
+          prompt,
+          seed: body.seed,
+          disableSafetyChecker: body.disableSafetyChecker,
+          keepForeground,
+        })
+      : buildPImageEditInput({
+          image: body.image,
+          prompt,
+          seed: body.seed,
+          disableSafetyChecker: body.disableSafetyChecker,
+          keepForeground,
+        });
 
   try {
-    // Fyrri skref: pruna breytir myndinni. Budget skiptum við á milli skrefa:
-    // 30s á pruna + ~75s á face-swap ef togglad, annars 30s á pruna eitt.
-    const prunaBudget = body.preserveFace === true ? 30_000 : 60_000;
+    const modelBudget = body.preserveFace === true ? 30_000 : 60_000;
     const output = await runReplicate({
       token,
-      owner: "prunaai",
-      name: "p-image-edit",
+      owner: engine === "quality" ? "black-forest-labs" : "prunaai",
+      name: engine === "quality" ? "flux-kontext-dev" : "p-image-edit",
       input,
       functionStart,
-      budgetMs: prunaBudget,
+      budgetMs: modelBudget,
     });
     let urls = outputToUrls(output);
 
@@ -107,7 +117,7 @@ export async function POST(req: NextRequest) {
     // Þriðja skref (optional): auto-upscale með topazlabs/image-upscale 2x
     // (Standard V2 enhance, enginn face-enhancement því face-swap er núþegar
     // keyrður). Þetta gefur útkomuna strax í fullgæða.
-    if (body.autoUpscale === true && urls.length > 0) {
+    if (body.autoUpscale === true && !keepForeground && urls.length > 0) {
       const upscaled: string[] = [];
       for (const url of urls) {
         try {
