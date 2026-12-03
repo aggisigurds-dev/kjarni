@@ -95,6 +95,7 @@ test("kjarni can open every ArtCraft interface from one list", () => {
       "hreyfimynd",
       "skyjastudio",
       "skyjahreyfimynd",
+      "skyjahreyfi-v2",
       "video-upplyfting",
       "myndband-andlit",
       "myndband-framhald",
@@ -123,6 +124,7 @@ test("kjarni can open every ArtCraft interface from one list", () => {
   assert.equal(artcraftInterfaceFromPath("/kjarni/artcraft/hreyfimynd"), "hreyfimynd");
   assert.equal(artcraftInterfaceFromPath("/kjarni/artcraft/skyjastudio"), "skyjastudio");
   assert.equal(artcraftInterfaceFromPath("/kjarni/artcraft/skyjahreyfimynd"), "skyjahreyfimynd");
+  assert.equal(artcraftInterfaceFromPath("/kjarni/artcraft/skyjahreyfi-v2"), "skyjahreyfi-v2");
   assert.equal(artcraftInterfaceFromPath("/kjarni/artcraft/heilmynd"), "heilmynd");
   assert.equal(artcraftInterfaceFromPath("/kjarni/artcraft/diffbir"), "diffbir");
   assert.equal(artcraftInterfaceFromPath("/kjarni/artcraft/upplyfting"), "upplyfting");

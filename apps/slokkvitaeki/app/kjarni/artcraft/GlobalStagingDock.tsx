@@ -45,6 +45,7 @@ const IMAGE_DESTINATIONS: Destination[] = [
   { id: "andlitsfegrun", label: "Andlitsfegrun", path: "/kjarni/artcraft/andlitsfegrun" },
   { id: "himinn", label: "Himinn", path: "/kjarni/artcraft/himinn" },
   { id: "skyjahreyfimynd", label: "Skýjahreyfimynd", path: "/kjarni/artcraft/skyjahreyfimynd" },
+  { id: "skyjahreyfi-v2", label: "Skýjahreyfi V2", path: "/kjarni/artcraft/skyjahreyfi-v2" },
   { id: "myndband-andlit-face", label: "Myndband-andlit (andlits-tilvísun)", path: "/kjarni/artcraft/myndband-andlit" },
   { id: "myndband-portret-andlit-face", label: "Myndband-portret-andlit (andlits-tilvísun)", path: "/kjarni/artcraft/myndband-portret-andlit" },
 ];

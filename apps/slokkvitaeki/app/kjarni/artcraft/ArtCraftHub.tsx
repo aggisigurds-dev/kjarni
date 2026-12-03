@@ -104,6 +104,13 @@ export default function ArtCraftHub() {
               <p>Almenn sena sjálfgefin svo húð á búk og bakgrunnur fá sömu meðferð og andlitið. XPixelGroup, Apache 2.0.</p>
               <span className="ac-meta">1–2 mín · ~0,08 $</span>
             </a>
+            <a className="ac-card ac-card-studio" href="/kjarni/artcraft/skyjahreyfi-v2">
+              <span className="ac-ico" aria-hidden="true">🌀</span>
+              <b>Skýjahreyfi V2</b>
+              <span className="ac-role">Wan 2.2 + LoRA</span>
+              <p>Afrit af Skýjahreyfimynd með LightX2V og Instagirl LoRA, sample shift og lokaramma.</p>
+              <span className="ac-meta">Wan 2.2 · ~0,05–0,11 $</span>
+            </a>
             <a className="ac-card ac-card-studio" href={artcraftToolsHref()}>
               <span className="ac-ico" aria-hidden="true">⚡</span>
               <b>Autogenerator</b>
