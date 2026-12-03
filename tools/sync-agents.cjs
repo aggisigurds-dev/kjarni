@@ -17,7 +17,10 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
-const PROJECTS = 'C:\\projects';
+// Frumritin eru í C:\projects á aðalvélunum. Annars staðar (C:\Users\<notandi>, skýjalota) eru repóin systurmöppur
+// kjarna; áður fann tólið þá engin frumrit og taldi öll afrit munaðarlaus (mælt 03.12.2026).
+const PROJECTS = process.env.PROJECTS_ROT
+  || (fs.existsSync(path.join('C:\\projects', 'brunaholf', '.claude', 'agents')) ? 'C:\\projects' : path.resolve(__dirname, '..', '..'));
 const KJARNI = path.resolve(__dirname, '..');
 const AGENTS_DIR = path.join(KJARNI, '.claude', 'agents');
 const REGISTRY = path.join(PROJECTS, 'brunaholf', 'data', 'agents-registry.json');
