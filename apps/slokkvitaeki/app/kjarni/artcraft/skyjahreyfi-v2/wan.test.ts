@@ -10,11 +10,12 @@ test("Wan defaults to 720p with go_fast off so 5s clips are not crushed to ~600 
   assert.equal(normalizeWanSettings({ goFast: true }).goFast, true);
 });
 
-test("V2 keeps LightX2V LoRA for the fast engine", () => {
-  assert.equal(DEFAULT_WAN_SETTINGS.loraPreset, "lightx2v");
-  assert.equal(normalizeWanSettings({}).loraPreset, "lightx2v");
+test("V2 defaults to no LoRA so the fast engine is not auto-distilled", () => {
+  assert.equal(DEFAULT_WAN_SETTINGS.loraPreset, "none");
+  assert.equal(normalizeWanSettings({}).loraPreset, "none");
   assert.equal(normalizeWanSettings({ sampleShift: 99 }).sampleShift, 20);
   assert.equal(normalizeWanSettings({ loraPreset: "instagirl" }).loraScale, 0.8);
+  assert.equal(normalizeWanSettings({ loraPreset: "lightx2v" }).loraPreset, "lightx2v");
 });
 
 test("V2 defaults to A14B quality engine so 720p is not crushed to ~1 MB", () => {

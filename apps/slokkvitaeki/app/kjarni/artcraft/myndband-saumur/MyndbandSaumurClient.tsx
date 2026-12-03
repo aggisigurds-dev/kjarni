@@ -30,7 +30,7 @@ import "../artcraft.css";
  */
 
 const VIDEO_ACCEPT = "video/mp4,video/webm,video/quicktime";
-const MAX_PER_CLIP = 20 * 1024 * 1024;
+const MAX_PER_CLIP = 50 * 1024 * 1024;
 const MAX_CLIPS = 8;
 
 const TRANSITIONS = [

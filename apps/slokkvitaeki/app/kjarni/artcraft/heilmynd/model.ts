@@ -1,6 +1,6 @@
 /** Heilmynd — SeedVR2 (zsxkib/seedvr2) á Replicate.
  *  Lagar alla myndina eða allt myndbandið: húð, fatnað, bakgrunn og texta,
- *  ekki bara andlitið. ByteDance Apache-2.0, ~$0.01 per mynd, um 8 sek. */
+ *  ekki bara andlitið. ByteDance Apache-2.0. Sjálfgefið 7B / 2 skref. */
 
 export const HEILMYND_VARIANTS = ["3b", "7b"] as const;
 export type HeilmyndVariant = (typeof HEILMYND_VARIANTS)[number];
@@ -22,8 +22,8 @@ export type HeilmyndSettings = {
 };
 
 export const DEFAULT_HEILMYND_SETTINGS: HeilmyndSettings = {
-  variant: "3b",
-  steps: 1,
+  variant: "7b",
+  steps: 2,
   cfg: 1,
   colorFix: true,
   format: "png",

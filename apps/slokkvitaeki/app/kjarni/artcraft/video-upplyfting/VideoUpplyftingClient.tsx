@@ -24,7 +24,7 @@ import "../artcraft.css";
 const VIDEO_ACCEPT = "video/mp4,video/webm,video/quicktime";
 // 20MB — Supabase Storage bucket's own file_size_limit (video upload gegnum
 // ../uploadToStorage.ts, ekki lengur gegnum Vercel's 4.5MB body-þak).
-const MAX_VIDEO_BYTES = 20 * 1024 * 1024;
+const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
 
 const MODELS = [
   {

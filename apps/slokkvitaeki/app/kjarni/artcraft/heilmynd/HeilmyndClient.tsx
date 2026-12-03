@@ -28,7 +28,7 @@ import {
 
 const SAVED_KEY = "heilmynd";
 const PHOTO_ACCEPT = "image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime";
-const MAX_VIDEO_BYTES = 20 * 1024 * 1024;
+const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
 
 function downloadBlob(url: string, name: string) {
   const a = document.createElement("a");
@@ -123,7 +123,7 @@ export default function HeilmyndClient() {
     setError("");
     const video = isVideoFile(file);
     if (video && file.size > MAX_VIDEO_BYTES) {
-      setError(`Myndband er of stórt (${(file.size / 1024 / 1024).toFixed(1)} MB). Hámark: 20 MB.`);
+      setError(`Myndband er of stórt (${(file.size / 1024 / 1024).toFixed(1)} MB). Hámark: 50 MB.`);
       return;
     }
     try {
@@ -227,7 +227,7 @@ export default function HeilmyndClient() {
           <p className="ac-lead">
             SeedVR2 (ByteDance, Apache 2.0) lagar <b>alla myndina</b> — húð á búk og
             handleggjum, fatnað, bakgrunn og texta, ekki bara andlitið. Hentar pixlaðri
-            húð. Um 8 sekúndur og ~0,01 dollari per mynd. Tekur líka stutt myndbönd.
+            húð. Sjálfgefið 7B og 2 skref (meiri húðáferð). 3B er ódýrara. Tekur líka stutt myndbönd.
           </p>
 
           <section className="ac-panel">
@@ -244,7 +244,7 @@ export default function HeilmyndClient() {
                 onClick={() => inputRef.current?.click()}
               >
                 <p>Dragðu mynd eða myndband hingað eða smelltu til að velja.</p>
-                <p className="ac-hint">JPEG, PNG, WebP — eða MP4/WebM allt að 20 MB.</p>
+                <p className="ac-hint">JPEG, PNG, WebP — eða MP4/WebM allt að 50 MB.</p>
                 <input
                   ref={inputRef}
                   type="file"

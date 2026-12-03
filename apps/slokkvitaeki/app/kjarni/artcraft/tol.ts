@@ -305,7 +305,7 @@ export const AUTO_TOOLS = [
     id: "skyjahreyfi-v2",
     name: "Skýjahreyfi V2",
     role: "Mynd → myndband + LoRA",
-    desc: "Afrit af Skýjahreyfimynd. Sjálfgefið fullt Wan 2.2 A14B (ekki ~1 MB hraðlíkanið), LoRA og lokarammi á hraðlíkani.",
+    desc: "Afrit af Skýjahreyfimynd. Sjálfgefið fullt Wan 2.2 A14B. LoRA er stíll/hraði (ekki skýrari 720p) og virkar aðeins á hraðlíkani.",
     icon: "🌀",
     href: "/kjarni/artcraft/skyjahreyfi-v2",
     ready: true,

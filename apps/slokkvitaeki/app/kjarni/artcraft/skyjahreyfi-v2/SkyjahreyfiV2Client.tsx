@@ -581,9 +581,8 @@ export default function SkyjahreyfiV2Client() {
           </p>
           <h1>Skýjahreyfi V2</h1>
           <p className="ac-lead">
-            Afrit af Skýjahreyfimynd. Sjálfgefið er fullt Wan 2.2 A14B (ekki hraðlíkanið sem
-            þjappar 720p niður í ~1 MB). Hraðlíkan, LoRA og lokarammi eru valfrjáls. Kling 2.1
-            er eins og áður.
+            Afrit af Skýjahreyfimynd. Sjálfgefið er fullt Wan 2.2 A14B. LoRA er aukastýring
+            (stíll eða hraði), ekki skýrari 720p — og virkar aðeins á hraðlíkaninu.
           </p>
 
           <section className="ac-panel">
@@ -956,7 +955,13 @@ export default function SkyjahreyfiV2Client() {
               </label>
             </div>
 
-            {settings.wanEngine === "fast" && (
+            {settings.wanEngine === "a14b" ? (
+              <p className="ac-hint">
+                LoRA (Low-Rank Adaptation) er lítið aukalíkan ofan á Wan: Instagirl beygir
+                portrett-stíl, LightX2V flýtir með 4 skrefum (oft plastískt). Það hækkar ekki
+                upplausn. A14B á Replicate tekur ekki LoRA — veldu hraðlíkan til að tengja það.
+              </p>
+            ) : (
               <>
             <div className="ac-settings">
               <label>

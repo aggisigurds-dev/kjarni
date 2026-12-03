@@ -23,15 +23,15 @@ export const LORA_PRESETS: readonly LoraPreset[] = [
   {
     id: "none",
     label: "Engin LoRA",
-    hint: "Sama hreina Wan 2.2 og í Skýjahreyfimynd.",
+    hint: "Ekkert aukalíkan — hreint hraðlíkan. Mælt ef þú vilt bara hreyfingu, ekki stíl.",
     high: null,
     low: null,
     defaultScale: 1,
   },
   {
     id: "lightx2v",
-    label: "LightX2V 4-step",
-    hint: "Apache 2.0 I2V distill-LoRA (high+low). Meiri hreyfing, færri skref. Prófaðu slökkt á „Hraðari“ ef útkomán verður plastísk.",
+    label: "LightX2V (hraðari, ekki skýrara)",
+    hint: "4-skrefa distill — flýtir, gerir ekki 720p skýrara. Oft plastískt ofan á hraðlíkaninu.",
     high: `${HF}/lightx2v/Wan2.2-Distill-Loras/resolve/main/wan2.2_i2v_A14b_high_noise_lora_rank64_lightx2v_4step_1022.safetensors`,
     low: `${HF}/lightx2v/Wan2.2-Distill-Loras/resolve/main/wan2.2_i2v_A14b_low_noise_lora_rank64_lightx2v_4step_1022.safetensors`,
     defaultScale: 1,
@@ -39,7 +39,7 @@ export const LORA_PRESETS: readonly LoraPreset[] = [
   {
     id: "instagirl",
     label: "Instagirl v2",
-    hint: "Portrett-stíll. Þetta er dæmið sem Replicate sjálft sýnir á wan-2.2-i2v-fast.",
+    hint: "Portrett-stíll (húð, ljós, Instagram-áferð). Beygir útlit, ekki upplausn.",
     high: `${HF}/TheRaf7/instagirl-v2/resolve/main/Instagirlv2.0_hinoise.safetensors`,
     low: `${HF}/TheRaf7/instagirl-v2/resolve/main/Instagirlv2.0_lownoise.safetensors`,
     defaultScale: 0.8,

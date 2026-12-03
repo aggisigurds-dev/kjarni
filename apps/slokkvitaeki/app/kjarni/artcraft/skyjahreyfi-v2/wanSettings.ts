@@ -71,7 +71,7 @@ export const DEFAULT_WAN_SETTINGS: WanSettings = {
   sampleShift: 5,
   sampleSteps: 40,
   wanEngine: "a14b",
-  loraPreset: "lightx2v",
+  loraPreset: "none",
   loraScale: 1,
   loraScale2: 1,
   customLoraHigh: "",

@@ -24,7 +24,7 @@ test("normalizeHeilmyndSettings clamps steps and cfg and keeps color fix", () =>
 
 test("unknown variant and format fall back", () => {
   const out = normalizeHeilmyndSettings({ variant: "12b" as never, format: "tiff" as never });
-  assert.equal(out.variant, "3b");
+  assert.equal(out.variant, DEFAULT_HEILMYND_SETTINGS.variant);
   assert.equal(out.format, "png");
 });
 

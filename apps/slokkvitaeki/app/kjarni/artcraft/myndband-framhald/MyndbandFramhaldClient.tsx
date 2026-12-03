@@ -30,7 +30,7 @@ import "../artcraft.css";
  */
 
 const VIDEO_ACCEPT = "video/mp4,video/webm,video/quicktime";
-const MAX_VIDEO_BYTES = 20 * 1024 * 1024;
+const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
 
 const RESOLUTIONS = ["720p", "480p"] as const;
 type Resolution = (typeof RESOLUTIONS)[number];
