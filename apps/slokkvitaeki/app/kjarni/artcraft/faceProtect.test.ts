@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ellipseFromPoints, ellipsesFromFaces, ringFromConnections } from "./faceProtect.ts";
+import {
+  blobOutputType,
+  ellipseFromPoints,
+  ellipsesFromFaces,
+  faceProtectNotice,
+  ringFromConnections,
+} from "./faceProtect.ts";
 
 test("ellipseFromPoints uses the bounding oval of the ring", () => {
   const e = ellipseFromPoints([
@@ -65,4 +71,24 @@ test("ellipsesFromFaces falls back to all landmarks when oval walk is empty", ()
   const ellipses = ellipsesFromFaces(faces, []);
   assert.equal(ellipses.length, 1);
   assert.ok(Math.abs(ellipses[0].cx - 0.3) < 1e-12);
+});
+
+test("blobOutputType keeps jpeg and webp instead of forcing png", () => {
+  assert.equal(blobOutputType("image/jpeg").type, "image/jpeg");
+  assert.equal(blobOutputType("image/jpg").type, "image/jpeg");
+  assert.equal(blobOutputType("image/webp").type, "image/webp");
+  assert.equal(blobOutputType("image/png").type, "image/png");
+});
+
+test("faceProtectNotice does not treat a failed lock as a successful protect", () => {
+  const failed = faceProtectNotice({
+    blob: new Blob(),
+    faces: 0,
+    error: "Gat ekki hlaðið MediaPipe",
+  });
+  assert.match(failed.error ?? "", /ekki varið/);
+  assert.equal(failed.status, undefined);
+  const ok = faceProtectNotice({ blob: new Blob(), faces: 2 });
+  assert.match(ok.status ?? "", /2 andlit/);
+  assert.equal(ok.error, undefined);
 });

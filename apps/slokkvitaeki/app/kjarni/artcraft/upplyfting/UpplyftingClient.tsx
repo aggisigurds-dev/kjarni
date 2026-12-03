@@ -14,7 +14,7 @@ import { formatEta } from "../replicateProgress";
 import { clearResult, formatSavedTime, loadResult, saveResult } from "../savedResults";
 import { useStagedSource } from "../useStagedSource";
 import SafetyMark from "../SafetyMark";
-import { protectOriginalFaces } from "../faceProtect";
+import { faceProtectNotice, protectOriginalFaces } from "../faceProtect";
 import {
   CLARITY_OUTPUT_FORMATS,
   CLARITY_SCALES,
@@ -318,6 +318,8 @@ export default function UpplyftingClient() {
       if (keepFace && source.url && !skipFaceLock) {
         const protectedFace = await protectOriginalFaces(source.url, blob);
         blob = protectedFace.blob;
+        const notice = faceProtectNotice(protectedFace);
+        if (notice.error) setError(notice.error);
       }
       if (resultUrlRef.current) URL.revokeObjectURL(resultUrlRef.current);
       const url = URL.createObjectURL(blob);

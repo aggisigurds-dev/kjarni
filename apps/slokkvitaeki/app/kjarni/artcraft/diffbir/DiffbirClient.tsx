@@ -12,7 +12,7 @@ import StagingPicker from "../StagingPicker";
 import VerkhringirHint from "../VerkhringirHint";
 import { useStagedSource } from "../useStagedSource";
 import SafetyMark from "../SafetyMark";
-import { protectOriginalFaces } from "../faceProtect";
+import { faceProtectNotice, protectOriginalFaces } from "../faceProtect";
 import {
   DEFAULT_DIFFBIR_SETTINGS,
   DIFFBIR_COLOR,
@@ -131,12 +131,13 @@ export default function DiffbirClient() {
     setError("");
     try {
       let blob = await restoreWithDiffbir(settings, sourceDataUrlRef.current, setStatus);
+      let doneStatus = "Klárað";
       if (settings.keepFace && settings.scope === "general_scenes") {
         const protectedFace = await protectOriginalFaces(source.url, blob, setStatus);
         blob = protectedFace.blob;
-        if (protectedFace.faces > 0) {
-          setStatus(`Klárað · ${protectedFace.faces} andlit óbreytt`);
-        }
+        const notice = faceProtectNotice(protectedFace);
+        if (notice.error) setError(notice.error);
+        if (notice.status) doneStatus = notice.status;
       }
       if (resultUrlRef.current) URL.revokeObjectURL(resultUrlRef.current);
       const url = URL.createObjectURL(blob);
@@ -154,7 +155,7 @@ export default function DiffbirClient() {
         mode: settings.scope,
         sourceName: source.name,
       });
-      setStatus("Klárað");
+      setStatus(doneStatus);
     } catch (err) {
       setError(err instanceof Error ? err.message : "DiffBIR mistókst.");
     } finally {

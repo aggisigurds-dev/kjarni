@@ -69,25 +69,37 @@ let detectorPromise: Promise<{
 
 async function getDetector() {
   if (!detectorPromise) {
-    detectorPromise = import("../myndvinnsla/face-detector").then(async ({ createFaceDetector }) => {
-      const det = await createFaceDetector();
-      const raw = det.topology.oval as unknown;
-      const oval: Array<{ start: number; end: number }> = [];
-      if (Array.isArray(raw)) {
-        for (const item of raw) {
-          if (item && typeof item.start === "number" && typeof item.end === "number") {
-            oval.push({ start: item.start, end: item.end });
+    detectorPromise = import("../myndvinnsla/face-detector")
+      .then(async ({ createFaceDetector }) => {
+        const det = await createFaceDetector();
+        const raw = det.topology.oval as unknown;
+        const oval: Array<{ start: number; end: number }> = [];
+        if (Array.isArray(raw)) {
+          for (const item of raw) {
+            if (item && typeof item.start === "number" && typeof item.end === "number") {
+              oval.push({ start: item.start, end: item.end });
+            }
           }
         }
-      }
-      return {
-        detect: (image: HTMLImageElement) => det.detect(image) as FacePt[][],
-        oval,
-        close: det.close,
-      };
-    });
+        return {
+          detect: (image: HTMLImageElement) => det.detect(image) as FacePt[][],
+          oval,
+          close: det.close,
+        };
+      })
+      .catch((err: unknown) => {
+        detectorPromise = null;
+        throw err;
+      });
   }
   return detectorPromise;
+}
+
+export function blobOutputType(mime: string): { type: string; quality?: number } {
+  const t = mime.toLowerCase();
+  if (t.includes("jpeg") || t.includes("jpg")) return { type: "image/jpeg", quality: 0.95 };
+  if (t.includes("webp")) return { type: "image/webp", quality: 0.92 };
+  return { type: "image/png" };
 }
 
 export function ellipsesFromFaces(
@@ -159,13 +171,31 @@ function canvasToBlob(canvas: HTMLCanvasElement, type: string, quality?: number)
   });
 }
 
-/** Skilar upprunalegu blobinu óbreyttu ef ekkert andlit finnst eða inntak er myndband. */
+export type FaceProtectResult = {
+  blob: Blob;
+  faces: number;
+  skipped?: "video" | "no-face";
+  error?: string;
+};
+
+export function faceProtectNotice(result: FaceProtectResult): { status?: string; error?: string } {
+  if (result.error) {
+    return { error: `Viðgerð tókst en andlitið var ekki varið: ${result.error}` };
+  }
+  if (result.faces > 0) return { status: `Klárað · ${result.faces} andlit óbreytt` };
+  if (result.skipped === "no-face") return { status: "Klárað · ekkert andlit fannst til að verja" };
+  return {};
+}
+
+/** Skilar upprunalegu blobinu óbreyttu ef ekkert andlit finnst eða inntak er myndband.
+ *  Ef greining/MediaPipe bregst er útkoman óvarin og `error` sett — kallarinn
+ *  má ekki sýna það sem heppnaða andlitsvörn. */
 export async function protectOriginalFaces(
   originalSrc: string,
   restored: Blob,
   onStatus?: (text: string) => void,
-): Promise<{ blob: Blob; faces: number }> {
-  if (!restored.type.startsWith("image/")) return { blob: restored, faces: 0 };
+): Promise<FaceProtectResult> {
+  if (!restored.type.startsWith("image/")) return { blob: restored, faces: 0, skipped: "video" };
   onStatus?.("Ver andlit…");
   const restoredUrl = URL.createObjectURL(restored);
   try {
@@ -176,13 +206,17 @@ export async function protectOriginalFaces(
     ]);
     const faces = detector.detect(orig);
     const ellipses = ellipsesFromFaces(faces, detector.oval);
-    if (!ellipses.length) return { blob: restored, faces: 0 };
+    if (!ellipses.length) return { blob: restored, faces: 0, skipped: "no-face" };
     const canvas = compositeOriginalFaces(orig, resultImg, ellipses);
-    const type = restored.type.includes("jpeg") || restored.type.includes("jpg") ? "image/jpeg" : "image/png";
-    const blob = await canvasToBlob(canvas, type, type === "image/jpeg" ? 0.95 : undefined);
+    const out = blobOutputType(restored.type);
+    const blob = await canvasToBlob(canvas, out.type, out.quality);
     return { blob, faces: ellipses.length };
-  } catch {
-    return { blob: restored, faces: 0 };
+  } catch (err) {
+    return {
+      blob: restored,
+      faces: 0,
+      error: err instanceof Error ? err.message : "Andlitsvörn mistókst",
+    };
   } finally {
     URL.revokeObjectURL(restoredUrl);
   }

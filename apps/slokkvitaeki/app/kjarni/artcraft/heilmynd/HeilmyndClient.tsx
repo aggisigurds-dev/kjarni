@@ -12,7 +12,7 @@ import StagingPicker from "../StagingPicker";
 import VerkhringirHint from "../VerkhringirHint";
 import { useStagedSource } from "../useStagedSource";
 import SafetyMark from "../SafetyMark";
-import { protectOriginalFaces } from "../faceProtect";
+import { faceProtectNotice, protectOriginalFaces } from "../faceProtect";
 import {
   DEFAULT_HEILMYND_SETTINGS,
   HEILMYND_FORMATS,
@@ -167,12 +167,13 @@ export default function HeilmyndClient() {
     setError("");
     try {
       let blob = await restoreWithSeedVr(settings, sourceDataUrlRef.current, setStatus);
+      let doneStatus = "Klárað";
       if (settings.keepFace && source.kind === "image") {
         const protectedFace = await protectOriginalFaces(source.url, blob, setStatus);
         blob = protectedFace.blob;
-        if (protectedFace.faces > 0) {
-          setStatus(`Klárað · ${protectedFace.faces} andlit óbreytt`);
-        }
+        const notice = faceProtectNotice(protectedFace);
+        if (notice.error) setError(notice.error);
+        if (notice.status) doneStatus = notice.status;
       }
       if (resultUrlRef.current) URL.revokeObjectURL(resultUrlRef.current);
       const url = URL.createObjectURL(blob);
@@ -191,7 +192,7 @@ export default function HeilmyndClient() {
         mode: settings.variant,
         sourceName: source.name,
       });
-      setStatus("Klárað");
+      setStatus(doneStatus);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Heilmynd mistókst.");
     } finally {
