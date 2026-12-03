@@ -13,8 +13,7 @@
  *   onSuccess:          saveResult(...) + clearPending(key)
  *   onFailure:          clearPending(key)
  *
- * Við hreinsum líka pending sem er orðið eldra en 1 klst — Replicate drepur
- * predictions sjálf á þeim tíma, ekkert gagn að reyna. */
+ * Við hreinsum pending sem er orðið eldra en 2 klst — sama og bakgrunnspollinn. */
 
 import { del, get, keys, set } from "idb-keyval";
 
@@ -30,7 +29,7 @@ export type PendingPrediction = {
 };
 
 const PREFIX = "kjarni_pending_";
-const MAX_AGE_MS = 60 * 60 * 1000; // 1 klst
+const MAX_AGE_MS = 2 * 60 * 60 * 1000;
 
 export async function savePending(pending: PendingPrediction): Promise<void> {
   if (typeof window === "undefined") return;

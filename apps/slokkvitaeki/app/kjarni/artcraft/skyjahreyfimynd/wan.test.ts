@@ -9,3 +9,12 @@ test("Wan defaults to 720p with go_fast off so 5s clips are not crushed to ~600 
   assert.equal(fromOldStore.goFast, false);
   assert.equal(normalizeWanSettings({ goFast: true }).goFast, true);
 });
+
+test("Wan defaults to A14B quality engine so 720p is not crushed to ~1 MB", () => {
+  assert.equal(DEFAULT_WAN_SETTINGS.wanEngine, "a14b");
+  assert.equal(DEFAULT_WAN_SETTINGS.sampleSteps, 40);
+  assert.equal(normalizeWanSettings({}).wanEngine, "a14b");
+  assert.equal(normalizeWanSettings({ wanEngine: "fast" }).wanEngine, "fast");
+  assert.equal(normalizeWanSettings({ wanEngine: "a14b", numFrames: 121 }).numFrames, 100);
+  assert.equal(normalizeWanSettings({ wanEngine: "fast", numFrames: 121 }).numFrames, 121);
+});

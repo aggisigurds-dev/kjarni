@@ -67,15 +67,17 @@ test("video presets: lengths stay inside what the models accept", async () => {
   const { LENGTHS, expectedSeconds, lengthsFor, nearestAspect, outputFps } = await import("./presets.ts");
   for (const l of LENGTHS) {
     if (l.model === "wan") {
-      assert.ok((l.numFrames ?? 0) >= 81 && (l.numFrames ?? 0) <= 121, `${l.id} frames within Wan 81–121`);
-      assert.ok((l.fps ?? 0) >= 5 && (l.fps ?? 0) <= 30, `${l.id} fps within 5–30`);
+      assert.ok((l.numFrames ?? 0) >= 81 && (l.numFrames ?? 0) <= 100, `${l.id} frames within A14B 81–100`);
+      assert.ok((l.fps ?? 0) >= 5 && (l.fps ?? 0) <= 24, `${l.id} fps within A14B 5–24`);
+      assert.equal(l.interpolate, undefined, `${l.id} interpolates only on the fast engine`);
     } else {
       assert.ok(l.duration === 5 || l.duration === 10, `${l.id} Kling 5 or 10 s`);
     }
   }
   assert.equal(new Set(LENGTHS.map((l) => l.id)).size, LENGTHS.length);
-  assert.ok(Math.abs(expectedSeconds(lengthsFor("wan")[2]) - 10.08) < 0.01);
-  assert.equal(outputFps(lengthsFor("wan")[2]), 30);
+  assert.ok(Math.abs(expectedSeconds(lengthsFor("wan")[1]) - 7.5) < 0.01);
+  assert.equal(expectedSeconds(lengthsFor("wan")[2]), 10);
+  assert.equal(outputFps(lengthsFor("wan")[2]), 10);
   assert.equal(outputFps(lengthsFor("kling")[0]), 24);
   assert.equal(nearestAspect(1080, 1920), "9:16");
   assert.equal(nearestAspect(1920, 1080), "16:9");

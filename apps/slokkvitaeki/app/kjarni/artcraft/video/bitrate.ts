@@ -31,3 +31,11 @@ export function recorderFps(n?: number): number {
   if (n == null || !Number.isFinite(n)) return 16;
   return Math.max(8, Math.min(30, Math.round(n)));
 }
+
+/** Saumur sem þekkir ekki fps: nota hæsta rammahraða bútanna, annars 24
+ *  (Kling). 16 sem sjálfgefið spilar 24/30 fps of hægt. */
+export function chooseStitchFps(rates: number[]): number {
+  const valid = rates.filter((n) => Number.isFinite(n) && n > 0).map((n) => recorderFps(n));
+  if (valid.length === 0) return 24;
+  return Math.max(...valid);
+}

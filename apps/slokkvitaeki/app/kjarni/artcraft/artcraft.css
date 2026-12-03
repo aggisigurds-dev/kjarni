@@ -2695,3 +2695,53 @@
   background: #ff6a2b;
 }
 
+.ac-safety {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 8px;
+  padding: 4px 9px;
+  border-radius: 999px;
+  font: 700 10px/1.2 var(--font-mono, ui-monospace, monospace);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.ac-safety-unrestricted {
+  background: #102038;
+  color: #ffd98a;
+}
+
+.ac-safety-toggle {
+  background: #e4ebf4;
+  color: #102038;
+}
+
+.ac-safety-filtered {
+  background: #f3e2e2;
+  color: #7a2020;
+}
+
+.ac-safety-local {
+  background: #e7f0e6;
+  color: #1e4a28;
+}
+
+.ac-card .ac-safety {
+  margin: 6px 0 0;
+  width: fit-content;
+}
+
+.ac-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+}
+
+.ac-title-row h1 {
+  margin: 0;
+}
+

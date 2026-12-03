@@ -22,6 +22,7 @@ export type DiffbirSettings = {
   steps: number;
   tiled: boolean;
   colorFix: DiffbirColor;
+  keepFace: boolean;
 };
 
 export const DEFAULT_DIFFBIR_SETTINGS: DiffbirSettings = {
@@ -30,6 +31,7 @@ export const DEFAULT_DIFFBIR_SETTINGS: DiffbirSettings = {
   steps: 20,
   tiled: false,
   colorFix: "wavelet",
+  keepFace: true,
 };
 
 export const DIFFBIR_SETTINGS_KEY = "kjarni_private_diffbir_settings";
@@ -56,6 +58,7 @@ export function normalizeDiffbirSettings(
     colorFix: DIFFBIR_COLOR.includes(src.colorFix as DiffbirColor)
       ? (src.colorFix as DiffbirColor)
       : DEFAULT_DIFFBIR_SETTINGS.colorFix,
+    keepFace: typeof src.keepFace === "boolean" ? src.keepFace : DEFAULT_DIFFBIR_SETTINGS.keepFace,
   };
 }
 

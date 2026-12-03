@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { StationChrome } from "../../StationChrome";
 import { artcraftHubHref, artcraftToolsHref } from "../apps";
 import "../artcraft.css";
+import SafetyMark from "../SafetyMark";
 import { uploadForReplicate } from "../uploadToStorage";
 import FramePicker from "../video/FramePicker";
 import { extractFrameAt, formatMediaBytes, loadVideoMeta, stitchSegments } from "../video/frames";
@@ -35,13 +36,17 @@ import {
   normalizeWanSettings,
   readStoredWanSettings,
   resumeWanVideo,
+  WAN_A14B_MAX_FRAMES,
   WAN_ASPECT_RATIOS,
+  WAN_ENGINES,
+  WAN_MAX_FRAMES,
   WAN_RESOLUTIONS,
   WAN_SETTINGS_KEY,
   type LoraPresetId,
+  type WanEngine,
   type WanSettings,
 } from "./wan";
-import { LORA_PRESETS, loraPreset } from "./lora";
+import { applyLoraTrigger, LORA_PRESETS, loraPreset } from "./lora";
 
 const WAN_PROMPT_SLOTS_KEY = "kjarni_private_skyjahreyfi_v2_wan_prompt_slots";
 const KLING_PROMPT_SLOTS_KEY = "kjarni_private_skyjahreyfi_v2_kling_prompt_slots";
@@ -51,7 +56,7 @@ const SAVED_KEY = "skyjahreyfi-v2";
 type VideoModel = "wan" | "kling";
 
 const VIDEO_MODELS: Array<{ id: VideoModel; label: string; hint: string }> = [
-  { id: "wan", label: "Wan 2.2 + LoRA", hint: "Sama líkan og Skýjahreyfimynd, plús LoRA (LightX2V sjálfgefið), sample shift og lokarammi." },
+  { id: "wan", label: "Wan 2.2", hint: "A14B gæði sjálfgefið (fullt líkan, stærri skrár). Hraðlíkan + LoRA er valfrjálst — Pruna i2v-fast gefur ~1 MB á 10 sek." },
   {
     id: "kling",
     label: "Kling 2.1",
@@ -385,7 +390,7 @@ export default function SkyjahreyfiV2Client() {
         setError("Hladdu upp mynd fyrst.");
         return;
       }
-      if (model === "wan" && lastImageUploadingRef.current) {
+      if (model === "wan" && settings.wanEngine === "fast" && lastImageUploadingRef.current) {
         setError("Bíð eftir að lokarammi klárist að hlaðast upp.");
         return;
       }
@@ -445,7 +450,10 @@ export default function SkyjahreyfiV2Client() {
           : await generateWanVideo(wanWithPrompt, sourceDataUrl, {
               onStatus: statusCallback,
               onPredictionId,
-              lastImage: isExtension ? undefined : lastImageDataUrlRef.current || undefined,
+              lastImage:
+                isExtension || settings.wanEngine === "a14b"
+                  ? undefined
+                  : lastImageDataUrlRef.current || undefined,
             });
       const url = URL.createObjectURL(blob);
       const now = Date.now();
@@ -572,10 +580,15 @@ export default function SkyjahreyfiV2Client() {
             <a href={artcraftToolsHref()}>Tól</a>
             {" · Skýjahreyfi V2"}
           </p>
-          <h1>Skýjahreyfi V2</h1>
+          <div className="ac-title-row">
+            <h1>Skýjahreyfi V2</h1>
+            <SafetyMark kind="toggle" />
+          </div>
           <p className="ac-lead">
-            Afrit af Skýjahreyfimynd með LoRA á Wan 2.2 (LightX2V sjálfgefið), sample shift og
-            valfrjálsum lokaramma. Kling 2.1 er eins og áður — LoRA gildir aðeins á Wan.
+            Afrit af Skýjahreyfimynd. Sjálfgefið er fullt Wan 2.2 A14B. LoRA er aukastýring
+            (stíll eða hraði), ekki skýrari 720p. Unrestricted er aðeins á hraðlíkani með
+            öryggissíu slökkt. Kling er alltaf síað. Wan getur breytt andliti — notaðu
+            Myndband-andlit til að læsa dráttum.
           </p>
 
           <section className="ac-panel">
@@ -670,7 +683,7 @@ export default function SkyjahreyfiV2Client() {
             </section>
           )}
 
-          {source && model === "wan" && (
+          {source && model === "wan" && settings.wanEngine === "fast" && (
             <section className="ac-panel">
               <h2>Lokarammi (valfrjálst)</h2>
               <p className="ac-hint">
@@ -787,6 +800,7 @@ export default function SkyjahreyfiV2Client() {
               placeholder="cinematic motion, subtle camera push-in…"
               count={5}
             />
+            {settings.wanEngine === "fast" && (
             <label>
               Neikvæð lýsing (má sleppa)
               <textarea
@@ -795,31 +809,75 @@ export default function SkyjahreyfiV2Client() {
                 rows={2}
               />
             </label>
+            )}
 
             <div className="ac-settings">
+              <label>
+                Gæði
+                <select
+                  value={settings.wanEngine}
+                  onChange={(e) => {
+                    const wanEngine = e.target.value as WanEngine;
+                    updateSettings({
+                      wanEngine,
+                      sampleShift: wanEngine === "a14b" ? 5 : 12,
+                    });
+                  }}
+                >
+                  {WAN_ENGINES.map((engine) => (
+                    <option key={engine} value={engine}>
+                      {engine === "a14b" ? "A14B gæði (mælt)" : "Hraðlíkan (Pruna, ~1 MB)"}
+                    </option>
+                  ))}
+                </select>
+                <small className="ac-rec">
+                  {settings.wanEngine === "a14b"
+                    ? "Fullt Wan 2.2 A14B — raunveruleg 720p, hægara og dýrara. LoRA og lokarammi eru ekki á þessu líkani."
+                    : "wan-2.2-i2v-fast. 720p kemur oft sem ~1 MB á 10 sek. LoRA og lokarammi virka hér."}
+                </small>
+              </label>
+              {settings.wanEngine === "a14b" && (
+                <label>
+                  Sample steps ({settings.sampleSteps})
+                  <input
+                    type="range"
+                    min={1}
+                    max={50}
+                    value={settings.sampleSteps}
+                    onChange={(e) => updateSettings({ sampleSteps: Number(e.target.value) })}
+                  />
+                  <small className="ac-rec">mælt: 40. Færri = hraðar og slakari; 50 er hægt en skýrara.</small>
+                </label>
+              )}
               <label>
                 Fjöldi ramma ({settings.numFrames} ≈ {(settings.numFrames / settings.framesPerSecond).toFixed(1)}s)
                 <input
                   type="range"
                   min={81}
-                  max={121}
-                  step={4}
+                  max={settings.wanEngine === "a14b" ? WAN_A14B_MAX_FRAMES : WAN_MAX_FRAMES}
+                  step={settings.wanEngine === "a14b" ? 1 : 4}
                   value={settings.numFrames}
                   onChange={(e) => updateSettings({ numFrames: Number(e.target.value) })}
                 />
-                <small className="ac-rec">mælt: 81 (~5s á 16fps — ódýrast); 121 er hámark Wan (~7,5s á 16fps)</small>
+                <small className="ac-rec">
+                  {settings.wanEngine === "a14b"
+                    ? "mælt: 81 (~5s á 16fps); A14B hámark 100 ramma (~6s á 16fps, ~10s á 10 fps)"
+                    : "mælt: 81 (~5s á 16fps — ódýrast); 121 er hámark hraðlíkans (~7,5s á 16fps)"}
+                </small>
               </label>
               <label>
                 FPS ({settings.framesPerSecond})
                 <input
                   type="range"
                   min={5}
-                  max={30}
+                  max={settings.wanEngine === "a14b" ? 24 : 30}
                   value={settings.framesPerSecond}
                   onChange={(e) => updateSettings({ framesPerSecond: Number(e.target.value) })}
                 />
-                <small className="ac-rec">mælt: 16 (Wan native); lægra = lengra klip (121 rammi á 12 fps ≈ 10 sek)</small>
+                <small className="ac-rec">mælt: 16 (Wan native); lægra = lengra klip (100 rammi á 10 fps ≈ 10 sek)</small>
               </label>
+              {settings.wanEngine === "fast" && (
+                <>
               <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 <input
                   type="checkbox"
@@ -841,6 +899,8 @@ export default function SkyjahreyfiV2Client() {
                   fylgir nú stærð bútanna — ekki föstu 8 Mbps sem blés 10 sek upp í ~10 MB.
                 </small>
               </label>
+                </>
+              )}
               <label>
                 Upplausn
                 <select
@@ -854,9 +914,12 @@ export default function SkyjahreyfiV2Client() {
                   ))}
                 </select>
                 <small className="ac-rec">
-                  720p er sjálfgefið. 480p með „Hraðari“ þjappast niður í ~600 kB á 5 sek (móða).
+                  {settings.wanEngine === "a14b"
+                    ? "720p er sjálfgefið á A14B. 480p er ódýrara en mýkra."
+                    : "720p er sjálfgefið. 480p með „Hraðari“ þjappast niður í ~600 kB á 5 sek (móða)."}
                 </small>
               </label>
+              {settings.wanEngine === "fast" && (
               <label>
                 Hlutfall
                 <select
@@ -871,6 +934,7 @@ export default function SkyjahreyfiV2Client() {
                 </select>
                 <small className="ac-rec">mælt: 16:9 (lárétt — video); 9:16 fyrir Reels/TikTok; 1:1 fyrir Instagram</small>
               </label>
+              )}
               <label>
                 Seed ({settings.seed === -1 ? "slembið" : settings.seed})
                 <input
@@ -889,10 +953,23 @@ export default function SkyjahreyfiV2Client() {
                   value={settings.sampleShift}
                   onChange={(e) => updateSettings({ sampleShift: Number(e.target.value) })}
                 />
-                <small className="ac-rec">mælt: 12 (Replicate-sjálfgefið). Hærra = meiri hreyfing og afbrigði.</small>
+                <small className="ac-rec">
+                  {settings.wanEngine === "a14b"
+                    ? "mælt: 5 (A14B-sjálfgefið). Hærra = meiri hreyfing og afbrigði."
+                    : "mælt: 12 (hraðlíkan-sjálfgefið). Hærra = meiri hreyfing og afbrigði."}
+                </small>
               </label>
             </div>
 
+            {settings.wanEngine === "a14b" ? (
+              <p className="ac-hint">
+                LoRA (Low-Rank Adaptation) er lítið aukalíkan ofan á Wan: Instareal beygir
+                raunsæishúð, Instagirl portrett-stíl, LightX2V flýtir með 4 skrefum (oft plastískt).
+                Það hækkar ekki upplausn. A14B á Replicate tekur ekki LoRA — veldu hraðlíkan til
+                að tengja það.
+              </p>
+            ) : (
+              <>
             <div className="ac-settings">
               <label>
                 LoRA
@@ -906,6 +983,16 @@ export default function SkyjahreyfiV2Client() {
                       loraScale: preset.defaultScale,
                       loraScale2: preset.defaultScale,
                     });
+                    if (preset.trigger) {
+                      const i = wanSlots.active;
+                      const current = wanSlots.slots[i] ?? "";
+                      const withTrigger = applyLoraTrigger(current, next);
+                      if (withTrigger !== current) {
+                        const slots = [...wanSlots.slots];
+                        slots[i] = withTrigger;
+                        updateWanSlots({ ...wanSlots, slots });
+                      }
+                    }
                   }}
                 >
                   {LORA_PRESETS.map((preset) => (
@@ -975,12 +1062,19 @@ export default function SkyjahreyfiV2Client() {
                 onChange={(e) => updateSettings({ disableSafetyChecker: e.target.checked })}
               />
               Slökkva á öryggissíu (disable_safety_checker)
+              {settings.disableSafetyChecker ? (
+                <SafetyMark kind="unrestricted" />
+              ) : (
+                <SafetyMark kind="toggle" />
+              )}
               <small className="ac-rec" style={{ marginLeft: 8 }}>mælt: ON (Kjarni-reglur: aðeins CSAM blokkað)</small>
             </label>
             <p className="ac-hint">
               Skjalfest Replicate-breyta hjá wan-video/wan-2.2-i2v-fast — sjálfgefið á. Þú berð ábyrgð á
               notkuninni þegar slökkt er á síunni.
             </p>
+              </>
+            )}
               </>
             )}
 
@@ -1001,8 +1095,8 @@ export default function SkyjahreyfiV2Client() {
                 )}
               </>
             )}
-            <button type="button" className="ac-btn" onClick={() => void run()} disabled={busy || !source || lastImageUploading}>
-              {lastImageUploading
+            <button type="button" className="ac-btn" onClick={() => void run()} disabled={busy || !source || (settings.wanEngine === "fast" && lastImageUploading)}>
+              {settings.wanEngine === "fast" && lastImageUploading
                 ? "Hleður lokaramma…"
                 : busy
                   ? "Teikna myndband…"

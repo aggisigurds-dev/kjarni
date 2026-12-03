@@ -13,6 +13,8 @@ import { uploadForReplicate } from "../uploadToStorage";
 import { formatEta } from "../replicateProgress";
 import { clearResult, formatSavedTime, loadResult, saveResult } from "../savedResults";
 import { useStagedSource } from "../useStagedSource";
+import SafetyMark from "../SafetyMark";
+import { faceProtectNotice, protectOriginalFaces } from "../faceProtect";
 import {
   CLARITY_OUTPUT_FORMATS,
   CLARITY_SCALES,
@@ -45,10 +47,16 @@ import {
 type UpscaleMode = "topaz" | "clarity";
 
 const UPSCALE_MODE_KEY = "kjarni_private_upplyfting_mode";
+const KEEP_FACE_KEY = "kjarni_private_upplyfting_keep_face";
 
 function readStoredMode(): UpscaleMode {
   if (typeof window === "undefined") return "topaz";
   return window.localStorage.getItem(UPSCALE_MODE_KEY) === "clarity" ? "clarity" : "topaz";
+}
+
+function readStoredKeepFace(): boolean {
+  if (typeof window === "undefined") return true;
+  return window.localStorage.getItem(KEEP_FACE_KEY) !== "0";
 }
 
 const PHOTO_ACCEPT = "image/jpeg,image/png,image/webp";
@@ -74,11 +82,13 @@ const MAX_UPSCALE_INPUT_DIM = 3200;
 async function clampForUpscaleInput(
   img: HTMLImageElement,
   file: File,
-): Promise<{ blob: Blob; width: number; height: number }> {
+): Promise<{ blob: Blob; width: number; height: number; originalWidth: number; originalHeight: number; clamped: boolean }> {
   const w = img.naturalWidth || img.width;
   const h = img.naturalHeight || img.height;
   const longest = Math.max(w, h);
-  if (longest <= MAX_UPSCALE_INPUT_DIM) return { blob: file, width: w, height: h };
+  if (longest <= MAX_UPSCALE_INPUT_DIM) {
+    return { blob: file, width: w, height: h, originalWidth: w, originalHeight: h, clamped: false };
+  }
   const scale = MAX_UPSCALE_INPUT_DIM / longest;
   const tw = Math.round(w * scale);
   const th = Math.round(h * scale);
@@ -86,12 +96,12 @@ async function clampForUpscaleInput(
   canvas.width = tw;
   canvas.height = th;
   const ctx = canvas.getContext("2d");
-  if (!ctx) return { blob: file, width: w, height: h };
+  if (!ctx) return { blob: file, width: w, height: h, originalWidth: w, originalHeight: h, clamped: false };
   ctx.drawImage(img, 0, 0, tw, th);
   const blob = await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Gat ekki vistað mynd"))), "image/jpeg", 1);
   });
-  return { blob, width: tw, height: th };
+  return { blob, width: tw, height: th, originalWidth: w, originalHeight: h, clamped: true };
 }
 
 function downloadBlob(url: string, name: string) {
@@ -117,7 +127,15 @@ export default function UpplyftingClient() {
     logTail?: string;
   } | null>(null);
   const [error, setError] = useState("");
-  const [source, setSource] = useState<{ url: string; name: string; width: number; height: number } | null>(null);
+  const [source, setSource] = useState<{
+    url: string;
+    name: string;
+    width: number;
+    height: number;
+    originalWidth?: number;
+    originalHeight?: number;
+    clamped?: boolean;
+  } | null>(null);
   const [result, setResult] = useState<string>("");
   const [resultBlob, setResultBlob] = useState<Blob | null>(null);
   const [savedMeta, setSavedMeta] = useState<{ timestamp: number; mode?: string } | null>(null);
@@ -126,12 +144,14 @@ export default function UpplyftingClient() {
   const sourceDataUrlRef = useRef<string>("");
   const inputRef = useRef<HTMLInputElement>(null);
   const [drag, setDrag] = useState(false);
+  const [keepFace, setKeepFace] = useState(true);
 
   useEffect(() => {
     setSettings(readStoredTopazSettings());
     const storedClarity = readStoredClaritySettings();
     setClarity(storedClarity);
     setMode(readStoredMode());
+    setKeepFace(readStoredKeepFace());
     setReady(true);
     void (async () => {
       const saved = await loadResult(SAVED_KEY);
@@ -243,7 +263,15 @@ export default function UpplyftingClient() {
       const img = await loadImage(url);
       const clamped = await clampForUpscaleInput(img, file);
       sourceDataUrlRef.current = await uploadForReplicate(clamped.blob, "reference-images");
-      setSource({ url, name: file.name, width: clamped.width, height: clamped.height });
+      setSource({
+        url,
+        name: file.name,
+        width: clamped.width,
+        height: clamped.height,
+        originalWidth: clamped.originalWidth,
+        originalHeight: clamped.originalHeight,
+        clamped: clamped.clamped,
+      });
       if (resultUrlRef.current) URL.revokeObjectURL(resultUrlRef.current);
       resultUrlRef.current = "";
       setResult("");
@@ -262,7 +290,7 @@ export default function UpplyftingClient() {
     setError("");
     setProgress(mode === "clarity" ? { status: "starting", elapsed: 0 } : null);
     try {
-      const blob =
+      let blob =
         mode === "clarity"
           ? await upscaleWithClarity(clarity, sourceDataUrlRef.current, {
               onStatus: (p) =>
@@ -286,6 +314,13 @@ export default function UpplyftingClient() {
               },
             })
           : await upscaleWithTopaz(settings, sourceDataUrlRef.current);
+      const skipFaceLock = mode === "topaz" && settings.faceEnhancement;
+      if (keepFace && source.url && !skipFaceLock) {
+        const protectedFace = await protectOriginalFaces(source.url, blob);
+        blob = protectedFace.blob;
+        const notice = faceProtectNotice(protectedFace);
+        if (notice.error) setError(notice.error);
+      }
       if (resultUrlRef.current) URL.revokeObjectURL(resultUrlRef.current);
       const url = URL.createObjectURL(blob);
       resultUrlRef.current = url;
@@ -346,11 +381,14 @@ export default function UpplyftingClient() {
             <a href={artcraftToolsHref()}>Tól</a>
             {" · Upplyfting"}
           </p>
-          <h1>Upplyfting</h1>
+          <div className="ac-title-row">
+            <h1>Upplyfting</h1>
+            <SafetyMark kind="unrestricted" />
+          </div>
           <p className="ac-lead">
-            Faglegt myndupplyfting með Topaz Labs á Replicate — það sama og í Topaz Photo AI, en gegnum
-            skýið. Hleðurðu inn mynd, veldu enhance-líkan og stækkunarstuðul; úttakið er stærri, skarpari
-            mynd. Reiknað eftir útkomuflatarmáli ($0.05 per 12 MP), svo stór myndaukning kostar meira.
+            Faglegt myndupplyfting með Topaz Labs á Replicate. Unrestricted: engin NSFW-skýjasía.
+            Sjálfgefið er andlitið límt aftur ofan á svo drættirnir breytast ekki (nema þú kveikir
+            á face enhancement).
           </p>
 
           {!source && (
@@ -401,6 +439,9 @@ export default function UpplyftingClient() {
               <h2>Mynd</h2>
               <p className="ac-hint">
                 {source.name} · {source.width}×{source.height}px
+                {source.clamped && source.originalWidth && source.originalHeight
+                  ? ` — skert úr ${source.originalWidth}×${source.originalHeight}px (Replicate þak ${MAX_UPSCALE_INPUT_DIM}px)`
+                  : ""}
               </p>
               <div className="ac-row">
                 <button
@@ -450,6 +491,22 @@ export default function UpplyftingClient() {
                 ? "Topaz Labs — klassískur pixel-upscaler, trú upprunalegri mynd. Enhance-líkön og face enhancement passa sig við hvað er á myndinni."
                 : "philz1337x Clarity Pro — creative upscaler sem heldur sjálfsmynd. Creativity: neikvætt = tryggara, jákvætt = meira endursköpuð áferð. Default 3 gefur sýnilega betri áferð án of mikillar túlkunar."}
             </p>
+            <label className="ac-check">
+              <input
+                type="checkbox"
+                checked={keepFace}
+                onChange={(e) => {
+                  const next = e.target.checked;
+                  setKeepFace(next);
+                  try {
+                    window.localStorage.setItem(KEEP_FACE_KEY, next ? "1" : "0");
+                  } catch {
+                    /* ignore */
+                  }
+                }}
+              />
+              Halda upprunalegu andliti
+            </label>
           </section>
 
           <section className="ac-panel">
@@ -497,15 +554,6 @@ export default function UpplyftingClient() {
                       ))}
                     </select>
                     <small className="ac-rec">mælt: PNG (lossless, trúari upprunalegu)</small>
-                  </label>
-                  <label title="-1 = slembið (nýtt í hvert sinn). Settu fasta tölu til að endurtaka sama útkomu.">
-                    Seed ({clarity.seed === -1 ? "slembið" : clarity.seed})
-                    <input
-                      type="number"
-                      value={clarity.seed}
-                      onChange={(e) => updateClarity({ seed: Number(e.target.value) })}
-                    />
-                    <small className="ac-rec">mælt: -1 (slembið; nota fasta tölu bara ef þú vilt endurtaka)</small>
                   </label>
                 </div>
 

@@ -21,6 +21,11 @@ test("normalizeDiffbirSettings keeps whole-image scope and clamps steps", () => 
   assert.equal(out.steps, 10);
   assert.equal(out.tiled, true);
   assert.equal(out.colorFix, "adain");
+  assert.equal(out.keepFace, true);
+});
+
+test("normalizeDiffbirSettings keeps keepFace off when set", () => {
+  assert.equal(normalizeDiffbirSettings({ keepFace: false }).keepFace, false);
 });
 
 test("invalid scale and scope fall back so body skin is not skipped", () => {

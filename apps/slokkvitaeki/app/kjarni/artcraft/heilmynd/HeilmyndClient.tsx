@@ -11,6 +11,8 @@ import SendTo from "../SendTo";
 import StagingPicker from "../StagingPicker";
 import VerkhringirHint from "../VerkhringirHint";
 import { useStagedSource } from "../useStagedSource";
+import SafetyMark from "../SafetyMark";
+import { faceProtectNotice, protectOriginalFaces } from "../faceProtect";
 import {
   DEFAULT_HEILMYND_SETTINGS,
   HEILMYND_FORMATS,
@@ -28,7 +30,7 @@ import {
 
 const SAVED_KEY = "heilmynd";
 const PHOTO_ACCEPT = "image/jpeg,image/png,image/webp,video/mp4,video/webm,video/quicktime";
-const MAX_VIDEO_BYTES = 20 * 1024 * 1024;
+const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
 
 function downloadBlob(url: string, name: string) {
   const a = document.createElement("a");
@@ -97,7 +99,10 @@ export default function HeilmyndClient() {
   }, []);
 
   useStagedSource(async (blob, item) => {
-    const file = new File([blob], item.name || `from-${item.sourceTool}.png`, { type: blob.type || "image/png" });
+    const video = item.mediaType === "video" || blob.type.startsWith("video/");
+    const file = new File([blob], item.name || `from-${item.sourceTool}${video ? ".mp4" : ".png"}`, {
+      type: blob.type || (video ? "video/mp4" : "image/png"),
+    });
     await handleFile(file);
   });
 
@@ -120,7 +125,7 @@ export default function HeilmyndClient() {
     setError("");
     const video = isVideoFile(file);
     if (video && file.size > MAX_VIDEO_BYTES) {
-      setError(`Myndband er of stórt (${(file.size / 1024 / 1024).toFixed(1)} MB). Hámark: 20 MB.`);
+      setError(`Myndband er of stórt (${(file.size / 1024 / 1024).toFixed(1)} MB). Hámark: 50 MB.`);
       return;
     }
     try {
@@ -161,7 +166,15 @@ export default function HeilmyndClient() {
     setStatus("Hleð upp…");
     setError("");
     try {
-      const blob = await restoreWithSeedVr(settings, sourceDataUrlRef.current, setStatus);
+      let blob = await restoreWithSeedVr(settings, sourceDataUrlRef.current, setStatus);
+      let doneStatus = "Klárað";
+      if (settings.keepFace && source.kind === "image") {
+        const protectedFace = await protectOriginalFaces(source.url, blob, setStatus);
+        blob = protectedFace.blob;
+        const notice = faceProtectNotice(protectedFace);
+        if (notice.error) setError(notice.error);
+        if (notice.status) doneStatus = notice.status;
+      }
       if (resultUrlRef.current) URL.revokeObjectURL(resultUrlRef.current);
       const url = URL.createObjectURL(blob);
       resultUrlRef.current = url;
@@ -179,7 +192,7 @@ export default function HeilmyndClient() {
         mode: settings.variant,
         sourceName: source.name,
       });
-      setStatus("Klárað");
+      setStatus(doneStatus);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Heilmynd mistókst.");
     } finally {
@@ -220,11 +233,14 @@ export default function HeilmyndClient() {
             <a href={artcraftToolsHref()}>Tól</a>
             {" · Heilmynd"}
           </p>
-          <h1>Heilmynd</h1>
+          <div className="ac-title-row">
+            <h1>Heilmynd</h1>
+            <SafetyMark kind="unrestricted" />
+          </div>
           <p className="ac-lead">
             SeedVR2 (ByteDance, Apache 2.0) lagar <b>alla myndina</b> — húð á búk og
-            handleggjum, fatnað, bakgrunn og texta, ekki bara andlitið. Hentar pixlaðri
-            húð. Um 8 sekúndur og ~0,01 dollari per mynd. Tekur líka stutt myndbönd.
+            handleggjum, fatnað, bakgrunn og texta. Unrestricted: engin NSFW-skýjasía.
+            Sjálfgefið er andlitið límt aftur ofan á svo drættirnir breytast ekki.
           </p>
 
           <section className="ac-panel">
@@ -241,7 +257,7 @@ export default function HeilmyndClient() {
                 onClick={() => inputRef.current?.click()}
               >
                 <p>Dragðu mynd eða myndband hingað eða smelltu til að velja.</p>
-                <p className="ac-hint">JPEG, PNG, WebP — eða MP4/WebM allt að 20 MB.</p>
+                <p className="ac-hint">JPEG, PNG, WebP — eða MP4/WebM allt að 50 MB.</p>
                 <input
                   ref={inputRef}
                   type="file"
@@ -254,10 +270,11 @@ export default function HeilmyndClient() {
                 />
                 <div style={{ marginTop: 8 }} onClick={(e) => e.stopPropagation()}>
                   <StagingPicker
-                    accepts="image"
+                    accepts={["image", "video"]}
                     onPick={async (blob, item) => {
-                      const file = new File([blob], item.name || `from-${item.sourceTool}.png`, {
-                        type: blob.type || "image/png",
+                      const video = item.mediaType === "video" || blob.type.startsWith("video/");
+                      const file = new File([blob], item.name || `from-${item.sourceTool}${video ? ".mp4" : ".png"}`, {
+                        type: blob.type || (video ? "video/mp4" : "image/png"),
                       });
                       await handleFile(file);
                     }}
@@ -333,7 +350,8 @@ export default function HeilmyndClient() {
                   onChange={(e) => updateSettings({ cfg: e.target.valueAsNumber })}
                 />
               </label>
-              <label title="PNG er taplaust. JPG/WebP er minni skrá.">
+              {source?.kind !== "video" && (
+              <label title="PNG er taplaust. JPG/WebP er minni skrá. Gildir aðeins fyrir myndir — myndband kemur sem MP4.">
                 Snið
                 <select
                   value={settings.format}
@@ -346,6 +364,7 @@ export default function HeilmyndClient() {
                   ))}
                 </select>
               </label>
+              )}
             </div>
             <label className="ac-check">
               <input
@@ -355,9 +374,20 @@ export default function HeilmyndClient() {
               />
               Halda húðlit (wavelet litaleiðrétting)
             </label>
+            {source?.kind !== "video" && (
+              <label className="ac-check">
+                <input
+                  type="checkbox"
+                  checked={settings.keepFace}
+                  onChange={(e) => updateSettings({ keepFace: e.target.checked })}
+                />
+                Halda upprunalegu andliti
+              </label>
+            )}
             <p className="ac-hint">
-              Lita-leiðrétting heldur brúnum húðtónum sem voru á upprunalegu myndinni.
-              Slökktu á henni ef þú vilt að líkanið skapi nýja áferð.
+              Lita-leiðrétting heldur brúnum húðtónum. Andlitsvörn límir frumritsandlitið
+              aftur ofan á eftir viðgerð (kyrrmyndir). Myndband fær ekki andlitsvörn — notaðu
+              Myndband-andlit ef Wan breytti dráttunum.
             </p>
 
             {error && <p className="ac-error">{error}</p>}

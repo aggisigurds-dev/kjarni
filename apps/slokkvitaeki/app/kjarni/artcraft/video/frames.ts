@@ -96,6 +96,51 @@ export async function loadVideoMeta(blob: Blob): Promise<VideoMeta> {
   }
 }
 
+type FrameMeta = { mediaTime: number };
+
+/** Telur ramma á ~0,4 sek til að saumur spili Kling/30 fps á réttum hraða. */
+export async function estimateVideoFps(blob: Blob): Promise<number> {
+  const url = URL.createObjectURL(blob);
+  const v = makeVideo(url);
+  attachHidden(v);
+  try {
+    await waitFor(v, "loadeddata");
+    const rvfc = (
+      v as HTMLVideoElement & {
+        requestVideoFrameCallback?: (cb: (now: number, meta: FrameMeta) => void) => number;
+      }
+    ).requestVideoFrameCallback;
+    if (typeof rvfc !== "function") return 24;
+    await v.play().catch(() => undefined);
+    const samples: number[] = [];
+    await new Promise<void>((resolve) => {
+      const stop = window.setTimeout(() => resolve(), 700);
+      const tick = (_now: number, meta: FrameMeta) => {
+        if (Number.isFinite(meta.mediaTime)) samples.push(meta.mediaTime);
+        if (samples.length >= 12 || (samples.length >= 2 && meta.mediaTime - samples[0] > 0.4)) {
+          window.clearTimeout(stop);
+          resolve();
+          return;
+        }
+        rvfc.call(v, tick);
+      };
+      rvfc.call(v, tick);
+    });
+    v.pause();
+    if (samples.length < 3) return 24;
+    const dt = samples[samples.length - 1] - samples[0];
+    if (!(dt > 0.05)) return 24;
+    return recorderFps((samples.length - 1) / dt);
+  } catch {
+    return 24;
+  } finally {
+    v.removeAttribute("src");
+    v.load();
+    v.remove();
+    URL.revokeObjectURL(url);
+  }
+}
+
 /** Ramminn á tíma `t` sem mynd (JPEG sjálfgefið). Auður rammi (svartur eða
  *  gegnsær — Chrome á Android) er aldrei skilaður: reynt aftur með því að
  *  spila myndbandið örstutt svo afkóðarinn vakni, og annars villa. */

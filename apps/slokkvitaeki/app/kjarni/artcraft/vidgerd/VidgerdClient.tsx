@@ -299,10 +299,9 @@ export default function VidgerdClient() {
 
               {method === "cloud" && (
                 <p className="ac-hint">
-                  Sendir myndina (minnkaða, JPEG) til GFPGAN v1.4 á Replicate og sækir svo
-                  niðurstöðuna — engar stillingar þarf, þetta er sama andlitsendurgerð og
-                  staðbundni serverinn. Þarf <code>REPLICATE_API_TOKEN</code> stillt sem
-                  umhverfisbreytu á þjóninum.
+                  Sendir myndina í fullri stærð til GFPGAN v1.4 á Replicate — aðeins andlit,
+                  ekki húð á líkama. Fyrir alla myndina: Heilmynd. Þarf{" "}
+                  <code>REPLICATE_API_TOKEN</code> stillt sem umhverfisbreytu á þjóninum.
                 </p>
               )}
 

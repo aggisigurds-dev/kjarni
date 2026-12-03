@@ -12,6 +12,7 @@ import {
   type ArtcraftApp,
 } from "./apps";
 import { ARTCRAFT_LAUNCHER, artcraftNativeUrl } from "./natives";
+import SafetyMark from "./SafetyMark";
 import "./artcraft.css";
 
 function AppCard({ app }: { app: ArtcraftApp }) {
@@ -94,22 +95,25 @@ export default function ArtCraftHub() {
               <span className="ac-ico" aria-hidden="true">💎</span>
               <b>Heilmynd</b>
               <span className="ac-role">Öll myndin — SeedVR2</span>
-              <p>Lagar pixlaða húð á búk og bakgrunn, ekki bara andlitið. ByteDance, Apache 2.0. Tekur líka stutt myndbönd.</p>
+              <SafetyMark kind="unrestricted" />
+              <p>Lagar pixlaða húð á búk og bakgrunn. Andlitsvörn heldur frumritinu. ByteDance, Apache 2.0.</p>
               <span className="ac-meta">~8 sek · ~0,01 $</span>
             </a>
             <a className="ac-card ac-card-studio" href="/kjarni/artcraft/diffbir">
               <span className="ac-ico" aria-hidden="true">🔬</span>
               <b>DiffBIR</b>
               <span className="ac-role">Blind viðgerð — öll myndin</span>
-              <p>Almenn sena sjálfgefin svo húð á búk og bakgrunnur fá sömu meðferð og andlitið. XPixelGroup, Apache 2.0.</p>
+              <SafetyMark kind="unrestricted" />
+              <p>Almenn sena sjálfgefin svo húð á búk fær sömu meðferð. Andlitsvörn heldur frumritinu.</p>
               <span className="ac-meta">1–2 mín · ~0,08 $</span>
             </a>
             <a className="ac-card ac-card-studio" href="/kjarni/artcraft/skyjahreyfi-v2">
               <span className="ac-ico" aria-hidden="true">🌀</span>
               <b>Skýjahreyfi V2</b>
-              <span className="ac-role">Wan 2.2 + LoRA</span>
-              <p>Afrit af Skýjahreyfimynd með LightX2V og Instagirl LoRA, sample shift og lokaramma.</p>
-              <span className="ac-meta">Wan 2.2 · ~0,05–0,11 $</span>
+              <span className="ac-role">Wan 2.2 A14B · LoRA á hraðlíkani</span>
+              <SafetyMark kind="toggle" />
+              <p>A14B gæði sjálfgefið. Unrestricted aðeins á hraðlíkani með öryggissíu slökkt. Kling er alltaf síað.</p>
+              <span className="ac-meta">A14B · hraðlíkan ~0,05–0,11 $</span>
             </a>
             <a className="ac-card ac-card-studio" href={artcraftToolsHref()}>
               <span className="ac-ico" aria-hidden="true">⚡</span>

@@ -5,7 +5,7 @@
  *  Preset-slóðir eru harðkóðaðar hér — clientinn sendir aðeins preset-id nema
  *  „custom“, og þá aðeins HuggingFace .safetensors URL. */
 
-export const LORA_PRESET_IDS = ["none", "lightx2v", "instagirl", "custom"] as const;
+export const LORA_PRESET_IDS = ["none", "instareal", "instagirl", "lightx2v", "custom"] as const;
 export type LoraPresetId = (typeof LORA_PRESET_IDS)[number];
 
 export type LoraPreset = {
@@ -15,6 +15,8 @@ export type LoraPreset = {
   high: string | null;
   low: string | null;
   defaultScale: number;
+  /** Orð sem þarf að vera í promptinu. Sett sjálfkrafa fremst ef það vantar. */
+  trigger?: string;
 };
 
 const HF = "https://huggingface.co";
@@ -23,26 +25,35 @@ export const LORA_PRESETS: readonly LoraPreset[] = [
   {
     id: "none",
     label: "Engin LoRA",
-    hint: "Sama hreina Wan 2.2 og í Skýjahreyfimynd.",
+    hint: "Ekkert aukalíkan — hreint hraðlíkan. Mælt ef þú vilt bara hreyfingu, ekki stíl.",
     high: null,
     low: null,
     defaultScale: 1,
   },
   {
-    id: "lightx2v",
-    label: "LightX2V 4-step",
-    hint: "Apache 2.0 I2V distill-LoRA (high+low). Meiri hreyfing, færri skref. Prófaðu slökkt á „Hraðari“ ef útkomán verður plastísk.",
-    high: `${HF}/lightx2v/Wan2.2-Distill-Loras/resolve/main/wan2.2_i2v_A14b_high_noise_lora_rank64_lightx2v_4step_1022.safetensors`,
-    low: `${HF}/lightx2v/Wan2.2-Distill-Loras/resolve/main/wan2.2_i2v_A14b_low_noise_lora_rank64_lightx2v_4step_1022.safetensors`,
-    defaultScale: 1,
+    id: "instareal",
+    label: "Instareal (raunsæ húð)",
+    hint: "Raunsæ húð og lýsing — beygir útlit, ekki upplausn. Trigger: Instareal (sett sjálfkrafa). Styrkur 0,8–1,0. Instara Fair Use: útkomu má nota; pallur er prófun — þú velur þetta sjálfur.",
+    high: `${HF}/Instara/instareal-wan-2.2/resolve/main/Instareal_high.safetensors`,
+    low: `${HF}/Instara/instareal-wan-2.2/resolve/main/Instareal_low.safetensors`,
+    defaultScale: 0.8,
+    trigger: "Instareal",
   },
   {
     id: "instagirl",
     label: "Instagirl v2",
-    hint: "Portrett-stíll. Þetta er dæmið sem Replicate sjálft sýnir á wan-2.2-i2v-fast.",
+    hint: "Portrett-stíll (húð, ljós, Instagram-áferð). Beygir útlit, ekki upplausn.",
     high: `${HF}/TheRaf7/instagirl-v2/resolve/main/Instagirlv2.0_hinoise.safetensors`,
     low: `${HF}/TheRaf7/instagirl-v2/resolve/main/Instagirlv2.0_lownoise.safetensors`,
     defaultScale: 0.8,
+  },
+  {
+    id: "lightx2v",
+    label: "LightX2V (hraðari, ekki skýrara)",
+    hint: "4-skrefa distill — flýtir, gerir ekki 720p skýrara. Oft plastískt ofan á hraðlíkaninu.",
+    high: `${HF}/lightx2v/Wan2.2-Distill-Loras/resolve/main/wan2.2_i2v_A14b_high_noise_lora_rank64_lightx2v_4step_1022.safetensors`,
+    low: `${HF}/lightx2v/Wan2.2-Distill-Loras/resolve/main/wan2.2_i2v_A14b_low_noise_lora_rank64_lightx2v_4step_1022.safetensors`,
+    defaultScale: 1,
   },
   {
     id: "custom",
@@ -60,6 +71,21 @@ export function isLoraPresetId(value: unknown): value is LoraPresetId {
 
 export function loraPreset(id: LoraPresetId): LoraPreset {
   return LORA_PRESETS.find((item) => item.id === id) ?? LORA_PRESETS[0];
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** Setur trigger-orð LoRA-pars fremst í promptið ef það vantar. */
+export function applyLoraTrigger(prompt: string, presetId?: unknown): string {
+  const preset = isLoraPresetId(presetId) ? loraPreset(presetId) : null;
+  const trigger = preset?.trigger?.trim();
+  if (!trigger) return prompt;
+  const found = new RegExp(`\\b${escapeRegExp(trigger)}\\b`, "i");
+  if (found.test(prompt)) return prompt;
+  const trimmed = prompt.trim();
+  return trimmed ? `${trigger}, ${trimmed}` : trigger;
 }
 
 export function isAllowedLoraUrl(url: string): boolean {

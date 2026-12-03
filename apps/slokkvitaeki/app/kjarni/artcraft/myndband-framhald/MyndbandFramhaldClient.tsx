@@ -12,6 +12,7 @@ import FramePicker from "../video/FramePicker";
 import { extractFrameAt, loadVideoMeta, stitchSegments } from "../video/frames";
 import { defaultContinueTime, formatSeconds } from "../video/timeline";
 import "../artcraft.css";
+import SafetyMark from "../SafetyMark";
 
 /** Myndband-framhald — teygja myndband með því að sækja síðasta frame-ið og
  *  nota það sem image-input í Wan 2.2 i2v (gegnum /api/skyjahreyfimynd).
@@ -30,7 +31,7 @@ import "../artcraft.css";
  */
 
 const VIDEO_ACCEPT = "video/mp4,video/webm,video/quicktime";
-const MAX_VIDEO_BYTES = 20 * 1024 * 1024;
+const MAX_VIDEO_BYTES = 50 * 1024 * 1024;
 
 const RESOLUTIONS = ["720p", "480p"] as const;
 type Resolution = (typeof RESOLUTIONS)[number];
@@ -79,6 +80,7 @@ export default function MyndbandFramhaldClient() {
   const [prompt, setPrompt] = useState("The scene continues naturally with subtle motion");
   const [resolution, setResolution] = useState<Resolution>("720p");
   const [aspectRatio, setAspectRatio] = useState<AspectRatio>("16:9");
+  const [wanEngine, setWanEngine] = useState<"a14b" | "fast">("a14b");
   const [disableSafety, setDisableSafety] = useState(true);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
@@ -143,10 +145,10 @@ export default function MyndbandFramhaldClient() {
   });
 
   async function pollStatus(predictionId: string, submittedAt: number) {
-    const maxWait = 10 * 60 * 1000;
+    const maxWait = 2 * 60 * 60 * 1000;
     if (Date.now() - submittedAt > maxWait) {
       setBusy(false);
-      setError("Tímamörk — Replicate skilaði ekki innan 10 mínútna.");
+      setError("Tímamörk — Replicate skilaði ekki innan 2 klst.");
       return;
     }
     try {
@@ -214,13 +216,15 @@ export default function MyndbandFramhaldClient() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           image: frameUrl,
-          interpolateOutput: smooth,
+          interpolateOutput: wanEngine === "fast" && smooth,
           prompt: prompt.trim(),
           resolution,
           aspectRatio,
           numFrames,
           framesPerSecond: 16,
-          disableSafetyChecker: disableSafety,
+          disableSafetyChecker: wanEngine === "fast" && disableSafety,
+          wanEngine,
+          sampleSteps: 40,
         }),
       });
       const data = (await res.json()) as SubmitResponse;
@@ -266,11 +270,13 @@ export default function MyndbandFramhaldClient() {
             <a href={artcraftToolsHref()}>Tól</a>
             {" · Myndband-framhald"}
           </p>
-          <h1>Myndband-framhald</h1>
+          <div className="ac-title-row">
+            <h1>Myndband-framhald</h1>
+            <SafetyMark kind="toggle" />
+          </div>
           <p className="ac-lead">
-            Teygja myndband með því að sækja síðasta frame-ið og nota það sem byrjunarmynd á nýjan
-            Wan 2.2 i2v klippu. Lýstu bara hvað eigi að gerast næst. Þú getur svo saumað
-            upprunalega klippu + framhald saman í einni röð, eða ítrað aftur (framhald af framhaldi).
+            Teygja myndband með síðasta ramma sem byrjunarmynd á nýjan Wan 2.2 bút. Sjálfgefið
+            er A14B gæði — hraðlíkanið þjappar 720p niður í ~1 MB.
           </p>
 
           {error && <p className="ac-error">{error}</p>}
@@ -354,17 +360,45 @@ export default function MyndbandFramhaldClient() {
 
               <div className="ac-settings" style={{ marginTop: 16 }}>
                 <label>
+                  Gæði
+                  <select
+                    value={wanEngine}
+                    onChange={(e) => {
+                      const next = e.target.value as "a14b" | "fast";
+                      setWanEngine(next);
+                      if (next === "a14b" && numFrames > 100) setNumFrames(100);
+                    }}
+                    disabled={busy}
+                  >
+                    <option value="a14b">A14B gæði (mælt)</option>
+                    <option value="fast">Hraðlíkan (Pruna, ~1 MB)</option>
+                  </select>
+                  <small className="ac-rec">
+                    {wanEngine === "a14b"
+                      ? "Fullt Wan 2.2 — ekki ~1 MB hraðþjöppun."
+                      : "i2v-fast. 720p kemur oft sem ~1 MB á 10 sek."}
+                  </small>
+                </label>
+                <label>
                   Lengd framhalds
                   <select value={numFrames} onChange={(e) => setNumFrames(Number(e.target.value))} disabled={busy}>
                     <option value={81}>81 rammi ≈ 5 s (ódýrast)</option>
-                    <option value={101}>101 rammi ≈ 6,3 s</option>
-                    <option value={121}>121 rammi ≈ 7,5 s (hámark Wan)</option>
+                    {wanEngine === "a14b" ? (
+                      <option value={100}>100 rammi ≈ 6,3 s (hámark A14B)</option>
+                    ) : (
+                      <>
+                        <option value={101}>101 rammi ≈ 6,3 s</option>
+                        <option value={121}>121 rammi ≈ 7,5 s (hámark hraðlíkans)</option>
+                      </>
+                    )}
                   </select>
                 </label>
+                {wanEngine === "fast" && (
                 <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
                   <input type="checkbox" checked={smooth} onChange={(e) => setSmooth(e.target.checked)} disabled={busy} />
                   Mýkra (brúa upp í 30 fps)
                 </label>
+                )}
                 <label>
                   Hvað gerist næst?
                   <textarea
@@ -384,6 +418,7 @@ export default function MyndbandFramhaldClient() {
                   </select>
                   <small className="ac-rec">mælt: sama og upprunalegt video — passar best við samtenginguna seinna</small>
                 </label>
+                {wanEngine === "fast" && (
                 <label>
                   Aspect ratio
                   <select value={aspectRatio} onChange={(e) => setAspectRatio(e.target.value as AspectRatio)}>
@@ -392,6 +427,8 @@ export default function MyndbandFramhaldClient() {
                     ))}
                   </select>
                 </label>
+                )}
+                {wanEngine === "fast" && (
                 <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
                   <input
                     type="checkbox"
@@ -399,8 +436,10 @@ export default function MyndbandFramhaldClient() {
                     onChange={(e) => setDisableSafety(e.target.checked)}
                   />
                   Slökkva á safety checker
+                  {disableSafety ? <SafetyMark kind="unrestricted" /> : <SafetyMark kind="toggle" />}
                   <small className="ac-rec" style={{ marginLeft: 8 }}>mælt: Á — Wan 2.2 filter er oft of varkár á framhöld sem fylgja upprunamyndinni</small>
                 </label>
+                )}
               </div>
 
               <button

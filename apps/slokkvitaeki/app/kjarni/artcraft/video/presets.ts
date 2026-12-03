@@ -47,12 +47,12 @@ export type LengthChoice = {
   duration?: 5 | 10;
 };
 
-/** Wan 2.2 leyfir mest 121 ramma (schema). „10 s mjúkt“ = 121 rammi spilaður
- *  á 12 fps og brúaður upp í 30 fps — lengra, hreyfing aðeins hægari. */
+/** Wan A14B: 81–100 rammar, 5–24 fps, engin brúun. 7,5 s = 90@12 fps;
+ *  10 s = 100@10 fps (ekki 121 rammi / interpolate sem A14B klippti). */
 export const LENGTHS: LengthChoice[] = [
   { id: "wan5", label: "5 s", model: "wan", numFrames: 81, fps: 16 },
-  { id: "wan7", label: "7,5 s", model: "wan", numFrames: 121, fps: 16 },
-  { id: "wan10", label: "10 s mjúkt", model: "wan", numFrames: 121, fps: 12, interpolate: true },
+  { id: "wan7", label: "7,5 s", model: "wan", numFrames: 90, fps: 12 },
+  { id: "wan10", label: "10 s", model: "wan", numFrames: 100, fps: 10 },
   { id: "kling5", label: "5 s", model: "kling", duration: 5 },
   { id: "kling10", label: "10 s", model: "kling", duration: 10 },
 ];

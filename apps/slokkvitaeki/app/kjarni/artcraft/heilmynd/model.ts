@@ -1,6 +1,6 @@
 /** Heilmynd — SeedVR2 (zsxkib/seedvr2) á Replicate.
  *  Lagar alla myndina eða allt myndbandið: húð, fatnað, bakgrunn og texta,
- *  ekki bara andlitið. ByteDance Apache-2.0, ~$0.01 per mynd, um 8 sek. */
+ *  ekki bara andlitið. ByteDance Apache-2.0. Sjálfgefið 7B / 2 skref. */
 
 export const HEILMYND_VARIANTS = ["3b", "7b"] as const;
 export type HeilmyndVariant = (typeof HEILMYND_VARIANTS)[number];
@@ -18,14 +18,16 @@ export type HeilmyndSettings = {
   steps: number;
   cfg: number;
   colorFix: boolean;
+  keepFace: boolean;
   format: HeilmyndFormat;
 };
 
 export const DEFAULT_HEILMYND_SETTINGS: HeilmyndSettings = {
-  variant: "3b",
-  steps: 1,
+  variant: "7b",
+  steps: 2,
   cfg: 1,
   colorFix: true,
+  keepFace: true,
   format: "png",
 };
 
@@ -64,6 +66,7 @@ export function normalizeHeilmyndSettings(
     steps: clampInt(src.steps, DEFAULT_HEILMYND_SETTINGS.steps, 1, 4),
     cfg: clampNum(src.cfg, DEFAULT_HEILMYND_SETTINGS.cfg, 0.5, 8),
     colorFix: typeof src.colorFix === "boolean" ? src.colorFix : DEFAULT_HEILMYND_SETTINGS.colorFix,
+    keepFace: typeof src.keepFace === "boolean" ? src.keepFace : DEFAULT_HEILMYND_SETTINGS.keepFace,
     format: HEILMYND_FORMATS.includes(src.format as HeilmyndFormat)
       ? (src.format as HeilmyndFormat)
       : DEFAULT_HEILMYND_SETTINGS.format,
@@ -94,9 +97,9 @@ type StatusResponse =
   | { error: string };
 
 async function waitForPrediction(predictionId: string, onStatus: (text: string) => void): Promise<string> {
-  const deadline = Date.now() + 10 * 60 * 1000;
+  const deadline = Date.now() + 2 * 60 * 60 * 1000;
   for (;;) {
-    if (Date.now() > deadline) throw new Error("Tímamörk — SeedVR2 skilaði ekki innan 10 mínútna.");
+    if (Date.now() > deadline) throw new Error("Tímamörk — SeedVR2 skilaði ekki innan 2 klst.");
     await new Promise((r) => setTimeout(r, 4000));
     const res = await fetch(`/api/heilmynd/status?id=${encodeURIComponent(predictionId)}`);
     const data = (await res.json()) as StatusResponse;
