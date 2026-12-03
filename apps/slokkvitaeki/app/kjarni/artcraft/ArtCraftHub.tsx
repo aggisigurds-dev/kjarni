@@ -107,9 +107,9 @@ export default function ArtCraftHub() {
             <a className="ac-card ac-card-studio" href="/kjarni/artcraft/skyjahreyfi-v2">
               <span className="ac-ico" aria-hidden="true">🌀</span>
               <b>Skýjahreyfi V2</b>
-              <span className="ac-role">Wan 2.2 + LoRA</span>
-              <p>Afrit af Skýjahreyfimynd með LightX2V og Instagirl LoRA, sample shift og lokaramma.</p>
-              <span className="ac-meta">Wan 2.2 · ~0,05–0,11 $</span>
+              <span className="ac-role">Wan 2.2 A14B + LoRA</span>
+              <p>A14B gæði sjálfgefið svo 720p verði ekki ~1 MB. Hraðlíkan, LightX2V og lokarammi eru valfrjáls.</p>
+              <span className="ac-meta">A14B · hraðlíkan ~0,05–0,11 $</span>
             </a>
             <a className="ac-card ac-card-studio" href={artcraftToolsHref()}>
               <span className="ac-ico" aria-hidden="true">⚡</span>

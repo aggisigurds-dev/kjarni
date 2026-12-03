@@ -1,9 +1,8 @@
 /** Skýjahreyfimynd — mynd → myndband með Wan 2.2 i2v á Replicate (skýja-mótvægi
  * við existing Hreyfimynd-tólið sem keyrir Wan 2.1 á þínu eigin ComfyUI).
  *
- * Replicate collection „Open source video is back" vísar á wan-video/wan-2.2
- * fjölskylduna; wan-video/wan-2.2-i2v-fast er sú ódýrasta sem passar við
- * notkunarsviðið okkar (~$0.05 per myndband, ~30s í generation).
+ * Sjálfgefið er wan-video/wan-2.2-i2v-a14b (gæði). i2v-fast (Pruna) er
+ * valfrjálst hraðlíkan sem þjappar 720p niður í ~1 MB.
  *
  * Hljóð er EKKI tekið inn — ef þig vantar lipsync eða söng, þarftu annað
  * líkan (wan-2.2-s2v) og það er ekki á boðstólum hér. */
@@ -11,16 +10,20 @@
 export {
   clampFps,
   clampFrames,
+  clampSampleSteps,
   clampSeed,
   DEFAULT_WAN_PROMPT,
   DEFAULT_WAN_SETTINGS,
   normalizeWanSettings,
   readStoredWanSettings,
+  WAN_A14B_MAX_FRAMES,
   WAN_ASPECT_RATIOS,
+  WAN_ENGINES,
   WAN_MAX_FRAMES,
   WAN_RESOLUTIONS,
   WAN_SETTINGS_KEY,
   type WanAspectRatio,
+  type WanEngine,
   type WanResolution,
   type WanSettings,
 } from "./wanSettings";

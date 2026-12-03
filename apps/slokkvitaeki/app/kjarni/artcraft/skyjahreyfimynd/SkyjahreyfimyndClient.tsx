@@ -35,9 +35,13 @@ import {
   normalizeWanSettings,
   readStoredWanSettings,
   resumeWanVideo,
+  WAN_A14B_MAX_FRAMES,
   WAN_ASPECT_RATIOS,
+  WAN_ENGINES,
+  WAN_MAX_FRAMES,
   WAN_RESOLUTIONS,
   WAN_SETTINGS_KEY,
+  type WanEngine,
   type WanSettings,
 } from "./wan";
 
@@ -49,7 +53,7 @@ const SAVED_KEY = "skyjahreyfimynd";
 type VideoModel = "wan" | "kling";
 
 const VIDEO_MODELS: Array<{ id: VideoModel; label: string; hint: string }> = [
-  { id: "wan", label: "Wan 2.2", hint: "Opin, ódýrt (~$0.05), hratt (~30s). Fín fyrir dagleg tilraunir." },
+  { id: "wan", label: "Wan 2.2", hint: "A14B gæði sjálfgefið (fullt líkan). Hraðlíkanið er valfrjálst — Pruna i2v-fast gefur ~1 MB á 10 sek." },
   {
     id: "kling",
     label: "Kling 2.1",
@@ -528,10 +532,9 @@ export default function SkyjahreyfimyndClient() {
           </p>
           <h1>Skýjahreyfimynd</h1>
           <p className="ac-lead">
-            Mynd → myndband í skýinu (Replicate). Veldu Wan 2.2 fyrir hratt og ódýrt, eða Kling 2.1
-            fyrir cinematic gæði. Þegar fyrsti bútur er tilbúinn geturðu framlengt hann — vélin tekur
-            síðasta ramma og býr til næsta bút í beinu framhaldi. Eftir hverja framlengingu velurðu
-            hvort hún sé nothæf eða hvort reyna aftur.
+            Mynd → myndband í skýinu (Replicate). Sjálfgefið er fullt Wan 2.2 A14B — hraðlíkanið
+            þjappar 720p niður í ~1 MB. Kling 2.1 er cinematic. Þegar fyrsti bútur er tilbúinn
+            geturðu framlengt hann.
           </p>
 
           <section className="ac-panel">
@@ -715,28 +718,71 @@ export default function SkyjahreyfimyndClient() {
 
             <div className="ac-settings">
               <label>
+                Gæði
+                <select
+                  value={settings.wanEngine}
+                  onChange={(e) => {
+                    const wanEngine = e.target.value as WanEngine;
+                    updateSettings({
+                      wanEngine,
+                      sampleShift: wanEngine === "a14b" ? 5 : 12,
+                    });
+                  }}
+                >
+                  {WAN_ENGINES.map((engine) => (
+                    <option key={engine} value={engine}>
+                      {engine === "a14b" ? "A14B gæði (mælt)" : "Hraðlíkan (Pruna, ~1 MB)"}
+                    </option>
+                  ))}
+                </select>
+                <small className="ac-rec">
+                  {settings.wanEngine === "a14b"
+                    ? "Fullt Wan 2.2 A14B — raunveruleg 720p, hægara. Hraðlíkanið þjappar niður í ~1 MB."
+                    : "wan-2.2-i2v-fast. 720p kemur oft sem ~1 MB á 10 sek."}
+                </small>
+              </label>
+              {settings.wanEngine === "a14b" && (
+                <label>
+                  Sample steps ({settings.sampleSteps})
+                  <input
+                    type="range"
+                    min={1}
+                    max={50}
+                    value={settings.sampleSteps}
+                    onChange={(e) => updateSettings({ sampleSteps: Number(e.target.value) })}
+                  />
+                  <small className="ac-rec">mælt: 40. Færri = hraðar og slakari; 50 er hægt en skýrara.</small>
+                </label>
+              )}
+              <label>
                 Fjöldi ramma ({settings.numFrames} ≈ {(settings.numFrames / settings.framesPerSecond).toFixed(1)}s)
                 <input
                   type="range"
                   min={81}
-                  max={121}
-                  step={4}
+                  max={settings.wanEngine === "a14b" ? WAN_A14B_MAX_FRAMES : WAN_MAX_FRAMES}
+                  step={settings.wanEngine === "a14b" ? 1 : 4}
                   value={settings.numFrames}
                   onChange={(e) => updateSettings({ numFrames: Number(e.target.value) })}
                 />
-                <small className="ac-rec">mælt: 81 (~5s á 16fps — ódýrast); 121 er hámark Wan (~7,5s á 16fps)</small>
+                <small className="ac-rec">
+                  {settings.wanEngine === "a14b"
+                    ? "mælt: 81 (~5s á 16fps); A14B hámark 100 ramma (~10s á 10 fps)"
+                    : "mælt: 81 (~5s á 16fps); 121 er hámark hraðlíkans"}
+                </small>
               </label>
               <label>
                 FPS ({settings.framesPerSecond})
                 <input
                   type="range"
                   min={5}
-                  max={30}
+                  max={settings.wanEngine === "a14b" ? 24 : 30}
                   value={settings.framesPerSecond}
                   onChange={(e) => updateSettings({ framesPerSecond: Number(e.target.value) })}
                 />
-                <small className="ac-rec">mælt: 16 (Wan native); lægra = lengra klip (121 rammi á 12 fps ≈ 10 sek)</small>
+                <small className="ac-rec">mælt: 16 (Wan native); lægra = lengra klip</small>
               </label>
+              {settings.wanEngine === "fast" && (
+                <>
               <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 <input
                   type="checkbox"
@@ -758,6 +804,8 @@ export default function SkyjahreyfimyndClient() {
                   fylgir nú stærð bútanna — ekki föstu 8 Mbps sem blés 10 sek upp í ~10 MB.
                 </small>
               </label>
+                </>
+              )}
               <label>
                 Upplausn
                 <select
@@ -774,6 +822,7 @@ export default function SkyjahreyfimyndClient() {
                   720p er sjálfgefið. 480p með „Hraðari“ þjappast niður í ~600 kB á 5 sek (móða).
                 </small>
               </label>
+              {settings.wanEngine === "fast" && (
               <label>
                 Hlutfall
                 <select
@@ -788,6 +837,7 @@ export default function SkyjahreyfimyndClient() {
                 </select>
                 <small className="ac-rec">mælt: 16:9 (lárétt — video); 9:16 fyrir Reels/TikTok; 1:1 fyrir Instagram</small>
               </label>
+              )}
               <label>
                 Seed ({settings.seed === -1 ? "slembið" : settings.seed})
                 <input
@@ -799,6 +849,8 @@ export default function SkyjahreyfimyndClient() {
               </label>
             </div>
 
+            {settings.wanEngine === "fast" && (
+              <>
             <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <input
                 type="checkbox"
@@ -812,6 +864,8 @@ export default function SkyjahreyfimyndClient() {
               Skjalfest Replicate-breyta hjá wan-video/wan-2.2-i2v-fast — sjálfgefið á. Þú berð ábyrgð á
               notkuninni þegar slökkt er á síunni.
             </p>
+              </>
+            )}
               </>
             )}
 
