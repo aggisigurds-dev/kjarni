@@ -112,6 +112,7 @@ export default function SkyjahreyfiV2Client() {
   const [error, setError] = useState("");
   const [source, setSource] = useState<{ url: string; name: string } | null>(null);
   const [lastImage, setLastImage] = useState<{ url: string; name: string } | null>(null);
+  const [lastImageUploading, setLastImageUploading] = useState(false);
   const [clips, setClips] = useState<Clip[]>([]);
   const [pendingClip, setPendingClip] = useState<Clip | null>(null);
   const [savedMeta, setSavedMeta] = useState<{ timestamp: number; prompt?: string } | null>(null);
@@ -129,6 +130,7 @@ export default function SkyjahreyfiV2Client() {
   const sourceDataUrlRef = useRef<string>("");
   const lastImageUrlRef = useRef<string>("");
   const lastImageDataUrlRef = useRef<string>("");
+  const lastImageUploadingRef = useRef(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const lastImageInputRef = useRef<HTMLInputElement>(null);
 
@@ -304,14 +306,26 @@ export default function SkyjahreyfiV2Client() {
 
   async function addLastImage(file: File) {
     setError("");
+    lastImageUploadingRef.current = true;
+    setLastImageUploading(true);
     try {
       if (lastImageUrlRef.current) URL.revokeObjectURL(lastImageUrlRef.current);
+      lastImageUrlRef.current = "";
+      lastImageDataUrlRef.current = "";
+      setLastImage(null);
       const url = URL.createObjectURL(file);
       lastImageUrlRef.current = url;
       lastImageDataUrlRef.current = await uploadForReplicate(file, "reference-images");
       setLastImage({ url, name: file.name });
     } catch (err) {
+      if (lastImageUrlRef.current) URL.revokeObjectURL(lastImageUrlRef.current);
+      lastImageUrlRef.current = "";
+      lastImageDataUrlRef.current = "";
+      setLastImage(null);
       setError(err instanceof Error ? err.message : "Gat ekki opnað lokaramma.");
+    } finally {
+      lastImageUploadingRef.current = false;
+      setLastImageUploading(false);
     }
   }
 
@@ -369,6 +383,10 @@ export default function SkyjahreyfiV2Client() {
     } else {
       if (!source) {
         setError("Hladdu upp mynd fyrst.");
+        return;
+      }
+      if (model === "wan" && lastImageUploadingRef.current) {
+        setError("Bíð eftir að lokarammi klárist að hlaðast upp.");
         return;
       }
       sourceDataUrl = sourceDataUrlRef.current;
@@ -670,18 +688,20 @@ export default function SkyjahreyfiV2Client() {
                   e.target.value = "";
                 }}
               />
-              {lastImage ? (
+              {lastImageUploading ? (
+                <p className="ac-hint">Hleður lokaramma…</p>
+              ) : lastImage ? (
                 <>
                   <p className="ac-hint">{lastImage.name}</p>
                   <img src={lastImage.url} alt={lastImage.name} style={{ maxWidth: "100%", borderRadius: 8 }} />
                   <div className="ac-row">
-                    <button type="button" className="ac-btn ghost" onClick={clearLastImage}>
+                    <button type="button" className="ac-btn ghost" onClick={clearLastImage} disabled={busy}>
                       Fjarlægja lokaramma
                     </button>
                   </div>
                 </>
               ) : (
-                <button type="button" className="ac-btn ghost" onClick={() => lastImageInputRef.current?.click()}>
+                <button type="button" className="ac-btn ghost" onClick={() => lastImageInputRef.current?.click()} disabled={busy}>
                   Velja lokamynd
                 </button>
               )}
@@ -981,8 +1001,14 @@ export default function SkyjahreyfiV2Client() {
                 )}
               </>
             )}
-            <button type="button" className="ac-btn" onClick={() => void run()} disabled={busy || !source}>
-              {busy ? "Teikna myndband…" : clips.length > 0 ? "Byrja upp á nýtt" : "Teikna myndband"}
+            <button type="button" className="ac-btn" onClick={() => void run()} disabled={busy || !source || lastImageUploading}>
+              {lastImageUploading
+                ? "Hleður lokaramma…"
+                : busy
+                  ? "Teikna myndband…"
+                  : clips.length > 0
+                    ? "Byrja upp á nýtt"
+                    : "Teikna myndband"}
             </button>
           </section>
 
