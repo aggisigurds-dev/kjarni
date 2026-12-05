@@ -254,18 +254,12 @@
       {type:'link',title:'Slökkvitæki',label:'Opna appið',url:'https://slokkvitaeki.netlify.app'},
       {type:'link',title:'Brunahólf hub',label:'Stjórnstöð',url:'https://brunaholf.netlify.app'},
       {type:'link',title:'Drög-stöð',label:'Reikningar',url:'https://brunaholf.netlify.app/#drogstod'},
-      {type:'link',title:'n8n',label:'Sjálfvirkni',url:'https://brunaholf.app.n8n.cloud'},
       {type:'link',title:'Supabase',label:'Gagnagrunnur',url:'https://supabase.com/dashboard/project/osfdzskyvisifcwyjkuk'},
       {type:'link',title:'Gmail',label:'Póstur',url:'https://mail.google.com'}
     ]},
     {group:'Innfelldar síður',items:[
       {type:'embed',title:'Slökkvitæki (innfellt)',url:'https://slokkvitaeki.netlify.app'},
       {type:'embed',title:'Brunahólf hub (innfellt)',url:'https://brunaholf.netlify.app'}
-    ]},
-    {group:'Sjálfvirkni-hnappar (stubbar)',items:[
-      {type:'button',title:'Teya innflutningur',label:'Keyra'},
-      {type:'button',title:'Sækja pósta á borð',label:'Keyra'},
-      {type:'button',title:'Payday ↻',label:'Keyra'}
     ]},
     {group:'Jarvis',items:[
       {type:'ring',title:'Kjarni',label:'KJARNI',sub:'SYS · ONLINE',size:240}
@@ -277,7 +271,7 @@
 
   var FIELDS={
     link:[['title','Titill'],['label','Hnappa-texti'],['url','Slóð (URL)']],
-    button:[['title','Titill'],['label','Hnappa-texti'],['webhook','n8n webhook (valfrjálst)']],
+    button:[['title','Titill'],['label','Hnappa-texti'],['webhook','Webhook-slóð (valfrjálst)']],
     embed:[['title','Titill'],['url','Slóð (URL)']],
     data:[['title','Titill'],['label','Merki'],['source','Gagnalind','select',[['count','Fjöldi í töflu'],['teya_month','Teya kortatekjur (mán.)'],['tasks','Opin verk (Verkefnalisti)']]],['table','Tafla (t.d. fyrirtaeki · uttaeki · reikningar) — fyrir „Fjölda"']],
     note:[['title','Titill']],
@@ -292,7 +286,6 @@
     {type:'data',title:'Opin verk',label:'Verkefnalisti',source:'tasks',icon:'◈',x:9,y:0,w:3,h:3},
     {type:'link',title:'Slökkvitæki',label:'Opna appið',url:'https://slokkvitaeki.netlify.app',x:0,y:3,w:3,h:2},
     {type:'link',title:'Brunahólf hub',label:'Stjórnstöð',url:'https://brunaholf.netlify.app',x:3,y:3,w:3,h:2},
-    {type:'button',title:'Teya innflutningur',label:'Keyra',x:6,y:3,w:3,h:2},
     {type:'ring',title:'Kjarni',label:'KJARNI',sub:'SYS · ONLINE',size:240,x:9,y:3,w:3,h:6},
     {type:'note',title:'Minnismiði',text:'Ragnarök-þema. Dragðu með ⠿ í rúðurnar, stækkaðu í horninu, +/− aðdráttur. Skjár/Sími = tvö útlit.',x:0,y:5,w:9,h:3}
   ];}
@@ -302,9 +295,8 @@
     {type:'data',title:'Teya',label:'þennan mánuð',source:'teya_month',icon:'⧗',x:0,y:3,w:6,h:3},
     {type:'data',title:'Opin verk',label:'Verkefnalisti',source:'tasks',icon:'◈',x:6,y:3,w:6,h:3},
     {type:'link',title:'Slökkvitæki',label:'Opna appið',url:'https://slokkvitaeki.netlify.app',x:0,y:6,w:12,h:2},
-    {type:'button',title:'Teya innflutningur',label:'Keyra',x:0,y:8,w:12,h:2},
-    {type:'ring',title:'Kjarni',label:'KJARNI',sub:'SYS · ONLINE',size:220,x:0,y:10,w:12,h:5},
-    {type:'note',title:'Minnismiði',text:'Sími-útlit — sér útlit frá Skjá.',x:0,y:15,w:12,h:3}
+    {type:'ring',title:'Kjarni',label:'KJARNI',sub:'SYS · ONLINE',size:220,x:0,y:8,w:12,h:5},
+    {type:'note',title:'Minnismiði',text:'Sími-útlit — sér útlit frá Skjá.',x:0,y:13,w:12,h:3}
   ];}
 
   var saved={};
@@ -411,7 +403,7 @@
   function teyaMonth(){var d=new Date();var f=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-01';return sbFetch('teya_faerslur?select=upphaed,tegund,teya_stada&faersludagur=gte.'+f).then(function(r){return r.json();}).then(function(rows){var s=0;(rows||[]).forEach(function(x){if(x.teya_stada==='SAMÞYKKT')s+=(x.tegund==='REFUND'?-1:1)*Number(x.upphaed||0);});return s;});}
   function hubTasks(){return fetch('https://brunaholf.netlify.app/api/verkefnalisti').then(function(r){return r.json();}).then(function(j){var arr=Array.isArray(j)?j:(j.items||j.tasks||j.data||j.rows||[]);return arr.filter(function(x){var s=String(x.status||x.stada||'').toLowerCase();return s==='beidni'||s==='i_vinnu';}).length;});}
   function loadData(t){var val=$('#val-'+t.id),sub=$('#sub-'+t.id);if(val)val.textContent='…';var p;if(t.source==='count')p=sbCount(t.table).then(function(n){return n.toLocaleString('is-IS');});else if(t.source==='teya_month')p=teyaMonth().then(function(n){return n.toLocaleString('is-IS')+' kr';});else if(t.source==='tasks')p=hubTasks().then(function(n){return n.toLocaleString('is-IS');});else p=Promise.resolve('—');p.then(function(v){if(val)val.textContent=v;if(sub)sub.textContent='uppfært '+new Date().toLocaleTimeString('is-IS',{hour:'2-digit',minute:'2-digit',hour12:false});}).catch(function(){if(val)val.textContent='—';if(sub)sub.textContent='náði ekki gögnum';});}
-  function runTile(t){if(!t)return;if(!t.webhook){toast('Stubbur: „'+(t.title||'')+'" — tengist n8n webhook síðar');return;}toast('Keyri „'+(t.title||'')+'"…');fetch(t.webhook,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({source:'stjornbord',tile:t.title})}).then(function(){toast('Sent ✓');}).catch(function(){toast('Villa við keyrslu');});}
+  function runTile(t){if(!t)return;if(!t.webhook){toast('„'+(t.title||'')+'" — engin webhook-slóð sett (✎ til að bæta við)');return;}toast('Keyri „'+(t.title||'')+'"…');fetch(t.webhook,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({source:'stjornbord',tile:t.title})}).then(function(){toast('Sent ✓');}).catch(function(){toast('Villa við keyrslu');});}
 
   /* ---- events ---- */
   gEl.addEventListener('click',function(e){var act=e.target.closest('[data-act]');if(!act)return;var item=e.target.closest('.grid-stack-item');var id=item&&item.getAttribute('gs-id');var a=act.getAttribute('data-act');if(a==='remove'){e.preventDefault();removeTile(id);}else if(a==='edit'){e.preventDefault();openEdit(id);}else if(a==='refresh'){e.preventDefault();var t=getTile(id);if(t)loadData(t);}else if(a==='run'){e.preventDefault();runTile(getTile(id));}});
