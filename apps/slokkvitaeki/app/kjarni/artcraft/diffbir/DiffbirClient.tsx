@@ -335,12 +335,12 @@ export default function DiffbirClient() {
                   checked={settings.keepFace}
                   onChange={(e) => updateSettings({ keepFace: e.target.checked })}
                 />
-                Halda upprunalegu andliti
+                Andlitsvörn — limir upprunalegt andlit ofan á (slekkur á skerpingu andlits)
               </label>
             )}
             <p className="ac-hint">
-              Haltu „Öll myndin“ — „Andlit“ er GFPGAN-stíll sem sleppir búknum og breytir
-              dráttum. Andlitsvörn límir frumritið aftur ofan á eftir viðgerð.
+              Haltu „Öll myndin“ — „Andlit“ er GFPGAN-stíll sem sleppir búknum. Andlitsvörn er
+              slökkt svo húð og andlit fá sömu viðgerð.
             </p>
 
             {error && <p className="ac-error">{error}</p>}

@@ -17,11 +17,15 @@ const pin = [
   "/kjarni/artcraft/diffbir",
 ];
 
-test("ArtLinks featured includes Heilmynd, DiffBIR and Skýjahreyfi V2", () => {
+test("ArtLinks featured includes Heilmynd, DiffBIR, Skýjahreyfi V2 and whole-image upscalers", () => {
   const hrefs = ARTLINKS_FEATURED.map((item) => item.href);
   assert.ok(hrefs.includes("/kjarni/artcraft/heilmynd"));
   assert.ok(hrefs.includes("/kjarni/artcraft/diffbir"));
   assert.ok(hrefs.includes("/kjarni/artcraft/skyjahreyfi-v2"));
+  assert.ok(hrefs.includes("/kjarni/artcraft/upplyfting?mode=ultrasharp"));
+  assert.ok(hrefs.includes("/kjarni/artcraft/upplyfting?mode=recraft"));
+  assert.ok(hrefs.includes("/kjarni/artcraft/upplyfting?mode=flux"));
+  assert.ok(hrefs.includes("/kjarni/artcraft/upplyfting?mode=supir"));
   assert.ok(hrefs.indexOf("/kjarni/artcraft/likami") < hrefs.indexOf("/kjarni/artcraft/heilmynd"));
   assert.ok(hrefs.indexOf("/kjarni/artcraft/heilmynd") < hrefs.indexOf("/kjarni/artcraft/diffbir"));
   assert.ok(hrefs.indexOf("/kjarni/artcraft/diffbir") < hrefs.indexOf("/kjarni/artcraft/skyjahreyfi-v2"));

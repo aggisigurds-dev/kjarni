@@ -43,21 +43,68 @@ import {
   upscaleFactorNumber,
   upscaleWithTopaz,
 } from "./topaz";
-
-type UpscaleMode = "topaz" | "clarity";
+import {
+  DEFAULT_REALESRGAN_SETTINGS,
+  normalizeRealEsrganSettings,
+  readStoredRealEsrganSettings,
+  REALESRGAN_SCALES,
+  REALESRGAN_SETTINGS_KEY,
+  type RealEsrganScale,
+  type RealEsrganSettings,
+  upscaleWithRealEsrgan,
+} from "./realesrgan";
+import { upscaleWithRecraft } from "./recraft";
+import {
+  DEFAULT_ULTRASHARP_SETTINGS,
+  normalizeUltraSharpSettings,
+  readStoredUltraSharpSettings,
+  ULTRASHARP_NEGATIVE,
+  ULTRASHARP_PROMPT,
+  ULTRASHARP_SCALES,
+  ULTRASHARP_SETTINGS_KEY,
+  type UltraSharpScale,
+  type UltraSharpSettings,
+} from "./ultrasharp";
+import {
+  DEFAULT_FLUXUP_SETTINGS,
+  FLUXUP_PROMPT,
+  FLUXUP_SCALES,
+  FLUXUP_SETTINGS_KEY,
+  normalizeFluxUpSettings,
+  readStoredFluxUpSettings,
+  type FluxUpScale,
+  type FluxUpSettings,
+} from "./fluxup";
+import {
+  DEFAULT_SUPIR_SETTINGS,
+  normalizeSupirSettings,
+  readStoredSupirSettings,
+  SUPIR_SCALES,
+  SUPIR_SETTINGS_KEY,
+  type SupirScale,
+  type SupirSettings,
+} from "./supir";
+import {
+  resumeAsyncUpscale,
+  submitAndPollUpscale,
+  type AsyncUpscaleProgress,
+} from "./asyncUpscale";
+import { resolveUpscaleMode, type UpscaleMode } from "./mode";
 
 const UPSCALE_MODE_KEY = "kjarni_private_upplyfting_mode";
 const KEEP_FACE_KEY = "kjarni_private_upplyfting_keep_face";
 
 function readStoredMode(): UpscaleMode {
-  if (typeof window === "undefined") return "topaz";
-  return window.localStorage.getItem(UPSCALE_MODE_KEY) === "clarity" ? "clarity" : "topaz";
+  if (typeof window === "undefined") return "realesrgan";
+  return resolveUpscaleMode(window.location.search, window.localStorage.getItem(UPSCALE_MODE_KEY));
 }
 
 function readStoredKeepFace(): boolean {
-  if (typeof window === "undefined") return true;
-  return window.localStorage.getItem(KEEP_FACE_KEY) !== "0";
+  if (typeof window === "undefined") return false;
+  return window.localStorage.getItem(KEEP_FACE_KEY) === "1";
 }
+
+const ASYNC_MODES: UpscaleMode[] = ["clarity", "ultrasharp", "flux", "supir"];
 
 const PHOTO_ACCEPT = "image/jpeg,image/png,image/webp";
 
@@ -113,9 +160,13 @@ function downloadBlob(url: string, name: string) {
 
 export default function UpplyftingClient() {
   const [ready, setReady] = useState(false);
-  const [mode, setMode] = useState<UpscaleMode>("topaz");
+  const [mode, setMode] = useState<UpscaleMode>("realesrgan");
   const [settings, setSettings] = useState<TopazSettings>(DEFAULT_TOPAZ_SETTINGS);
   const [clarity, setClarity] = useState<ClaritySettings>(DEFAULT_CLARITY_SETTINGS);
+  const [esrgan, setEsrgan] = useState<RealEsrganSettings>(DEFAULT_REALESRGAN_SETTINGS);
+  const [ultra, setUltra] = useState<UltraSharpSettings>(DEFAULT_ULTRASHARP_SETTINGS);
+  const [flux, setFlux] = useState<FluxUpSettings>(DEFAULT_FLUXUP_SETTINGS);
+  const [supir, setSupir] = useState<SupirSettings>(DEFAULT_SUPIR_SETTINGS);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<{
     status: string;
@@ -144,13 +195,23 @@ export default function UpplyftingClient() {
   const sourceDataUrlRef = useRef<string>("");
   const inputRef = useRef<HTMLInputElement>(null);
   const [drag, setDrag] = useState(false);
-  const [keepFace, setKeepFace] = useState(true);
+  const [keepFace, setKeepFace] = useState(false);
 
   useEffect(() => {
     setSettings(readStoredTopazSettings());
     const storedClarity = readStoredClaritySettings();
     setClarity(storedClarity);
-    setMode(readStoredMode());
+    setEsrgan(readStoredRealEsrganSettings());
+    setUltra(readStoredUltraSharpSettings());
+    setFlux(readStoredFluxUpSettings());
+    setSupir(readStoredSupirSettings());
+    const nextMode = readStoredMode();
+    setMode(nextMode);
+    try {
+      window.localStorage.setItem(UPSCALE_MODE_KEY, nextMode);
+    } catch {
+      // Storage is optional in browsers that block it.
+    }
     setKeepFace(readStoredKeepFace());
     setReady(true);
     void (async () => {
@@ -169,18 +230,26 @@ export default function UpplyftingClient() {
         setError("");
         setProgress({ status: "ræsing úr vistun", elapsed: 0 });
         try {
-          const blob = await resumeClarity(pending.predictionId, pending.submittedAt, {
-            onStatus: (p) =>
-              setProgress({
-                status: p.status,
-                elapsed: p.elapsedSeconds,
-                percent: p.percent,
-                current: p.current,
-                total: p.total,
-                etaSeconds: p.etaSeconds,
-                logTail: p.logTail,
-              }),
-          });
+          const onStatus = (p: AsyncUpscaleProgress) =>
+            setProgress({
+              status: p.status,
+              elapsed: p.elapsedSeconds,
+              percent: p.percent,
+              current: p.current,
+              total: p.total,
+              etaSeconds: p.etaSeconds,
+              logTail: p.logTail,
+            });
+          const resumeMode = pending.mode || "clarity";
+          const blob =
+            resumeMode === "ultrasharp" || resumeMode === "flux" || resumeMode === "supir"
+              ? await resumeAsyncUpscale(
+                  pending.predictionId,
+                  pending.submittedAt,
+                  resumeMode === "flux" ? "Flux-upscaler" : resumeMode === "supir" ? "SUPIR" : "UltraSharp",
+                  { onStatus },
+                )
+              : await resumeClarity(pending.predictionId, pending.submittedAt, { onStatus });
           if (resultUrlRef.current) URL.revokeObjectURL(resultUrlRef.current);
           const url = URL.createObjectURL(blob);
           resultUrlRef.current = url;
@@ -247,6 +316,38 @@ export default function UpplyftingClient() {
     });
   }
 
+  function updateEsrgan(next: Partial<RealEsrganSettings>) {
+    setEsrgan((s) => {
+      const merged = normalizeRealEsrganSettings({ ...s, ...next });
+      window.localStorage.setItem(REALESRGAN_SETTINGS_KEY, JSON.stringify(merged));
+      return merged;
+    });
+  }
+
+  function updateUltra(next: Partial<UltraSharpSettings>) {
+    setUltra((s) => {
+      const merged = normalizeUltraSharpSettings({ ...s, ...next });
+      window.localStorage.setItem(ULTRASHARP_SETTINGS_KEY, JSON.stringify(merged));
+      return merged;
+    });
+  }
+
+  function updateFlux(next: Partial<FluxUpSettings>) {
+    setFlux((s) => {
+      const merged = normalizeFluxUpSettings({ ...s, ...next });
+      window.localStorage.setItem(FLUXUP_SETTINGS_KEY, JSON.stringify(merged));
+      return merged;
+    });
+  }
+
+  function updateSupir(next: Partial<SupirSettings>) {
+    setSupir((s) => {
+      const merged = normalizeSupirSettings({ ...s, ...next });
+      window.localStorage.setItem(SUPIR_SETTINGS_KEY, JSON.stringify(merged));
+      return merged;
+    });
+  }
+
   async function addFile(file: File) {
     setError("");
     try {
@@ -288,34 +389,62 @@ export default function UpplyftingClient() {
     }
     setBusy(true);
     setError("");
-    setProgress(mode === "clarity" ? { status: "starting", elapsed: 0 } : null);
+    setProgress(ASYNC_MODES.includes(mode) ? { status: "starting", elapsed: 0 } : null);
     try {
+      const onStatus = (p: AsyncUpscaleProgress) =>
+        setProgress({
+          status: p.status,
+          elapsed: p.elapsedSeconds,
+          percent: p.percent,
+          current: p.current,
+          total: p.total,
+          etaSeconds: p.etaSeconds,
+          logTail: p.logTail,
+        });
+      const onPredictionId = (id: string) => {
+        void savePending({
+          key: SAVED_KEY,
+          predictionId: id,
+          submittedAt: Date.now(),
+          mode,
+          sourceName: source.name,
+        });
+      };
       let blob =
         mode === "clarity"
-          ? await upscaleWithClarity(clarity, sourceDataUrlRef.current, {
-              onStatus: (p) =>
-                setProgress({
-                  status: p.status,
-                  elapsed: p.elapsedSeconds,
-                  percent: p.percent,
-                  current: p.current,
-                  total: p.total,
-                  etaSeconds: p.etaSeconds,
-                  logTail: p.logTail,
-                }),
-              onPredictionId: (id) => {
-                void savePending({
-                  key: SAVED_KEY,
-                  predictionId: id,
-                  submittedAt: Date.now(),
-                  mode: "clarity",
-                  sourceName: source.name,
-                });
-              },
-            })
-          : await upscaleWithTopaz(settings, sourceDataUrlRef.current);
-      const skipFaceLock = mode === "topaz" && settings.faceEnhancement;
-      if (keepFace && source.url && !skipFaceLock) {
+          ? await upscaleWithClarity(clarity, sourceDataUrlRef.current, { onStatus, onPredictionId })
+          : mode === "realesrgan"
+            ? await upscaleWithRealEsrgan(esrgan, sourceDataUrlRef.current)
+            : mode === "recraft"
+              ? await upscaleWithRecraft(sourceDataUrlRef.current)
+              : mode === "ultrasharp"
+                ? await submitAndPollUpscale(
+                    "/api/upplyfting/ultrasharp",
+                    {
+                      ...ultra,
+                      image: sourceDataUrlRef.current,
+                      prompt: ULTRASHARP_PROMPT,
+                      negativePrompt: ULTRASHARP_NEGATIVE,
+                    },
+                    "UltraSharp",
+                    { onStatus, onPredictionId },
+                  )
+                : mode === "flux"
+                  ? await submitAndPollUpscale(
+                      "/api/upplyfting/flux",
+                      { ...flux, image: sourceDataUrlRef.current, prompt: FLUXUP_PROMPT },
+                      "Flux-upscaler",
+                      { onStatus, onPredictionId },
+                    )
+                  : mode === "supir"
+                    ? await submitAndPollUpscale(
+                        "/api/upplyfting/supir",
+                        { ...supir, image: sourceDataUrlRef.current },
+                        "SUPIR",
+                        { onStatus, onPredictionId },
+                      )
+                    : await upscaleWithTopaz(settings, sourceDataUrlRef.current);
+      if (keepFace && source.url) {
         const protectedFace = await protectOriginalFaces(source.url, blob);
         blob = protectedFace.blob;
         const notice = faceProtectNotice(protectedFace);
@@ -327,7 +456,20 @@ export default function UpplyftingClient() {
       setResult(url);
       setResultBlob(blob);
       const now = Date.now();
-      const modeLabel = mode === "clarity" ? "clarity" : `topaz/${settings.enhanceModel}`;
+      const modeLabel =
+        mode === "clarity"
+          ? "clarity"
+          : mode === "realesrgan"
+            ? `realesrgan/${esrgan.scale}x`
+            : mode === "recraft"
+              ? "recraft-crisp"
+              : mode === "ultrasharp"
+                ? `ultrasharp/${ultra.scale}x`
+                : mode === "flux"
+                  ? `flux/${flux.scale}x`
+                  : mode === "supir"
+                    ? `supir/${supir.scale}x`
+                    : `topaz/${settings.enhanceModel}`;
       setSavedMeta({ timestamp: now, mode: modeLabel });
       void saveResult({
         key: SAVED_KEY,
@@ -367,7 +509,20 @@ export default function UpplyftingClient() {
     );
   }
 
-  const factorNum = mode === "clarity" ? clarity.scaleFactor : upscaleFactorNumber(settings.upscaleFactor);
+  const factorNum =
+    mode === "clarity"
+      ? clarity.scaleFactor
+      : mode === "realesrgan"
+        ? esrgan.scale
+        : mode === "recraft"
+          ? 2
+          : mode === "ultrasharp"
+            ? ultra.scale
+            : mode === "flux"
+              ? flux.scale
+              : mode === "supir"
+                ? supir.scale
+                : upscaleFactorNumber(settings.upscaleFactor);
   const estimatedOutputMp =
     source != null ? ((source.width * factorNum * source.height * factorNum) / 1_000_000).toFixed(1) : null;
 
@@ -386,9 +541,9 @@ export default function UpplyftingClient() {
             <SafetyMark kind="unrestricted" />
           </div>
           <p className="ac-lead">
-            Faglegt myndupplyfting með Topaz Labs á Replicate. Unrestricted: engin NSFW-skýjasía.
-            Sjálfgefið er andlitið límt aftur ofan á svo drættirnir breytast ekki (nema þú kveikir
-            á face enhancement).
+            Stækka og skerpa <strong>alla rammann</strong> — húð, föt, bakgrunn, ekki bara andlit.
+            UltraSharp er ComfyUI-leiðin (4x-UltraSharp + flísað img2img). Andlitsvörn er slökkt
+            nema þú kveikir á henni.
           </p>
 
           {!source && (
@@ -466,7 +621,28 @@ export default function UpplyftingClient() {
 
           <section className="ac-panel">
             <h2>Líkan</h2>
-            <div className="ac-modes" role="radiogroup">
+            <p className="ac-hint" style={{ marginBottom: 6 }}>
+              Hratt / ódýrt
+            </p>
+            <div className="ac-modes" role="radiogroup" aria-label="Hratt">
+              <button
+                type="button"
+                role="radio"
+                aria-checked={mode === "realesrgan"}
+                className={mode === "realesrgan" ? "on" : undefined}
+                onClick={() => selectMode("realesrgan")}
+              >
+                Real-ESRGAN
+              </button>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={mode === "recraft"}
+                className={mode === "recraft" ? "on" : undefined}
+                onClick={() => selectMode("recraft")}
+              >
+                Recraft Crisp
+              </button>
               <button
                 type="button"
                 role="radio"
@@ -475,6 +651,38 @@ export default function UpplyftingClient() {
                 onClick={() => selectMode("topaz")}
               >
                 Topaz
+              </button>
+            </div>
+            <p className="ac-hint" style={{ marginBottom: 6 }}>
+              Hámarksskýrleiki (ComfyUI / diffusion)
+            </p>
+            <div className="ac-modes" role="radiogroup" aria-label="Hámarksskýrleiki">
+              <button
+                type="button"
+                role="radio"
+                aria-checked={mode === "ultrasharp"}
+                className={mode === "ultrasharp" ? "on" : undefined}
+                onClick={() => selectMode("ultrasharp")}
+              >
+                UltraSharp
+              </button>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={mode === "flux"}
+                className={mode === "flux" ? "on" : undefined}
+                onClick={() => selectMode("flux")}
+              >
+                Flux.1-dev
+              </button>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={mode === "supir"}
+                className={mode === "supir" ? "on" : undefined}
+                onClick={() => selectMode("supir")}
+              >
+                SUPIR
               </button>
               <button
                 type="button"
@@ -487,9 +695,19 @@ export default function UpplyftingClient() {
               </button>
             </div>
             <p className="ac-hint">
-              {mode === "topaz"
-                ? "Topaz Labs — klassískur pixel-upscaler, trú upprunalegri mynd. Enhance-líkön og face enhancement passa sig við hvað er á myndinni."
-                : "philz1337x Clarity Pro — creative upscaler sem heldur sjálfsmynd. Creativity: neikvætt = tryggara, jákvætt = meira endursköpuð áferð. Default 3 gefur sýnilega betri áferð án of mikillar túlkunar."}
+              {mode === "realesrgan"
+                ? "xinntao/Real-ESRGAN — GAN sem skerpir húð, föt, bakgrunn og texta. ~$0,002, 10–20 s."
+                : mode === "recraft"
+                  ? "Recraft Crisp — opinbert, skerpir alla rammann án nýrra smáatriða. ~$0,006."
+                  : mode === "ultrasharp"
+                    ? "ComfyUI Ultimate SD Upscale: 4x-UltraSharp + flísað img2img, denoise 0,20. ~$0,03."
+                    : mode === "flux"
+                      ? "smoretalk/flux-upscaler — Flux.1-dev á lágum denoise. ~$0,34, 1–5 mín."
+                      : mode === "supir"
+                        ? "SUPIR-v0Q — photo-realistic restoration á allri myndinni. Hægt, dýrara."
+                        : mode === "topaz"
+                          ? "Topaz Labs — klassískur pixel-upscaler, trú upprunalegri mynd."
+                          : "philz1337x Clarity Pro — creative upscaler. Creativity 3 = sýnileg áferð án of mikillar túlkunar."}
             </p>
             <label className="ac-check">
               <input
@@ -505,13 +723,207 @@ export default function UpplyftingClient() {
                   }
                 }}
               />
-              Halda upprunalegu andliti
+              Andlitsvörn — limir upprunalegt andlit ofan á (slekkur á skerpingu andlits)
             </label>
+            <p className="ac-hint">
+              Sjálfgefið AF svo húð og andlit fá sömu skerpingu. Kveiktu aðeins ef þú vilt
+              halda nákvæmlega sama andliti.
+            </p>
           </section>
 
           <section className="ac-panel">
             <h2>Stillingar</h2>
-            {mode === "clarity" ? (
+            {mode === "realesrgan" ? (
+              <>
+                <div className="ac-settings">
+                  <label title="Hversu mikið myndin stækkar. 2× skerpir alla rammann án risastórrar skrár. 4× á litlar myndir.">
+                    Stækkun ({esrgan.scale}×
+                    {estimatedOutputMp != null ? ` · ~${estimatedOutputMp} MP` : ""})
+                    <select
+                      value={esrgan.scale}
+                      onChange={(e) => updateEsrgan({ scale: Number(e.target.value) as RealEsrganScale })}
+                    >
+                      {REALESRGAN_SCALES.map((s) => (
+                        <option key={s} value={s}>
+                          {s}×
+                        </option>
+                      ))}
+                    </select>
+                    <small className="ac-rec">mælt: 2×; 4× á litlar eða pixelaðar myndir</small>
+                  </label>
+                </div>
+                <label className="ac-check">
+                  <input
+                    type="checkbox"
+                    checked={esrgan.faceEnhance}
+                    onChange={(e) => updateEsrgan({ faceEnhance: e.target.checked })}
+                  />
+                  Bæta GFPGAN ofan á andlit
+                  <small className="ac-rec" style={{ marginLeft: 8 }}>
+                    mælt: AF — annars lendir þú aftur á „bara andlit“
+                  </small>
+                </label>
+                {error && <p className="ac-error">{error}</p>}
+                <button type="button" className="ac-btn" onClick={() => void run()} disabled={busy || !source}>
+                  {busy ? "Upplyfti…" : "Upplyfta alla myndina"}
+                </button>
+              </>
+            ) : mode === "recraft" ? (
+              <>
+                <p className="ac-hint">Ekkert stillanlegt — Recraft Crisp skerpir alla rammann eins og hún er. ~$0,006.</p>
+                {error && <p className="ac-error">{error}</p>}
+                <button type="button" className="ac-btn" onClick={() => void run()} disabled={busy || !source}>
+                  {busy ? "Upplyfti…" : "Upplyfta alla myndina"}
+                </button>
+              </>
+            ) : mode === "ultrasharp" ? (
+              <>
+                <div className="ac-settings">
+                  <label>
+                    Stækkun ({ultra.scale}×
+                    {estimatedOutputMp != null ? ` · ~${estimatedOutputMp} MP` : ""})
+                    <select
+                      value={ultra.scale}
+                      onChange={(e) => updateUltra({ scale: Number(e.target.value) as UltraSharpScale })}
+                    >
+                      {ULTRASHARP_SCALES.map((s) => (
+                        <option key={s} value={s}>
+                          {s}×
+                        </option>
+                      ))}
+                    </select>
+                    <small className="ac-rec">mælt: 2×</small>
+                  </label>
+                  <label>
+                    Denoise ({ultra.denoise.toFixed(2)})
+                    <input
+                      type="range"
+                      min={0.15}
+                      max={0.4}
+                      step={0.01}
+                      value={ultra.denoise}
+                      onChange={(e) => updateUltra({ denoise: Number(e.target.value) })}
+                    />
+                    <small className="ac-rec">mælt: 0,20 — hærra málar inn nýja áferð og getur breytt dráttum</small>
+                  </label>
+                </div>
+                {error && <p className="ac-error">{error}</p>}
+                {busy && progress && (
+                  <p className="ac-hint">
+                    {typeof progress.percent === "number"
+                      ? `${progress.percent}%`
+                      : `Staða: ${progress.status}`}
+                    {progress.elapsed > 0 ? ` · ${progress.elapsed}s liðnar` : ""}
+                    {". Þú getur skipt um tab."}
+                  </p>
+                )}
+                <button type="button" className="ac-btn" onClick={() => void run()} disabled={busy || !source}>
+                  {busy ? "Upplyfti…" : "Upplyfta alla myndina"}
+                </button>
+              </>
+            ) : mode === "flux" ? (
+              <>
+                <div className="ac-settings">
+                  <label>
+                    Stækkun ({flux.scale}×
+                    {estimatedOutputMp != null ? ` · ~${estimatedOutputMp} MP` : ""})
+                    <select
+                      value={flux.scale}
+                      onChange={(e) => updateFlux({ scale: Number(e.target.value) as FluxUpScale })}
+                    >
+                      {FLUXUP_SCALES.map((s) => (
+                        <option key={s} value={s}>
+                          {s}×
+                        </option>
+                      ))}
+                    </select>
+                    <small className="ac-rec">mælt: 2× — 4× er dýrt og hægt</small>
+                  </label>
+                  <label>
+                    Denoise ({flux.denoise.toFixed(2)})
+                    <input
+                      type="range"
+                      min={0.15}
+                      max={0.4}
+                      step={0.01}
+                      value={flux.denoise}
+                      onChange={(e) => updateFlux({ denoise: Number(e.target.value) })}
+                    />
+                    <small className="ac-rec">mælt: 0,20</small>
+                  </label>
+                  <label>
+                    Skref ({flux.steps})
+                    <input
+                      type="range"
+                      min={4}
+                      max={30}
+                      step={1}
+                      value={flux.steps}
+                      onChange={(e) => updateFlux({ steps: Number(e.target.value) })}
+                    />
+                    <small className="ac-rec">mælt: 10</small>
+                  </label>
+                </div>
+                {error && <p className="ac-error">{error}</p>}
+                {busy && progress && (
+                  <p className="ac-hint">
+                    {typeof progress.percent === "number"
+                      ? `${progress.percent}%`
+                      : `Staða: ${progress.status}`}
+                    {progress.elapsed > 0 ? ` · ${progress.elapsed}s liðnar` : ""}
+                    {". Þú getur skipt um tab."}
+                  </p>
+                )}
+                <button type="button" className="ac-btn" onClick={() => void run()} disabled={busy || !source}>
+                  {busy ? "Upplyfti…" : "Upplyfta alla myndina"}
+                </button>
+              </>
+            ) : mode === "supir" ? (
+              <>
+                <div className="ac-settings">
+                  <label>
+                    Stækkun ({supir.scale}×
+                    {estimatedOutputMp != null ? ` · ~${estimatedOutputMp} MP` : ""})
+                    <select
+                      value={supir.scale}
+                      onChange={(e) => updateSupir({ scale: Number(e.target.value) as SupirScale })}
+                    >
+                      {SUPIR_SCALES.map((s) => (
+                        <option key={s} value={s}>
+                          {s}×
+                        </option>
+                      ))}
+                    </select>
+                    <small className="ac-rec">mælt: 1× (bara viðgerð); 2× ef myndin er lítil</small>
+                  </label>
+                  <label>
+                    EDM-skref ({supir.steps})
+                    <input
+                      type="range"
+                      min={20}
+                      max={50}
+                      step={1}
+                      value={supir.steps}
+                      onChange={(e) => updateSupir({ steps: Number(e.target.value) })}
+                    />
+                    <small className="ac-rec">mælt: 30 — 50 er hægt og dýrt</small>
+                  </label>
+                </div>
+                {error && <p className="ac-error">{error}</p>}
+                {busy && progress && (
+                  <p className="ac-hint">
+                    {typeof progress.percent === "number"
+                      ? `${progress.percent}%`
+                      : `Staða: ${progress.status}`}
+                    {progress.elapsed > 0 ? ` · ${progress.elapsed}s liðnar` : ""}
+                    {". Þú getur skipt um tab."}
+                  </p>
+                )}
+                <button type="button" className="ac-btn" onClick={() => void run()} disabled={busy || !source}>
+                  {busy ? "Upplyfti…" : "Upplyfta alla myndina"}
+                </button>
+              </>
+            ) : mode === "clarity" ? (
               <>
                 <div className="ac-settings">
                   <label title="Hversu mikið módelið má bæta við nýjum smáatriðum. 0 = tryggt, 5+ = meira dramatískt. -10 til 10.">
@@ -706,7 +1118,7 @@ export default function UpplyftingClient() {
                 </p>
               )}
               <ImageZoom src={result} alt="Upplyft mynd" className="ac-upscale-preview" />
-              <p className="ac-hint">Smelltu til að zoom-a. Topaz/Clarity skila oft mjög stórri mynd — forsýningin er skölun, en niðurhal nær fullri upplausn.</p>
+              <p className="ac-hint">Smelltu til að zoom-a. Forsýningin er skölun; niðurhal nær fullri upplausn.</p>
               <div className="ac-row">
                 <button
                   type="button"

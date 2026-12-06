@@ -38,8 +38,8 @@ const SUGGESTIONS: Record<string, Verkhringur[]> = {
     { label: "Endurljós", detail: "fyrir nýja/stílíska lýsingu" },
   ],
   vidgerd: [
-    { label: "Heilmynd", detail: "ef húðin á búknum er enn pixluð — GFPGAN lagar bara andlit" },
-    { label: "Upplyfting", detail: "fyrir prent-gæða útgáfu" },
+    { label: "Upplyfting → Real-ESRGAN", detail: "ef þú vilt 2×/4× á ALLA rammann, ekki bara andlit" },
+    { label: "Heilmynd", detail: "SeedVR2 ofan á, ef áferðin þarf enn meira" },
     { label: "Endurljós", detail: "ef lýsingin þarf líka að laga" },
   ],
   heilmynd: [

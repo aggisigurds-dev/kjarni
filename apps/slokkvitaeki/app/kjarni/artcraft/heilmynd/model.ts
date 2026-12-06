@@ -27,7 +27,7 @@ export const DEFAULT_HEILMYND_SETTINGS: HeilmyndSettings = {
   steps: 2,
   cfg: 1,
   colorFix: true,
-  keepFace: true,
+  keepFace: false,
   format: "png",
 };
 

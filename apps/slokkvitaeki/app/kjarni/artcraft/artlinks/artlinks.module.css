@@ -10,14 +10,14 @@
   overflow: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
-  padding: 12px clamp(8px, 3vw, 32px) calc(48px + env(safe-area-inset-bottom, 0px));
+  padding: 12px clamp(8px, 2vw, 24px) calc(48px + env(safe-area-inset-bottom, 0px));
   color: var(--fg);
   background: radial-gradient(ellipse at 95% 4%, #324068 0, transparent 46%), radial-gradient(ellipse at 0% 58%, #242d53 0, transparent 49%), #10192d;
   font-family: var(--font-sans, system-ui, sans-serif);
 }
 
 .header, .grid, .hint {
-  width: min(100%, 900px);
+  width: min(100%, 1480px);
   margin-inline: auto;
 }
 
@@ -197,4 +197,9 @@
 @media (min-width: 700px) {
   .grid { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 12px; }
   .icon { width: min(86%, 64px); }
+}
+
+@media (min-width: 1100px) {
+  .grid { grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 14px 10px; }
+  .icon { width: min(86%, 68px); }
 }

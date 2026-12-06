@@ -381,13 +381,13 @@ export default function HeilmyndClient() {
                   checked={settings.keepFace}
                   onChange={(e) => updateSettings({ keepFace: e.target.checked })}
                 />
-                Halda upprunalegu andliti
+                Andlitsvörn — limir upprunalegt andlit ofan á (slekkur á skerpingu andlits)
               </label>
             )}
             <p className="ac-hint">
-              Lita-leiðrétting heldur brúnum húðtónum. Andlitsvörn límir frumritsandlitið
-              aftur ofan á eftir viðgerð (kyrrmyndir). Myndband fær ekki andlitsvörn — notaðu
-              Myndband-andlit ef Wan breytti dráttunum.
+              Lita-leiðrétting heldur brúnum húðtónum. Andlitsvörn er slökkt svo húð og andlit
+              fá sömu viðgerð. Kveiktu aðeins ef þú vilt nákvæmlega sama andlit. Myndband fær
+              ekki andlitsvörn — notaðu Myndband-andlit ef Wan breytti dráttunum.
             </p>
 
             {error && <p className="ac-error">{error}</p>}
