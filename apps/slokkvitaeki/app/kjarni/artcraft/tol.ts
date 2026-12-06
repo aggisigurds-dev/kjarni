@@ -265,7 +265,7 @@ export const AUTO_TOOLS = [
     id: "upplyfting",
     name: "Upplyfting",
     role: "Upscale",
-    desc: "Real-ESRGAN (öll myndin), Topaz Labs eða Clarity Pro á Replicate — stækkar og skerpir húð, föt og bakgrunn, ekki bara andlit.",
+    desc: "Sjö líkön: Real-ESRGAN, Recraft Crisp, UltraSharp (ComfyUI), Flux.1-dev, SUPIR, Topaz og Clarity Pro. Skerpir alla rammann; andlitsvörn er slökkt nema þú kveikir á henni.",
     icon: "🔍",
     href: "/kjarni/artcraft/upplyfting",
     ready: true,

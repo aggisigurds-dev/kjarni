@@ -31,7 +31,7 @@ export const DEFAULT_DIFFBIR_SETTINGS: DiffbirSettings = {
   steps: 20,
   tiled: false,
   colorFix: "wavelet",
-  keepFace: true,
+  keepFace: false,
 };
 
 export const DIFFBIR_SETTINGS_KEY = "kjarni_private_diffbir_settings";
