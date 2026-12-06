@@ -11,9 +11,10 @@ import {
   pingVidgerd,
   readStoredVidgerdUrl,
 } from "./server";
-import { enhancePhotoViaCloud } from "./cloud";
+import { enhancePhotoViaCloud, type VidgerdCloudEngine } from "./cloud";
 import { enhancePhotoInBrowser } from "./sharpenCanvas";
 import { DEFAULT_SHARPEN_SETTINGS, type SharpenSettings } from "./sharpen";
+import { REALESRGAN_SCALES, type RealEsrganScale } from "../upplyfting/realesrgan";
 import ImageZoom from "../ImageZoom";
 import SendTo from "../SendTo";
 import StagingPicker from "../StagingPicker";
@@ -33,7 +34,7 @@ const METHODS: Array<{ id: Method; label: string; hint: string }> = [
   {
     id: "cloud",
     label: "Skýjaþjónusta",
-    hint: "Sama GFPGAN-gæði og staðbundni serverinn, engin uppsetning — en kostar smá upphæð per mynd og myndin fer út af vélinni (Replicate).",
+    hint: "Sjálfgefið Real-ESRGAN — skerpir ALLA rammann (húð, föt, bakgrunn). GFPGAN er enn valkostur ef þú vilt bara andlit.",
   },
   {
     id: "browser",
@@ -61,6 +62,8 @@ export default function VidgerdClient() {
   const [statusText, setStatusText] = useState("Ekki prófað enn");
 
   const [method, setMethod] = useState<Method>("local");
+  const [cloudEngine, setCloudEngine] = useState<VidgerdCloudEngine>("realesrgan");
+  const [cloudScale, setCloudScale] = useState<RealEsrganScale>(2);
 
   const [face, setFace] = useState(true);
   const [redeye, setRedeye] = useState(true);
@@ -129,7 +132,7 @@ export default function VidgerdClient() {
         setStatus("up");
         window.localStorage.setItem(VIDGERD_URL_KEY, serverUrl);
       } else if (method === "cloud") {
-        const fixed = await enhancePhotoViaCloud(blob);
+        const fixed = await enhancePhotoViaCloud(blob, cloudEngine, cloudScale);
         setResultUrl(URL.createObjectURL(fixed));
         setResultBlob(fixed);
       } else {
@@ -175,7 +178,7 @@ export default function VidgerdClient() {
           </p>
           <h1>Ljósmyndaviðgerð</h1>
           <p className="ac-lead">
-            Óskýr andlit, rauð augu og áferð á húð/efni — veldu leiðina sem hentar þér.
+            Skerpir alla myndina (Real-ESRGAN) eða bara andlit (GFPGAN). Veldu leiðina sem hentar.
           </p>
 
           <section className="ac-panel">
@@ -298,11 +301,55 @@ export default function VidgerdClient() {
               )}
 
               {method === "cloud" && (
-                <p className="ac-hint">
-                  Sendir myndina í fullri stærð til GFPGAN v1.4 á Replicate — aðeins andlit,
-                  ekki húð á líkama. Fyrir alla myndina: Heilmynd. Þarf{" "}
-                  <code>REPLICATE_API_TOKEN</code> stillt sem umhverfisbreytu á þjóninum.
-                </p>
+                <>
+                  <div className="ac-modes" role="radiogroup" aria-label="Skýjalíkan">
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={cloudEngine === "realesrgan"}
+                      className={cloudEngine === "realesrgan" ? "on" : undefined}
+                      onClick={() => setCloudEngine("realesrgan")}
+                    >
+                      Öll myndin · Real-ESRGAN
+                    </button>
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={cloudEngine === "gfpgan"}
+                      className={cloudEngine === "gfpgan" ? "on" : undefined}
+                      onClick={() => setCloudEngine("gfpgan")}
+                    >
+                      Aðeins andlit · GFPGAN
+                    </button>
+                  </div>
+                  {cloudEngine === "realesrgan" ? (
+                    <>
+                      <p className="ac-hint">
+                        xinntao/Real-ESRGAN — GAN sem skerpir húð, föt, bakgrunn og texta jafnt.
+                        GFPGAN-andlitsleit er slökkt. ~$0,002, 10–20 s.
+                      </p>
+                      <label>
+                        Stækkun
+                        <select
+                          value={cloudScale}
+                          onChange={(e) => setCloudScale(Number(e.target.value) as RealEsrganScale)}
+                        >
+                          {REALESRGAN_SCALES.map((s) => (
+                            <option key={s} value={s}>
+                              {s}×
+                            </option>
+                          ))}
+                        </select>
+                        <small className="ac-rec">mælt: 2×; 4× á litlar eða pixelaðar myndir</small>
+                      </label>
+                    </>
+                  ) : (
+                    <p className="ac-hint">
+                      GFPGAN v1.4 — finnur andlit og lagar þau. Restin af rammann helst nánast
+                      óbreytt. Þetta er ástæðan fyrir „virkar bara á andlit“.
+                    </p>
+                  )}
+                </>
               )}
 
               {method === "browser" && (

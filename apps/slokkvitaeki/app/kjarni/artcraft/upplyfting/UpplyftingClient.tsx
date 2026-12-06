@@ -43,15 +43,27 @@ import {
   upscaleFactorNumber,
   upscaleWithTopaz,
 } from "./topaz";
+import {
+  DEFAULT_REALESRGAN_SETTINGS,
+  normalizeRealEsrganSettings,
+  readStoredRealEsrganSettings,
+  REALESRGAN_SCALES,
+  REALESRGAN_SETTINGS_KEY,
+  type RealEsrganScale,
+  type RealEsrganSettings,
+  upscaleWithRealEsrgan,
+} from "./realesrgan";
 
-type UpscaleMode = "topaz" | "clarity";
+type UpscaleMode = "topaz" | "clarity" | "realesrgan";
 
 const UPSCALE_MODE_KEY = "kjarni_private_upplyfting_mode";
 const KEEP_FACE_KEY = "kjarni_private_upplyfting_keep_face";
 
 function readStoredMode(): UpscaleMode {
   if (typeof window === "undefined") return "topaz";
-  return window.localStorage.getItem(UPSCALE_MODE_KEY) === "clarity" ? "clarity" : "topaz";
+  const v = window.localStorage.getItem(UPSCALE_MODE_KEY);
+  if (v === "clarity" || v === "realesrgan") return v;
+  return "topaz";
 }
 
 function readStoredKeepFace(): boolean {
@@ -116,6 +128,7 @@ export default function UpplyftingClient() {
   const [mode, setMode] = useState<UpscaleMode>("topaz");
   const [settings, setSettings] = useState<TopazSettings>(DEFAULT_TOPAZ_SETTINGS);
   const [clarity, setClarity] = useState<ClaritySettings>(DEFAULT_CLARITY_SETTINGS);
+  const [esrgan, setEsrgan] = useState<RealEsrganSettings>(DEFAULT_REALESRGAN_SETTINGS);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<{
     status: string;
@@ -150,6 +163,7 @@ export default function UpplyftingClient() {
     setSettings(readStoredTopazSettings());
     const storedClarity = readStoredClaritySettings();
     setClarity(storedClarity);
+    setEsrgan(readStoredRealEsrganSettings());
     setMode(readStoredMode());
     setKeepFace(readStoredKeepFace());
     setReady(true);
@@ -247,6 +261,14 @@ export default function UpplyftingClient() {
     });
   }
 
+  function updateEsrgan(next: Partial<RealEsrganSettings>) {
+    setEsrgan((s) => {
+      const merged = normalizeRealEsrganSettings({ ...s, ...next });
+      window.localStorage.setItem(REALESRGAN_SETTINGS_KEY, JSON.stringify(merged));
+      return merged;
+    });
+  }
+
   async function addFile(file: File) {
     setError("");
     try {
@@ -313,8 +335,11 @@ export default function UpplyftingClient() {
                 });
               },
             })
-          : await upscaleWithTopaz(settings, sourceDataUrlRef.current);
-      const skipFaceLock = mode === "topaz" && settings.faceEnhancement;
+          : mode === "realesrgan"
+            ? await upscaleWithRealEsrgan(esrgan, sourceDataUrlRef.current)
+            : await upscaleWithTopaz(settings, sourceDataUrlRef.current);
+      const skipFaceLock =
+        (mode === "topaz" && settings.faceEnhancement) || mode === "realesrgan";
       if (keepFace && source.url && !skipFaceLock) {
         const protectedFace = await protectOriginalFaces(source.url, blob);
         blob = protectedFace.blob;
@@ -327,7 +352,12 @@ export default function UpplyftingClient() {
       setResult(url);
       setResultBlob(blob);
       const now = Date.now();
-      const modeLabel = mode === "clarity" ? "clarity" : `topaz/${settings.enhanceModel}`;
+      const modeLabel =
+        mode === "clarity"
+          ? "clarity"
+          : mode === "realesrgan"
+            ? `realesrgan/${esrgan.scale}x`
+            : `topaz/${settings.enhanceModel}`;
       setSavedMeta({ timestamp: now, mode: modeLabel });
       void saveResult({
         key: SAVED_KEY,
@@ -367,7 +397,12 @@ export default function UpplyftingClient() {
     );
   }
 
-  const factorNum = mode === "clarity" ? clarity.scaleFactor : upscaleFactorNumber(settings.upscaleFactor);
+  const factorNum =
+    mode === "clarity"
+      ? clarity.scaleFactor
+      : mode === "realesrgan"
+        ? esrgan.scale
+        : upscaleFactorNumber(settings.upscaleFactor);
   const estimatedOutputMp =
     source != null ? ((source.width * factorNum * source.height * factorNum) / 1_000_000).toFixed(1) : null;
 
@@ -386,9 +421,8 @@ export default function UpplyftingClient() {
             <SafetyMark kind="unrestricted" />
           </div>
           <p className="ac-lead">
-            Faglegt myndupplyfting með Topaz Labs á Replicate. Unrestricted: engin NSFW-skýjasía.
-            Sjálfgefið er andlitið límt aftur ofan á svo drættirnir breytast ekki (nema þú kveikir
-            á face enhancement).
+            Stækka og skerpa. <strong>Real-ESRGAN</strong> vinnur alla rammann (húð, föt, bakgrunn)
+            — ekki bara andlit. Topaz er trúari pixel-upscaler. Clarity er skapandi.
           </p>
 
           {!source && (
@@ -485,12 +519,24 @@ export default function UpplyftingClient() {
               >
                 Clarity Pro
               </button>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={mode === "realesrgan"}
+                className={mode === "realesrgan" ? "on" : undefined}
+                onClick={() => selectMode("realesrgan")}
+              >
+                Real-ESRGAN · öll myndin
+              </button>
             </div>
             <p className="ac-hint">
               {mode === "topaz"
                 ? "Topaz Labs — klassískur pixel-upscaler, trú upprunalegri mynd. Enhance-líkön og face enhancement passa sig við hvað er á myndinni."
-                : "philz1337x Clarity Pro — creative upscaler sem heldur sjálfsmynd. Creativity: neikvætt = tryggara, jákvætt = meira endursköpuð áferð. Default 3 gefur sýnilega betri áferð án of mikillar túlkunar."}
+                : mode === "realesrgan"
+                  ? "xinntao/Real-ESRGAN á GitHub — GAN sem skerpir húð, föt, bakgrunn og texta jafnt. GFPGAN-andlitsleiðin er slökkt. ~$0,002, 10–20 s."
+                  : "philz1337x Clarity Pro — creative upscaler sem heldur sjálfsmynd. Creativity: neikvætt = tryggara, jákvætt = meira endursköpuð áferð. Default 3 gefur sýnilega betri áferð án of mikillar túlkunar."}
             </p>
+            {mode !== "realesrgan" && (
             <label className="ac-check">
               <input
                 type="checkbox"
@@ -507,11 +553,47 @@ export default function UpplyftingClient() {
               />
               Halda upprunalegu andliti
             </label>
+            )}
           </section>
 
           <section className="ac-panel">
             <h2>Stillingar</h2>
-            {mode === "clarity" ? (
+            {mode === "realesrgan" ? (
+              <>
+                <div className="ac-settings">
+                  <label title="Hversu mikið myndin stækkar. 2× skerpir alla rammann án risastórrar skrár. 4× á litlar myndir.">
+                    Stækkun ({esrgan.scale}×
+                    {estimatedOutputMp != null ? ` · ~${estimatedOutputMp} MP` : ""})
+                    <select
+                      value={esrgan.scale}
+                      onChange={(e) => updateEsrgan({ scale: Number(e.target.value) as RealEsrganScale })}
+                    >
+                      {REALESRGAN_SCALES.map((s) => (
+                        <option key={s} value={s}>
+                          {s}×
+                        </option>
+                      ))}
+                    </select>
+                    <small className="ac-rec">mælt: 2×; 4× á litlar eða pixelaðar myndir</small>
+                  </label>
+                </div>
+                <label className="ac-check">
+                  <input
+                    type="checkbox"
+                    checked={esrgan.faceEnhance}
+                    onChange={(e) => updateEsrgan({ faceEnhance: e.target.checked })}
+                  />
+                  Bæta GFPGAN ofan á andlit
+                  <small className="ac-rec" style={{ marginLeft: 8 }}>
+                    mælt: AF — annars lendir þú aftur á „bara andlit“
+                  </small>
+                </label>
+                {error && <p className="ac-error">{error}</p>}
+                <button type="button" className="ac-btn" onClick={() => void run()} disabled={busy || !source}>
+                  {busy ? "Upplyfti…" : "Upplyfta alla myndina"}
+                </button>
+              </>
+            ) : mode === "clarity" ? (
               <>
                 <div className="ac-settings">
                   <label title="Hversu mikið módelið má bæta við nýjum smáatriðum. 0 = tryggt, 5+ = meira dramatískt. -10 til 10.">
@@ -706,7 +788,7 @@ export default function UpplyftingClient() {
                 </p>
               )}
               <ImageZoom src={result} alt="Upplyft mynd" className="ac-upscale-preview" />
-              <p className="ac-hint">Smelltu til að zoom-a. Topaz/Clarity skila oft mjög stórri mynd — forsýningin er skölun, en niðurhal nær fullri upplausn.</p>
+              <p className="ac-hint">Smelltu til að zoom-a. Topaz/Clarity/Real-ESRGAN skila oft mjög stórri mynd — forsýningin er skölun, en niðurhal nær fullri upplausn.</p>
               <div className="ac-row">
                 <button
                   type="button"
