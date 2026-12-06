@@ -135,7 +135,7 @@ export const AUTO_TOOLS = [
     id: "breyta",
     name: "Breyta mynd",
     role: "Mynd → mynd",
-    desc: "Þrjú skýja-líkön: pro headshot, nýr bakgrunnur með texta, hraðvirk multi-image edit (Hraðbreyta). 3-slot prompt UI og vistaðir bakgrunnar.",
+    desc: "Þrjú skýja-líkön: pro headshot, nýr bakgrunnur (forgrunnur úr frumriti), Hraðbreyta með Kontext-gæðum (Pruna-hraðlíkan valfrjálst).",
     icon: "🪄",
     href: "/kjarni/artcraft/breyta",
     ready: true,

@@ -11,9 +11,8 @@
 type Verkhringur = { label: string; detail?: string };
 
 const SUGGESTIONS: Record<string, Verkhringur[]> = {
-  // Hraðbreyta er fasti low-res -> upscale er næstum alltaf næsta skref
   breyta: [
-    { label: "Upplyfting", detail: "fyrir fullgæða útgáfu í prent/vef" },
+    { label: "Upplyfting", detail: "aðeins ef þú valdir Pruna-hraðlíkan án forgrunnsvarðveislu" },
     { label: "Endurljós", detail: "ef lýsingin þarf að breytast" },
   ],
   innblastur: [

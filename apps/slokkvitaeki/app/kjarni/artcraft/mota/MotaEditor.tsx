@@ -223,6 +223,7 @@ export default function MotaEditor({ initial, name, mime, onClose, onReplace, ac
   const [aiTool, setAiTool] = useState<AiToolId>("vidgerd");
   const [aiText, setAiText] = useState({ hradbreyta: "", bakgrunnur: "", andlit: PORTRAIT_PRESETS[0].prompt });
   const [keepFace, setKeepFace] = useState(true);
+  const [keepForeground, setKeepForeground] = useState(false);
   const [topazFace, setTopazFace] = useState(true);
   const [creativity, setCreativity] = useState(3);
   const [lightPreset, setLightPreset] = useState(0);
@@ -1848,7 +1849,7 @@ export default function MotaEditor({ initial, name, mime, onClose, onReplace, ac
                     type="button"
                     className="mx-run small"
                     disabled={!!busy || !aiText.hradbreyta.trim()}
-                    onClick={() => void runAiNow({ tool: "hradbreyta", prompt: aiText.hradbreyta, preserveFace: keepFace }, "Hraðbreyta")}
+                    onClick={() => void runAiNow({ tool: "hradbreyta", prompt: aiText.hradbreyta, preserveFace: keepFace, keepForeground }, "Hraðbreyta")}
                   >
                     Breyta
                   </button>
@@ -1857,8 +1858,19 @@ export default function MotaEditor({ initial, name, mime, onClose, onReplace, ac
                   <button type="button" className={`mx-chip${keepFace ? " on" : ""}`} aria-pressed={keepFace} onClick={() => setKeepFace((v) => !v)}>
                     Halda andliti
                   </button>
+                  <button type="button" className={`mx-chip${keepForeground ? " on" : ""}`} aria-pressed={keepForeground} onClick={() => setKeepForeground((v) => !v)}>
+                    Halda forgrunni
+                  </button>
                   {QUICK_EDITS.map((q) => (
-                    <button key={q.label} type="button" className={`mx-chip${aiText.hradbreyta === q.prompt ? " on" : ""}`} onClick={() => setAiText((t) => ({ ...t, hradbreyta: q.prompt }))}>
+                    <button
+                      key={q.label}
+                      type="button"
+                      className={`mx-chip${aiText.hradbreyta === q.prompt ? " on" : ""}`}
+                      onClick={() => {
+                        setAiText((t) => ({ ...t, hradbreyta: q.prompt }));
+                        setKeepForeground(q.keepForeground === true);
+                      }}
+                    >
                       {q.label}
                     </button>
                   ))}

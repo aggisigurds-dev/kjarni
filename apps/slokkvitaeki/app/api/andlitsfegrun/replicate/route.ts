@@ -94,6 +94,7 @@ export async function POST(req: NextRequest) {
     images: [imageUrl],
     prompt,
     turbo: false,
+    aspect_ratio: "match_input_image",
   };
   if (typeof body.seed === "number" && body.seed >= 0) input.seed = Math.trunc(body.seed);
 
