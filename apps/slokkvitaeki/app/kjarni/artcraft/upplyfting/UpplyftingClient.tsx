@@ -89,26 +89,14 @@ import {
   submitAndPollUpscale,
   type AsyncUpscaleProgress,
 } from "./asyncUpscale";
-
-type UpscaleMode = "topaz" | "clarity" | "realesrgan" | "recraft" | "ultrasharp" | "flux" | "supir";
-
-const UPSCALE_MODES: UpscaleMode[] = [
-  "realesrgan",
-  "recraft",
-  "ultrasharp",
-  "flux",
-  "supir",
-  "topaz",
-  "clarity",
-];
+import { resolveUpscaleMode, type UpscaleMode } from "./mode";
 
 const UPSCALE_MODE_KEY = "kjarni_private_upplyfting_mode";
 const KEEP_FACE_KEY = "kjarni_private_upplyfting_keep_face";
 
 function readStoredMode(): UpscaleMode {
   if (typeof window === "undefined") return "realesrgan";
-  const v = window.localStorage.getItem(UPSCALE_MODE_KEY);
-  return UPSCALE_MODES.includes(v as UpscaleMode) ? (v as UpscaleMode) : "realesrgan";
+  return resolveUpscaleMode(window.location.search, window.localStorage.getItem(UPSCALE_MODE_KEY));
 }
 
 function readStoredKeepFace(): boolean {
@@ -217,7 +205,13 @@ export default function UpplyftingClient() {
     setUltra(readStoredUltraSharpSettings());
     setFlux(readStoredFluxUpSettings());
     setSupir(readStoredSupirSettings());
-    setMode(readStoredMode());
+    const nextMode = readStoredMode();
+    setMode(nextMode);
+    try {
+      window.localStorage.setItem(UPSCALE_MODE_KEY, nextMode);
+    } catch {
+      // Storage is optional in browsers that block it.
+    }
     setKeepFace(readStoredKeepFace());
     setReady(true);
     void (async () => {

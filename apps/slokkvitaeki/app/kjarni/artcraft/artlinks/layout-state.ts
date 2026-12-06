@@ -3,7 +3,7 @@ export type Layout = { order: string[]; hidden: string[]; version: number };
 
 /** Bump when featured home icons change and existing ArtLinks layouts should
  *  pull those icons to the front once. Later rearrangements are kept. */
-export const LAYOUT_VERSION = 3;
+export const LAYOUT_VERSION = 4;
 
 export function parseLayout(raw: string | null, catalog: Shortcut[], pin: readonly string[] = []): Layout {
   const all = catalog.map(({ href }) => href);
