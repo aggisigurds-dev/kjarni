@@ -10,6 +10,15 @@
   min-height: 0;
 }
 
+/* ArtLinks home is a <main> in stn-body, not .ac-hub. Without this the
+   100dvh + overflow:hidden station clips the last icon rows. */
+.stn[data-tool="artcraft"] .stn-body > main {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
 .stn[data-tool="artcraft"] .stn-skins,
 .stn[data-tool="officecraft"] .stn-skins {
   display: none;

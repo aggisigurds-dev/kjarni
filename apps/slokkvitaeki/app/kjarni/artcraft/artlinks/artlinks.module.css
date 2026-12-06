@@ -6,8 +6,11 @@
   --accent: #c4dfff;
   flex: 1;
   min-width: 0;
-  min-height: 75dvh;
-  padding: 12px clamp(8px, 3vw, 32px) 32px;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 12px clamp(8px, 3vw, 32px) calc(48px + env(safe-area-inset-bottom, 0px));
   color: var(--fg);
   background: radial-gradient(ellipse at 95% 4%, #324068 0, transparent 46%), radial-gradient(ellipse at 0% 58%, #242d53 0, transparent 49%), #10192d;
   font-family: var(--font-sans, system-ui, sans-serif);
