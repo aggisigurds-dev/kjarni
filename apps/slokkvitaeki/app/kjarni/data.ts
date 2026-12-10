@@ -56,6 +56,9 @@ export const GALLERY: { group: string; sub: string; items: GItem[] }[] = [
       { icon: "🗂️", nafn: "OfficeCraft", desc: "Ritvinnsla, töflur, kynningar, PDF, CAD, viðmót, vektorar og hljóð", tag: "Tól", ready: true, href: "/kjarni/officecraft" },
       { icon: "📍", nafn: "Apex Ajour", desc: "Brunaþéttingar á verkstöðum — skráning, yfirsýn og skýrslur (í stað Ajour)", tag: "Tól", ready: true, href: "/kjarni/skraning" },
       { icon: "📱", nafn: "Sími → tölva", desc: "Claude + Desktop Commander, RustDesk-skjár", tag: "Tól", ready: true, href: "/kjarni/simi" },
+      /* 10.12.2026 (Agnar: „mátt tengja þetta frekar inn á kjarna"): tvær síður Slökkvitækis sem enginn átti. */
+      { icon: "🗄️", nafn: "Tækjasafn", desc: "Myndir af tækjum, skiltum og innréttingum fyrir teikningar", tag: "Tól", ready: true, href: "https://slokkvitaeki.netlify.app/img/safn/" },
+      { icon: "🎵", nafn: "Tónlist", desc: "Spotify-mælaborð", tag: "Tól", ready: true, href: "https://slokkvitaeki.netlify.app/spotify/" },
       { icon: "💳", nafn: "Payday", desc: "Reikningar", tag: "Verkfæri", ready: false },
       { icon: "📘", nafn: "Facebook", desc: "Tenging", tag: "Verkfæri", ready: false },
     ],
@@ -155,6 +158,8 @@ export const QUICK_GROUPS: { title: string; items: { icon: string; label: string
     title: "Öpp",
     items: [
       { icon: "🛠️", label: "Verkfæri", href: "https://verkfaeri.vercel.app", ext: true },
+      { icon: "🗄️", label: "Tækjasafn", href: "https://slokkvitaeki.netlify.app/img/safn/", ext: true },
+      { icon: "🎵", label: "Tónlist", href: "https://slokkvitaeki.netlify.app/spotify/", ext: true },
       { icon: "🧯", label: "Slökkvitæki", href: "https://slokkvitaeki.netlify.app", ext: true },
       { icon: "🔥", label: "Brunahólf", href: "https://brunaholf.netlify.app", ext: true },
     ],
