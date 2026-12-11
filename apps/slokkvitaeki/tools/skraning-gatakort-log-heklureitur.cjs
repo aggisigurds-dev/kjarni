@@ -7,6 +7,8 @@
 //
 //   node tools/skraning-gatakort-log-heklureitur.cjs <mappa með lag_*.png>            → DRY
 //   node tools/skraning-gatakort-log-heklureitur.cjs <mappa með lag_*.png> --write    → hleður upp og skráir (sleppir því sem er til)
+//   … <mappa> --manifest   → les <mappa>/manifest.json: [{ skra, fileId, heiti, rod, synilegt, tag }] (eitt lag per flokk, 11.12.2026 síðar).
+//      tag fer fremst í uppruna (t.d. „flokkun:thungur“); lag með sama tag á sama blaði er ekki skráð aftur.
 const fs = require('node:fs'), path = require('node:path'), crypto = require('node:crypto');
 const ARGS = process.argv.slice(2), WRITE = ARGS.includes('--write'), DIR = ARGS.find((a) => !a.startsWith('--'));
 const ENVF = process.env.LUNA_ENV || 'C:/projects/luna-bridge/.env';
@@ -21,10 +23,12 @@ const pngDims = (b) => ({ w: b.readUInt32BE(16), h: b.readUInt32BE(20) });
 const VERK = 'Heklureitur · gatakort';
 const HEITI = 'Ekki brunaveggur — geymslur (flokkun 11.12.2026)';
 const UPPRUNI = 'flokkun:ekki-brunaveggur · aðallota 11.12.2026 · punktar-flokkun.csv · rautt lettur, bleikt lettur_hurd, appelsínugult vafi';
-const LOG = [
+const MANIFEST = ARGS.includes('--manifest');
+const LOG0 = [
   { skra: 'lag_Laugavegur170_K-1_c442e58c-4a11-412a-b5fe-9f7273cbbcae.png', fileId: 'c442e58c-4a11-412a-b5fe-9f7273cbbcae', hringir: 523 },
   { skra: 'lag_Laugavegur168_kjallari-1_3f5cf0f7-8724-4b6b-8440-3d7513df1218.png', fileId: '3f5cf0f7-8724-4b6b-8440-3d7513df1218', hringir: 188 },
 ];
+const LOG = MANIFEST ? JSON.parse(fs.readFileSync(path.join(DIR, 'manifest.json'), 'utf8')) : LOG0.map((l) => ({ ...l, heiti: HEITI, rod: 1, synilegt: true, tag: 'flokkun:ekki-brunaveggur', uppr: UPPRUNI }));
 (async () => {
   const [verk] = await rest('GET', `skr_verk?heiti=eq.${encodeURIComponent(VERK)}&select=id,ajour_nafn`);
   if (!verk) throw new Error('greiningarverkið finnst ekki');
@@ -36,12 +40,12 @@ const LOG = [
     const f = path.join(DIR, l.skra); if (!fs.existsSync(f)) throw new Error('VANTAR ' + l.skra);
     const buf = fs.readFileSync(f), d = pngDims(buf);
     if (d.w !== t.breidd_px || d.h !== t.haed_px) throw new Error(`stærð ${d.w}×${d.h} ≠ blað ${t.breidd_px}×${t.haed_px}`);
-    if (til.some((x) => x.teikning_id === t.id && (x.uppruni || '').startsWith('flokkun:ekki-brunaveggur'))) { console.log('til   ', t.heiti); continue; }
-    const sp = `verk/${verk.id}/lag-ekki-brunaveggur-${l.fileId.slice(0, 8)}-${crypto.randomBytes(6).toString('hex')}.png`;
-    console.log(WRITE ? 'skrifa' : 'DRY   ', `teikning ${t.id} ${t.heiti} ← ${l.skra} ${d.w}×${d.h} ${(buf.length / 1024).toFixed(0)} kB (${l.hringir} hringir) → ${sp.replace(/-[0-9a-f]{12}\.png$/, '-….png')}`);
+    if (til.some((x) => x.teikning_id === t.id && ((x.uppruni || '') === l.tag || (x.uppruni || '').startsWith(l.tag + ' ')))) { console.log('til   ', t.heiti, l.heiti); continue; }
+    const sp = `verk/${verk.id}/lag-${l.tag.replace(/^flokkun:/, '').replace(/[^a-z_-]/gi, '')}-${l.fileId.slice(0, 8)}-${crypto.randomBytes(6).toString('hex')}.png`;
+    console.log(WRITE ? 'skrifa' : 'DRY   ', `teikning ${t.id} ${t.heiti} ← ${l.skra} ${d.w}×${d.h} ${(buf.length / 1024).toFixed(0)} kB „${l.heiti}“ ${l.synilegt ? 'kveikt' : 'slökkt'} → ${sp.replace(/-[0-9a-f]{12}\.png$/, '-….png')}`);
     if (!WRITE) continue;
     await upload(sp, buf);
-    await rest('POST', 'skr_log', [{ verk_id: verk.id, teikning_id: t.id, heiti: HEITI, fag: 'annad', mynd_path: sp, breidd_px: d.w, haed_px: d.h, vorpun: { a: 1, e: 0, f: 0 }, gegnsaei: 0.9, synilegt: true, rod: 1, uppruni: UPPRUNI }]);
+    await rest('POST', 'skr_log', [{ verk_id: verk.id, teikning_id: t.id, heiti: l.heiti, fag: 'annad', mynd_path: sp, breidd_px: d.w, haed_px: d.h, vorpun: { a: 1, e: 0, f: 0 }, gegnsaei: 0.9, synilegt: l.synilegt, rod: l.rod, uppruni: l.uppr || `${l.tag} · flokkun aðallotu 11.12.2026 · aðeins Done-göt` }]);
   }
   console.log(WRITE ? 'BÚIÐ' : 'DRY — ekkert skrifað');
 })().catch((e) => { console.error('VILLA', e.message); process.exit(1); });
