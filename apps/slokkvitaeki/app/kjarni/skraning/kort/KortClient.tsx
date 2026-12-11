@@ -23,7 +23,7 @@ const FLISA_MORK = 1.15;   // skjápixlar per grunnmyndarpixil: þar yfir eru fl
 const FLISA_HAMARK = 24;   // mest þetta margar flísar í minni (hver ~15 MB afkóðuð)
 /* Stillingar verks (skr_verk.stillingar, á þjóni: eins á öllum tækjum). breytingar = opið fyrir handbreytingar · taknStaerd = margfaldari á stærð tákna
  * (1 = sjálfgefið) · litir = litur per tákn, lykill er heiti táknsins (t.d. „Loft 200-315“). */
-type Stillingar = { breytingar?: boolean; taknStaerd?: number; litir?: Record<string, string>; eldriTakn?: boolean; adalmerki?: boolean; hurdalinur?: Record<string, number[]>; hurdalinurFaldar?: Record<string, number[]>; vegglinur?: Record<string, number[]>; graenlinur?: Record<string, number[]>; ekkiBv?: EkkiBv };
+type Stillingar = { breytingar?: boolean; taknStaerd?: number; litir?: Record<string, string>; eldriTakn?: boolean; adalmerki?: boolean; hurdalinur?: Record<string, number[]>; hurdalinurFaldar?: Record<string, number[]>; vegglinur?: Record<string, number[]>; graenlinur?: Record<string, number[]>; brunaveggirFaldir?: Record<string, number[]>; ekkiBv?: EkkiBv };
 /* „Ekki brunaveggur“-val (Heklureitur 11.12.2026, Agnar: „push on the boxes that should be in the Ekki brunaveggur … then also remove button that I can check
  * mark … that really is brunaveggur“). grunnur = flokkun aðallotunnar eftir veggjagerð (Ajour-raðnúmer í flokkunum lettur, hurd, vafi); inn = bætt við með
  * smelli; ut = tekið úr (er brunaveggur). Valið = grunnur − ut + inn. Aðeins raðnúmer, ALDREI verð: síðan er opin án innskráningar. Krónurnar reiknar
@@ -58,6 +58,14 @@ const VEGGIR: Record<string, () => Promise<{ default: { seg: number[]; hurdir?: 
   "6H:yfirlit-6h.jpg": () => import("./veggir/yfirlit-6h.json"),
 };
 type Veggir = { seg: number[]; net: Map<number, number[]> };
+/** Brunaveggir lesnir af vigur-PDF grunnmyndar (tools/skraning-brunaveggir-pdf.py → brunaveggir/t<teikning_id>.json, flatt [x1,y1,x2,y2,…] í px blaðsins).
+ *  Agnar 11.12.2026: „greina brunaveggina á teikningunni … gera þá alla rauða með um 50 % opacity … bætt við veggjum … og fjarlægt“. AÐEINS TIL SÝNIS:
+ *  þeir fara ekki í veggjanetið (pörun, hinn endinn) og snerta ekki „Ekki brunaveggur“-valið. Faldir bútar: stillingar.brunaveggirFaldir[teikning_id]. */
+const BRUNAVEGGIR: Record<number, () => Promise<{ default: { seg: number[]; merki?: string[] } }>> = {
+  93: () => import("./brunaveggir/t93.json"), 94: () => import("./brunaveggir/t94.json"), 96: () => import("./brunaveggir/t96.json"),
+  97: () => import("./brunaveggir/t97.json"), 98: () => import("./brunaveggir/t98.json"),
+};
+const BV_LIT = "rgba(220,38,38,.5)", BV_THYKKT = 12;
 /** VC = reitastærð veggjanetsins · VL = hver bútur lengdur um þetta í hvorn enda (brúar eyður í línunum; mælt 13.11.2026: 8 px fækkar röngum „sömu megin“
  *  úr 38 í 19 á 6H án þess að fjölga röngum „hinum megin“ að ráði) · VEGG_NAER = svo nærri merki þarf rauður veggur að vera til að hliðin sé metin ·
  *  A_LINU = Ajour-staða nær miðlínu veggjar en þetta er Á veggnum sjálfum (hann er um 5,6 px þykkur á blaðinu) og segir ekkert um hlið. */
@@ -342,8 +350,8 @@ export default function KortClient() {
   const [linuHamur, setLinuHamur] = useState(false); // draga hurðalínu yfir dyraop (fer með hana sem brunavegg)
   const linaRef = useRef<{ x1: number; y1: number; x2: number; y2: number } | null>(null);
   const [linuLitur, setLinuLitur] = useState<LinuLitur>("bla");   // hvað línutólið gerir: rauð lína (brunaveggur), blá (hurðaop, glerveggur), græn (valfrjáls festilína) eða strokleður
-  const strokRef = useRef<Record<LinuLykill | "sjalf", Set<number>> | null>(null);   // strokleður á ferð: vísar (i/4) lína sem það hefur snert; vistað í einu þegar sleppt er
-  const [linuSaga, setLinuSaga] = useState<{ lid: string; fyrir: Record<LinuLykill | "hurdalinurFaldar", number[]> }[]>([]);   // „Til baka“ í línutólinu (aðeins í þessari lotu)
+  const strokRef = useRef<Record<LinuLykill | "sjalf" | "bv", Set<number>> | null>(null);   // strokleður á ferð: vísar (i/4) lína sem það hefur snert; vistað í einu þegar sleppt er
+  const [linuSaga, setLinuSaga] = useState<{ lid: string; fyrir: Record<LinuLykill | "hurdalinurFaldar" | "brunaveggirFaldir", number[]> }[]>([]);   // „Til baka“ í línutólinu (aðeins í þessari lotu)
   const [villa, setVilla] = useState<string | null>(null);
   const [hladid, setHladid] = useState("Sæki verk…");
   const [syn, setSyn] = useState<number | null>(null); // teikning.id sem er sýnd (yfirlit eða stök)
@@ -553,6 +561,22 @@ export default function KortClient() {
   const vlAllar = verk?.stillingar?.vegglinur, glAllar = verk?.stillingar?.graenlinur;
   const raudLinur = useMemo<number[]>(() => (teikning && vlAllar?.[String(teikning.id)]) || [], [teikning, vlAllar]);
   const graenLinur = useMemo<number[]>(() => (teikning && glAllar?.[String(teikning.id)]) || [], [teikning, glAllar]);
+  const [bvSjalf, setBvSjalf] = useState<{ tid: number; seg: number[] } | null>(null);   // brunaveggir af PDF (BRUNAVEGGIR)
+  const [synaBv, setSynaBv] = useState(true);
+  useEffect(() => {
+    const tid = teikning?.id, f = tid != null ? BRUNAVEGGIR[tid] : undefined; if (!f || tid == null) return; let lifir = true;
+    f().then((m) => { if (lifir) setBvSjalf({ tid, seg: m.default.seg }); }).catch(() => { /* án sjálfvirkra brunaveggja: aðeins línur Agnars */ });
+    return () => { lifir = false; };
+  }, [teikning?.id]);
+  const bvfAllar = verk?.stillingar?.brunaveggirFaldir;
+  const bvFaldir = useMemo<number[]>(() => (teikning && bvfAllar?.[String(teikning.id)]) || [], [teikning, bvfAllar]);
+  /** Sjálfvirkir brunaveggir blaðsins sem sjást (faldir dregnir frá). Vísar halda sér (i/4 í bvSjalf.seg) svo strokleðrið geti merkt þá. */
+  const bvSyn = useMemo<number[]>(() => {
+    if (!teikning || !bvSjalf || bvSjalf.tid !== teikning.id) return [];
+    const a = bvSjalf.seg, fl = new Set<string>(); for (let i = 0; i + 3 < bvFaldir.length; i += 4) fl.add(bvFaldir.slice(i, i + 4).join(","));
+    const ut: number[] = []; for (let i = 0; i + 3 < a.length; i += 4) ut.push(fl.has(`${a[i]},${a[i + 1]},${a[i + 2]},${a[i + 3]}`) ? NaN : i / 4);
+    return ut.filter((x) => !Number.isNaN(x));
+  }, [teikning, bvSjalf, bvFaldir]);
   const veggLinur = useMemo<number[]>(() => (raudLinur.length ? [...handLinur, ...raudLinur] : handLinur), [handLinur, raudLinur]);   // það sem telst veggur af handteiknuðu
   const veggir = useMemo(() => {
     if (!veggirHrar || (!veggLinur.length && !faldarLinur.length)) return veggirHrar;
@@ -579,6 +603,7 @@ export default function KortClient() {
     for (const lyk of LINU_LYKLAR) { const a = linuSofn[lyk]; for (let i = 0; i + 3 < a.length; i += 4) if (!st[lyk].has(i / 4) && fjarBut(wx, wy, a[i], a[i + 1], a[i + 2], a[i + 3]) < mest) { st[lyk].add(i / 4); breytt = true; } }
     const hu = veggir && veggir.lykill === veggjaLykill ? veggir.hurdir : [];
     for (let i = 0; i + 3 < hu.length; i += 4) if (!st.sjalf.has(i / 4) && fjarBut(wx, wy, hu[i], hu[i + 1], hu[i + 2], hu[i + 3]) < mest) { st.sjalf.add(i / 4); breytt = true; }
+    if (synaBv && bvSjalf) { const a = bvSjalf.seg; for (const j of bvSyn) { const i = j * 4; if (!st.bv.has(j) && fjarBut(wx, wy, a[i], a[i + 1], a[i + 2], a[i + 3]) < mest + BV_THYKKT / 2) { st.bv.add(j); breytt = true; } } }
     if (breytt) bidjaUmTeikningu();
   };
   /* Línutólið virkar líka á blöðum SEM EIGA ENGA veggjaskrá (Heklureitur 11.12.2026, Agnar: „ég get þá kannski bætt við brunaveggjum ef þeir eru til staðar
@@ -858,6 +883,12 @@ export default function KortClient() {
     const zs = (Math.max(0.75, Math.min(3.2, Math.sqrt(k / k0) * 0.9)) / k) * tk; // táknstærð í skjápixlum, vex hægt með stækkun; tk = sleðinn í Stillingum
     const zb = miro ? Math.min(zs, (1.45 * tk) / k) : zs;   // símasýn: áætluð göt og tillögur vaxa ekki endalaust með stækkun
     const dr = faerir.current;
+    if (synaBv || linuHamur) {   // brunaveggir: sjálfvirkir (PDF) og rauðar línur Agnars, rauðir 50 %
+      const st = strokRef.current, a = bvSjalf?.seg || []; cx.beginPath();
+      for (const j of bvSyn) { if (st?.bv.has(j)) continue; const i = j * 4; cx.moveTo(a[i], a[i + 1]); cx.lineTo(a[i + 2], a[i + 3]); }
+      for (let i = 0; i + 3 < raudLinur.length; i += 4) { if (st?.vegglinur.has(i / 4)) continue; cx.moveTo(raudLinur[i], raudLinur[i + 1]); cx.lineTo(raudLinur[i + 2], raudLinur[i + 3]); }
+      cx.lineCap = "butt"; cx.lineWidth = Math.max(5 / k, BV_THYKKT); cx.strokeStyle = BV_LIT; cx.stroke();
+    }
     if (((synaSkr && !upprunaleg) || linuHamur) && veggir && veggir.lykill === veggjaLykill && veggir.hurdir.length) {   // hurðaop í brunavegg: kerfið fer með þau sem vegg (stokkar fara yfir hurðir)
       const hu = veggir.hurdir, sj = strokRef.current?.sjalf; cx.beginPath(); for (let i = 0; i + 3 < hu.length; i += 4) { if (sj?.has(i / 4)) continue; cx.moveTo(hu[i], hu[i + 1]); cx.lineTo(hu[i + 2], hu[i + 3]); }
       cx.lineCap = "butt"; cx.lineWidth = Math.max((linuHamur ? 3 : 2.6) / k, LINU_THYKKT); cx.strokeStyle = "#3b82f6"; cx.stroke();   // jafnþykkar og línur Agnars (18.11.2026: „voru þínar kannski of þunnar“), ljósari og án endapunkta
@@ -868,7 +899,7 @@ export default function KortClient() {
         const a = sofn[lyk], hl: number[] = [], strokid = st?.[lyk];
         for (let i = 0; i + 3 < a.length; i += 4) if (!strokid?.has(i / 4)) hl.push(a[i], a[i + 1], a[i + 2], a[i + 3]);
         if (ln && LINU_LITIR[linuLitur] === lyk) hl.push(ln.x1, ln.y1, ln.x2, ln.y2);
-        if (!hl.length) continue; const lit = LINU_LIT[lyk];
+        if (!hl.length || (lyk === "vegglinur" && !linuHamur && synaBv)) continue; const lit = LINU_LIT[lyk];
         cx.beginPath(); for (let i = 0; i + 3 < hl.length; i += 4) { cx.moveTo(hl[i], hl[i + 1]); cx.lineTo(hl[i + 2], hl[i + 3]); }
         cx.lineCap = "round"; if (lyk === "graenlinur") cx.setLineDash([Math.max(7 / k, 6), Math.max(5 / k, 4.5)]);
         cx.lineWidth = Math.max(3.4 / k, lyk === "graenlinur" ? 6 : LINU_THYKKT); cx.strokeStyle = lit; cx.stroke(); cx.setLineDash([]);
@@ -1151,7 +1182,7 @@ export default function KortClient() {
       cx.beginPath(); cx.arc(lx, ly, R, 0, 6.2832); cx.lineWidth = 3 * dpr; cx.strokeStyle = "#1d4ed8"; cx.stroke();
       cx.beginPath(); cx.moveTo(lx - R, ly); cx.lineTo(lx - 9 * dpr, ly); cx.moveTo(lx + 9 * dpr, ly); cx.lineTo(lx + R, ly); cx.moveTo(lx, ly - R); cx.lineTo(lx, ly - 9 * dpr); cx.moveTo(lx, ly + 9 * dpr); cx.lineTo(lx, ly + R); cx.lineWidth = 1 * dpr; cx.strokeStyle = "rgba(29,78,216,.55)"; cx.stroke();
     }
-  }, [upprunaleg, teikning, W, H, mynd, flis, logSynar, lagSest, syndir, aaetludSynar, synaSkr, synaAaetlud, valinn, faera, snerti, einDeild, vantarEnda, samaMegin, hinnKlar, samaSia, endar, veggir, veggjaLykill, raudLinur, graenLinur, linuLitur, synaAjour, visb, tk, litirLykill, miro, iPlotu, kerfiKort, adal, adalKlasar, tilvisanir, handLinur, linuHamur, linuTol, ekkiHamur, ekki]);
+  }, [upprunaleg, teikning, W, H, mynd, flis, logSynar, lagSest, syndir, aaetludSynar, synaSkr, synaAaetlud, valinn, faera, snerti, einDeild, vantarEnda, samaMegin, hinnKlar, samaSia, endar, veggir, veggjaLykill, raudLinur, graenLinur, linuLitur, synaAjour, visb, tk, litirLykill, miro, iPlotu, kerfiKort, adal, adalKlasar, tilvisanir, handLinur, linuHamur, linuTol, ekkiHamur, ekki, synaBv, bvSjalf, bvSyn]);
   const bidjaUmTeikningu = useCallback(() => { cancelAnimationFrame(raf.current); raf.current = requestAnimationFrame(teikna); }, [teikna]);
   useEffect(() => { bidjaUmTeikningu(); }, [bidjaUmTeikningu, myndTeljari]);
 
@@ -1204,7 +1235,7 @@ export default function KortClient() {
     if (b.length > 1 || haegri) { faerir.current = null; linaRef.current = null; if (strokRef.current) { strokRef.current = null; bidjaUmTeikningu(); } }
     else if (linuHamur && linuTol && linuLitur === "strok") {
       const s = sjon.current; faerir.current = null; linaRef.current = null;
-      strokRef.current = { hurdalinur: new Set(), vegglinur: new Set(), graenlinur: new Set(), sjalf: new Set() }; strjuka((p.x - s.tx) / s.k, (p.y - s.ty) / s.k, (e.pointerType === "touch" ? 20 : 11) / s.k);
+      strokRef.current = { hurdalinur: new Set(), vegglinur: new Set(), graenlinur: new Set(), sjalf: new Set(), bv: new Set() }; strjuka((p.x - s.tx) / s.k, (p.y - s.ty) / s.k, (e.pointerType === "touch" ? 20 : 11) / s.k);
     }
     else if (linuHamur && linuTol) {
       const s = sjon.current, sm = linuFesta((p.x - s.tx) / s.k, (p.y - s.ty) / s.k, 16 / s.k);
@@ -1260,17 +1291,19 @@ export default function KortClient() {
     if (linuHamur) {
       const ln = linaRef.current, st = strokRef.current; linaRef.current = null; strokRef.current = null;
       if (!var_ || !d || !teikning || !verk) { bidjaUmTeikningu(); return; }
-      const lid = String(teikning.id), fyrir = { hurdalinur: handLinur, vegglinur: raudLinur, graenlinur: graenLinur, hurdalinurFaldar: faldarLinur };
+      const lid = String(teikning.id), fyrir = { hurdalinur: handLinur, vegglinur: raudLinur, graenlinur: graenLinur, hurdalinurFaldar: faldarLinur, brunaveggirFaldir: bvFaldir };
       const lyk4 = (a: number[], i: number) => `${a[i]},${a[i + 1]},${a[i + 2]},${a[i + 3]}`;
       if (st) {   // strokleður: allt sem það snerti fer í einni vistun. Eigin línur hverfa, sjálfvirkar bláar eru faldar á þessu blaði (skráin er óbreytt).
         const burt: Record<LinuLykill, Set<string>> = { hurdalinur: new Set(), vegglinur: new Set(), graenlinur: new Set() }, fela: number[] = [];
         for (const lyk of LINU_LYKLAR) for (const j of st[lyk]) burt[lyk].add(lyk4(linuSofn[lyk], j * 4));
         const hu = veggir && veggir.lykill === veggjaLykill ? veggir.hurdir : []; for (const j of st.sjalf) fela.push(hu[j * 4], hu[j * 4 + 1], hu[j * 4 + 2], hu[j * 4 + 3]);
-        if (fela.length || LINU_LYKLAR.some((l) => burt[l].size)) {
+        const felaBv: number[] = []; if (bvSjalf) for (const j of st.bv) felaBv.push(...bvSjalf.seg.slice(j * 4, j * 4 + 4));
+        if (fela.length || felaBv.length || LINU_LYKLAR.some((l) => burt[l].size)) {
           setLinuSaga((l) => [...l.slice(-19), { lid, fyrir }]);
           setjaStill((nu) => {
             const br: Partial<Stillingar> = {};
             for (const lyk of LINU_LYKLAR) if (burt[lyk].size) { const a = nu[lyk]?.[lid] || [], ny: number[] = []; for (let i = 0; i + 3 < a.length; i += 4) if (!burt[lyk].has(lyk4(a, i))) ny.push(a[i], a[i + 1], a[i + 2], a[i + 3]); br[lyk] = { ...(nu[lyk] || {}), [lid]: ny }; }
+            if (felaBv.length) br.brunaveggirFaldir = { ...(nu.brunaveggirFaldir || {}), [lid]: [...(nu.brunaveggirFaldir?.[lid] || []), ...felaBv] };
             if (fela.length) { const a = nu.hurdalinurFaldar?.[lid] || [], til = new Set<string>(); for (let i = 0; i + 3 < a.length; i += 4) til.add(lyk4(a, i)); const ny = [...a]; for (let i = 0; i + 3 < fela.length; i += 4) if (!til.has(lyk4(fela, i))) ny.push(fela[i], fela[i + 1], fela[i + 2], fela[i + 3]); br.hurdalinurFaldar = { ...(nu.hurdalinurFaldar || {}), [lid]: ny }; }
             return br;
           }, true);
@@ -1487,6 +1520,7 @@ export default function KortClient() {
           <h2>Lög</h2>
           <label className="gk-rod">Sýn eftir fagi<select value={synFag} onChange={(e) => setSynFag(e.target.value)}><option value="">Allt, eins og lögin eru stillt</option>{SYNIR.map((x) => <option key={x[0]} value={x[0]}>{x[1]}</option>)}</select></label>
           <label className="gk-lag"><input type="checkbox" checked={synaSkr} onChange={(e) => setSynaSkr(e.target.checked)} /><span>Skráningar úr Ajour</span><small>{num(syndir.length)}</small></label>
+          <label className="gk-lag"><input type="checkbox" checked={synaBv} onChange={(e) => setSynaBv(e.target.checked)} /><span>Brunaveggir (rauðir){bvFaldir.length ? ` · ${bvFaldir.length / 4} faldir` : ""}</span><small>{num(bvSyn.length + raudLinur.length / 4)}</small></label>
           {teikning.tegund === "yfirlit" && <label className="gk-lag"><input type="checkbox" checked={synaAjour} onChange={(e) => setSynaAjour(e.target.checked)} /><span>Ajour-staðir: blár punktur þar sem pikkað var í Ajour, lína í merkið ef það var fært</span><small>{num(faerdir)} færð</small></label>}
           <label className="gk-lag"><input type="checkbox" checked={synaAaetlud} onChange={(e) => setSynaAaetlud(e.target.checked)} /><span>{miro && !synaParud ? "Eftir: rauðir punktar" : "Áætluð göt"}</span><small>{num(aaetludSynar.length)}</small></label>
           {(tillogur > 0 || !synaTillogur) && <label className="gk-lag"><input type="checkbox" checked={synaTillogur} onChange={(e) => setSynaTillogur(e.target.checked)} /><span>Tillögur: lögn í brunavegg án skráningar</span><small>{num(tillogur)}</small></label>}
@@ -1592,15 +1626,20 @@ export default function KortClient() {
           <div className="gk-lt-rod">
             <button type="button" disabled={!linuSaga.length} onClick={() => {
               const sd = linuSaga[linuSaga.length - 1]; if (!sd) return; setLinuSaga((l) => l.slice(0, -1));
-              setjaStill((nu) => ({ hurdalinur: { ...(nu.hurdalinur || {}), [sd.lid]: sd.fyrir.hurdalinur }, vegglinur: { ...(nu.vegglinur || {}), [sd.lid]: sd.fyrir.vegglinur }, graenlinur: { ...(nu.graenlinur || {}), [sd.lid]: sd.fyrir.graenlinur }, hurdalinurFaldar: { ...(nu.hurdalinurFaldar || {}), [sd.lid]: sd.fyrir.hurdalinurFaldar } }), true);
+              setjaStill((nu) => ({ hurdalinur: { ...(nu.hurdalinur || {}), [sd.lid]: sd.fyrir.hurdalinur }, vegglinur: { ...(nu.vegglinur || {}), [sd.lid]: sd.fyrir.vegglinur }, graenlinur: { ...(nu.graenlinur || {}), [sd.lid]: sd.fyrir.graenlinur }, hurdalinurFaldar: { ...(nu.hurdalinurFaldar || {}), [sd.lid]: sd.fyrir.hurdalinurFaldar }, brunaveggirFaldir: { ...(nu.brunaveggirFaldir || {}), [sd.lid]: sd.fyrir.brunaveggirFaldir } }), true);
             }}>↶ Til baka</button>
             {faldarLinur.length > 0 && <button type="button" onClick={() => {
               if (!window.confirm(`Sýna aftur ${faldarLinur.length / 4} sjálfvirkar bláar línur sem voru fjarlægðar?`)) return;
-              setLinuSaga((l) => [...l.slice(-19), { lid: String(teikning.id), fyrir: { hurdalinur: handLinur, vegglinur: raudLinur, graenlinur: graenLinur, hurdalinurFaldar: faldarLinur } }]);
+              setLinuSaga((l) => [...l.slice(-19), { lid: String(teikning.id), fyrir: { hurdalinur: handLinur, vegglinur: raudLinur, graenlinur: graenLinur, hurdalinurFaldar: faldarLinur, brunaveggirFaldir: bvFaldir } }]);
               const lid = String(teikning.id); setjaStill((nu) => ({ hurdalinurFaldar: { ...(nu.hurdalinurFaldar || {}), [lid]: [] } }), true);
             }}>Sýna aftur {faldarLinur.length / 4} faldar</button>}
+            {bvFaldir.length > 0 && <button type="button" onClick={() => {
+              if (!window.confirm(`Sýna aftur ${bvFaldir.length / 4} brunaveggi sem voru faldir?`)) return;
+              setLinuSaga((l) => [...l.slice(-19), { lid: String(teikning.id), fyrir: { hurdalinur: handLinur, vegglinur: raudLinur, graenlinur: graenLinur, hurdalinurFaldar: faldarLinur, brunaveggirFaldir: bvFaldir } }]);
+              const lid = String(teikning.id); setjaStill((nu) => ({ brunaveggirFaldir: { ...(nu.brunaveggirFaldir || {}), [lid]: [] } }), true);
+            }}>Sýna aftur {bvFaldir.length / 4} falda brunaveggi</button>}
           </div>
-          <p>{linuLitur === "strok" ? "Strjúktu yfir línu til að eyða henni. Þínar línur hverfa; sjálfvirkar bláar línur eru faldar á þessu blaði." : linuLitur === "raud" ? "Rauð lína = brunaveggur. Dragðu hana þar sem vegginn vantar á kortið." : linuLitur === "graen" ? "Græn lína = festilína. Punktar mega sitja á henni en hún bætir engu við það sem þarf að klára." : "Blá lína = hurðaop eða glerveggur. Dragðu frá vegg að vegg; kortið fer með hana eins og brunavegg."}{snerti ? " Tveir fingur færa blaðið." : " Hægri músartakki færir blaðið."} Engin skráning breytist.</p>
+          <p>{linuLitur === "strok" ? "Strjúktu yfir línu til að eyða henni. Þínar línur hverfa; sjálfvirkar bláar línur og brunaveggir af teikningunni eru faldir á þessu blaði (má sýna aftur)." : linuLitur === "raud" ? "Rauð lína = brunaveggur. Dragðu hana þar sem brunavegg vantar á kortið; strokleðrið fjarlægir rauðan vegg sem er ekki brunaveggur." : linuLitur === "graen" ? "Græn lína = festilína. Punktar mega sitja á henni en hún bætir engu við það sem þarf að klára." : "Blá lína = hurðaop eða glerveggur. Dragðu frá vegg að vegg; kortið fer með hana eins og brunavegg."}{snerti ? " Tveir fingur færa blaðið." : " Hægri músartakki færir blaðið."} Engin skráning breytist.</p>
         </div>}
         {faera && !baetaFag && !linuHamur && !(snerti && valinn) && <p className="gk-faera">{snerti ? "Pikkaðu á punkt til að velja hann og dragðu hann svo á réttan stað. Staðan vistast þegar þú sleppir." : "Dragðu punkt á réttan stað; staðan vistast þegar þú sleppir. Bláa línan sýnir hvaðan hann kom."} Skráningin í Ajour breytist ekki.</p>}
         {valinn?.p && (
