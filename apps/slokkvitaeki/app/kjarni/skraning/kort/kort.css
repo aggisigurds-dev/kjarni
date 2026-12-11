@@ -252,3 +252,11 @@
 .gk.snerti .gk-linutol { left: 8px; right: 8px; top: 60px; width: auto; }
 .gk.snerti .gk-linutol button { min-height: 44px; font-size: 14px; }
 .gk.snerti .gk-linutol p { font-size: 12.5px; }
+
+/* „Ekki brunaveggur“-hamur (11.12.2026) */
+.gk-ekkibv p { margin: 0 0 4px; font-size: 13px; line-height: 1.4; }
+.gk-ekkibv a { color: #1d4ed8; font-weight: 600; }
+.gk-ekki-inn, .gk-ekki-ut { display: inline-block; width: 12px; height: 12px; border-radius: 50%; vertical-align: -2px; border: 2.5px solid #dc2626; }
+.gk-ekki-ut { border: 2.5px dashed #1d4ed8; }
+.gk-lag-mynd label span { white-space: normal; overflow: visible; }   /* nafn lagsins brotnar í línur svo talan aftast sést (Agnar 11.12.2026: „I cant see the number“) */
+.gk-ekki-tal { color: #b91c1c; }

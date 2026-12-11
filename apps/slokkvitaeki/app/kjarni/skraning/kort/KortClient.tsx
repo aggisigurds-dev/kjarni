@@ -23,7 +23,12 @@ const FLISA_MORK = 1.15;   // skjápixlar per grunnmyndarpixil: þar yfir eru fl
 const FLISA_HAMARK = 24;   // mest þetta margar flísar í minni (hver ~15 MB afkóðuð)
 /* Stillingar verks (skr_verk.stillingar, á þjóni: eins á öllum tækjum). breytingar = opið fyrir handbreytingar · taknStaerd = margfaldari á stærð tákna
  * (1 = sjálfgefið) · litir = litur per tákn, lykill er heiti táknsins (t.d. „Loft 200-315“). */
-type Stillingar = { breytingar?: boolean; taknStaerd?: number; litir?: Record<string, string>; eldriTakn?: boolean; adalmerki?: boolean; hurdalinur?: Record<string, number[]>; hurdalinurFaldar?: Record<string, number[]>; vegglinur?: Record<string, number[]>; graenlinur?: Record<string, number[]> };
+type Stillingar = { breytingar?: boolean; taknStaerd?: number; litir?: Record<string, string>; eldriTakn?: boolean; adalmerki?: boolean; hurdalinur?: Record<string, number[]>; hurdalinurFaldar?: Record<string, number[]>; vegglinur?: Record<string, number[]>; graenlinur?: Record<string, number[]>; ekkiBv?: EkkiBv };
+/* „Ekki brunaveggur“-val (Heklureitur 11.12.2026, Agnar: „push on the boxes that should be in the Ekki brunaveggur … then also remove button that I can check
+ * mark … that really is brunaveggur“). grunnur = flokkun aðallotunnar eftir veggjagerð (Ajour-raðnúmer í flokkunum lettur, hurd, vafi); inn = bætt við með
+ * smelli; ut = tekið úr (er brunaveggur). Valið = grunnur − ut + inn. Aðeins raðnúmer, ALDREI verð: síðan er opin án innskráningar. Krónurnar reiknar
+ * innskráða síðan brunaholf.netlify.app/gatakort-kredit.html. */
+type EkkiBv = { grunnur?: Record<string, number[]>; inn?: number[]; ut?: number[] };
 type Verk = { id: number; heiti: string; stillingar?: Stillingar | null };
 /* Handbreytt svið skráningar (dálkurinn skr_skraningar.handvirkt): upprunalega gildið per svið. */
 type Svid = "flokkur_id" | "stada" | "lysing" | "athugasemd";
@@ -332,6 +337,7 @@ export default function KortClient() {
   const [kerfiKort, setKerfiKort] = useState<Map<number, string>>(new Map());
   const [tilvisanir, setTilvisanir] = useState<Map<number, number[]>>(new Map());   // skráning → gatanúmer sem lýsing hennar vísar í (viðgerð á því gati)
   const [faera, setFaera] = useState(false); // færsluhamur: draga punkta á réttan stað
+  const [ekkiHamur, setEkkiHamur] = useState(false); // „Ekki brunaveggur“: smellur setur skráningu í valið eða tekur hana úr því (stillingar.ekkiBv)
   const [linuHamur, setLinuHamur] = useState(false); // draga hurðalínu yfir dyraop (fer með hana sem brunavegg)
   const linaRef = useRef<{ x1: number; y1: number; x2: number; y2: number } | null>(null);
   const [linuLitur, setLinuLitur] = useState<LinuLitur>("bla");   // hvað línutólið gerir: rauð lína (brunaveggur), blá (hurðaop, glerveggur), græn (valfrjáls festilína) eða strokleður
@@ -566,6 +572,18 @@ export default function KortClient() {
    * þarna inn á milli … og þá endurmælt“): þá festast línuendar aðeins við aðrar línur eða þar sem smellt er. Blað MEÐ veggjaskrá bíður eftir henni eins og áður. */
   const linuTol = (!!veggirHrar && veggirHrar.lykill === veggjaLykill) || (!!teikning && !VEGGIR[veggjaLykill]);
   const linuFjoldi = (handLinur.length + raudLinur.length + graenLinur.length) / 4;
+  const ekkiBv = verk?.stillingar?.ekkiBv;
+  const ekki = useMemo(() => {
+    const grunnur = new Set(Object.values(ekkiBv?.grunnur || {}).flat()), ut = new Set((ekkiBv?.ut || []).filter((n) => grunnur.has(n))), inn = new Set((ekkiBv?.inn || []).filter((n) => !grunnur.has(n)));
+    const val = new Set([...grunnur].filter((n) => !ut.has(n))); for (const n of inn) val.add(n);
+    return { grunnur, ut, inn, val };
+  }, [ekkiBv]);
+  const nrAf = (s: Skr) => s.ajour_serial ?? s.radnr;
+  const setjaEkki = (nrs: number[], iSafni: boolean) => setjaStill((nu) => {
+    const e = nu.ekkiBv || {}, g = new Set(Object.values(e.grunnur || {}).flat()), inn = new Set(e.inn || []), ut = new Set(e.ut || []);
+    for (const n of nrs) { inn.delete(n); ut.delete(n); if (iSafni && !g.has(n)) inn.add(n); if (!iSafni && g.has(n)) ut.add(n); }
+    return { ekkiBv: { ...e, inn: [...inn].sort((a, b) => a - b), ut: [...ut].sort((a, b) => a - b) } };
+  }, true);
   const endar = useMemo(() => {
     const m = new Map<number, Endi>();
     if (teikning?.tegund !== "yfirlit") return m;
@@ -1075,6 +1093,11 @@ export default function KortClient() {
       if (!miro || valid) { cx.fillStyle = (PARAD[a.parad!.stada]?.[1] ?? "#ffffff") + "dd"; cx.fill(); }
       cx.lineWidth = (miro && !valid ? 1.4 : 2) / k; cx.strokeStyle = fagLitur(a.fag); cx.setLineDash([4 / k, 2.5 / k]); cx.stroke(); cx.setLineDash([]);
     }
+    if (ekkiHamur && synaSkr) for (const q of syndir) {   // rauður hringur = í „Ekki brunaveggur“; blár strikaður = tekinn úr (er brunaveggur)
+      const n = nrAf(q.s), inni = ekki.val.has(n), ut = ekki.ut.has(n); if (!inni && !ut) continue;
+      cx.beginPath(); cx.arc(upprunaleg ? q.x0 : q.x, upprunaleg ? q.y0 : q.y, 9 * zs, 0, 6.2832);
+      if (ut) cx.setLineDash([3 / k, 2 / k]); cx.lineWidth = 5 / k; cx.strokeStyle = "#ffffff"; cx.stroke(); cx.lineWidth = 2.6 / k; cx.strokeStyle = inni ? "#dc2626" : "#1d4ed8"; cx.stroke(); cx.setLineDash([]);
+    }
     const vDreginn = !!dr && ((!!valinn?.p && dr.p?.s.id === valinn.p.s.id) || (!!valinn?.a && dr.a?.id === valinn.a.id));
     const v = vDreginn ? { x: dr!.x, y: dr!.y } : valinn?.p ? { x: valinn.p.x, y: valinn.p.y } : valinn?.a ? { x: +valinn.a.x_px, y: +valinn.a.y_px } : null;
     if (v) { cx.beginPath(); cx.arc(v.x, v.y, 11 * zs, 0, 6.2832); cx.lineWidth = 2.5 / k; cx.strokeStyle = faera && snerti ? "#1d4ed8" : "#111827"; cx.stroke(); }
@@ -1099,7 +1122,7 @@ export default function KortClient() {
       cx.beginPath(); cx.arc(lx, ly, R, 0, 6.2832); cx.lineWidth = 3 * dpr; cx.strokeStyle = "#1d4ed8"; cx.stroke();
       cx.beginPath(); cx.moveTo(lx - R, ly); cx.lineTo(lx - 9 * dpr, ly); cx.moveTo(lx + 9 * dpr, ly); cx.lineTo(lx + R, ly); cx.moveTo(lx, ly - R); cx.lineTo(lx, ly - 9 * dpr); cx.moveTo(lx, ly + 9 * dpr); cx.lineTo(lx, ly + R); cx.lineWidth = 1 * dpr; cx.strokeStyle = "rgba(29,78,216,.55)"; cx.stroke();
     }
-  }, [upprunaleg, teikning, W, H, mynd, flis, logSynar, lagSest, syndir, aaetludSynar, synaSkr, synaAaetlud, valinn, faera, snerti, einDeild, vantarEnda, samaMegin, hinnKlar, samaSia, endar, veggir, veggjaLykill, raudLinur, graenLinur, linuLitur, synaAjour, visb, tk, litirLykill, miro, iPlotu, kerfiKort, adal, adalKlasar, tilvisanir, handLinur, linuHamur, linuTol]);
+  }, [upprunaleg, teikning, W, H, mynd, flis, logSynar, lagSest, syndir, aaetludSynar, synaSkr, synaAaetlud, valinn, faera, snerti, einDeild, vantarEnda, samaMegin, hinnKlar, samaSia, endar, veggir, veggjaLykill, raudLinur, graenLinur, linuLitur, synaAjour, visb, tk, litirLykill, miro, iPlotu, kerfiKort, adal, adalKlasar, tilvisanir, handLinur, linuHamur, linuTol, ekkiHamur, ekki]);
   const bidjaUmTeikningu = useCallback(() => { cancelAnimationFrame(raf.current); raf.current = requestAnimationFrame(teikna); }, [teikna]);
   useEffect(() => { bidjaUmTeikningu(); }, [bidjaUmTeikningu, myndTeljari]);
 
@@ -1249,6 +1272,10 @@ export default function KortClient() {
     /* Aðalmerkið stendur á gegnumtakinu, ekki á punktunum sjálfum: pikk á merkið velur þá tengdu skráningu sem er næst pikkinu. */
     if (!best && synaSkr && adal && veggir && veggir.lykill === veggjaLykill && veggir.nemar) { const nm = veggir.nemar; let bq = 1e9;
       void nm; for (const q of syndir) { const ak = adalKlasar.get(q.s.id); if (!ak || Math.hypot(ak.x - wx, ak.y - wy) >= mork * 1.4) continue; const dq = Math.hypot(q.x - wx, q.y - wy); if (dq < bq) { bq = dq; best = q; } } }
+    if (ekkiHamur) {   // „Ekki brunaveggur“: smellur á merki setur allar skráningar þess í valið, eða tekur þær úr ef sú næsta var þegar í því
+      if (best) { const b1 = best, hop = iMerki ? syndir.filter((q) => iMerki!.has(q.s.id)) : [b1]; setjaEkki(hop.map((q) => nrAf(q.s)), !ekki.val.has(nrAf(b1.s))); }
+      bidjaUmTeikningu(); return;
+    }
     let ba: Aaetlad | null = null; if (synaAaetlud && !upprunaleg) for (const a of aaetludSynar) { const dd = Math.hypot(+a.x_px - wx, +a.y_px - wy); if (dd < bd) { bd = dd; ba = a; } }
     /* Símasýn: spjaldið þekur allt að neðri helming kortsins. Lendi valdi punkturinn undir því er kortinu hliðrað upp svo hann (og línan milli
      * Ajour-staðanna) sjáist ofan við spjaldið. Ekki í færsluham: þar er spjaldið samanbrotið. */
@@ -1433,7 +1460,7 @@ export default function KortClient() {
           {miro && <label className="gk-lag"><input type="checkbox" checked={synaParud} onChange={(e) => setSynaParud(e.target.checked)} /><span>Sýna líka áætluð göt sem eiga skráningu</span></label>}
           {logSynar.map((l) => (
             <div key={l.id} className="gk-lag gk-lag-mynd">
-              <label><input type="checkbox" checked={lagSest(l)} disabled={!!synV} onChange={(e) => (l.lan ? setLanSyn((x) => ({ ...x, [l.id]: e.target.checked })) : breytaLagi(l, { synilegt: e.target.checked }))} /><i style={{ background: fagLitur(l.fag) }} /><span title={l.heiti}>{fagHeiti(l.fag)} · {l.heiti}</span></label>
+              <label><input type="checkbox" checked={lagSest(l)} disabled={!!synV} onChange={(e) => (l.lan ? setLanSyn((x) => ({ ...x, [l.id]: e.target.checked })) : breytaLagi(l, { synilegt: e.target.checked }))} /><i style={{ background: fagLitur(l.fag) }} /><span title={l.heiti}>{fagHeiti(l.fag)} · {l.heiti}{ekkiBv && /^Ekki brunaveggur/.test(l.heiti) && <b className="gk-ekki-tal"> · nú {num(ekki.val.size)} alls, {num(syndir.filter((q) => ekki.val.has(nrAf(q.s))).length)} á blaðinu</b>}</span></label>
               <input type="range" min="0.1" max="1" step="0.05" value={l.gegnsaei} aria-label={`Gegnsæi ${l.heiti}`} onChange={(e) => breytaLagi(l, { gegnsaei: Number(e.target.value) }, false)} onPointerUp={(e) => breytaLagi(l, { gegnsaei: Number((e.target as HTMLInputElement).value) }, !l.lan)} />
               {!l.lan && <details><summary>Stilla af</summary>
                 <div className="gk-vorpun">{(["a", "e", "f"] as const).map((kk) => <label key={kk}>{kk === "a" ? "Kvarði" : kk === "e" ? "x" : "y"}<input type="number" step={kk === "a" ? 0.001 : 1} value={(l.vorpun || { a: 1, e: 0, f: 0 })[kk]} onChange={(e) => breytaLagi(l, { vorpun: { ...(l.vorpun || { a: 1, e: 0, f: 0 }), [kk]: Number(e.target.value) } }, false)} onBlur={() => breytaLagi(l, { vorpun: l.vorpun })} /></label>)}</div>
@@ -1514,9 +1541,15 @@ export default function KortClient() {
           <button type="button" onClick={() => { const k = kassiRef.current!; staekka(k.clientWidth / 2, k.clientHeight / 2, 1.5); }} aria-label="Stækka">+</button>
           <button type="button" onClick={() => { const k = kassiRef.current!; staekka(k.clientWidth / 2, k.clientHeight / 2, 1 / 1.5); }} aria-label="Minnka">−</button>
           <button type="button" onClick={() => passa()}>Allt blaðið</button>
-          <button type="button" className={`gk-fh${faera ? " on" : ""}`} aria-pressed={faera} disabled={teikning?.tegund !== "yfirlit"} title="Draga punkta á réttan stað á yfirlitsblaðinu" onClick={() => { setFaera((x) => !x); setBaetaFag(""); setLinuHamur(false); }}>Færa punkta{faerdir ? ` · ${num(faerdir)}` : ""}</button>
-          <button type="button" className={`gk-fh${linuHamur ? " on" : ""}`} aria-pressed={linuHamur} disabled={!linuTol} title="Teikna línur á blaðið: rauð = brunaveggur, blá = hurðaop eða glerveggur, græn = valfrjáls festilína; strokleður eyðir" onClick={() => { setLinuHamur((x) => !x); setFaera(false); setBaetaFag(""); setValinn(null); }}>Línur{linuFjoldi ? ` · ${linuFjoldi}` : ""}</button>
+          <button type="button" className={`gk-fh${faera ? " on" : ""}`} aria-pressed={faera} disabled={teikning?.tegund !== "yfirlit"} title="Draga punkta á réttan stað á yfirlitsblaðinu" onClick={() => { setFaera((x) => !x); setBaetaFag(""); setLinuHamur(false); setEkkiHamur(false); }}>Færa punkta{faerdir ? ` · ${num(faerdir)}` : ""}</button>
+          <button type="button" className={`gk-fh${linuHamur ? " on" : ""}`} aria-pressed={linuHamur} disabled={!linuTol} title="Teikna línur á blaðið: rauð = brunaveggur, blá = hurðaop eða glerveggur, græn = valfrjáls festilína; strokleður eyðir" onClick={() => { setLinuHamur((x) => !x); setFaera(false); setBaetaFag(""); setValinn(null); setEkkiHamur(false); }}>Línur{linuFjoldi ? ` · ${linuFjoldi}` : ""}</button>
+          {ekkiBv && <button type="button" className={`gk-fh${ekkiHamur ? " on" : ""}`} aria-pressed={ekkiHamur} title="Smelltu á punkta til að setja þá í „Ekki brunaveggur“ eða taka þá úr (ef þeir eru í brunavegg)" onClick={() => { setEkkiHamur((x) => !x); setFaera(false); setLinuHamur(false); setBaetaFag(""); setValinn(null); }}>Ekki brunaveggur · {num(ekki.val.size)}</button>}
         </div>
+        {ekkiHamur && teikning && (() => { const aBladi = syndir.filter((q) => ekki.val.has(nrAf(q.s))).length; return <div className="gk-linutol gk-ekkibv" role="status">
+          <p><b>Ekki brunaveggur: {num(ekki.val.size)}</b> alls · {num(aBladi)} á þessu blaði · flokkun {num(ekki.grunnur.size)}{ekki.ut.size > 0 && <> − {num(ekki.ut.size)} tekin úr</>}{ekki.inn.size > 0 && <> + {num(ekki.inn.size)} bætt við</>}</p>
+          <p><i className="gk-ekki-inn" aria-hidden="true" /> í „Ekki brunaveggur“ · <i className="gk-ekki-ut" aria-hidden="true" /> tekinn úr (er brunaveggur). Smelltu á punkt til að setja hann í eða taka hann úr; merki með fleiri skráningum fara öll saman. Skráningin í Ajour breytist ekki.</p>
+          <p><a href="https://brunaholf.netlify.app/gatakort-kredit.html" target="_blank" rel="noopener">Kredit eftir stærð og reikningi →</a> (innskráð síða)</p>
+        </div>; })()}
         {linuHamur && teikning && <div className="gk-linutol" role="toolbar" aria-label="Línutól">
           <div className="gk-lt-rod">
             {LINU_VAL.map(([gildi, heiti, lit]) => <button key={gildi} type="button" className={linuLitur === gildi ? "on" : ""} aria-pressed={linuLitur === gildi} style={{ "--lt": lit } as React.CSSProperties} onClick={() => setLinuLitur(gildi)}>{gildi === "strok" ? <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M6.2 13.5L2 9.3l6.6-6.6 4.9 4.9-5.9 5.9zM5.2 6.2l4.9 4.9M7.6 13.5H14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" strokeLinecap="round" /></svg> : <i />}{heiti}</button>)}
