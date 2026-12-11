@@ -38,7 +38,9 @@ type Skr = { id: number; radnr: number; ajour_serial: number | null; teikning_id
 type Flokkur = { id: number; heiti: string };
 type Starfsm = { id: number; numer: number | null; nafn: string | null };
 /** `lan`: lagið tilheyrir öðru yfirlitsblaði með sömu grunnmynd (4H notar 5H-blaðið) og er sýnt hér að láni; hæð þess blaðs. */
-type Lag = { id: number; teikning_id: number; heiti: string; fag: string; mynd_path: string | null; breidd_px: number | null; haed_px: number | null; vorpun: Vorpun | null; gegnsaei: number; synilegt: boolean; flisar: Flisar | null; lan?: string };
+type Lag = { id: number; teikning_id: number; heiti: string; fag: string; mynd_path: string | null; breidd_px: number | null; haed_px: number | null; vorpun: Vorpun | null; gegnsaei: number; synilegt: boolean; flisar: Flisar | null; lan?: string; litur?: string | null };
+/** Litir hringjanna í lagi (skr_log.litur): „#hex“ eða fleiri „#hex Skýring|#hex Skýring“. Agnar 11.12.2026: „sýna hvað hver litur þýðir í hliðarstikunni“. */
+const lagLitir = (l: Lag): { lit: string; txt: string }[] => (l.litur || "").split("|").map((x) => x.trim()).filter(Boolean).map((x) => { const i = x.indexOf(" "); return i < 0 ? { lit: x, txt: "" } : { lit: x.slice(0, i), txt: x.slice(i + 1).trim() }; });
 /** Flýtisýn eftir fagi: [lykill, heiti, fög laga og áætlaðra gata sem sjást, táknhópar skráninga sem sjást]. Gildir aðeins á skjánum, skrifar ekkert. */
 const SYNIR: [string, string, string[], string[]][] = [
   ["loftraesting", "Loftræsting", ["loftraesting"], ["Loft"]],
@@ -62,7 +64,7 @@ type Veggir = { seg: number[]; net: Map<number, number[]> };
  *  Agnar 11.12.2026: „greina brunaveggina á teikningunni … gera þá alla rauða með um 50 % opacity … bætt við veggjum … og fjarlægt“. AÐEINS TIL SÝNIS:
  *  þeir fara ekki í veggjanetið (pörun, hinn endinn) og snerta ekki „Ekki brunaveggur“-valið. Faldir bútar: stillingar.brunaveggirFaldir[teikning_id]. */
 const BRUNAVEGGIR: Record<number, () => Promise<{ default: { seg: number[]; merki?: string[] } }>> = {
-  93: () => import("./brunaveggir/t93.json"), 94: () => import("./brunaveggir/t94.json"), 96: () => import("./brunaveggir/t96.json"),
+  93: () => import("./brunaveggir/t93.json"), 94: () => import("./brunaveggir/t94.json"), 95: () => import("./brunaveggir/t95.json"), 96: () => import("./brunaveggir/t96.json"),
   97: () => import("./brunaveggir/t97.json"), 98: () => import("./brunaveggir/t98.json"),
 };
 const BV_LIT = "rgba(220,38,38,.5)", BV_THYKKT = 12;
@@ -445,7 +447,7 @@ export default function KortClient() {
           s.from("skr_teikningar").select("id,heiti,haed,tegund,mynd_path,breidd_px,haed_px,yfirlit_id,vorpun,deildir,flisar").eq("verk_id", vk.id).eq("eytt", false).order("rod").order("id"),
           s.from("skr_flokkar").select("id,heiti").or(`verk_id.eq.${vk.id},verk_id.is.null`),
           s.from("skr_starfsmenn").select("id,numer,nafn").order("numer"),
-          s.from("skr_log").select("id,teikning_id,heiti,fag,mynd_path,breidd_px,haed_px,vorpun,gegnsaei,synilegt,flisar").eq("verk_id", vk.id).eq("eytt", false).order("rod").order("id"),
+          s.from("skr_log").select("id,teikning_id,heiti,fag,mynd_path,breidd_px,haed_px,vorpun,gegnsaei,synilegt,flisar,litur").eq("verk_id", vk.id).eq("eytt", false).order("rod").order("id"),
         ]);
         const err = t.error || f.error || m.error || l.error; if (err) throw new Error(err.message);
         // áætluð göt í 1.000 raða síðum: ein beiðni klippist við 1.000 raðir og göt hurfu þegjandi af kortinu (13.11.2026: 1.098 raðir)
@@ -1476,7 +1478,7 @@ export default function KortClient() {
       const sp = `verk/${verk.id}/lag-${Date.now()}-${file.name.replace(/[^A-Za-z0-9._-]+/g, "_")}`;
       await hladaUpp(sp, file, file.type || "image/png");
       const a = W / w;
-      const r = await sb().from("skr_log").insert({ verk_id: verk.id, teikning_id: teikning.id, heiti: file.name.replace(/\.[^.]+$/, ""), fag, mynd_path: sp, breidd_px: w, haed_px: h, vorpun: { a, e: 0, f: 0 }, gegnsaei: 0.55, uppruni: "upphlaðið" }).select("id,teikning_id,heiti,fag,mynd_path,breidd_px,haed_px,vorpun,gegnsaei,synilegt,flisar").single();
+      const r = await sb().from("skr_log").insert({ verk_id: verk.id, teikning_id: teikning.id, heiti: file.name.replace(/\.[^.]+$/, ""), fag, mynd_path: sp, breidd_px: w, haed_px: h, vorpun: { a, e: 0, f: 0 }, gegnsaei: 0.55, uppruni: "upphlaðið" }).select("id,teikning_id,heiti,fag,mynd_path,breidd_px,haed_px,vorpun,gegnsaei,synilegt,flisar,litur").single();
       if (r.error) throw new Error(r.error.message);
       setLog((x) => [...x, r.data as Lag]);
     } catch (e) { setVilla(e instanceof Error ? e.message : String(e)); }
@@ -1521,13 +1523,18 @@ export default function KortClient() {
           <label className="gk-rod">Sýn eftir fagi<select value={synFag} onChange={(e) => setSynFag(e.target.value)}><option value="">Allt, eins og lögin eru stillt</option>{SYNIR.map((x) => <option key={x[0]} value={x[0]}>{x[1]}</option>)}</select></label>
           <label className="gk-lag"><input type="checkbox" checked={synaSkr} onChange={(e) => setSynaSkr(e.target.checked)} /><span>Skráningar úr Ajour</span><small>{num(syndir.length)}</small></label>
           <label className="gk-lag"><input type="checkbox" checked={synaBv} onChange={(e) => setSynaBv(e.target.checked)} /><span>Brunaveggir (rauðir){bvFaldir.length ? ` · ${bvFaldir.length / 4} faldir` : ""}</span><small>{num(bvSyn.length + raudLinur.length / 4)}</small></label>
+          <div className="gk-skyring" aria-label="Litir á kortinu">
+            <span><i className="gk-sk-bv" />Brunaveggur</span><span><i className="gk-sk-hurd" />Hurðaop í brunavegg</span>
+            <span><i className="gk-sk-ekki" />Ekki brunaveggur (í valinu)</span><span><i className="gk-sk-ut" />Tekið úr vali (er brunaveggur)</span>
+          </div>
           {teikning.tegund === "yfirlit" && <label className="gk-lag"><input type="checkbox" checked={synaAjour} onChange={(e) => setSynaAjour(e.target.checked)} /><span>Ajour-staðir: blár punktur þar sem pikkað var í Ajour, lína í merkið ef það var fært</span><small>{num(faerdir)} færð</small></label>}
           <label className="gk-lag"><input type="checkbox" checked={synaAaetlud} onChange={(e) => setSynaAaetlud(e.target.checked)} /><span>{miro && !synaParud ? "Eftir: rauðir punktar" : "Áætluð göt"}</span><small>{num(aaetludSynar.length)}</small></label>
           {(tillogur > 0 || !synaTillogur) && <label className="gk-lag"><input type="checkbox" checked={synaTillogur} onChange={(e) => setSynaTillogur(e.target.checked)} /><span>Tillögur: lögn í brunavegg án skráningar</span><small>{num(tillogur)}</small></label>}
           {miro && <label className="gk-lag"><input type="checkbox" checked={synaParud} onChange={(e) => setSynaParud(e.target.checked)} /><span>Sýna líka áætluð göt sem eiga skráningu</span></label>}
           {logSynar.map((l) => (
             <div key={l.id} className="gk-lag gk-lag-mynd">
-              <label><input type="checkbox" checked={lagSest(l)} disabled={!!synV} onChange={(e) => (l.lan ? setLanSyn((x) => ({ ...x, [l.id]: e.target.checked })) : breytaLagi(l, { synilegt: e.target.checked }))} /><i style={{ background: fagLitur(l.fag) }} /><span title={l.heiti}>{fagHeiti(l.fag)} · {l.heiti}{ekkiBv && /^Ekki brunaveggur/.test(l.heiti) && <b className="gk-ekki-tal"> · nú {num(ekki.val.size)} alls, {num(syndir.filter((q) => ekki.val.has(nrAf(q.s))).length)} á blaðinu</b>}</span></label>
+              <label><input type="checkbox" checked={lagSest(l)} disabled={!!synV} onChange={(e) => (l.lan ? setLanSyn((x) => ({ ...x, [l.id]: e.target.checked })) : breytaLagi(l, { synilegt: e.target.checked }))} />{(() => { const lt = lagLitir(l); return lt.length ? <i className="gk-hringur" style={{ borderColor: lt[0].lit }} title={lt.length > 1 ? "Fleiri litir: sjá skýringu undir" : "Litur hringjanna í laginu"} /> : <i style={{ background: fagLitur(l.fag) }} />; })()}<span title={l.heiti}>{fagHeiti(l.fag)} · {l.heiti}{ekkiBv && /^Ekki brunaveggur/.test(l.heiti) && <b className="gk-ekki-tal"> · nú {num(ekki.val.size)} alls, {num(syndir.filter((q) => ekki.val.has(nrAf(q.s))).length)} á blaðinu</b>}</span></label>
+              {lagLitir(l).length > 1 && <div className="gk-lag-litir">{lagLitir(l).map((x) => <span key={x.lit}><i className="gk-hringur" style={{ borderColor: x.lit }} />{x.txt}</span>)}</div>}
               <input type="range" min="0.1" max="1" step="0.05" value={l.gegnsaei} aria-label={`Gegnsæi ${l.heiti}`} onChange={(e) => breytaLagi(l, { gegnsaei: Number(e.target.value) }, false)} onPointerUp={(e) => breytaLagi(l, { gegnsaei: Number((e.target as HTMLInputElement).value) }, !l.lan)} />
               {!l.lan && <details><summary>Stilla af</summary>
                 <div className="gk-vorpun">{(["a", "e", "f"] as const).map((kk) => <label key={kk}>{kk === "a" ? "Kvarði" : kk === "e" ? "x" : "y"}<input type="number" step={kk === "a" ? 0.001 : 1} value={(l.vorpun || { a: 1, e: 0, f: 0 })[kk]} onChange={(e) => breytaLagi(l, { vorpun: { ...(l.vorpun || { a: 1, e: 0, f: 0 }), [kk]: Number(e.target.value) } }, false)} onBlur={() => breytaLagi(l, { vorpun: l.vorpun })} /></label>)}</div>
