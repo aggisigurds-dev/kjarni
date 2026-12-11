@@ -545,7 +545,7 @@ export default function KortClient() {
   const linuSofn: Record<LinuLykill, number[]> = { hurdalinur: handLinur, vegglinur: raudLinur, graenlinur: graenLinur };
   /** Festipunktur línuenda: næsti veggur (sjálfvirkur, rauður eða blár), annars næsta græna lína, annars staðurinn sjálfur. */
   const linuFesta = (wx: number, wy: number, mest: number): [number, number] => {
-    const sm = veggirHrar ? naestAVegg((veggir || veggirHrar).v, wx, wy, mest) : null; if (sm) return sm;
+    const sm = veggirHrar && veggirHrar.lykill === veggjaLykill ? naestAVegg((veggir || veggirHrar).v, wx, wy, mest) : null; if (sm) return sm;   // aldrei veggir af öðru blaði
     let b: [number, number] | null = null, bd = mest;
     for (let i = 0; i + 3 < graenLinur.length; i += 4) {
       const x1 = graenLinur[i], y1 = graenLinur[i + 1], dx = graenLinur[i + 2] - x1, dy = graenLinur[i + 3] - y1, L = dx * dx + dy * dy;
@@ -562,7 +562,9 @@ export default function KortClient() {
     for (let i = 0; i + 3 < hu.length; i += 4) if (!st.sjalf.has(i / 4) && fjarBut(wx, wy, hu[i], hu[i + 1], hu[i + 2], hu[i + 3]) < mest) { st.sjalf.add(i / 4); breytt = true; }
     if (breytt) bidjaUmTeikningu();
   };
-  const linuTol = !!veggirHrar && veggirHrar.lykill === veggjaLykill;
+  /* Línutólið virkar líka á blöðum SEM EIGA ENGA veggjaskrá (Heklureitur 11.12.2026, Agnar: „ég get þá kannski bætt við brunaveggjum ef þeir eru til staðar
+   * þarna inn á milli … og þá endurmælt“): þá festast línuendar aðeins við aðrar línur eða þar sem smellt er. Blað MEÐ veggjaskrá bíður eftir henni eins og áður. */
+  const linuTol = (!!veggirHrar && veggirHrar.lykill === veggjaLykill) || (!!teikning && !VEGGIR[veggjaLykill]);
   const linuFjoldi = (handLinur.length + raudLinur.length + graenLinur.length) / 4;
   const endar = useMemo(() => {
     const m = new Map<number, Endi>();
@@ -1148,11 +1150,11 @@ export default function KortClient() {
     // færsluhamur: bendill niður á (eða við) sýndan punkt grípur hann; annars færist blaðið eins og venjulega
     if (skuffa) setSkuffa(false);
     if (b.length > 1 || haegri) { faerir.current = null; linaRef.current = null; if (strokRef.current) { strokRef.current = null; bidjaUmTeikningu(); } }
-    else if (linuHamur && linuTol && veggirHrar && linuLitur === "strok") {
+    else if (linuHamur && linuTol && linuLitur === "strok") {
       const s = sjon.current; faerir.current = null; linaRef.current = null;
       strokRef.current = { hurdalinur: new Set(), vegglinur: new Set(), graenlinur: new Set(), sjalf: new Set() }; strjuka((p.x - s.tx) / s.k, (p.y - s.ty) / s.k, (e.pointerType === "touch" ? 20 : 11) / s.k);
     }
-    else if (linuHamur && linuTol && veggirHrar) {
+    else if (linuHamur && linuTol) {
       const s = sjon.current, sm = linuFesta((p.x - s.tx) / s.k, (p.y - s.ty) / s.k, 16 / s.k);
       linaRef.current = { x1: sm[0], y1: sm[1], x2: sm[0], y2: sm[1] }; faerir.current = null;
     }
@@ -1180,7 +1182,7 @@ export default function KortClient() {
       for (let i = 1; i <= fj; i++) strjuka((fyrri.x + ((p.x - fyrri.x) * i) / fj - s.tx) / s.k, (fyrri.y + ((p.y - fyrri.y) * i) / fj - s.ty) / s.k, mest);
       drag.current.hreyft += Math.abs(p.x - fyrri.x) + Math.abs(p.y - fyrri.y); return;
     }
-    if (linaRef.current && b.length === 1 && veggirHrar) {
+    if (linaRef.current && b.length === 1 && linuTol) {
       const s = sjon.current, sm = linuFesta((p.x - s.tx) / s.k, (p.y - s.ty) / s.k, 16 / s.k);
       linaRef.current.x2 = sm[0]; linaRef.current.y2 = sm[1]; drag.current.hreyft += Math.abs(p.x - fyrri.x) + Math.abs(p.y - fyrri.y); bidjaUmTeikningu(); return;
     }
