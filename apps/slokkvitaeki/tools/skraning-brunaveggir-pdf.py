@@ -115,7 +115,7 @@ def stil(d):
     if d['type'] in ('s','fs') and d.get('color') and max(d['color'])<.05:
         w=round(d.get('width') or 0,2)
         if 0.8<=w<=0.9: return 'steypa'
-        if 0.45<=w<=0.55: return 'lettur'
+        if 0.40<=w<=0.55: return "lettur"   # L170-blöðin teikna létta veggi 0,43 pt, A1001 b 0,51 pt
     return None
 def flatir(page):
     F={'steypa':([],[]),'lettur':([],[])}
