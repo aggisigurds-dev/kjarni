@@ -382,6 +382,18 @@ export default function KortClient() {
   const [snerti, setSnerti] = useState(false);
   /** Mjótt útlit (kortið fyllir skjáinn, hliðarstikan er skúffa): gluggi ≤ 860 px, eða sími sem teiknar síðuna í „tölvuútgáfu“ (sjá áhrifin hér að neðan). */
   const [mjor, setMjor] = useState(false);
+  /** Breidd hliðarstikunnar í tölvu (px). Dregin til með handfanginu á mörkum stiku og korts, geymd í vafranum; tvísmellur = 330. */
+  const [hlidB, setHlidB] = useState(330);
+  useEffect(() => { const v = Number(window.localStorage.getItem("gk_hlid_breidd")); if (v >= 240 && v <= 900) setHlidB(v); }, []);
+  const dragaHlid = (e: React.PointerEvent<HTMLDivElement>) => {
+    const h = e.currentTarget, gk = h.closest(".gk") as HTMLElement | null; if (!gk) return;
+    e.preventDefault(); h.setPointerCapture(e.pointerId); h.classList.add("dregid");
+    const vinstri = gk.getBoundingClientRect().left;
+    let b = hlidB;
+    const faera = (ev: PointerEvent) => { b = Math.round(Math.max(240, Math.min(900, window.innerWidth - 320, ev.clientX - vinstri))); setHlidB(b); };
+    const sleppa = () => { h.classList.remove("dregid"); h.removeEventListener("pointermove", faera); h.removeEventListener("pointerup", sleppa); h.removeEventListener("pointercancel", sleppa); window.localStorage.setItem("gk_hlid_breidd", String(b)); };
+    h.addEventListener("pointermove", faera); h.addEventListener("pointerup", sleppa); h.addEventListener("pointercancel", sleppa);
+  };
   const snertiRef = useRef(false);
   /** Snertiskjár: áætluð göt sem EIGA skráningu (grænir og gulir tíglar) eru falin nema beðið sé um þau — aðeins rauðir punktar („eftir“) sjást, annars verður kortið ólæsilegt. */
   const [synaParud, setSynaParud] = useState(false);
@@ -1434,7 +1446,7 @@ export default function KortClient() {
   const LAGF: Record<string, string> = { A: "Lagfæring skráð sem nýtt verk", B: "Lagfæring aðeins sem athugasemd", "?": "Lagfæring, óflokkuð" };
 
   return (
-    <div className={`gk${snerti ? " snerti" : ""}${mjor ? " mjor" : ""}${skuffa ? " skuffa" : ""}`}>
+    <div className={`gk${snerti ? " snerti" : ""}${mjor ? " mjor" : ""}${skuffa ? " skuffa" : ""}`} style={mjor ? undefined : { gridTemplateColumns: `${hlidB}px minmax(0, 1fr)` }}>
       <aside className="gk-hlid">
         <div className="gk-skuffuhaus"><b>Lög og síur</b><button type="button" onClick={() => setSkuffa(false)}>Loka</button></div>
         <div className="gk-haus"><h1>{verk.heiti}</h1><p>{num(skr.length)} skráningar{hladid ? ` · ${hladid}` : ""}{utanKorts ? ` · ${num(utanKorts)} án teikningar` : ""}</p></div>
@@ -1530,6 +1542,7 @@ export default function KortClient() {
       </aside>
 
       <div className="gk-kort">
+       {!mjor && <div className="gk-dragi" role="separator" aria-orientation="vertical" aria-label="Breidd hliðarstiku" title="Dragðu til að breikka eða mjókka stikuna · tvísmelltu fyrir upphaflega breidd" onPointerDown={dragaHlid} onDoubleClick={() => { setHlidB(330); window.localStorage.removeItem("gk_hlid_breidd"); }} />}
        <div className={`gk-svid${faera && !baetaFag ? " faera" : ""}`}>
         <div className={`gk-strigi${baetaFag ? " setja" : ""}${faera && !baetaFag ? " faera" : ""}${linuHamur ? (linuLitur === "strok" ? " strok" : " lina") : ""}`} ref={kassiRef} onPointerDown={nidur} onPointerMove={hreyfa} onPointerUp={upp} onPointerCancel={upp} onContextMenu={(e) => e.preventDefault()}>
           <canvas ref={cnvRef} />

@@ -260,3 +260,7 @@
 .gk-ekki-ut { border: 2.5px dashed #1d4ed8; }
 .gk-lag-mynd label span { white-space: normal; overflow: visible; }   /* nafn lagsins brotnar í línur svo talan aftast sést (Agnar 11.12.2026: „I cant see the number“) */
 .gk-ekki-tal { color: #b91c1c; }
+/* Handfang á mörkum hliðarstiku og korts (Agnar 11.12.2026: „geta dregið þessa línu til“). */
+.gk-dragi { position: absolute; left: -5px; top: 0; bottom: 0; width: 10px; z-index: 30; cursor: col-resize; touch-action: none; }
+.gk-dragi::after { content: ""; position: absolute; left: 4px; top: 0; bottom: 0; width: 2px; background: transparent; transition: background .12s; }
+.gk-dragi:hover::after, .gk-dragi.dregid::after { background: #1d4ed8; }
