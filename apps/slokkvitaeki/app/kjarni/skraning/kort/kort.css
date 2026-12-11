@@ -265,3 +265,15 @@
 .gk-dragi { position: absolute; left: -5px; top: 0; bottom: 0; width: 10px; z-index: 30; cursor: col-resize; touch-action: none; }
 .gk-dragi::after { content: ""; position: absolute; left: 4px; top: 0; bottom: 0; width: 2px; background: transparent; transition: background .12s; }
 .gk-dragi:hover::after, .gk-dragi.dregid::after { background: #1d4ed8; }
+
+/* Litaskýring (Agnar 11.12.2026: „sýna hvað hver litur þýðir í hliðarstikunni“) */
+.gk-lag-mynd i.gk-hringur, .gk-lag-litir i.gk-hringur { width: 12px; height: 12px; border-radius: 50%; border: 3px solid; background: transparent; box-sizing: border-box; flex: none; display: inline-block; }
+.gk-lag-litir { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; color: var(--aj-dim); padding-left: 24px; }
+.gk-lag-litir span { display: inline-flex; align-items: center; gap: 5px; }
+.gk-skyring { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--aj-dim); margin: 2px 0 6px 24px; }
+.gk-skyring span { display: inline-flex; align-items: center; gap: 6px; }
+.gk-skyring i { display: inline-block; flex: none; }
+.gk-sk-bv { width: 18px; height: 7px; background: rgba(220,38,38,.5); }
+.gk-sk-hurd { width: 18px; height: 4px; background: #3b82f6; }
+.gk-sk-ekki { width: 12px; height: 12px; background: rgba(147,51,234,.42); border: 2px solid #7e22ce; box-sizing: border-box; }
+.gk-sk-ut { width: 12px; height: 12px; border: 2px dashed #1d4ed8; box-sizing: border-box; }
