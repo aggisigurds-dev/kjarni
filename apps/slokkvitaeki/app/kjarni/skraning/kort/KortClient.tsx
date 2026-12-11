@@ -62,7 +62,7 @@ type Veggir = { seg: number[]; net: Map<number, number[]> };
  *  Agnar 11.12.2026: „greina brunaveggina á teikningunni … gera þá alla rauða með um 50 % opacity … bætt við veggjum … og fjarlægt“. AÐEINS TIL SÝNIS:
  *  þeir fara ekki í veggjanetið (pörun, hinn endinn) og snerta ekki „Ekki brunaveggur“-valið. Faldir bútar: stillingar.brunaveggirFaldir[teikning_id]. */
 const BRUNAVEGGIR: Record<number, () => Promise<{ default: { seg: number[]; merki?: string[] } }>> = {
-  93: () => import("./brunaveggir/t93.json"), 94: () => import("./brunaveggir/t94.json"), 96: () => import("./brunaveggir/t96.json"),
+  93: () => import("./brunaveggir/t93.json"), 94: () => import("./brunaveggir/t94.json"), 95: () => import("./brunaveggir/t95.json"), 96: () => import("./brunaveggir/t96.json"),
   97: () => import("./brunaveggir/t97.json"), 98: () => import("./brunaveggir/t98.json"),
 };
 const BV_LIT = "rgba(220,38,38,.5)", BV_THYKKT = 12;
