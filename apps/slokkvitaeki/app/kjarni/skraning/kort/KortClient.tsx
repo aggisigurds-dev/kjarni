@@ -337,7 +337,8 @@ export default function KortClient() {
   const [kerfiKort, setKerfiKort] = useState<Map<number, string>>(new Map());
   const [tilvisanir, setTilvisanir] = useState<Map<number, number[]>>(new Map());   // skráning → gatanúmer sem lýsing hennar vísar í (viðgerð á því gati)
   const [faera, setFaera] = useState(false); // færsluhamur: draga punkta á réttan stað
-  const [ekkiHamur, setEkkiHamur] = useState(false); // „Ekki brunaveggur“: smellur setur skráningu í valið eða tekur hana úr því (stillingar.ekkiBv)
+  const [ekkiHamur, setEkkiHamur] = useState(false);
+  const [ekkiSkil, setEkkiSkil] = useState(""); // staðfesting síðasta smells í „Ekki brunaveggur“ // „Ekki brunaveggur“: smellur setur skráningu í valið eða tekur hana úr því (stillingar.ekkiBv)
   const [linuHamur, setLinuHamur] = useState(false); // draga hurðalínu yfir dyraop (fer með hana sem brunavegg)
   const linaRef = useRef<{ x1: number; y1: number; x2: number; y2: number } | null>(null);
   const [linuLitur, setLinuLitur] = useState<LinuLitur>("bla");   // hvað línutólið gerir: rauð lína (brunaveggur), blá (hurðaop, glerveggur), græn (valfrjáls festilína) eða strokleður
@@ -996,7 +997,7 @@ export default function KortClient() {
           if (!hreyft) break;
         }
       }
-      merkiRef.current = naerm ? hopar.map((h) => ({ x: h.x, y: h.y, ids: h.ids })) : [];
+      merkiRef.current = naerm ? hopar.map((h) => ({ x: h.x, y: h.y, ids: h.ids, r: R })) : [];
       const tikk = (x: number, y: number, litur: string) => {
         const t = R; cx.beginPath(); cx.moveTo(x - 0.5 * t, y - 0.1 * t); cx.lineTo(x - 0.12 * t, y + 0.38 * t); cx.lineTo(x + 0.6 * t, y - 0.55 * t);
         cx.lineJoin = "round"; cx.lineCap = "round"; cx.lineWidth = R * 0.44; cx.strokeStyle = "#fff"; cx.stroke(); cx.lineWidth = R * 0.24; cx.strokeStyle = litur; cx.stroke();
@@ -1105,10 +1106,26 @@ export default function KortClient() {
       if (!miro || valid) { cx.fillStyle = (PARAD[a.parad!.stada]?.[1] ?? "#ffffff") + "dd"; cx.fill(); }
       cx.lineWidth = (miro && !valid ? 1.4 : 2) / k; cx.strokeStyle = fagLitur(a.fag); cx.setLineDash([4 / k, 2.5 / k]); cx.stroke(); cx.setLineDash([]);
     }
-    if (ekkiHamur && synaSkr) for (const q of syndir) {   // rauður hringur = í „Ekki brunaveggur“; blár strikaður = tekinn úr (er brunaveggur)
-      const n = nrAf(q.s), inni = ekki.val.has(n), ut = ekki.ut.has(n); if (!inni && !ut) continue;
-      cx.beginPath(); cx.arc(upprunaleg ? q.x0 : q.x, upprunaleg ? q.y0 : q.y, 9 * zs, 0, 6.2832);
-      if (ut) cx.setLineDash([3 / k, 2 / k]); cx.lineWidth = 5 / k; cx.strokeStyle = "#ffffff"; cx.stroke(); cx.lineWidth = 2.6 / k; cx.strokeStyle = inni ? "#dc2626" : "#1d4ed8"; cx.stroke(); cx.setLineDash([]);
+    /* „Ekki brunaveggur“ (Agnar 11.12.2026: „gera kassann fjólubláa“): fjólublár kassi = í valinu, blár strikaður = tekinn úr (er brunaveggur),
+     * fjólublár strikaður = merki þar sem aðeins hluti skráninganna er í valinu. Í nærmynd er kassinn teiknaður á MERKIÐ (sem getur hafa ýtst frá réttum
+     * stað), annars á punktinn sjálfan. */
+    if (ekkiHamur && synaSkr) {
+      const ferh = (x: number, y: number, r: number, st: "inni" | "ut" | "hluti") => {
+        cx.beginPath(); cx.rect(x - r, y - r, 2 * r, 2 * r);
+        if (st === "inni") { cx.fillStyle = "rgba(147,51,234,.42)"; cx.fill(); }
+        if (st !== "inni") cx.setLineDash([r * 0.32, r * 0.22]);
+        const lw = Math.max(2.4 / k, r * 0.16); cx.lineWidth = lw + 2.5 / k; cx.strokeStyle = "#ffffff"; cx.stroke(); cx.lineWidth = lw; cx.strokeStyle = st === "ut" ? "#1d4ed8" : "#7e22ce"; cx.stroke(); cx.setLineDash([]);
+      };
+      if (merkiRef.current.length && !upprunaleg) {
+        const nrId = new Map<number, number>(); for (const q of syndir) nrId.set(q.s.id, nrAf(q.s));
+        for (const m of merkiRef.current) {
+          let i = 0, u = 0; for (const id of m.ids) { const n = nrId.get(id); if (n == null) continue; if (ekki.val.has(n)) i++; else if (ekki.ut.has(n)) u++; }
+          if (i || u) ferh(m.x, m.y, m.r * 1.3, i && i === m.ids.length ? "inni" : i ? "hluti" : "ut");
+        }
+      } else for (const q of syndir) {
+        const n = nrAf(q.s), inni = ekki.val.has(n), ut = ekki.ut.has(n); if (!inni && !ut) continue;
+        ferh(upprunaleg ? q.x0 : q.x, upprunaleg ? q.y0 : q.y, 7 * zs, inni ? "inni" : "ut");
+      }
     }
     const vDreginn = !!dr && ((!!valinn?.p && dr.p?.s.id === valinn.p.s.id) || (!!valinn?.a && dr.a?.id === valinn.a.id));
     const v = vDreginn ? { x: dr!.x, y: dr!.y } : valinn?.p ? { x: valinn.p.x, y: valinn.p.y } : valinn?.a ? { x: +valinn.a.x_px, y: +valinn.a.y_px } : null;
@@ -1164,7 +1181,7 @@ export default function KortClient() {
 
   // ---------------------------------------------------------------- bendill: færa, stækka, velja, setja áætlað gat
   const bendlar = useRef(new Map<number, { x: number; y: number }>());
-  const merkiRef = useRef<{ x: number; y: number; ids: number[] }[]>([]);   // merkin eins og þau voru teiknuð síðast (blaðhnit), fyrir pikk
+  const merkiRef = useRef<{ x: number; y: number; ids: number[]; r: number }[]>([]);   // merkin eins og þau voru teiknuð síðast (blaðhnit), fyrir pikk
   const drag = useRef<{ x: number; y: number; hreyft: number; klipa: number; mx?: number; my?: number; haegri?: boolean } | null>(null);   // mx, my = miðja milli tveggja fingra í síðustu hreyfingu
   /** Staða bendils í einingum strigans. Undir zoom eru gluggahnit (clientX, getBoundingClientRect) ekki í sömu einingum og clientWidth: hlutfallið leiðréttir það. */
   const stadur = (e: { clientX: number; clientY: number }) => { const el = kassiRef.current!, r = el.getBoundingClientRect(), f = r.width ? el.clientWidth / r.width : 1; return { x: (e.clientX - r.left) * f, y: (e.clientY - r.top) * f }; };
@@ -1278,14 +1295,18 @@ export default function KortClient() {
     const mork = (e.pointerType === "touch" ? 24 : 12) / s.k; let best: Punktur | null = null, bd = mork, iMerki: Set<number> | null = null;
     /* Fyrst merkið sem er TEIKNAÐ undir fingrinum (það getur staðið á vegg eða hafa ýtst frá öðru merki): valin er sú skráning þess sem er næst pikkinu. */
     if (synaSkr && upprunaleg) { for (const q of syndir) { const dd = Math.hypot(q.x0 - wx, q.y0 - wy); if (dd < bd) { bd = dd; best = q; } } }   // upprunaleg sýn: pikk velur punktinn sem sést
-    else if (synaSkr && merkiRef.current.length) { let bm: { x: number; y: number; ids: number[] } | null = null, bmd = mork * 1.2; for (const m of merkiRef.current) { const dd = Math.hypot(m.x - wx, m.y - wy); if (dd < bmd) { bmd = dd; bm = m; } }
+    else if (synaSkr && merkiRef.current.length) { let bm: { x: number; y: number; ids: number[] } | null = null, bmh = 1; for (const m of merkiRef.current) { const h = Math.hypot(m.x - wx, m.y - wy) / Math.max(mork * 1.2, m.r * 2.1); if (h < bmh) { bmh = h; bm = m; } }   // merkið með hökunum nær 2 R frá miðju; í mikilli stækkun er það stærra en 12 skjápixlar
       if (bm) { const ids = new Set(bm.ids); let bq = 1e9; for (const q of syndir) { if (!ids.has(q.s.id)) continue; const dq = Math.hypot(q.x - wx, q.y - wy); if (dq < bq) { bq = dq; best = q; } } if (best) iMerki = ids; } }
     if (!best && synaSkr && !upprunaleg) for (const q of syndir) { const dd = Math.hypot(q.x - wx, q.y - wy); if (dd < bd) { bd = dd; best = q; } }
     /* Aðalmerkið stendur á gegnumtakinu, ekki á punktunum sjálfum: pikk á merkið velur þá tengdu skráningu sem er næst pikkinu. */
     if (!best && synaSkr && adal && veggir && veggir.lykill === veggjaLykill && veggir.nemar) { const nm = veggir.nemar; let bq = 1e9;
       void nm; for (const q of syndir) { const ak = adalKlasar.get(q.s.id); if (!ak || Math.hypot(ak.x - wx, ak.y - wy) >= mork * 1.4) continue; const dq = Math.hypot(q.x - wx, q.y - wy); if (dq < bq) { bq = dq; best = q; } } }
     if (ekkiHamur) {   // „Ekki brunaveggur“: smellur á merki setur allar skráningar þess í valið, eða tekur þær úr ef sú næsta var þegar í því
-      if (best) { const b1 = best, hop = iMerki ? syndir.filter((q) => iMerki!.has(q.s.id)) : [b1]; setjaEkki(hop.map((q) => nrAf(q.s)), !ekki.val.has(nrAf(b1.s))); }
+      if (!best && synaSkr) { let bd2 = mork * 2.5; for (const q of syndir) { const dd = Math.hypot((upprunaleg ? q.x0 : q.x) - wx, (upprunaleg ? q.y0 : q.y) - wy); if (dd < bd2) { bd2 = dd; best = q; } } }
+      if (best) {
+        const b1 = best, hop = iMerki ? syndir.filter((q) => iMerki!.has(q.s.id)) : [b1], nrs = hop.map((q) => nrAf(q.s)), iSafni = !ekki.val.has(nrAf(b1.s));
+        setjaEkki(nrs, iSafni); setEkkiSkil(`${nrs.map((n) => "#" + n).join(", ")} ${iSafni ? "sett í „Ekki brunaveggur“" : "tekið úr (er brunaveggur)"}`);
+      } else setEkkiSkil("Enginn punktur undir smellinum. Smelltu á merkið sjálft.");
       bidjaUmTeikningu(); return;
     }
     let ba: Aaetlad | null = null; if (synaAaetlud && !upprunaleg) for (const a of aaetludSynar) { const dd = Math.hypot(+a.x_px - wx, +a.y_px - wy); if (dd < bd) { bd = dd; ba = a; } }
@@ -1556,11 +1577,12 @@ export default function KortClient() {
           <button type="button" onClick={() => passa()}>Allt blaðið</button>
           <button type="button" className={`gk-fh${faera ? " on" : ""}`} aria-pressed={faera} disabled={teikning?.tegund !== "yfirlit"} title="Draga punkta á réttan stað á yfirlitsblaðinu" onClick={() => { setFaera((x) => !x); setBaetaFag(""); setLinuHamur(false); setEkkiHamur(false); }}>Færa punkta{faerdir ? ` · ${num(faerdir)}` : ""}</button>
           <button type="button" className={`gk-fh${linuHamur ? " on" : ""}`} aria-pressed={linuHamur} disabled={!linuTol} title="Teikna línur á blaðið: rauð = brunaveggur, blá = hurðaop eða glerveggur, græn = valfrjáls festilína; strokleður eyðir" onClick={() => { setLinuHamur((x) => !x); setFaera(false); setBaetaFag(""); setValinn(null); setEkkiHamur(false); }}>Línur{linuFjoldi ? ` · ${linuFjoldi}` : ""}</button>
-          {ekkiBv && <button type="button" className={`gk-fh${ekkiHamur ? " on" : ""}`} aria-pressed={ekkiHamur} title="Smelltu á punkta til að setja þá í „Ekki brunaveggur“ eða taka þá úr (ef þeir eru í brunavegg)" onClick={() => { setEkkiHamur((x) => !x); setFaera(false); setLinuHamur(false); setBaetaFag(""); setValinn(null); }}>Ekki brunaveggur · {num(ekki.val.size)}</button>}
+          {ekkiBv && <button type="button" className={`gk-fh${ekkiHamur ? " on" : ""}`} aria-pressed={ekkiHamur} title="Smelltu á punkta til að setja þá í „Ekki brunaveggur“ eða taka þá úr (ef þeir eru í brunavegg)" onClick={() => { setEkkiHamur((x) => !x); setEkkiSkil(""); setFaera(false); setLinuHamur(false); setBaetaFag(""); setValinn(null); }}>Ekki brunaveggur · {num(ekki.val.size)}</button>}
         </div>
         {ekkiHamur && teikning && (() => { const aBladi = syndir.filter((q) => ekki.val.has(nrAf(q.s))).length; return <div className="gk-linutol gk-ekkibv" role="status">
           <p><b>Ekki brunaveggur: {num(ekki.val.size)}</b> alls · {num(aBladi)} á þessu blaði · flokkun {num(ekki.grunnur.size)}{ekki.ut.size > 0 && <> − {num(ekki.ut.size)} tekin úr</>}{ekki.inn.size > 0 && <> + {num(ekki.inn.size)} bætt við</>}</p>
-          <p><i className="gk-ekki-inn" aria-hidden="true" /> í „Ekki brunaveggur“ · <i className="gk-ekki-ut" aria-hidden="true" /> tekinn úr (er brunaveggur). Smelltu á punkt til að setja hann í eða taka hann úr; merki með fleiri skráningum fara öll saman. Skráningin í Ajour breytist ekki.</p>
+          <p><i className="gk-ekki-inn" aria-hidden="true" /> fjólublár = í „Ekki brunaveggur“ · <i className="gk-ekki-ut" aria-hidden="true" /> blár strikaður = tekinn úr (er brunaveggur). Smelltu á merki til að setja það í eða taka það úr; merki með fleiri skráningum fara öll saman. Skráningin í Ajour breytist ekki.</p>
+          {ekkiSkil && <p className="gk-ekki-skil">{ekkiSkil}</p>}
           <p><a href="https://brunaholf.netlify.app/gatakort-kredit.html" target="_blank" rel="noopener">Kredit eftir stærð og reikningi →</a> (innskráð síða)</p>
         </div>; })()}
         {linuHamur && teikning && <div className="gk-linutol" role="toolbar" aria-label="Línutól">
