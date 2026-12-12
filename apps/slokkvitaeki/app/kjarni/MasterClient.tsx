@@ -216,6 +216,7 @@ export default function MasterClient() {
     addOpen,
     setAddOpen,
     saving,
+    secret,
   };
 
   return (

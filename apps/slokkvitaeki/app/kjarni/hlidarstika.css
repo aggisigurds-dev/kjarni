@@ -1,0 +1,162 @@
+/* Hliðarstika Stjórnstöðvarinnar (Hlidarstika.tsx) — Fenrir-útlitið (Agnar 11.12.2026: „notast við Fenrir theme“).
+ * Litir koma úr --fn-* (kjarni-fenrir.css, sett á html[data-fenrir]) með Fenrir-hönnunarkerfinu sem varagildi;
+ * í Ragnarök-útlitinu (án data-fenrir) fær stikan gull-tónana. Sama tungumál og spjöldin: hárlínur í stað lýsingar,
+ * primary = eini virkni-liturinn, skáskorin horn aðeins á tólaspjöldunum — stikan sjálf er ávöl (radius 8–10). */
+
+.rgk-shell { display:flex; align-items:flex-start; min-width:0; }
+.rgk-shell > .rgk-in { flex:1 1 0; min-width:0; }
+
+.rgk-side {
+  --sb-bg:var(--fn-surface,#0f1116); --sb-card:var(--fn-card,#141922); --sb-line:var(--fn-border,#2a3340);
+  --sb-hi:var(--fn-text-hi,#fff0c0); --sb-gold:var(--fn-text-gold,#e6b04a); --sb-text:var(--fn-text,#bf9a5d);
+  --sb-dim:var(--fn-text-dim,#9c7a45); --sb-primary:var(--fn-primary,#f59e0b); --sb-accent:var(--fn-accent,#fbbf24);
+  --sb-signal:var(--fn-signal,#ff9a3a); --sb-tint:var(--fn-primary-tint,rgba(245,158,11,.14));
+  flex:0 0 304px; width:304px; box-sizing:border-box;
+  position:sticky; top:var(--sb-top,52px); height:calc(100vh - var(--sb-top,52px)); overflow-y:auto; overscroll-behavior:contain;
+  display:flex; flex-direction:column; gap:10px; padding:14px 12px 28px;
+  background:var(--sb-bg); border-right:1px solid var(--sb-line); z-index:5;
+  font-family:var(--rg-font,"Chakra Petch","Segoe UI",system-ui,sans-serif); color:var(--sb-text);
+  scrollbar-width:thin; scrollbar-color:var(--sb-line) transparent;
+}
+.rgk:not([data-fenrir]) .rgk-side {
+  --sb-bg:#070707; --sb-card:#141414; --sb-line:rgba(201,160,74,.35); --sb-hi:var(--rg-ember-100,#fff0c0);
+  --sb-gold:var(--rg-gold-500,#e6b04a); --sb-text:var(--rg-text-dim,#bf9a5d); --sb-dim:var(--rg-text-muted,#9c7a45);
+  --sb-primary:var(--rg-ember-500,#ff9a3a); --sb-accent:var(--rg-gold-400,#ffcf6a); --sb-signal:var(--rg-ember-500,#ff9a3a);
+  --sb-tint:rgba(255,140,40,.14);
+}
+.rgk-side *, .rgk-side *::before, .rgk-side *::after { box-sizing:border-box; }
+.rgk-side :focus-visible { outline:2px solid var(--sb-primary); outline-offset:2px; }
+.rgk-side p { margin:0; }
+
+/* haus: titill + Fella/Opna allt/Breyta */
+.sb-top { display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; }
+.sb-title { margin:0; font:600 12px/1.2 var(--rg-font,sans-serif); letter-spacing:.2em; text-transform:uppercase; color:var(--sb-hi); }
+.sb-tools { display:flex; gap:6px; flex-wrap:wrap; }
+.sb-btn {
+  display:inline-flex; align-items:center; justify-content:center; gap:6px; height:32px; padding:0 10px;
+  background:transparent; border:1px solid var(--sb-line); border-radius:8px; color:var(--sb-text); cursor:pointer;
+  font:500 11px var(--rg-font,sans-serif); letter-spacing:.08em; white-space:nowrap;
+}
+.sb-btn:hover:not(:disabled) { color:var(--sb-hi); border-color:var(--sb-dim); }
+.sb-btn:disabled { opacity:.4; cursor:default; }
+.sb-btn.on { background:var(--sb-tint); border-color:var(--sb-primary); color:var(--sb-hi); box-shadow:inset 0 -2px 0 var(--sb-primary); }
+.sb-x { display:none; }
+
+.sb-search {
+  display:flex; align-items:center; gap:10px; height:44px; padding:0 12px;
+  background:var(--sb-card); border:1px solid var(--sb-dim); border-radius:8px; color:var(--sb-accent);
+}
+.sb-search:focus-within { border-color:var(--sb-primary); box-shadow:0 0 0 1px var(--sb-primary); }
+.sb-search input {
+  flex:1; min-width:0; height:100%; background:transparent; border:0; outline:0; color:var(--sb-hi);
+  font:500 13px var(--rg-font,sans-serif); letter-spacing:.04em;
+}
+.sb-search input::placeholder { color:var(--sb-dim); }
+.sb-hint { font:400 11px/1.5 var(--rg-font,sans-serif); color:var(--sb-text); padding:2px 2px 4px; }
+
+/* flokkar */
+.sb-groups { display:flex; flex-direction:column; gap:2px; }
+.sb-group { display:flex; flex-direction:column; }
+.sb-ghead { display:flex; align-items:center; gap:6px; }
+.sb-gtoggle {
+  flex:1; min-width:0; display:flex; align-items:center; gap:10px; height:44px; padding:0 12px; text-align:left; cursor:pointer;
+  background:transparent; border:1px solid transparent; border-radius:8px; color:var(--sb-hi);
+}
+.sb-gtoggle:hover { background:var(--sb-card); }
+.sb-group[data-open="true"] > .sb-ghead > .sb-gtoggle { background:var(--sb-card); border-color:var(--sb-line); }
+.sb-gtitle { flex:1; min-width:0; font:600 12px/1.2 var(--rg-font,sans-serif); letter-spacing:.2em; text-transform:uppercase; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.sb-count { font:400 11px var(--rg-mono,monospace); letter-spacing:.08em; color:var(--sb-dim); }
+.sb-chev { flex:none; width:16px; height:16px; color:var(--sb-accent); transition:transform .15s; }
+.sb-gtoggle[aria-expanded="true"] .sb-chev { transform:rotate(180deg); }
+.sb-up { transform:rotate(180deg); }
+.sb-gbody { margin:4px 0 10px 14px; padding-left:8px; border-left:1px solid var(--sb-line); display:flex; flex-direction:column; }
+
+.sb-item {
+  display:flex; align-items:center; gap:10px; min-height:38px; padding:0 10px; border-radius:8px; text-decoration:none;
+  border:1px solid transparent; color:var(--sb-text); font:500 12px/1.25 var(--rg-font,sans-serif); letter-spacing:.06em;
+}
+.sb-item:hover { background:var(--sb-tint); border-color:var(--sb-line); color:var(--sb-hi); }
+.sb-dia { flex:none; width:6px; height:6px; transform:rotate(45deg); background:var(--sb-accent); box-shadow:0 0 6px var(--sb-accent); }
+.sb-ext { margin-left:auto; font:400 11px var(--rg-mono,monospace); color:var(--sb-dim); }
+.sb-empty { padding:6px 10px; font:400 12px/1.5 var(--rg-font,sans-serif); color:var(--sb-dim); }
+.sb-link { align-self:flex-start; font:700 11px var(--rg-font,sans-serif); letter-spacing:.14em; text-transform:uppercase; color:var(--sb-signal); text-decoration:none; }
+.sb-link:hover { color:var(--sb-hi); }
+
+/* teikningaleitin (HeimilisfangLeit er Tailwind-íhlutur; reglur kjarni-ragnarok.css á .rgk-leit-reitur gilda líka hér) */
+.sb-leit { display:flex; flex-direction:column; gap:8px; padding:4px 2px 8px; }
+.rgk-side .sb-leit.rgk-leit-reitur { margin-top:0; }
+.rgk-side .sb-leit [data-hleit] > div { border-radius:8px; background:var(--sb-card); border:1px solid var(--sb-dim); height:44px; }
+.rgk-side .sb-leit [data-hleit] input { font-size:13px; color:var(--sb-hi); }
+
+/* staðan */
+.sb-stats { display:grid; grid-template-columns:1fr 1fr; gap:8px; padding:4px 2px 8px; }
+.sb-stat { padding:10px 12px; background:var(--sb-card); border-radius:10px; box-shadow:0 0 0 1px var(--sb-line); }
+.sb-stat b { display:block; font:700 22px/1.1 var(--rg-font,sans-serif); color:var(--sb-signal); }
+.sb-stat small { display:block; margin-top:4px; font:400 9px var(--rg-mono,monospace); letter-spacing:.2em; text-transform:uppercase; color:var(--sb-dim); }
+.sb-h3 { margin:4px 4px 6px !important; font:400 10px var(--rg-mono,monospace); letter-spacing:.3em; text-transform:uppercase; color:var(--sb-gold); }
+.sb-act { list-style:none; margin:0; padding:0 2px; display:flex; flex-direction:column; gap:10px; }
+.sb-act li { display:flex; flex-direction:column; gap:3px; padding-bottom:10px; border-bottom:1px solid var(--sb-line); }
+.sb-act li:last-child { border-bottom:0; padding-bottom:0; }
+.sb-act-top { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+.sb-tag { padding:2px 6px; border:1px solid var(--sb-gold); color:var(--sb-hi); font:400 9px var(--rg-mono,monospace); letter-spacing:.2em; text-transform:uppercase; }
+.sb-act-when { font:400 10px var(--rg-mono,monospace); color:var(--sb-dim); }
+.sb-act-name { font:600 13px var(--rg-font,sans-serif); color:var(--sb-hi); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.sb-act-sub { font:400 11px/1.4 var(--rg-font,sans-serif); color:var(--sb-text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+/* breytingarhamur */
+.sb-ib {
+  flex:none; width:32px; height:32px; display:inline-flex; align-items:center; justify-content:center; padding:0; cursor:pointer;
+  background:transparent; border:1px solid var(--sb-line); border-radius:8px; color:var(--sb-text);
+}
+.sb-ib svg { width:16px; height:16px; }
+.sb-ib:hover:not(:disabled) { color:var(--sb-hi); border-color:var(--sb-primary); }
+.sb-ib:disabled { opacity:.3; cursor:default; }
+.editing .sb-ghead { padding:2px 0; }
+.sb-input {
+  min-width:0; height:36px; padding:0 10px; background:var(--sb-card); color:var(--sb-hi);
+  border:1px solid var(--sb-dim); border-radius:8px; font:500 12px var(--rg-font,sans-serif); letter-spacing:.04em;
+}
+.sb-input:focus { border-color:var(--sb-primary); outline:0; box-shadow:0 0 0 1px var(--sb-primary); }
+.sb-input::placeholder { color:var(--sb-dim); }
+.sb-rename { flex:1; }
+.sb-erow { display:flex; flex-direction:column; gap:6px; padding:6px 0; border-bottom:1px solid var(--sb-line); }
+.sb-erow:last-of-type { border-bottom:0; }
+.sb-elabel { font:500 12px/1.3 var(--rg-font,sans-serif); letter-spacing:.04em; color:var(--sb-hi); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.sb-elabel em { font-style:normal; color:var(--sb-dim); font-size:11px; }
+.sb-ectl { display:flex; align-items:center; gap:4px; }
+.sb-sel {
+  flex:1; min-width:0; height:32px; padding:0 6px; background:var(--sb-card); color:var(--sb-text);
+  border:1px solid var(--sb-line); border-radius:8px; font:500 11px var(--rg-font,sans-serif);
+}
+.sb-hrow { flex-direction:row; align-items:center; justify-content:space-between; gap:8px; }
+.sb-form { display:flex; flex-direction:column; gap:6px; margin-top:8px; padding:8px; border:1px dashed var(--sb-line); border-radius:8px; }
+.sb-edit-extra { display:flex; flex-direction:column; gap:12px; }
+.sb-hidden { display:flex; flex-direction:column; padding:8px; background:var(--sb-card); border-radius:10px; box-shadow:0 0 0 1px var(--sb-line); }
+.sb-reset { align-self:flex-start; color:var(--sb-dim); }
+.sb-status { min-height:14px; margin-top:auto !important; padding-top:6px; font:400 10px var(--rg-mono,monospace); letter-spacing:.14em; text-transform:uppercase; color:var(--sb-dim); }
+
+/* valmyndarhnappur (aðeins í síma/þröngum glugga) */
+.rgk .rgk-menu-row { display:none; }
+.sb-backdrop { display:none; }
+
+@media (pointer:coarse) {
+  .sb-item { min-height:44px; }
+  .sb-ib { width:40px; height:40px; }
+  .sb-btn { height:40px; }
+  .sb-sel { height:40px; }
+}
+
+@media (max-width:900px) {
+  .rgk .rgk-menu-row { display:flex; }
+  .rgk-side {
+    position:fixed; top:var(--sb-top,52px); left:0; bottom:0; height:auto; flex:none; width:min(340px,88vw); z-index:70;
+    transform:translateX(-104%); visibility:hidden; transition:transform .2s ease, visibility 0s linear .2s;
+  }
+  .rgk-side.open { transform:none; visibility:visible; transition:transform .2s ease; box-shadow:12px 0 40px rgba(0,0,0,.7); }
+  .sb-backdrop { display:block; position:fixed; inset:0; z-index:65; background:rgba(0,0,0,.6); }
+  .sb-x { display:inline-flex; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .rgk-side, .rgk-side.open { transition:none; }
+  .sb-chev { transition:none; }
+}

@@ -1,13 +1,13 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
-import { HeimilisfangLeit } from "../turbopaint/components/kjarni/HeimilisfangLeit";
-import { ARTCRAFT_INTERFACES, OFFICECRAFT_INTERFACES } from "../artcraft/apps";
-import { CONNS, GALLERY, MOD_COUNT, QUICK_GROUPS, kr } from "../data";
+import { useEffect, useState, type FormEvent } from "react";
+import { Menu } from "lucide-react";
+import { CONNS, GALLERY, MOD_COUNT, kr } from "../data";
+import { Hlidarstika } from "../Hlidarstika";
 import { SKINS, type SkinId } from "../skins";
 import { useStationSkin } from "../StationChrome";
 import { ApocalypseRing } from "./ApocalypseRing";
-import { SYSTEMS, FILTERS, ext, dags, type Filter } from "../stod-gogn";
+import { SYSTEMS, FILTERS, ext, type Filter } from "../stod-gogn";
 
 /* Stjórnstöðin í Ragnarök-útliti (bráðið gull á svörtu stáli).
  * Fyrirmynd: „Kjarni Ragnarok" í hönnunarkerfinu — röðin er sú sama:
@@ -36,6 +36,8 @@ export type RagnarokData = {
   addOpen: boolean;
   setAddOpen: (open: boolean) => void;
   saving: boolean;
+  /** leyniorð stjórnstöðvarinnar — hliðarstikan vistar röðina á þjóninn með því */
+  secret: string;
 };
 
 const EMBER = "#ff9a3a";
@@ -74,14 +76,32 @@ export function RagnarokView(d: RagnarokData) {
   const { skin, setSkin } = useStationSkin();
   const [sub, setSub] = useState<string>("rg-yfirlit");
   const [filter, setFilter] = useState<Filter>("allt");
+  const [menuOpen, setMenuOpen] = useState(false);
   const current = SKINS.find((s) => s.id === skin);
   /* Fenrir (17.11.2026) = þessi sama Stjórnstöð með Fenrir-hönnunarkerfinu: landslag bak við hetjuna
    * og engin emoji (tölureitirnir undir hetjunni fjarlægðir 18.11. — Agnar; tölustikan er á sínum stað) (stílar í kjarni-fenrir.css undir .rgk[data-fenrir]). */
   const fenrir = skin === "fenrir";
 
+  /* kaflarnir eru flipar (einn í einu) — slóðin #rg-vefir o.s.frv. opnar réttan flipa */
+  useEffect(() => {
+    const id = window.location.hash.slice(1);
+    if (SECTIONS.some((x) => x.id === id)) setSub(id);
+  }, []);
+  const pick = (id: string) => {
+    setSub(id);
+    window.history.replaceState(null, "", `#${id}`);
+  };
+
   return (
     <div className="rg rgk" data-fenrir={fenrir ? "" : undefined}>
+      <div className="rgk-shell">
+      <Hlidarstika data={d} secret={d.secret} open={menuOpen} onClose={() => setMenuOpen(false)} />
       <div className="rgk-in">
+        <div className="rgk-menu-row">
+          <button type="button" className="rg-btn sm" aria-expanded={menuOpen} aria-controls="rgk-side" onClick={() => setMenuOpen(true)}>
+            <span><Menu size={16} aria-hidden="true" /> Valmynd</span>
+          </button>
+        </div>
         {/* einingar-röðin = útlitin; Ragnarök er þetta, hin fara í klassíska útlitið */}
         <div className="rgk-row" role="tablist" aria-label="Útlit">
           {SKINS.map((s) => (
@@ -120,15 +140,25 @@ export function RagnarokView(d: RagnarokData) {
           </div>
         </header>
 
-        <nav className="rgk-row" aria-label="Kaflar">
-          {SECTIONS.map((s) => (
-            <a key={s.id} href={`#${s.id}`} onClick={() => setSub(s.id)} className={`rg-btn ${sub === s.id ? "on" : "dim"}`}>
-              <span>{s.label}</span>
-            </a>
+        <div className="rgk-row" role="tablist" aria-label="Kaflar">
+          {SECTIONS.map((x) => (
+            <button
+              key={x.id}
+              type="button"
+              role="tab"
+              id={`tab-${x.id}`}
+              aria-selected={sub === x.id}
+              aria-controls={x.id}
+              className={`rg-btn ${sub === x.id ? "on" : "dim"}`}
+              onClick={() => pick(x.id)}
+            >
+              <span>{x.label}</span>
+            </button>
           ))}
-        </nav>
+        </div>
 
-        <section id="rg-yfirlit" className="rgk-sec">
+        {sub === "rg-yfirlit" && (
+          <section id="rg-yfirlit" className="rgk-sec" role="tabpanel" aria-labelledby="tab-rg-yfirlit">
           <div className="rgk-systems">
             {SYSTEMS.map((s) => (
               <a
@@ -156,133 +186,11 @@ export function RagnarokView(d: RagnarokData) {
             ))}
           </div>
 
-          <Panel className="rgk-leit">
-            <div className="rgk-h2row">
-              <h2 className="rg-h2">Teikningar — heimilisfang</h2>
-              <a className="rgk-link" href="/kjarni/turbopaint">OPNA BORÐIÐ →</a>
-            </div>
-            <p className="rgk-sub">Leitaðu hér og smelltu á teikningu — hún opnast á TurboPaint-borðinu.</p>
-            <div className="rg-input-wrap rgk-leit-reitur">
-              <HeimilisfangLeit
-                onVelja={(infoUrl) => {
-                  window.location.href = `/kjarni/turbopaint?plan=${encodeURIComponent(infoUrl)}`;
-                }}
-              />
-            </div>
-          </Panel>
-
-          {[
-            {
-              key: "artcraft",
-              title: "ArtCraft",
-              unit: "sköpunarviðmót",
-              href: "/kjarni/artcraft",
-              sub: "Opin sköpunartól hýst hér í Kjarnanum — smelltu og þau opnast beint á Kjarnasíðunni, ekkert að setja upp eða borga fyrir.",
-              items: ARTCRAFT_INTERFACES.filter((item) => item.id !== "hub"),
-            },
-            {
-              key: "officecraft",
-              title: "OfficeCraft",
-              unit: "skrifstofuforrit",
-              href: "/kjarni/officecraft",
-              sub: "Ritvinnsla, töflur, kynningar, PDF, CAD, viðmót, vektorar og hljóð — keyrir í vafranum á þínum skrám.",
-              items: OFFICECRAFT_INTERFACES,
-            },
-          ].map((suite) => (
-            <Panel key={suite.key} className="rgk-leit">
-              <div className="rgk-h2row">
-                <h2 className="rg-h2">
-                  {suite.title} — {suite.items.length} {suite.unit}
-                </h2>
-                <a className="rgk-link" href={suite.href}>OPNA YFIRLIT →</a>
-              </div>
-              <p className="rgk-sub">{suite.sub}</p>
-              <div className="rgk-gal-grid ac-grid">
-                {suite.items.map((item) => (
-                  <a key={item.id} href={item.href} className="rgk-mod">
-                    <span className="rgk-mod-face">
-                      <span className="rgk-mod-top">
-                        <b>{fenrir ? null : <>{item.icon} </>}{item.name}</b>
-                        <span className="rgk-mod-kind">{item.role}</span>
-                      </span>
-                      <span className="rgk-mod-desc">{item.desc}</span>
-                      {item.uses.length > 0 && (
-                        <span className="ac-uses">
-                          <span className="ac-uses-h">DÆMI</span>
-                          {item.uses.map((u) => (
-                            <span key={u} className="ac-use">{u}</span>
-                          ))}
-                        </span>
-                      )}
-                    </span>
-                  </a>
-                ))}
-              </div>
-            </Panel>
-          ))}
-
-          <div className="rgk-stats">
-            {[
-              { l: "Vefir & kerfi", v: d.sites.length, of: "" },
-              { l: "Einingar tilbúnar", v: d.readyCount, of: `/${d.totalCount}` },
-              { l: "Pantanir", v: d.ordersCount, of: "" },
-              { l: "Kerfi-viðskiptavinir", v: d.kKunnar, of: "" },
-            ].map((s) => (
-              <Panel key={s.l} variant="thin" className="rgk-stat">
-                <div className="rgk-stat-l">{s.l}</div>
-                <div className="rgk-stat-v">
-                  <b>{s.v}</b>
-                  {s.of && <small>{s.of}</small>}
-                </div>
-              </Panel>
-            ))}
-          </div>
-
-          <div className="rgk-overview">
-            <div className="rgk-col">
-              <h2 className="rg-h2">Allt á einum stað</h2>
-              {QUICK_GROUPS.map((g) => (
-                <div key={g.title} className="rgk-group">
-                  <div className="rgk-kick">{g.title.toUpperCase()}</div>
-                  <div className="rgk-launch">
-                    {g.items.map((q) => (
-                      <a key={q.label} href={q.href} className="rgk-lnk" {...(q.ext ? { target: "_blank", rel: "noreferrer" } : {})}>
-                        <span>
-                          <i className="rg-diamond" />
-                          {q.label}
-                          {q.ext ? " ↗" : ""}
-                        </span>
-                      </a>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-            <div className="rgk-col">
-              <h2 className="rg-h2">Nýjasta virknin</h2>
-              <Panel>
-                {d.activity.length === 0 ? (
-                  <p className="rgk-empty">Engin virkni enn.</p>
-                ) : (
-                  <div className="rgk-act">
-                    {d.activity.map((a, i) => (
-                      <div className="rgk-actrow" key={i}>
-                        <span className="rg-tag" style={{ color: a.t === "pöntun" ? EMBER : GOLD }}>
-                          {a.t.toUpperCase()}
-                        </span>
-                        <span className="rgk-act-nafn">{a.nafn || "—"}</span>
-                        <span className="rgk-act-when">{a.when ? dags(a.when) : ""}</span>
-                        <span className="rgk-act-sub">{a.sub}</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </Panel>
-            </div>
-          </div>
         </section>
+        )}
 
-        <section id="rg-vefir" className="rgk-sec">
+        {sub === "rg-vefir" && (
+          <section id="rg-vefir" className="rgk-sec" role="tabpanel" aria-labelledby="tab-rg-vefir">
           <div className="rgk-h2row">
             <h2 className="rg-h2">Vefir &amp; kerfi</h2>
             <button type="button" className="rg-btn gold sm" onClick={() => d.setAddOpen(true)}>
@@ -344,8 +252,10 @@ export function RagnarokView(d: RagnarokData) {
             </button>
           </div>
         </section>
+        )}
 
-        <section id="rg-einingar" className="rgk-sec">
+        {sub === "rg-einingar" && (
+          <section id="rg-einingar" className="rgk-sec" role="tabpanel" aria-labelledby="tab-rg-einingar">
           <div>
             <h2 className="rg-h2">Einingar &amp; tól sem þú getur notað</h2>
             <p className="rgk-sub">
@@ -403,8 +313,10 @@ export function RagnarokView(d: RagnarokData) {
             );
           })}
         </section>
+        )}
 
-        <section id="rg-adstod" className="rgk-sec">
+        {sub === "rg-adstod" && (
+          <section id="rg-adstod" className="rgk-sec" role="tabpanel" aria-labelledby="tab-rg-adstod">
           <h2 className="rg-h2">Aðstoðarborð</h2>
           <div className="rgk-help">
             {CONNS.map((c) => (
@@ -423,6 +335,8 @@ export function RagnarokView(d: RagnarokData) {
             ))}
           </div>
         </section>
+        )}
+      </div>
       </div>
 
       {d.addOpen && (
