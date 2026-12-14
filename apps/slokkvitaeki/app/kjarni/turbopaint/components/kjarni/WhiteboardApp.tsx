@@ -53,14 +53,12 @@ import {
   createBoard,
   getCurrentBoardId,
   haettaBidOgHlada,
-  listBoards,
   loadBoard,
   migrateBoardObjects,
   opnaSkodun,
   persistBoard,
   schedulePersist,
   switchBoard,
-  takaVidBordi,
   vistaSkodunSemBord,
 } from "../../lib/board/persistence";
 import {
@@ -82,6 +80,7 @@ import {
   giskaFrumStaerd,
   innanSvaedis,
   innflutningsSlod,
+  pdfSidaUttektar,
   merkiLykill,
   myndUndir,
   saekjaUttekt,
@@ -588,6 +587,7 @@ export function WhiteboardApp() {
     world?: { x: number; y: number },
     opts?: {
       asPlan?: boolean;
+      pdfPage?: number;
       skonnun?: { blob: Blob; nafn: string; b: number; h: number; lykill?: string };
       /** Skoðun: teikningin ein — enginn 165.BR1-miði við hliðina. */
       anMerkja?: boolean;
@@ -618,7 +618,8 @@ export function WhiteboardApp() {
             useBoardStore.getState().importQuality,
             origin,
             (fileName, percent, message) =>
-              useBoardStore.getState().setImportProgress({ fileName, percent, message })
+              useBoardStore.getState().setImportProgress({ fileName, percent, message }),
+            { pdfPage: opts?.pdfPage },
           );
       useBoardStore.getState().setImportProgress(null);
       if (!incoming.length) {
@@ -1205,7 +1206,7 @@ export function WhiteboardApp() {
   const runUrlImport = useCallback(
     async (
       raw: string,
-      opts?: { throwOnError?: boolean; asPlan?: boolean; fokus?: { x: number; y: number; w: number; h: number } | null; anMerkja?: boolean }
+      opts?: { throwOnError?: boolean; asPlan?: boolean; fokus?: { x: number; y: number; w: number; h: number } | null; anMerkja?: boolean; pdfPage?: number }
     ) => {
       const trimmed = raw.trim();
       const anMerkja = opts?.anMerkja === true;
@@ -1282,7 +1283,7 @@ export function WhiteboardApp() {
           : trimmed.split("/").pop() || "teikning";
         useBoardStore.getState().setImportProgress(null);
         const file = new File([blob], name, { type: blob.type || "image/tiff" });
-        const komnar = await runImport([file], undefined, { asPlan: opts?.asPlan !== false, anMerkja });
+        const komnar = await runImport([file], undefined, { asPlan: opts?.asPlan !== false, anMerkja, pdfPage: opts?.pdfPage });
         merkjaHeimild(komnar);
         const fyrsta = komnar.find((o) => o.type === "image") as ImageObject | undefined;
         const pdf = /pdf/i.test(blob.type) || /\.pdf$/i.test(name);
@@ -1333,7 +1334,7 @@ export function WhiteboardApp() {
 
   // ── Úttektarteikning úr Slökkvitæki-appinu: ?uttekt=<fyrirtæki>&haed=<hæð>[&plan=] ─────────────────────
   // FloorPlan er sannleikurinn: blaðið og merkin eru alltaf sótt úr teikning_bord, ekki úr gömlu TurboPaint-borði.
-  // Eitt borð per stað+hæð er endurnýtt (svo listinn fyllist ekki) en innihaldið er endurbyggt. Vista í úttekt
+  // Hæðin er byggð úr úttektinni í minni. Vista í úttekt
   // skrifar merkin til baka í sömu röð.
   const [uttektVistar, setUttektVistar] = useState(false);
   const tengdMynd = useBoardStore((st) => finnaTengduMynd(st.objects));
@@ -1406,26 +1407,11 @@ export function WhiteboardApp() {
         const nafn = uttektBordNafn(u.nafn, haed);
         const slod = planUrl || innflutningsSlod(haed.image_url);
         if (!slod) throw new Error("Teikning hæðarinnar er upphlaðin mynd, ekki úr skjalasafni — flyttu hana inn handvirkt.");
-        const til = (await listBoards()).find((b) => b.name === nafn);
-        if (til) await takaVidBordi(til.id, nafn);
-        else {
-          // 10.11.2026: ekkert borð við opnun (Agnar 06.11.2026: „helling af vistast af teikningunum sem á ekkert að vistast …
-          // ef maður opnar eitthvað, þá verður borð sem er bara þarna“). Hæðin opnast í SKOÐUN (skodun.ts): borðið er aðeins í
-          // minni, engin röð í turbopaint_boards, engin mynd í geymsluna. Fyrsta breytingin (teiknað, fært, merkt) eða
-          // „Vista í úttekt“ gerir skoðunina að borði — sjá vistaUttekt og áhrifið hér að neðan.
-          opnaSkodun(nafn, slod);
-          useSkodun.setState({ uttekt: true });
-        }
-        useBoardStore.getState().replaceBoard({
-          name: nafn,
-          objects: [],
-          camera: { x: 80, y: 80, scale: 1 },
-          pixelsPerMeter: null,
-          grid: true,
-          snap: true,
-        });
+        // Úttektarhæð býr í teikning_bord og opnun hennar á ekki að búa til eða yfirskrifa verkefnaborð.
+        opnaSkodun(nafn, slod);
+        useSkodun.setState({ uttekt: true });
         // Hliðrun skarprar skönnunar mæld á húsinu sjálfu (skurður hæðarinnar, dílar JPEG-sins)
-        await runUrlImport(slod, { throwOnError: true, asPlan: true, fokus: haed.skurdur ?? null });
+        await runUrlImport(slod, { throwOnError: true, asPlan: true, fokus: haed.skurdur ?? null, pdfPage: pdfSidaUttektar(haed.image_url) });
         const myndir = useBoardStore.getState().objects.filter((o) => o.type === "image");
         const mynd = myndir[myndir.length - 1];
         if (!mynd || mynd.type !== "image") throw new Error("Teikningin kom ekki inn á borðið.");
@@ -1570,22 +1556,6 @@ export function WhiteboardApp() {
     })();
   }, [skodunBeidni, hydrated, runUrlImport, runImport]);
 
-  // Úttektarteikning í skoðun: FYRSTA breytingin (teiknað, fært, merkt) gerir skoðunina að borði — fyrr er ekkert til.
-  useEffect(() => {
-    if (!skodunUttekt) return;
-    let iGangi = false;
-    return useBoardStore.subscribe((st) => {
-      if (iGangi || !erSkodun() || !useSkodun.getState().uttekt || !skodunBreytt(st.objects)) return;
-      iGangi = true;
-      void vistaSkodunSemBord()
-        .then(() => toast.message("Borðið varð til við fyrstu breytingu — vistast héðan í frá", { duration: 2500 }))
-        .catch((err) => {
-          iGangi = false;
-          toast.error(err instanceof Error ? err.message : "Gat ekki búið til borðið");
-        });
-    });
-  }, [skodunUttekt]);
-
   // Lokun/endurhleðsla: ekkert er eftir á þjóninum — en hafi eitthvað verið teiknað spyr vafrinn fyrst.
   useEffect(() => {
     if (!skodunVirk) return;
@@ -1624,8 +1594,6 @@ export function WhiteboardApp() {
     }
     setUttektVistar(true);
     try {
-      // Opnað í skoðun (ekkert borð enn): „Vista í úttekt“ festir borðið líka — vistun þýðir vistað, líka borðið.
-      if (erSkodun()) await vistaSkodunSemBord();
       const r = await vistaIUttekt(useBoardStore.getState().objects, getStampSize(), { leidrettAf: opts?.leidrettAf });
       const st = useBoardStore.getState();
       // Nýir stimplar fá unitId sitt á borðinu — næsta vistun færir þá í stað þess að bæta öðrum við.
@@ -1727,6 +1695,7 @@ export function WhiteboardApp() {
         haedaTexti +
         (r.veggir ? ` · ${r.veggir} veggir fylgja í 3D` : "") +
         (auka.length ? " · " + auka.join(" · ") : "");
+      if (erSkodun()) useSkodun.setState({ grunnur: useBoardStore.getState().objects });
       toast.success(texti);
       return { ok: true, texti };
     } catch (err) {

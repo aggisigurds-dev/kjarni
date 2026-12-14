@@ -4,6 +4,7 @@ import {
   erStimpil,
   giskaFrumStaerd,
   innflutningsSlod,
+  pdfSidaUttektar,
   merkiIBord,
   merkiLykill,
   skrifaStillingarIHaed,
@@ -110,7 +111,17 @@ test("veljaUttektHaed prefers id, then matching plan permalink, then first floor
   assert.equal(veljaUttektHaed(haedir, "h2")?.id, "h2");
   assert.equal(veljaUttektHaed(haedir, "", info)?.id, "h1");
   assert.equal(veljaUttektHaed(haedir)?.id, "h1");
+  assert.equal(veljaUttektHaed(haedir, "horfin-haed"), null);
+  assert.equal(veljaUttektHaed(haedir, "", "https://example.com/unknown.pdf"), null);
   assert.equal(uttektBordNafn("Bílabúð Benna - Fiskislóð", haedir[0]), "Bílabúð Benna - Fiskislóð — 1. hæð");
+});
+
+test("a linked floor opens its saved page of a multi-page archive PDF", () => {
+  const url = "/.netlify/functions/teikn-mynd?url=https%3A%2F%2Fteikningar.hafnarfjordur.is%2Falhella.pdf";
+  assert.equal(pdfSidaUttektar(url), 1);
+  assert.equal(pdfSidaUttektar(url + "&sida=2"), 2);
+  assert.equal(pdfSidaUttektar(url + "&sida=0"), 1);
+  assert.equal(innflutningsSlod(url + "&sida=2"), "https://teikningar.hafnarfjordur.is/alhella.pdf");
 });
 
 test("the archive permalink is recovered from the app's image proxy URL", () => {
