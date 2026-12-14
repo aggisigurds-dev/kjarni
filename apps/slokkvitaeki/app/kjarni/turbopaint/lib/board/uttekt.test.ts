@@ -110,6 +110,8 @@ test("veljaUttektHaed prefers id, then matching plan permalink, then first floor
   assert.equal(veljaUttektHaed(haedir, "h2")?.id, "h2");
   assert.equal(veljaUttektHaed(haedir, "", info)?.id, "h1");
   assert.equal(veljaUttektHaed(haedir)?.id, "h1");
+  assert.equal(veljaUttektHaed(haedir, "horfin-haed"), null);
+  assert.equal(veljaUttektHaed(haedir, "", "https://example.com/unknown.pdf"), null);
   assert.equal(uttektBordNafn("Bílabúð Benna - Fiskislóð", haedir[0]), "Bílabúð Benna - Fiskislóð — 1. hæð");
 });
 
