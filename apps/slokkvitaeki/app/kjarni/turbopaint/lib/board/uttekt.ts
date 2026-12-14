@@ -976,6 +976,17 @@ export function innflutningsSlod(imageUrl: string | null | undefined): string {
   }
 }
 
+/** Úttektarhæð sýnir eina síðu, eins og Teikningar. Bakfær eldri próxýslóðir án síðunúmers í síðu 1. */
+export function pdfSidaUttektar(imageUrl: string | null | undefined) {
+  if (!imageUrl) return 1;
+  try {
+    const sida = Number(new URL(imageUrl, "https://slokkvitaeki.netlify.app").searchParams.get("sida"));
+    return Number.isSafeInteger(sida) && sida > 0 ? sida : 1;
+  } catch {
+    return 1;
+  }
+}
+
 export function veljaUttektHaed(haedir: UttektHaed[], haedId?: string | null, planUrl?: string | null): UttektHaed | null {
   if (!haedir.length) return null;
   if (haedId) {

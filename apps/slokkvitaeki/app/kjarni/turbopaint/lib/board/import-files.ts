@@ -115,7 +115,8 @@ async function importPdf(
   quality: ImportQuality,
   onProgress: ProgressFn,
   origin: { x: number; y: number },
-  idFyrir: IdFyrir = slembiId
+  idFyrir: IdFyrir = slembiId,
+  pdfPage?: number,
 ): Promise<ImportResult> {
   const maxPx = IMPORT_MAX_PX[quality];
   const data = await file.arrayBuffer();
@@ -125,9 +126,14 @@ async function importPdf(
   const textByObjectId: Record<string, OcrWord[]> = {};
   let cursorX = origin.x;
 
-  for (let i = 1; i <= pdf.numPages; i++) {
+  const first = pdfPage ?? 1;
+  const last = pdfPage ?? pdf.numPages;
+  if (!Number.isInteger(first) || first < 1 || last > pdf.numPages) {
+    throw new Error(`Síða ${first} fannst ekki í ${file.name} (${pdf.numPages} síður).`);
+  }
+  for (let i = first; i <= last; i++) {
     onProgress(
-      Math.round(((i - 1) / pdf.numPages) * 100),
+      Math.round(((i - first) / (last - first + 1)) * 100),
       `Teikni síðu ${i} af ${pdf.numPages}…`
     );
     const page = await pdf.getPage(i);
@@ -398,7 +404,8 @@ export async function importFiles(
   files: File[],
   quality: ImportQuality,
   origin: { x: number; y: number },
-  onProgress: (fileName: string, percent: number, message: string) => void
+  onProgress: (fileName: string, percent: number, message: string) => void,
+  opts?: { pdfPage?: number },
 ): Promise<ImportResult> {
   const all: ImageObject[] = [];
   const warnings: string[] = [];
@@ -419,7 +426,7 @@ export async function importFiles(
     const skraHash = await hashSkrar(file);
     const idFyrir = idFyrirSkra(skraHash, quality);
     let result: ImportResult;
-    if (kind === "pdf") result = await importPdf(file, quality, report, { x, y: origin.y }, idFyrir);
+    if (kind === "pdf") result = await importPdf(file, quality, report, { x, y: origin.y }, idFyrir, opts?.pdfPage);
     else if (kind === "tiff") result = await importTiff(file, quality, report, { x, y: origin.y }, idFyrir);
     else result = await importRaster(file, quality, report, { x, y: origin.y }, idFyrir);
 
