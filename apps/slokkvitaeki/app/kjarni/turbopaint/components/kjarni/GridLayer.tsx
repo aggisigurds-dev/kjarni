@@ -13,10 +13,12 @@ function GridLayerImpl({
   camera,
   width,
   height,
+  subtle = false,
 }: {
   camera: Camera;
   width: number;
   height: number;
+  subtle?: boolean;
 }) {
   return (
     <Shape
@@ -34,8 +36,8 @@ function GridLayerImpl({
         const gap = effectiveGridGap(camera, width, height);
         const startX = Math.floor(worldLeft / gap) * gap;
         const startY = Math.floor(worldTop / gap) * gap;
-        const r = Math.max(0.7, 1.15 / camera.scale);
-        ctx.fillStyle = "#d4cdc2";
+        const r = subtle ? 0.65 / camera.scale : Math.max(0.7, 1.15 / camera.scale);
+        ctx.fillStyle = subtle ? "#b7c5d7" : "#d4cdc2";
         for (let x = startX; x <= worldRight; x += gap) {
           for (let y = startY; y <= worldBottom; y += gap) {
             ctx.beginPath();

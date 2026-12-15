@@ -1216,13 +1216,10 @@ function RitilOpnari() {
   const erMynd = useBoardStore((s) => s.objects.some((o) => o.type === "image"));
   const fjoldi = useBoardStore((s) => veggjaTalning(s.objects).alls);
   const simi = useErSimi();
-  if (!RITIL_HAMIR.includes(hamur) || !erMynd) return null;
+  if (simi || !RITIL_HAMIR.includes(hamur) || !erMynd) return null;
   return (
     <div
-      className={`pointer-events-auto absolute top-3 left-16 z-20 flex items-center gap-1.5 sm:left-20 ${
-        // í síma: hægra hornið er „💾 Vista" — hnapparnir brotna frekar í tvær línur en að lenda undir honum
-        simi ? "max-w-[calc(100%-4rem-6.5rem)] flex-wrap sm:max-w-[calc(100%-5rem-6.5rem)]" : ""
-      }`}
+      className="pointer-events-auto absolute top-3 left-16 z-20 flex items-center gap-1.5 sm:left-20"
     >
       <button
         type="button"
@@ -1232,15 +1229,10 @@ function RitilOpnari() {
       >
         <PencilRuler className="size-3.5 text-[#FE653F]" />
         Breyta veggjum
-        {/* flýtilyklar og talning eiga ekki erindi á snertiskjá — plássið fer í teikninguna */}
-        {simi ? null : (
-          <>
-            <span className="font-normal text-white/50">{fjoldi}</span>
-            <kbd className="text-[10px] font-normal text-white/40">W</kbd>
-          </>
-        )}
+        <span className="font-normal text-white/50">{fjoldi}</span>
+        <kbd className="text-[10px] font-normal text-white/40">W</kbd>
       </button>
-      <LitaVeggiTakki simi={simi} />
+      <LitaVeggiTakki />
     </div>
   );
 }

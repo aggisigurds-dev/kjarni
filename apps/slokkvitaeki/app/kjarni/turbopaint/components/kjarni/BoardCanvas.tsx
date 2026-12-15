@@ -103,6 +103,7 @@ function expandGroups(ids: string[]) {
 export function BoardCanvas({
   width,
   height,
+  subtleGrid = false,
   onEditText,
   onFilesDropped,
   onSymbolDropped,
@@ -125,6 +126,7 @@ export function BoardCanvas({
   onFinnaGrunnmyndir?: () => void;
   width: number;
   height: number;
+  subtleGrid?: boolean;
   onEditText: (id: string) => void;
   onFilesDropped: (files: File[], world: { x: number; y: number }) => void;
   onSymbolDropped: (symbolId: string, world: { x: number; y: number }) => void;
@@ -1389,7 +1391,7 @@ export function BoardCanvas({
         className="kjarni-stage"
       >
         <Layer listening={false}>
-          {grid ? <GridLayer camera={camera} width={width} height={height} /> : null}
+          {grid ? <GridLayer camera={camera} width={width} height={height} subtle={subtleGrid} /> : null}
         </Layer>
         <Layer>{objects.filter((o) => o.type === "image").map(teiknaHlut)}</Layer>
         <Layer>
