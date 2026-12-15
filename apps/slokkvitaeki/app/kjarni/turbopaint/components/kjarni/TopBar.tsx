@@ -555,7 +555,7 @@ export function TopBar({
         <Button
           size="icon-sm"
           variant="ghost"
-          className="text-stone-300 hover:bg-white/10 lg:hidden max-sm:size-9"
+          className="tp-open-inspector text-stone-300 hover:bg-white/10 lg:hidden max-sm:size-9"
           title="Lög og eiginleikar"
           onClick={onOpenLayers}
         >

@@ -2,7 +2,7 @@
 
 import "../../lib/board/polyfills";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
-import { Settings2 } from "lucide-react";
+import { Hand, Maximize, Settings2, SlidersHorizontal } from "lucide-react";
 import { toast } from "sonner";
 import {
   downloadBlob,
@@ -237,6 +237,8 @@ export function WhiteboardApp() {
   // Eiginleika-panellinn sem yfirlag á síma/spjaldtölvu (< lg) — á desktop er
   // hann fastur dálkur til hægri eins og áður.
   const [panelOpen, setPanelOpen] = useState(false);
+  const [mobileToolsOpen, setMobileToolsOpen] = useState(false);
+  const activeTool = useBoardStore((s) => s.tool);
   // Veggir-hamur í síma: skúffan (hægra spjaldið) víkur þegar tól er valið eða „Finna veggi" opnast — annars skyggir
   // hún (og bakgrunnur hennar) á teikninguna og greiningarspjaldið.
   useEffect(
@@ -1362,6 +1364,9 @@ export function WhiteboardApp() {
   // „Vista í úttekt" (Agnar 09.10.2026: „gera vista gluggann minni"): í síma aðeins lítill hnappur í hægra horni borðsins
   // (ofan við magntöfluna) — borðinn með textanum fyllti breiddina og lá ofan á veggjaritlinum og verkfærasúlunni.
   const simi = useErSimi();
+  const mobileWallMode = hamur === "veggir" || hamur === "brunathettingar";
+  const equipmentMode = hamur === "slokkvitaeki" || hamur === "brunakerfi";
+  useEffect(() => setMobileToolsOpen(false), [hamur]);
   // Í skoðun er „Vista í úttekt" falið — skoðun skrifar hvergi (aðeins „Vista sem borð").
   const vistaSyn = (!skodunVirk || skodunUttekt) && (!!tengdMynd?.uttekt || hlutarABordi > 0);
   // „Staður og hæð" (Agnar 17.11.2026): borðinn býður hann fram — áberandi þegar eitthvað er ótengt.
@@ -2073,6 +2078,7 @@ export function WhiteboardApp() {
   return (
     <div
       className="tp-root dark relative flex h-full min-h-0 flex-1 flex-col bg-[#0f1117] text-stone-100"
+      data-tp-mobile={simi || undefined}
       style={{ "--tp-ui": uiScale } as CSSProperties}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
@@ -2181,6 +2187,7 @@ export function WhiteboardApp() {
             <BoardCanvas
               width={size.width}
               height={size.height}
+              subtleGrid={simi}
               onEditText={setEditingId}
               onFilesDropped={(files, world) => {
                 setDragOver(false);
@@ -2214,7 +2221,7 @@ export function WhiteboardApp() {
           )}
           {hydrated ? <VeggjaRitill /> : null}
           <SjalfvirktSpjald />
-          <div className="pointer-events-none absolute inset-0">
+          {!simi ? <div className="pointer-events-none absolute inset-0">
             {/* Verkfærasúlan var lóðrétt MIÐJUÐ (top-1/2 + -translate-y-1/2).
                 Á síma er hún hærri en borðið, svo hún klipptist af að ofan OG
                 lenti ofan í Táknaborðinu + Stílborðinu neðst (Agnar 27.08).
@@ -2225,7 +2232,7 @@ export function WhiteboardApp() {
               <Toolbar />
             </div>
             <div className="tp-ui-scale absolute top-3 right-3 flex flex-col items-end gap-2">
-              {hamur === "slokkvitaeki" || hamur === "brunakerfi" ? (
+              {equipmentMode ? (
                 <div className="pointer-events-auto" data-magntafla>
                   <CountTable />
                 </div>
@@ -2256,23 +2263,13 @@ export function WhiteboardApp() {
               <VeggjaStika />
             </div>
             <div className="tp-ui-scale absolute bottom-4 left-1/2 flex -translate-x-1/2 flex-col items-center gap-2">
-              <RitilThettStika auka={simi && SIMA_VEGGJA_HAMIR.includes(hamur) ? { onAdgerd: hamAdgerd } : undefined} />
-              {simi && SIMA_VEGGJA_HAMIR.includes(hamur) ? null : <SymbolTray />}
+              <RitilThettStika />
+              <SymbolTray />
               {/* Veggjahamir (tölva líka — Agnar 05.11.2026: „litakóðinn niðri mætti vera val á veggjum eins og í Teikningu"): neðsta stikan er
                   veggjategund + þykkt í stað litapallettunnar. */}
               {SIMA_VEGGJA_HAMIR.includes(hamur) ? <VeggjaTegundSimaStika /> : <StyleStrip />}
             </div>
-            {/* Viðmótsstærð (+/-) — neðst í vinstra horni, undir verkfærasúlunni. Sést aðeins á snertiskjá. */}
-            <div className="absolute bottom-4 left-2">
-              <UiScale
-                value={uiScale}
-                onChange={(v) => {
-                  setUiScale(v);
-                  vistaUiScale(v);
-                }}
-              />
-            </div>
-          </div>
+          </div> : null}
           {dragOver ? (
             <div className="pointer-events-none absolute inset-4 z-20 flex items-center justify-center rounded-2xl border-2 border-dashed border-[#FE653F] bg-[#FE653F]/10">
               <div className="rounded-xl bg-[#1a1d2e] px-6 py-4 text-center text-sm text-white shadow-xl">
@@ -2317,7 +2314,7 @@ export function WhiteboardApp() {
             </div>
           ) : null}
         </div>
-        <div className="tp-ui-scale hidden lg:block">
+        {!simi ? <div className="tp-ui-scale hidden lg:block">
           {spjaldFalid ? (
             // Saman lagt spjald: mjó rönd — teikningin fær skjáinn (Agnar 03.10.2026: „spara pláss á skjánum").
             <button
@@ -2332,10 +2329,62 @@ export function WhiteboardApp() {
           ) : (
             <RightPanel onFocusObject={focusObject} onHamAdgerd={hamAdgerd} onFela={() => setSpjaldFalid(true)} />
           )}
-        </div>
+        </div> : null}
       </div>
+      {simi ? (
+        <footer className="tp-mobile-dock" aria-label="Verkfæri teikningar">
+          {mobileWallMode ? (
+            <div className="tp-mobile-context">
+              <RitilThettStika auka={{ onAdgerd: hamAdgerd }} />
+              <VeggjaTegundSimaStika />
+            </div>
+          ) : equipmentMode ? (
+            <div className="tp-mobile-context">
+              <SymbolTray />
+            </div>
+          ) : null}
+          {mobileToolsOpen ? (
+            <div className="tp-mobile-tools" id="tp-mobile-tools">
+              <Toolbar horizontal onChoose={() => setMobileToolsOpen(false)} />
+              <div className="tp-mobile-options">
+                <UiScale value={uiScale} onChange={(v) => {
+                  setUiScale(v);
+                  vistaUiScale(v);
+                }} />
+                {!mobileWallMode ? <StyleStrip /> : null}
+                {equipmentMode ? <CountTable /> : null}
+                <SelectionBar onExportSelection={() => {
+                  setExportTarget("selection");
+                  setExportOpen(true);
+                }} />
+              </div>
+            </div>
+          ) : null}
+          <div className="tp-mobile-controls">
+            <button type="button" className="tp-action-button"
+              aria-controls={mobileToolsOpen ? "tp-mobile-tools" : undefined}
+              aria-expanded={mobileToolsOpen} onClick={() => setMobileToolsOpen(!mobileToolsOpen)}>
+              <SlidersHorizontal className="size-4" aria-hidden="true" />
+              Verkfæri
+            </button>
+            <button type="button" className="tp-action-button" aria-pressed={activeTool === "hand"}
+              onClick={() => useBoardStore.getState().setTool(activeTool === "hand" ? "select" : "hand")}>
+              <Hand className="size-4" aria-hidden="true" />
+              Færa
+            </button>
+            <button type="button" className="tp-action-button" disabled={!objects.length} onClick={() => {
+              const board = useBoardStore.getState();
+              const drawings = board.objects.filter((object) => object.type === "image");
+              board.setCamera(cameraFit(boardBounds(drawings.length ? drawings : board.objects), size.width, size.height));
+            }}>
+              <Maximize className="size-4" aria-hidden="true" />
+              Fylla skjá
+            </button>
+          </div>
+        </footer>
+      ) : null}
       {panelOpen ? (
-        <div className="lg:hidden">
+        <div className={simi ? undefined : "lg:hidden"}>
           <div
             className="fixed inset-0 z-40"
             aria-label="Loka eiginleikum"

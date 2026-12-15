@@ -115,7 +115,7 @@ const HAM_TOL: Record<HamurId, Tool[]> = {
 
 const FLEIRI_LYKILL = "tp_tol_fleiri";
 
-export function Toolbar() {
+export function Toolbar({ horizontal = false, onChoose }: { horizontal?: boolean; onChoose?: () => void } = {}) {
   const tool = useBoardStore((s) => s.tool);
   const setTool = useBoardStore((s) => s.setTool);
   const style = useBoardStore((s) => s.style);
@@ -130,7 +130,7 @@ export function Toolbar() {
     }
   }, []);
 
-  const oft = HAM_TOL[hamur];
+  const oft = horizontal && hamur === "teikning" ? HAM_TOL.teikning.filter((id) => id !== "polyline") : HAM_TOL[hamur];
   // Virkt tól sést alltaf, þótt það sé ekki meðal „oft" í hamnum (t.d. valið með flýtilykli).
   const synileg = oft.map((id) => TOOLS.find((t) => t.id === id)!);
   const virkt = TOOLS.find((t) => t.id === tool);
@@ -138,9 +138,14 @@ export function Toolbar() {
   const falin = TOOLS.filter((t) => !synileg.includes(t));
   const synaFalin = fleiri && falin.length > 0;
 
+  const choose = (id: Tool) => {
+    setTool(id);
+    onChoose?.();
+  };
+
   const takki = (item: (typeof TOOLS)[number]) =>
     item.id === "symbol" ? (
-      <ToolButton key={item.id} active={tool === "symbol"} label={`Tákn — ${symbol.name} (S)`} onClick={() => setTool("symbol")}>
+      <ToolButton key={item.id} active={tool === "symbol"} label={`Tákn — ${symbol.name} (S)`} onClick={() => choose("symbol")}>
         <span
           className="flex size-5 items-center justify-center rounded-sm text-[8px] font-bold"
           style={{ background: symbolColors(symbol.kind).bg, color: symbolColors(symbol.kind).fg }}
@@ -149,7 +154,7 @@ export function Toolbar() {
         </span>
       </ToolButton>
     ) : (
-      <ToolButton key={item.id} active={tool === item.id} label={`${item.label} (${item.shortcut})`} onClick={() => setTool(item.id)}>
+      <ToolButton key={item.id} active={tool === item.id} label={`${item.label} (${item.shortcut})`} onClick={() => choose(item.id)}>
         {item.icon}
       </ToolButton>
     );
@@ -162,7 +167,7 @@ export function Toolbar() {
     vistaSulu(v);
   };
 
-  if (samanbrotin) {
+  if (samanbrotin && !horizontal) {
     return (
       <button
         type="button"
@@ -191,8 +196,8 @@ export function Toolbar() {
   }
 
   return (
-    <div className="tp-toolbar pointer-events-auto flex flex-col gap-1 rounded-2xl border border-white/10 bg-[#1a1d2e]/95 p-1.5 shadow-2xl shadow-black/40">
-      <button
+    <div className={horizontal ? "tp-toolbar-mobile" : "tp-toolbar pointer-events-auto flex flex-col gap-1 rounded-2xl border border-white/10 bg-[#1a1d2e]/95 p-1.5 shadow-2xl shadow-black/40"}>
+      {!horizontal ? <button
         type="button"
         data-sula-loka
         aria-expanded
@@ -202,11 +207,11 @@ export function Toolbar() {
         className="tp-sula-loka flex h-6 w-full shrink-0 items-center justify-center rounded-lg text-stone-400 transition hover:bg-white/8 hover:text-white"
       >
         <PanelLeftClose className="size-3.5" />
-      </button>
+      </button> : null}
       {synileg.map(takki)}
       {falin.length > 0 ? (
         <>
-          <div className="tp-tooldiv mx-auto my-1 h-px w-6 bg-white/10" />
+          {!horizontal ? <div className="tp-tooldiv mx-auto my-1 h-px w-6 bg-white/10" /> : null}
           <ToolButton
             active={false}
             label={synaFalin ? "Fela sjaldnotuð tól" : `Fleiri tól (${falin.length})`}
@@ -222,7 +227,7 @@ export function Toolbar() {
           >
             {synaFalin ? <ChevronUp className="size-4" /> : <MoreHorizontal className="size-4" />}
           </ToolButton>
-          {synaFalin ? <div className="flex flex-col gap-1 opacity-75">{falin.map(takki)}</div> : null}
+          {synaFalin ? <div className={horizontal ? "contents" : "flex flex-col gap-1 opacity-75"}>{falin.map(takki)}</div> : null}
         </>
       ) : null}
     </div>
