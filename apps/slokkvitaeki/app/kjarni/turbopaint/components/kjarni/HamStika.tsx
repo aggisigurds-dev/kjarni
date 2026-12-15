@@ -25,7 +25,7 @@ import {
   Waypoints,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
-import { GREININGAR_ADGERDIR, HAMIR, getHamur, hladaHam, useHamur, type HamAdgerd } from "../../lib/board/hamir";
+import { GREININGAR_ADGERDIR, getHamur, useHamur, type HamAdgerd } from "../../lib/board/hamir";
 import { DRAEGI_LYKILL } from "../../lib/board/slt-brsl";
 
 export const ADGERDIR: Record<HamAdgerd, { texti: string; titill: string; takn: ReactNode }> = {
@@ -69,8 +69,6 @@ export const ADGERDIR: Record<HamAdgerd, { texti: string; titill: string; takn: 
 
 export function HamStika({ onAdgerd }: { onAdgerd: (a: HamAdgerd) => void }) {
   const hamur = useHamur((s) => s.hamur);
-  const setHamur = useHamur((s) => s.setHamur);
-  useEffect(() => hladaHam(), []);
   const h = getHamur(hamur);
   // Greiningartólin eru í efstu stikunni / Greining-flipanum — hér aðeins teikni- og breytitól hamsins.
   const adgerdir = h.adgerdir.filter((a) => !GREININGAR_ADGERDIR.includes(a));
@@ -105,23 +103,7 @@ export function HamStika({ onAdgerd }: { onAdgerd: (a: HamAdgerd) => void }) {
 
   return (
     <div className="border-b border-white/8 py-2.5 pr-6 pl-3" title={h.lysing}>
-      <div className="flex flex-wrap gap-1" role="tablist" aria-label="Hamur">
-        {HAMIR.map((x) => (
-          <button
-            key={x.id}
-            type="button"
-            role="tab"
-            aria-selected={x.id === hamur}
-            title={x.lysing}
-            onClick={() => setHamur(x.id)}
-            className={`rounded-md px-2 py-1 text-[11.5px] font-semibold whitespace-nowrap transition-colors ${
-              x.id === hamur ? "bg-[#FE653F] text-white" : "bg-white/5 text-stone-300 hover:bg-white/10 hover:text-white"
-            }`}
-          >
-            {x.stutt}
-          </button>
-        ))}
-      </div>
+      <h2 className="tp-panel-title">{h.heiti}</h2>
       {adgerdir.length ? (
       <>
       <div className="mt-1.5 flex flex-wrap gap-1">

@@ -134,6 +134,7 @@ import { StadurOgHaed, useStadurOgHaed } from "./StadurOgHaed";
 import { StyleStrip, Toolbar } from "./Toolbar";
 import { SymbolTray } from "./SymbolTray";
 import { TopBar } from "./TopBar";
+import { WorkspaceModes } from "./WorkspaceModes";
 import { UiScale, lesaUiScale, vistaUiScale } from "./UiScale";
 import { Verkefni } from "./Verkefni";
 import { VeggjaYfirlit } from "./VeggjaYfirlit";
@@ -141,7 +142,7 @@ import Hus3D from "./Hus3D";
 import { finnaLinu } from "../../lib/board/pdf-linur";
 import { getHamur, HAMIR, useHamur, type HamAdgerd, type HamurId } from "../../lib/board/hamir";
 import { GreiningTolSpjald } from "./GreiningTolSpjald";
-import { HamValSimi, SIMA_VEGGJA_HAMIR, VeggjaStika, VeggjaTegundSimaStika } from "./VeggjaStika";
+import { SIMA_VEGGJA_HAMIR, VeggjaStika, VeggjaTegundSimaStika } from "./VeggjaStika";
 import { RitilThettStika, VeggjaRitill } from "./VeggjaRitill";
 import { erSimi, useErSimi } from "../../lib/board/simi";
 import { SjalfvirktSpjald } from "./SjalfvirktSpjald";
@@ -2115,9 +2116,18 @@ export function WhiteboardApp() {
         onHamAdgerd={hamAdgerd}
         onOpenLayers={() => setPanelOpen(true)}
         onOpenHome={() => setHeimaOpin(true)}
-        greining={hefurMyndGr ? { onAdgerd: hamAdgerd, keyraCombo: keyraGreiningu, uttekt: !!tengdMynd?.uttekt } : null}
         viewSize={size}
+        submission={vistaSyn ? (
+          <button type="button" data-vista-uttekt-bordi className="tp-save-action"
+            disabled={uttektVistar} onClick={() => void vistaUttekt()}
+            title="Vista tæki, merki og veggi á hæðinni í Slökkvitæki">
+            {uttektVistar ? "Vistar…" : "Vista í úttekt"}
+          </button>
+        ) : null}
       />
+      <WorkspaceModes onAction={hamAdgerd} analysis={hefurMyndGr ? (
+        <GreiningTolSpjald onAdgerd={hamAdgerd} keyraCombo={keyraGreiningu} uttekt={!!tengdMynd?.uttekt} />
+      ) : null} />
       <VeggjaYfirlit />
       {skodunVirk && !skodunUttekt ? (
         <div
@@ -2148,40 +2158,20 @@ export function WhiteboardApp() {
         <Hus3D objects={objects} pixelsPerMeter={pixelsPerMeter} onClose={() => setThrividd(false)} />
       ) : null}
       <StadurOgHaed />
-      {vistaSyn && !simi && (
-        <div className="pointer-events-none absolute inset-x-0 top-[6.75rem] z-30 flex justify-center px-2">
-          <div data-vista-uttekt-bordi className="pointer-events-auto flex max-w-full items-center gap-2 rounded-full border border-white/10 bg-[#1a1d2e]/95 py-1.5 pl-4 pr-1.5 text-[12.5px] text-stone-100 shadow-xl">
-            <span className="min-w-0 truncate">
-              🧯 Úttektarteikning ·{" "}
-              {hlutarABordi > 0
-                ? `${tengdirHlutar} af ${hlutarABordi} hlutum tengdir hæðum`
-                : "staðsetningar tækja"}
-            </span>
-            <button
-              type="button"
-              data-stadur-og-haed-takki
-              onClick={() => useStadurOgHaed.getState().opna()}
-              className={`shrink-0 rounded-full px-3 py-1.5 font-semibold whitespace-nowrap ${otengtABordi ? "bg-amber-300 text-stone-900 hover:bg-amber-200" : "bg-white/10 text-stone-100 hover:bg-white/20"}`}
-              title="Fletta upp stað eða heimilisfangi í kerfinu og velja hæð — eða stofna nýja hæð"
-            >
-              🏢 {otengtABordi ? "Velja stað og hæð" : "Staður og hæð"}
-            </button>
-            <button
-              type="button"
-              disabled={uttektVistar}
-              onClick={() => void vistaUttekt()}
-              className="shrink-0 rounded-full bg-[#FE653F] px-3.5 py-1.5 font-semibold text-white hover:bg-[#ff7a58] disabled:opacity-60"
-              title="Skrifar tækin, merkin (NÚ, ÚT, skilti …) og veggina á þessari hæð aftur í úttektarteikninguna í Slökkvitæki-appinu — tæki sem tekin voru af teikningunni fara úr hæðinni"
-            >
-              {uttektVistar ? "Vistar…" : "💾 Vista í úttekt"}
-            </button>
-          </div>
+      {vistaSyn ? (
+        <div className="tp-linked-floor">
+          <span>
+            {hlutarABordi > 0 ? `${tengdirHlutar} af ${hlutarABordi} hlutum tengdir hæðum` : "Tengd úttektarteikning"}
+          </span>
+          <button type="button" data-stadur-og-haed-takki onClick={() => useStadurOgHaed.getState().opna()}>
+            {otengtABordi ? "Velja stað og hæð" : "Staður og hæð"}
+          </button>
         </div>
-      )}
+      ) : null}
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <div
           ref={shellRef}
-          className="relative min-w-0 flex-1 bg-[#ece7de]"
+          className="tp-drawing-surface relative min-w-0 flex-1"
           onDragEnter={(e) => {
             if (e.dataTransfer?.types?.includes("Files")) setDragOver(true);
           }}
@@ -2235,38 +2225,6 @@ export function WhiteboardApp() {
               <Toolbar />
             </div>
             <div className="tp-ui-scale absolute top-3 right-3 flex flex-col items-end gap-2">
-              {vistaSyn && simi ? (
-                <button
-                  type="button"
-                  data-vista-uttekt-bordi
-                  disabled={uttektVistar}
-                  onClick={() => void vistaUttekt()}
-                  aria-label="Vista í úttekt"
-                  title={
-                    "Vista í úttekt — skrifar tækin, merkin (NÚ, ÚT, skilti …) og veggina á þessari hæð aftur í úttektarteikninguna í Slökkvitæki-appinu" +
-                    (hlutarABordi > 0 ? ` · ${tengdirHlutar} af ${hlutarABordi} hlutum tengdir hæðum` : "")
-                  }
-                  className="pointer-events-auto flex items-center gap-1 rounded-full bg-[#FE653F] py-1.5 pr-3 pl-2.5 text-[12px] font-semibold whitespace-nowrap text-white shadow-xl shadow-black/40 active:translate-y-px disabled:opacity-60"
-                >
-                  {uttektVistar ? (
-                    "Vistar…"
-                  ) : (
-                    <>
-                      <span aria-hidden>💾</span>
-                      Vista
-                      {hlutarABordi > 0 ? (
-                        <span className="font-normal text-white/80">
-                          {tengdirHlutar}/{hlutarABordi}
-                        </span>
-                      ) : null}
-                    </>
-                  )}
-                </button>
-              ) : null}
-              {/* Sími (Agnar 04.11.2026): hamrofi Tæki ↔ Veggir og greiningartólin efst til hægri undir „Vista" — ekki fyrir á borðinu */}
-              {simi && tengdMynd?.uttekt ? <HamValSimi /> : null}
-              {/* Greining: einn samanbrotinn flipi með öllum greiningartólunum — combo (valdir hópar í röð) eða stök tól */}
-              {simi && hefurMyndGr ? <GreiningTolSpjald onAdgerd={hamAdgerd} keyraCombo={keyraGreiningu} uttekt={!!tengdMynd?.uttekt} /> : null}
               {hamur === "slokkvitaeki" || hamur === "brunakerfi" ? (
                 <div className="pointer-events-auto" data-magntafla>
                   <CountTable />
@@ -2287,9 +2245,7 @@ export function WhiteboardApp() {
             ) : null}
             {/* Undir „Vista í úttekt"-borðanum þegar hann er uppi — annars skyggði hann á stikurnar. */}
             <div
-              className={`tp-ui-scale absolute left-1/2 flex -translate-x-1/2 flex-col items-center gap-1.5 ${
-                tengdMynd?.uttekt || (simi && vistaSyn) ? "top-16" : "top-3"
-              }`}
+              className="tp-ui-scale absolute top-3 left-1/2 flex -translate-x-1/2 flex-col items-center gap-1.5"
             >
               <SelectionBar
                 onExportSelection={() => {
@@ -2353,10 +2309,9 @@ export function WhiteboardApp() {
                 className="pointer-events-auto rounded-2xl border border-stone-300 bg-white/90 px-8 py-6 text-center shadow-lg"
                 onClick={() => document.getElementById("tp-import-input")?.click()}
               >
-                <div className="text-base font-medium text-stone-800">Tómt hvítu borð</div>
+                <div className="text-base font-medium text-stone-800">Flytja inn teikningu</div>
                 <div className="mt-1 max-w-sm text-sm text-stone-500">
-                  Ýttu hér eða á <span className="font-medium text-stone-700">PDF</span> til að
-                  flytja inn gólfplön. Síðan teiknarðu línur, örvar og brunavarnatákn ofan á.
+                  Veldu PDF, TIF eða mynd.
                 </div>
               </button>
             </div>

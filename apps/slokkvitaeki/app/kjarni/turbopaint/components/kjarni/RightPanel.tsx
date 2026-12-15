@@ -128,7 +128,7 @@ export function RightPanel({
   })();
 
   return (
-    <aside className="relative flex h-full w-[264px] shrink-0 flex-col border-l border-white/8 bg-[#12141c] text-stone-200">
+    <aside className="tp-inspector relative flex h-full w-[264px] shrink-0 flex-col border-l border-white/8 bg-[#12141c] text-stone-200">
       {onFela ? (
         <button
           type="button"
