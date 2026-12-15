@@ -217,3 +217,242 @@ body:has(.tp-root),
     inset: -8px -4px;
   }
 }
+
+/* Brunahólf V3 keeps the drawing surface light and the controls navy. */
+.tp-root {
+  --tp-navy: #10243e;
+  --tp-deep: #0b192d;
+  --tp-accent: #e87548;
+  --tp-paper: #e7edf5;
+}
+
+.tp-root .tp-topbar {
+  background: var(--tp-deep);
+  border-bottom: 2px solid var(--tp-accent);
+}
+
+.tp-topbar > a > div {
+  background: #a63f21;
+  border-radius: 0.55rem;
+}
+
+.tp-wordmark {
+  color: #f4f7fc;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.tp-workspace {
+  flex: none;
+  background: var(--tp-deep);
+}
+
+.tp-mode-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1px;
+  background: #344765;
+}
+
+.tp-mode-button {
+  display: flex;
+  min-width: 0;
+  min-height: 3rem;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  padding: 0.4rem 0.65rem;
+  border-bottom: 3px solid transparent;
+  background: var(--tp-navy);
+  color: #d9e4f2;
+  font-size: 0.86rem;
+  font-weight: 600;
+  line-height: 1.2;
+}
+
+.tp-mode-button:hover,
+.tp-action-button:hover,
+.tp-linked-floor button:hover {
+  background: #233e60;
+  color: #fff;
+}
+
+.tp-mode-button[aria-pressed="true"] {
+  border-color: var(--tp-accent);
+  background: #284a73;
+  color: #fff;
+}
+
+.tp-mode-button svg {
+  width: 1.125rem;
+  height: 1.125rem;
+  flex: none;
+}
+
+.tp-mode-short {
+  display: none;
+}
+
+.tp-workspace-actions,
+.tp-linked-floor {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.6rem;
+  border-bottom: 1px solid #304360;
+  background: #142941;
+}
+
+.tp-action-list {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  gap: 0.25rem;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.tp-action-button,
+.tp-save-action,
+.tp-linked-floor button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 0.4rem;
+  color: #f2f6fc;
+  font-size: 0.77rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.tp-action-button {
+  border: 1px solid #3b5271;
+}
+
+.tp-save-action {
+  background: #a63f21;
+  color: #fff;
+}
+
+.tp-save-action:hover {
+  background: #c04f2c;
+}
+
+.tp-save-action:disabled {
+  opacity: 0.6;
+}
+
+.tp-workspace button:focus-visible,
+.tp-save-action:focus-visible,
+.tp-linked-floor button:focus-visible {
+  outline: 2px solid #ffc29e;
+  outline-offset: -2px;
+}
+
+.tp-linked-floor {
+  justify-content: space-between;
+  color: #bbcee5;
+  font-size: 0.75rem;
+}
+
+.tp-linked-floor button {
+  min-height: 1.55rem;
+}
+
+.tp-root .tp-drawing-surface {
+  background: var(--tp-paper);
+}
+
+.tp-root .tp-inspector {
+  background: #10233a;
+}
+
+.tp-panel-title {
+  margin-bottom: 0.35rem;
+  color: #edf3fc;
+  font-size: 0.87rem;
+  font-weight: 650;
+}
+
+.tp-analysis-sheet {
+  border: 1px solid #3b5271;
+  background: #10233a;
+}
+
+@media (max-width: 640px) {
+  .tp-mode-full {
+    display: none;
+  }
+
+  .tp-mode-short {
+    display: inline;
+  }
+
+  .tp-mode-button {
+    flex-direction: column;
+    gap: 0.2rem;
+    padding-inline: 0.15rem;
+    font-size: 0.7rem;
+  }
+
+  .tp-workspace-actions {
+    padding-inline: 0.35rem;
+  }
+
+  .tp-action-button {
+    min-height: 2.5rem;
+    padding-inline: 0.45rem;
+  }
+
+  .tp-root .tp-topbar {
+    padding-inline: 0.3rem;
+  }
+
+  .tp-topbar .tp-topbar-import {
+    padding-inline: 0.35rem;
+  }
+
+  .tp-topbar [data-tp-board-name] {
+    min-width: 2.75rem;
+  }
+
+  .tp-save-action {
+    padding-inline: 0.4rem;
+    font-size: 0.69rem;
+  }
+
+  .tp-analysis-sheet {
+    border-radius: 0.9rem 0.9rem 0 0;
+  }
+}
+
+.tp-projects {
+  background: var(--tp-paper);
+}
+
+.tp-projects-header {
+  background: var(--tp-deep);
+  border-bottom: 2px solid var(--tp-accent);
+}
+
+.tp-projects [data-verkefni-flipar] button[aria-selected="true"],
+.tp-projects [data-sync-siur] button[aria-pressed="true"] {
+  background: var(--tp-navy);
+  border-color: var(--tp-navy);
+  color: #fff;
+}
+
+.tp-project-primary {
+  border-color: #9db8d6;
+  background: #f6faff;
+}
+
+@media (max-width: 420px) {
+  .tp-root .tp-board-switch {
+    display: none;
+  }
+}
