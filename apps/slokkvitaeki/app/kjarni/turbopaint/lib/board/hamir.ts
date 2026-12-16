@@ -26,6 +26,7 @@ export type HamAdgerd =
   | "eldveggur"
   | "gegnumtok"
   | "rymi"
+  | "rymi-horn"
   | "gatreitur"
   | "croppa-oft";
 
@@ -122,7 +123,7 @@ export const HAMIR: Hamur[] = [
     heiti: "Rýmisstaða",
     stutt: "Rými",
     lysing: "Teiknaðu rýmin og merktu hvað er klárt — gátreitir og staða hvers rýmis.",
-    adgerdir: ["rymi", "gatreitur"],
+    adgerdir: ["rymi", "rymi-horn", "gatreitur"],
     takn: ["wc", "stairs", "elevator", "pin"],
   },
   {

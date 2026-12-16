@@ -20,6 +20,7 @@ import {
   Ruler,
   ScanSearch,
   Scissors,
+  Pentagon,
   Square,
   SquareDashed,
   Waypoints,
@@ -64,6 +65,7 @@ export const ADGERDIR: Record<HamAdgerd, { texti: string; titill: string; takn: 
   eldveggur: { texti: "Eldveggur", titill: "Teikna eldvegg EI-60 — haltu inni og dragðu", takn: <Waypoints className="size-3.5" /> },
   gegnumtok: { texti: "Gegnumtök", titill: "Merkja þar sem lagnir krossa veggi — sterkari merki á EI-veggjum", takn: <Crosshair className="size-3.5" /> },
   rymi: { texti: "Teikna rými", titill: "Teikna rými — ferningar sem mynda eitt rými; Enter lýkur", takn: <Square className="size-3.5" /> },
+  "rymi-horn": { texti: "Rými með hornum", titill: "Óreglulegt rými — smelltu á hvert horn og lokaðu fjölhyrningnum", takn: <Pentagon className="size-3.5" /> },
   gatreitur: { texti: "Gátreitur", titill: "Setja gátreit — hakað = klárt", takn: <CheckSquare className="size-3.5" /> },
 };
 

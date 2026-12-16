@@ -19,7 +19,9 @@ import {
   primaryRoomBoxId,
   roomCounterIndex,
   roomKeyOf,
+  roomAreaPx,
 } from "../../lib/board/rooms";
+import { labelPoint, localCorners, rectAreaPx } from "../../lib/board/room-polygon";
 import { snapPoint, useBoardStore } from "../../lib/board/store";
 import { checkboxBadge, checkboxPaint, isCheckbox, tickPoints } from "../../lib/board/checkbox";
 import type { BoardObject } from "../../lib/board/types";
@@ -300,34 +302,49 @@ function ObjectNodeImpl({
         : "";
     const wM = showDims && pixelsPerMeter ? obj.width / pixelsPerMeter : 0;
     const hM = showDims && pixelsPerMeter ? obj.height / pixelsPerMeter : 0;
+    // Flatarmál: allir hlutar rýmisins (kassar og fjölhyrningar), annars hluturinn sjálfur.
     const areaM2 =
-      showDims && pixelsPerMeter && room
-        ? objects
-            .filter((o): o is typeof obj => o.type === "rect" && room.ids.includes(o.id))
-            .reduce((s, r) => s + (r.width / pixelsPerMeter) * (r.height / pixelsPerMeter), 0)
-        : wM * hM;
+      showDims && pixelsPerMeter
+        ? (room ? roomAreaPx(objects, room.ids) : rectAreaPx(obj)) / (pixelsPerMeter * pixelsPerMeter)
+        : 0;
     const labelLines = [
       roomName,
-      showDims && !(room && room.ids.length > 1) ? `${formatMm(wM)} × ${formatMm(hM)} mm` : "",
+      showDims && !obj.horn && !(room && room.ids.length > 1) ? `${formatMm(wM)} × ${formatMm(hM)} mm` : "",
       showDims
         ? `${negative ? "−" : ""}${formatM2(areaM2)}${obj.roomExcluded ? " (frátalið)" : ""}`
         : "",
     ].filter(Boolean);
+    // Fjölhyrningsrými (verk ce22c08f): merkingin stendur inni í rýminu, ekki á miðri umgjörðinni (L-laga).
+    const horn = obj.horn ? localCorners(obj) : null;
+    const merki = horn ? labelPoint(horn) : null;
+    const merkiY = merki ? merki.y - labelLines.length * 9 : 0;
+    const teljari = merki ? { x: merki.x - 12, y: merkiY - 28 } : { x: 8, y: 8 };
     return (
       <Group {...common}>
-        <Rect perfectDrawEnabled={false}
-          width={obj.width}
-          height={obj.height}
-          fill={obj.fill === "transparent" ? undefined : obj.fill}
-          stroke={obj.stroke}
-          strokeWidth={obj.strokeWidth}
-          cornerRadius={obj.cornerRadius}
-        />
+        {horn ? (
+          <Line perfectDrawEnabled={false}
+            points={horn}
+            closed
+            fill={obj.fill === "transparent" ? undefined : obj.fill}
+            stroke={obj.stroke}
+            strokeWidth={obj.strokeWidth}
+            lineJoin="round"
+          />
+        ) : (
+          <Rect perfectDrawEnabled={false}
+            width={obj.width}
+            height={obj.height}
+            fill={obj.fill === "transparent" ? undefined : obj.fill}
+            stroke={obj.stroke}
+            strokeWidth={obj.strokeWidth}
+            cornerRadius={obj.cornerRadius}
+          />
+        )}
         {counter != null && isPrimary ? (
           <>
             <Rect perfectDrawEnabled={false}
-              x={8}
-              y={8}
+              x={teljari.x}
+              y={teljari.y}
               width={24}
               height={24}
               cornerRadius={12}
@@ -335,8 +352,8 @@ function ObjectNodeImpl({
               listening={false}
             />
             <KonvaText perfectDrawEnabled={false}
-              x={8}
-              y={12}
+              x={teljari.x}
+              y={teljari.y + 4}
               width={24}
               text={String(counter)}
               fontSize={13}
@@ -350,9 +367,9 @@ function ObjectNodeImpl({
         ) : null}
         {labelLines.length ? (
           <KonvaText perfectDrawEnabled={false}
-            width={Math.max(80, obj.width)}
-            x={obj.width < 80 ? (obj.width - 80) / 2 : 0}
-            y={Math.max(counter != null ? 36 : 4, obj.height / 2 - labelLines.length * 9)}
+            width={merki ? 160 : Math.max(80, obj.width)}
+            x={merki ? merki.x - 80 : obj.width < 80 ? (obj.width - 80) / 2 : 0}
+            y={merki ? merkiY : Math.max(counter != null ? 36 : 4, obj.height / 2 - labelLines.length * 9)}
             text={labelLines.join("\n")}
             fontSize={15}
             fontStyle="bold"

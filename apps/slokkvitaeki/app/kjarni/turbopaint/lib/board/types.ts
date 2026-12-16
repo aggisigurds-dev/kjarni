@@ -19,6 +19,7 @@ export type Tool =
   | "hvitpensill"
   | "eydalinu"
   | "room"
+  | "roomPoly"
   | "checkbox"
   | "fjolcrop"
   | "gegnumtak";
@@ -165,6 +166,9 @@ export interface RectObject extends BaseObject {
   roomOpacity?: number;
   /** Leiðbeinandi fjöldi gata sem eftir eru í rýminu (heil tala ≥ 0). */
   roomGataCount?: number;
+  /** Fjölhyrningsrými (óreglulegt): hornin sem hlutföll af width × height, [x0, y0, x1, y1, …] — sjá
+   * room-polygon.ts. Vantar = venjulegur ferningur. */
+  horn?: number[];
   /** Gátreitur: hakreitur með ✓-merki í horni sem grænkar þegar hakað er. */
   isCheckbox?: boolean;
   /** Veggbútur greindur úr teikningunni (lag „Veggir"). Endurgreining skiptir þeim út; handteiknaðir haldast. */

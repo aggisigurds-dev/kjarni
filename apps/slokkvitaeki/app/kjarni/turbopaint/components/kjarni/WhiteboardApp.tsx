@@ -892,6 +892,10 @@ export function WhiteboardApp() {
           st.startRoomDraft();
           toast.message("Rými: dragðu ferninga sem mynda rýmið — Enter lýkur, svo nafn og staða í hægra spjaldinu");
           return;
+        case "rymi-horn":
+          st.startRoomPoly();
+          toast.message("Rými með hornum: smelltu á hvert horn og lokaðu á fyrsta horninu — nafnið kemur í hægra spjaldinu");
+          return;
         case "croppa-oft":
           raesaFjolcrop();
           toast.message("Croppa oft: dragðu kassa yfir hverja grunnmynd (1, 2, 3 …) — Enter sker, Esc hættir");
@@ -2031,6 +2035,7 @@ export function WhiteboardApp() {
       if (e.key === "Delete" || e.key === "Backspace") {
         e.preventDefault();
         if (store.tool === "fjolcrop") return; // Croppa oft: Delete eyðir völdum kassa (BoardCanvas)
+        if (store.tool === "roomPoly") return; // Fjölhyrningsrými: Delete tekur síðasta hornið (BoardCanvas)
         const ids = store.selectedIds.filter((id) => {
           const obj = store.objects.find((o) => o.id === id);
           return obj && !isDrawnLocked(obj, store.layers);
