@@ -289,6 +289,7 @@ export function WhiteboardApp() {
   // Úttektarhæð opnuð án borðs (skoðun með `uttekt`): viðmótið er eins og á venjulegu úttektarborði — „Vista í úttekt“ sést
   // og skoðunarborðinn („Vista sem borð“) ekki. Borðið verður til við fyrstu breytingu eða vistun.
   const skodunUttekt = useSkodun((s) => s.virk && s.uttekt);
+  const skodunVidBreytingu = useSkodun((s) => s.virk && s.vidBreytingu);
   const skodunVistar = useSkodun((s) => s.vistar);
 
   useEffect(() => {
@@ -1306,12 +1307,15 @@ export function WhiteboardApp() {
 
   // Verkefni → „Teikningar eftir heimilisfangi" → hakaðar teikningar saman á NÝJU borði (Agnar 17.11.2026: „haka kannski
   // við nokkrar teikningar og þær opnist saman á einu borði"). Hver teikning sótt eins og úr heimilisfangaleitinni (sama
-  // gæðaleið, heimild merkt) og raðast undir þá síðustu; myndavélin rammar þær allar í lokin.
+  // gæðaleið, heimild merkt) og raðast undir þá síðustu; myndavélin rammar þær allar í lokin. Opnunin ein býr ekki til
+  // borð (Agnar 05.11.2026): teikningarnar lifa í minni þar til eitthvað er teiknað/fært/merkt eða „Vista sem borð".
   const opnaTeikningar = useCallback(
     async (val: { infoUrl: string; titill: string }[], nafn: string) => {
       if (!val.length) return;
       await bidaHydrunar();
-      await createBoard(nafn);
+      if (skodunBreytt(useBoardStore.getState().objects) && !window.confirm("Skoðunin er ekki vistuð — henda því sem var teiknað á hana?")) return;
+      await persistBoard();
+      opnaSkodun(nafn, val[0].infoUrl);
       setHeimaOpin(false);
       let komnar = 0;
       const villur: string[] = [];
@@ -1328,7 +1332,11 @@ export function WhiteboardApp() {
       const view = shellRef.current;
       const allt = useBoardStore.getState().objects;
       if (view && allt.length) useBoardStore.getState().setCamera(cameraFit(boardBounds(allt), view.clientWidth, view.clientHeight));
-      if (komnar) toast.success(`${komnar} ${komnar === 1 ? "teikning" : "teikningar"} á borðinu „${nafn}“`);
+      if (komnar) {
+        toast.success(`${komnar} ${komnar === 1 ? "teikning" : "teikningar"} opnaðar — „${nafn}“ verður borð við fyrstu breytingu`);
+        // Grunnlínan: það sem kom inn. Fyrsta breyting eftir þetta býr til borðið (áhrifið „vidBreytingu" hér neðar).
+        if (erSkodun()) useSkodun.setState({ grunnur: useBoardStore.getState().objects, vidBreytingu: true });
+      } else if (erSkodun()) void haettaBidOgHlada(); // ekkert náðist: aftur í síðasta borð í stað tómrar skoðunar
       for (const v of villur) toast.error(v, { duration: 8000 });
     },
     [bidaHydrunar, runUrlImport]
@@ -1420,7 +1428,7 @@ export function WhiteboardApp() {
           // minni, engin röð í turbopaint_boards, engin mynd í geymsluna. Fyrsta breytingin (teiknað, fært, merkt) eða
           // „Vista í úttekt“ gerir skoðunina að borði — sjá vistaUttekt og áhrifið hér að neðan.
           opnaSkodun(nafn, slod);
-          useSkodun.setState({ uttekt: true });
+          useSkodun.setState({ uttekt: true, vidBreytingu: true });
         }
         useBoardStore.getState().replaceBoard({
           name: nafn,
@@ -1576,12 +1584,13 @@ export function WhiteboardApp() {
     })();
   }, [skodunBeidni, hydrated, runUrlImport, runImport]);
 
-  // Úttektarteikning í skoðun: FYRSTA breytingin (teiknað, fært, merkt) gerir skoðunina að borði — fyrr er ekkert til.
+  // Úttektarteikning eða teikningar af forsíðunni í skoðun: FYRSTA breytingin (teiknað, fært, merkt) gerir skoðunina að
+  // borði — fyrr er ekkert til.
   useEffect(() => {
-    if (!skodunUttekt) return;
+    if (!skodunVidBreytingu) return;
     let iGangi = false;
     return useBoardStore.subscribe((st) => {
-      if (iGangi || !erSkodun() || !useSkodun.getState().uttekt || !skodunBreytt(st.objects)) return;
+      if (iGangi || !erSkodun() || !useSkodun.getState().vidBreytingu || !skodunBreytt(st.objects)) return;
       iGangi = true;
       void vistaSkodunSemBord()
         .then(() => toast.message("Borðið varð til við fyrstu breytingu — vistast héðan í frá", { duration: 2500 }))
@@ -1590,7 +1599,7 @@ export function WhiteboardApp() {
           toast.error(err instanceof Error ? err.message : "Gat ekki búið til borðið");
         });
     });
-  }, [skodunUttekt]);
+  }, [skodunVidBreytingu]);
 
   // Lokun/endurhleðsla: ekkert er eftir á þjóninum — en hafi eitthvað verið teiknað spyr vafrinn fyrst.
   useEffect(() => {
@@ -2145,7 +2154,7 @@ export function WhiteboardApp() {
             <b className="font-semibold">Skoðun — ekki vistað</b>
             <span className="text-amber-100/70 max-sm:hidden">
               {" "}
-              · teikningin hverfur þegar glugganum er lokað nema hún sé vistuð sem borð
+              {skodunVidBreytingu ? "· borðið verður til við fyrstu breytingu" : "· teikningin hverfur þegar glugganum er lokað nema hún sé vistuð sem borð"}
             </span>
           </span>
           <button

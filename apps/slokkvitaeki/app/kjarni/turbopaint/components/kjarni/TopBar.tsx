@@ -119,6 +119,7 @@ export function TopBar({
   const syncState = useBoardStore((s) => s.syncState);
   const skodun = useSkodun((s) => s.virk);
   const skodunUttekt = useSkodun((s) => s.uttekt);
+  const skodunVidBreytingu = useSkodun((s) => s.vidBreytingu);
   const [boards, setBoards] = useState<BoardListEntry[]>([]);
   // „Sækja fyrir offline": staða hvers borðs í „Borðin mín".
   const [offline, setOffline] = useState<Record<string, OfflineStada>>({});
@@ -176,7 +177,9 @@ export function TopBar({
   const syncLook = skodun
     ? skodunUttekt
       ? { color: "text-stone-400", label: "Ekkert borð enn — verður til við fyrstu breytingu eða „Vista í úttekt“" }
-      : { color: "text-amber-300", label: "Skoðun — ekki vistað (hverfur þegar glugganum er lokað)" }
+      : skodunVidBreytingu
+        ? { color: "text-stone-400", label: "Ekkert borð enn — verður til við fyrstu breytingu eða „Vista sem borð“" }
+        : { color: "text-amber-300", label: "Skoðun — ekki vistað (hverfur þegar glugganum er lokað)" }
     : syncState === "synced"
       ? { color: "text-emerald-400", label: "Vistað í ský — opnast á öllum tækjum" }
       : syncState === "saving"
