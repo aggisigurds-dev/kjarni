@@ -723,7 +723,7 @@ export default function UpplyftingClient() {
                   }
                 }}
               />
-              Andlitsvörn — limir upprunalegt andlit ofan á (slekkur á skerpingu andlits)
+              Andlitsvörn — límir upprunalegt andlit ofan á (slekkur á skerpingu andlits)
             </label>
             <p className="ac-hint">
               Sjálfgefið AF svo húð og andlit fá sömu skerpingu. Kveiktu aðeins ef þú vilt

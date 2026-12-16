@@ -377,7 +377,7 @@ export default function MyndbandAndlitClient() {
             </button>
             {busy && (
               <p className="ac-hint" style={{ marginTop: 8, fontSize: 12, opacity: 0.7 }}>
-                Vinnsla getur tekið 2-10 mín eftir videoe-lengd — ekki loka síðunni.
+                Vinnsla getur tekið 2-10 mín eftir lengd myndbands — ekki loka síðunni.
               </p>
             )}
           </section>

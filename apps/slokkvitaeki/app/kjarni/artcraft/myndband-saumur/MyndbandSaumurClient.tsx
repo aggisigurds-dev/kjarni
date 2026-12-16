@@ -34,7 +34,7 @@ const MAX_PER_CLIP = 50 * 1024 * 1024;
 const MAX_CLIPS = 8;
 
 const TRANSITIONS = [
-  { id: "cut", label: "Harðar klippur (engin yfirgangur)", seconds: 0 },
+  { id: "cut", label: "Harðar klippur (engin yfirfærsla)", seconds: 0 },
   { id: "fade-short", label: "Stutt cross-fade (~0.3s)", seconds: 0.3 },
   { id: "fade-long", label: "Lang cross-fade (~0.7s)", seconds: 0.7 },
 ] as const;
