@@ -115,7 +115,8 @@ async function importPdf(
   quality: ImportQuality,
   onProgress: ProgressFn,
   origin: { x: number; y: number },
-  idFyrir: IdFyrir = slembiId
+  idFyrir: IdFyrir = slembiId,
+  sida?: number
 ): Promise<ImportResult> {
   const maxPx = IMPORT_MAX_PX[quality];
   const data = await file.arrayBuffer();
@@ -125,7 +126,10 @@ async function importPdf(
   const textByObjectId: Record<string, OcrWord[]> = {};
   let cursorX = origin.x;
 
-  for (let i = 1; i <= pdf.numPages; i++) {
+  // `sida` = aðeins sú síða (hæð úr úttekt sýnir eina síðu settsins); annars allar síðurnar hlið við hlið.
+  const fyrsta = sida ? Math.min(pdf.numPages, Math.max(1, sida)) : 1;
+  const sidasta = sida ? fyrsta : pdf.numPages;
+  for (let i = fyrsta; i <= sidasta; i++) {
     onProgress(
       Math.round(((i - 1) / pdf.numPages) * 100),
       `Teikni síðu ${i} af ${pdf.numPages}…`
@@ -398,7 +402,8 @@ export async function importFiles(
   files: File[],
   quality: ImportQuality,
   origin: { x: number; y: number },
-  onProgress: (fileName: string, percent: number, message: string) => void
+  onProgress: (fileName: string, percent: number, message: string) => void,
+  opts?: { sida?: number }
 ): Promise<ImportResult> {
   const all: ImageObject[] = [];
   const warnings: string[] = [];
@@ -419,7 +424,7 @@ export async function importFiles(
     const skraHash = await hashSkrar(file);
     const idFyrir = idFyrirSkra(skraHash, quality);
     let result: ImportResult;
-    if (kind === "pdf") result = await importPdf(file, quality, report, { x, y: origin.y }, idFyrir);
+    if (kind === "pdf") result = await importPdf(file, quality, report, { x, y: origin.y }, idFyrir, opts?.sida);
     else if (kind === "tiff") result = await importTiff(file, quality, report, { x, y: origin.y }, idFyrir);
     else result = await importRaster(file, quality, report, { x, y: origin.y }, idFyrir);
 

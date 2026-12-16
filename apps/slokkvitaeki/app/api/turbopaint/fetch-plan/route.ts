@@ -20,6 +20,8 @@ const ALLOWED_HOSTS = new Set([
   ...MAPIS_TEIKNINGA_HOSTS,
   // Skrár Gagnalands (landsskrá teikninga, t.d. Hveragerði svf 8716): beinar PDF-slóðir á skrar.gagnaland.is.
   "skrar.gagnaland.is",
+  // Eldri teikningar Árborgar (svf 8200) — nýrri blöð Árborgar koma af skrar.gagnaland.is eins og Hveragerði.
+  "loftmyndir.arborg.is",
   // Eigin geymsla (Supabase Storage, opna fatan turbopaint): sameinuð blöð og upphlaðnar teikningar sem Teikning-glugginn
   // sýnir þegar — án þessa gat TurboPaint ekki opnað hæð með slíkri mynd (Krókháls 9, 09.11.2026).
   "osfdzskyvisifcwyjkuk.supabase.co",

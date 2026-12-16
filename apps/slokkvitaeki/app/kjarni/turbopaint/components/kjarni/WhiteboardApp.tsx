@@ -82,6 +82,7 @@ import {
   giskaFrumStaerd,
   innanSvaedis,
   innflutningsSlod,
+  sidaHaedar,
   merkiLykill,
   myndUndir,
   saekjaUttekt,
@@ -595,6 +596,8 @@ export function WhiteboardApp() {
       skonnun?: { blob: Blob; nafn: string; b: number; h: number; lykill?: string };
       /** Skoðun: teikningin ein — enginn 165.BR1-miði við hliðina. */
       anMerkja?: boolean;
+      /** PDF: aðeins þessi síða settsins. */
+      sida?: number;
       /** Skjáskot úr klippiborði (hluti af teikningu): miðjuð á `world`, minnkuð ef hún er stór, valin — og myndavélin hreyfist EKKI. */
       hluti?: boolean;
     }
@@ -622,7 +625,8 @@ export function WhiteboardApp() {
             useBoardStore.getState().importQuality,
             origin,
             (fileName, percent, message) =>
-              useBoardStore.getState().setImportProgress({ fileName, percent, message })
+              useBoardStore.getState().setImportProgress({ fileName, percent, message }),
+            { sida: opts?.sida }
           );
       useBoardStore.getState().setImportProgress(null);
       if (!incoming.length) {
@@ -1209,7 +1213,7 @@ export function WhiteboardApp() {
   const runUrlImport = useCallback(
     async (
       raw: string,
-      opts?: { throwOnError?: boolean; asPlan?: boolean; fokus?: { x: number; y: number; w: number; h: number } | null; anMerkja?: boolean }
+      opts?: { throwOnError?: boolean; asPlan?: boolean; fokus?: { x: number; y: number; w: number; h: number } | null; anMerkja?: boolean; sida?: number }
     ) => {
       const trimmed = raw.trim();
       const anMerkja = opts?.anMerkja === true;
@@ -1286,7 +1290,7 @@ export function WhiteboardApp() {
           : trimmed.split("/").pop() || "teikning";
         useBoardStore.getState().setImportProgress(null);
         const file = new File([blob], name, { type: blob.type || "image/tiff" });
-        const komnar = await runImport([file], undefined, { asPlan: opts?.asPlan !== false, anMerkja });
+        const komnar = await runImport([file], undefined, { asPlan: opts?.asPlan !== false, anMerkja, sida: opts?.sida });
         merkjaHeimild(komnar);
         const fyrsta = komnar.find((o) => o.type === "image") as ImageObject | undefined;
         const pdf = /pdf/i.test(blob.type) || /\.pdf$/i.test(name);
@@ -1439,7 +1443,7 @@ export function WhiteboardApp() {
           snap: true,
         });
         // Hliðrun skarprar skönnunar mæld á húsinu sjálfu (skurður hæðarinnar, dílar JPEG-sins)
-        await runUrlImport(slod, { throwOnError: true, asPlan: true, fokus: haed.skurdur ?? null });
+        await runUrlImport(slod, { throwOnError: true, asPlan: true, fokus: haed.skurdur ?? null, sida: sidaHaedar(haed.image_url) });
         const myndir = useBoardStore.getState().objects.filter((o) => o.type === "image");
         const mynd = myndir[myndir.length - 1];
         if (!mynd || mynd.type !== "image") throw new Error("Teikningin kom ekki inn á borðið.");

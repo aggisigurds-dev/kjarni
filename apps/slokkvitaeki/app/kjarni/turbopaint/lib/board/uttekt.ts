@@ -976,6 +976,16 @@ export function innflutningsSlod(imageUrl: string | null | undefined): string {
   }
 }
 
+/** Síða PDF-setts sem hæðin sýnir: `&sida=N` á image_url (valin í „Veldu teikningu" í Slökkvitæki-appinu), annars 1. */
+export function sidaHaedar(imageUrl: string | null | undefined): number {
+  try {
+    const n = parseInt(new URL(imageUrl || "", "https://slokkvitaeki.netlify.app").searchParams.get("sida") || "", 10);
+    return n > 1 ? n : 1;
+  } catch {
+    return 1;
+  }
+}
+
 export function veljaUttektHaed(haedir: UttektHaed[], haedId?: string | null, planUrl?: string | null): UttektHaed | null {
   if (!haedir.length) return null;
   if (haedId) {
