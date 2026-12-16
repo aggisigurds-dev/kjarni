@@ -169,6 +169,8 @@ export interface RectObject extends BaseObject {
   /** Fjölhyrningsrými (óreglulegt): hornin sem hlutföll af width × height, [x0, y0, x1, y1, …] — sjá
    * room-polygon.ts. Vantar = venjulegur ferningur. */
   horn?: number[];
+  /** Rýmið varð til úr veggjunum (holf.ts) — endurreikningur skiptir þessum rýmum út en aldrei handteiknuðum. */
+  ur?: "veggir";
   /** Gátreitur: hakreitur með ✓-merki í horni sem grænkar þegar hakað er. */
   isCheckbox?: boolean;
   /** Veggbútur greindur úr teikningunni (lag „Veggir"). Endurgreining skiptir þeim út; handteiknaðir haldast. */

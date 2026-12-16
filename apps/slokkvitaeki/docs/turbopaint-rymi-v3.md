@@ -60,6 +60,21 @@ Hólf undir 4 m² fá aðeins m² (annars verður teikningin ólæsileg), og sti
 3. **Mælistikur** á eigin lagi.
 4. **Keyrt sjálfkrafa** á eftir „Greina veggi".
 
+## Staða áfanga 1 (16.12.2026): vélin er komin, takkinn ekki
+
+`lib/board/holf.ts` (`finnaHolf`, `veggirTilHolfa`, `rymiUrHolfum`) með prófum í `holf.test.ts`. Ekkert í viðmótinu
+kallar á hana enn. Tvennt bættist við aðferðina hér að ofan: framlenging stöðvast á veggnum sem hún rekst á (og
+reitirnir undir henni fara aftur til næsta hólfs), og sjálfstæð eyja ≥ 2 m² inni í hólfi er skorin úr útlínunni.
+
+| Teikning | R1 | R2 | R3 | R4 |
+|---|---|---|---|---|
+| Hólf / m² við 0,4 m | 20 / 2222 | 38 / 1276 | 15 / 2465 | 4 / 93 |
+
+Rými með opum breiðari en 0,8 m án hurðarlínu renna saman (sést á R4: þrjú svæði íbúðar verða eitt hólf).
+
+Eftir: Worker og takkinn „Búa til rými úr veggjum" (skiptir aðeins út rýmum með `ur: "veggir"`), og
+samþykktarprófið — herbergin á R2 og R4 talin í höndunum á teikningunum sjálfum.
+
 ## Ákvörðun sem má bíða þar til í áfanga 3
 
 Þegar tala á mælistiku er leiðrétt: á veggurinn að færast eða kvarðinn að breytast? Tillaga: veggurinn færist
