@@ -199,6 +199,7 @@ export interface LineObject extends BaseObject {
   veggur?: boolean;
   /** Tegund veggjar (leiðrétting): venjulegur veggur, glerveggur/gluggi, hurð, eldveggur EI-60 / EI-30, svalir (lágur
    * svalaveggur, 1,1 m) eða stigi (3D þrepastigi). Vantar = veggur. */
+  veggAfbrigdi?: "lagur" | "gluggi";
   veggTegund?: "veggur" | "gler" | "hurd" | "ei60" | "ei30" | "svalir" | "stigi";
   /** Veggurinn kom úr „Greina veggi" — auðkenni lotunnar (`g<tími36>`), svo hægt sé að eyða einni greiningu í heild. */
   greining?: string;

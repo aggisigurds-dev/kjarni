@@ -153,7 +153,7 @@ export function hurdIBilValda() {
   else toast.error("Veggirnir eru ekki í beinni línu með bil á milli");
 }
 
-export function VeggjaRitill() {
+export function VeggjaRitill({ mini = false }: { mini?: boolean }) {
   const virkur = useVeggjaRitill((s) => s.virkur);
   const forskodun = useVeggjaRitill((s) => s.forskodun);
   const greining = useVeggjaRitill((s) => s.greining);
@@ -232,7 +232,7 @@ export function VeggjaRitill() {
       {virkur ? <HusUtlinaYfirlag /> : null}
       {virkur || forskodun ? <RitilYfirlag virkur={virkur} /> : null}
       {/* Þéttur hamur: ræman (RitilThettStika) býr neðst á borðinu hjá táknaborðinu — sjá WhiteboardApp */}
-      {virkur ? thett ? null : <RitilSpjald /> : <RitilOpnari />}
+      {!mini && (virkur ? thett ? null : <RitilSpjald /> : <RitilOpnari />)}
       {virkur && hjalp && !thett ? <RitilHjalp /> : null}
       {greining ? <VeggjaGreining key={greining.planId} planId={greining.planId} tillogur={!!greining.tillogur} /> : null}
     </>
@@ -645,6 +645,10 @@ function RitilYfirlag({ virkur }: { virkur: boolean }) {
       }
     }
     const [ny] = nyirVeggir([[a[0], a[1], bp[0], bp[1]]], r.tegund, thykkt);
+    if (r.afbrigdi) {
+      ny.veggAfbrigdi = r.afbrigdi;
+      if (r.afbrigdi === "lagur") ny.dash = "dashed";
+    }
     b.addObjects([ny], false);
     k[k.length - 1] = a;
     if (k.length >= 2 && Math.hypot(Pt[0] - k[0][0], Pt[1] - k[0][1]) < 1e-6) {
