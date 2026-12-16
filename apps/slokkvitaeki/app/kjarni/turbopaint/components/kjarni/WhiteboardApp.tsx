@@ -2187,7 +2187,7 @@ export function WhiteboardApp() {
       ) : null} />
       <VeggjaYfirlit />
       </>}
-      {skodunVirk && !skodunUttekt ? (
+      {!miniUttekt && skodunVirk && !skodunUttekt ? (
         <div
           data-skodun-bordi
           className="flex shrink-0 items-center gap-2 border-b border-amber-300/25 bg-[#2b2513] py-1.5 pr-1.5 pl-3 text-[12.5px] text-amber-100"
