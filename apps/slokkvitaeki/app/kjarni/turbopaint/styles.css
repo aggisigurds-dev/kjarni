@@ -546,8 +546,3 @@ body:has(.tp-root),
 [data-tp-mobile] .tp-open-inspector {
   display: inline-flex;
 }
-
-/* Mini TurboPrint notar sitt eigið verkfærahaus og alla skjáhæðina. */
-.stn[data-tool="turbopaint"]:has([data-tp-mini]) > .stn-bar {
-  display: none;
-}

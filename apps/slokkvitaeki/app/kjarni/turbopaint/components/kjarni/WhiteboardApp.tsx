@@ -2138,7 +2138,8 @@ export function WhiteboardApp() {
         if (files.length) void runImport(files);
       }}
     >
-      {miniUttekt ? (
+      {miniUttekt ? <>
+        <style>{'.stn[data-tool="turbopaint"]:has([data-tp-mini]) > .stn-bar { display: none; }'}</style>
         <header className="flex shrink-0 items-center justify-between gap-2 border-b border-[#344765] bg-[#10233a] px-3 py-1">
           <div className="min-w-0">
             <h1 className="text-sm font-bold text-white">TurboPrint · Veggir</h1>
@@ -2149,7 +2150,7 @@ export function WhiteboardApp() {
             else window.history.back();
           }}>Loka</button>
         </header>
-      ) : <>
+      </> : <>
       <TopBar
         onImport={(files) => void runImport(files)}
         onVeljaTeikningu={(infoUrl) => void runUrlImport(infoUrl)}
