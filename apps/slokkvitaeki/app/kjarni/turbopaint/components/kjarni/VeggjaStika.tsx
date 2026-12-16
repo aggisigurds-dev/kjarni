@@ -6,7 +6,7 @@
 // Veggjaritillinn bætti við: þykkt valinna veggja, Sameina (samlínu → einn), Lengja að (tveir valdir) og Hurð í bil.
 
 import { AppWindow, BrickWall, DoorOpen, Fence, Flame, Link2, Merge, MoveHorizontal, Trash2 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { isDrawnLocked, isDrawnVisible } from "../../lib/board/layers";
 import { useHamur, type HamurId } from "../../lib/board/hamir";
@@ -243,6 +243,23 @@ export function VeggjaTegundSimaStika() {
   const nyTegund = useVeggjaRitill((s) => s.tegund);
   const nyThykkt = useVeggjaRitill((s) => s.thykktCm);
   const [thykktOpin, setThykktOpin] = useState(false);
+  // Þykktarlistinn lokast við smell utan hans og Esc — áður stóð hann opinn undir næsta spjaldi eða valmynd.
+  const thykktRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!thykktOpin) return;
+    const utan = (e: PointerEvent) => {
+      if (!thykktRef.current?.contains(e.target as Node)) setThykktOpin(false);
+    };
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setThykktOpin(false);
+    };
+    document.addEventListener("pointerdown", utan, true);
+    window.addEventListener("keydown", esc, true); // á window: Esc-hlustari ritilsins stöðvar atburðinn þar
+    return () => {
+      document.removeEventListener("pointerdown", utan, true);
+      window.removeEventListener("keydown", esc, true);
+    };
+  }, [thykktOpin]);
   const veggjaHamur = SIMA_VEGGJA_HAMIR.includes(hamur);
   const ritillVirkur = useVeggjaRitill((s) => s.virkur);
   const virktTol = useBoardStore((s) => s.tool);
@@ -321,7 +338,7 @@ export function VeggjaTegundSimaStika() {
         ))}
       </div>
       <span className="mx-0.5 h-5 w-px shrink-0 bg-white/15" />
-      <div className="relative shrink-0">
+      <div ref={thykktRef} className="relative shrink-0">
         <button
           type="button"
           title={veggir.length ? "Þykkt valinna veggja — smelltu til að breyta" : "Þykkt nýrra veggja — smelltu til að breyta"}

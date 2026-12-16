@@ -1,7 +1,7 @@
 "use client";
 
 import type Konva from "konva";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Group, Layer, Line, Rect, Stage, Text as KonvaText, Transformer } from "react-konva";
 import { toast } from "sonner";
 import { boardBounds, cameraFit, dashArray, effectiveGridGap, objectsOnDocument, rectFromPoints, simplifyPoints, translateObject, worldFromScreen } from "../../lib/board/geometry";
@@ -187,6 +187,13 @@ export function BoardCanvas({
   const eraseRef = useRef(false);
   const rightDownRef = useRef<{ x: number; y: number } | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; targetId: string | null } | null>(null);
+  // Hraðvalmyndin er mishá (allt að ~380 px á völdum veggjahópi): staðsett eftir MÆLDRI hæð svo hún klippist aldrei
+  // neðan borðsins undir stikunum (verk 75fc7078 — áður var gert ráð fyrir 280 px og neðstu takkarnir hurfu).
+  const menuRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = menuRef.current;
+    if (el && menu) el.style.top = `${Math.max(4, Math.min(menu.y, height - el.offsetHeight - 4))}px`;
+  });
   const polyRef = useRef<number[] | null>(null);
   const documentDragRef = useRef<{
     imageId: string;
@@ -1659,10 +1666,12 @@ export function BoardCanvas({
               "block w-full rounded-md px-2.5 py-1.5 text-left text-[12px] text-stone-200 hover:bg-white/10";
             return (
               <div
-                className="absolute z-30 w-52 rounded-xl border border-white/10 bg-[#1a1d2e]/95 p-1 shadow-2xl"
+                ref={menuRef}
+                data-hradvalmynd
+                className="absolute z-30 w-52 overflow-y-auto rounded-xl border border-white/10 bg-[#1a1d2e]/95 p-1 shadow-2xl"
                 style={{
                   left: Math.max(4, Math.min(menu.x, width - 216)),
-                  top: Math.max(4, Math.min(menu.y, height - 280)),
+                  maxHeight: Math.max(120, height - 8),
                 }}
                 onPointerDown={(e) => e.stopPropagation()}
                 onContextMenu={(e) => e.preventDefault()}

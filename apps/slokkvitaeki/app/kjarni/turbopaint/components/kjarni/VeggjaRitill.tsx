@@ -702,6 +702,8 @@ function RitilYfirlag({ virkur }: { virkur: boolean }) {
       }
       switch (lykill) {
         case "Escape": {
+          // opinn þykktarlisti (VeggjaStika) fær Esc-ið sjálfur
+          if (document.querySelector('[data-sima-thykkt][aria-expanded="true"]')) return;
           stoppa();
           if (kedja.current.length) return ljukaKedju();
           if (drag.current) {
