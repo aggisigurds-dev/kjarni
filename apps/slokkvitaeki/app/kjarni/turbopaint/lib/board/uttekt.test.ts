@@ -23,6 +23,7 @@ import {
   veljaUttektHaed,
   type UttektHaed,
 } from "./uttekt";
+import { veggirHaedar, type FrumVeggur } from "./teikning-veggir";
 import type { BoardObject } from "./types";
 import { VEGG_LITIR } from "./veggja-leidretting";
 
@@ -271,4 +272,20 @@ test("skrifaStillingarIHaed: vélmæld skekkja (ekki handvirk) skrifast aldrei, 
   const ut = skrifaStillingarIHaed([{ id: "a" }], "a", { skekkja: -0.64, husUtlina: [1, 2, 3, 4] }, mynd, frum);
   assert.equal("skekkja" in ut[0], false, "vélin skrifar aldrei hallann — aðeins handvirkt gildi");
   assert.equal("husUtlina" in ut[0], false, "tvö horn eru ekki útlína");
+});
+
+test("mini wall finishes survive reopening the saved floor in TurboPrint", () => {
+  const frum = { b: 600, h: 800 };
+  const mynd = { id: "plan", x: 20, y: 40, width: 300, height: 400 };
+  const veggir: FrumVeggur[] = [
+    { p: [10, 20, 100, 20], t: 8, tegund: "veggur", eld: 60, litur: "#ee1166" },
+    { p: [20, 30, 140, 30], t: 8, tegund: "svalir", afbrigdi: "lagur" },
+    { p: [50, 60, 180, 60], t: 8, tegund: "gler", afbrigdi: "gluggi" },
+  ];
+  const enduropnad = veggirIBord(veggirHaedar({ veggjaLinur: veggir }, frum).veggir, mynd, frum);
+  assert.equal(enduropnad[0].stroke, "#ee1166");
+  assert.equal(enduropnad[0].veggTegund, "ei60");
+  assert.equal(enduropnad[1].dash, "dashed");
+  assert.equal(enduropnad[2].veggAfbrigdi, "gluggi");
+  assert.deepEqual(veggirIFrum(enduropnad, mynd, frum), veggir);
 });
