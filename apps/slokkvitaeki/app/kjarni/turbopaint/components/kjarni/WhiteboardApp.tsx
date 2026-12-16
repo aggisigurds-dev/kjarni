@@ -2943,7 +2943,7 @@ function HelpDialog({
             165.BR1
           </a>
           : nærri útgöngum, mest 25&nbsp;m göngufjarlægð, varnarstaður (slanga + tæki), og skilti ef tæki
-          sést ekki. Handfang í 70–80&nbsp;cm.
+          sést ekki. Handfang í 70–80&nbsp;cm hæð frá gólfi, aldrei ofar en 90&nbsp;cm (rg. 1068/2011, 5.&nbsp;gr.).
         </p>
         <DialogFooter>
           <Button onClick={() => {
