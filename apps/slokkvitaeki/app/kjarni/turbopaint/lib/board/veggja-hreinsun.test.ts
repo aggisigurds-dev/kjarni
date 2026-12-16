@@ -502,3 +502,45 @@ test("útstæðar línur (lota 5, umferð 3): áslína sem stendur út úr útve
   assert.ok(e[3] <= 600 + 0.5 * dpm && e[3] >= 600 - 0.5 * dpm, "eldveggurinn endar við útvegginn: " + e.join(","));
   assert.deepEqual(sk.linur[1].p, allar[1].p, "útveggur óbreyttur");
 });
+
+test("húskassi: veggjaþykk lóðarmörk sem umlykja húsið eru mörk, ekki álma (7663bfd9)", () => {
+  const dpm = 50;
+  // 30 × 20 m hús með 30 cm veggjum, lóðarmörk teiknuð 8 cm þykk 6 m utan við
+  const hus = [...ferningur(0, 0, 1500, 1000, 15), L(700, 0, 700, 1000, 12)];
+  const lod = ferningur(-300, -300, 2100, 1600, 4);
+  const k = husKassi([...hus, ...lod], dpm)!;
+  assert.ok(k.x1 - k.x0 < 1800, "lóðarmörkin utan kassans: " + JSON.stringify(k));
+  // lítið hús á stórri lóð: mörkin bera meiri flöt en húsið og mega samt ekki verða aðalklasinn
+  const litid = ferningur(1000, 1000, 600, 500, 12);
+  const stor = ferningur(0, 0, 3000, 2500, 4);
+  const k2 = husKassi([...litid, ...stor], dpm)!;
+  assert.ok(k2.x1 - k2.x0 < 800, "kassinn er um húsið, ekki lóðina: " + JSON.stringify(k2));
+  // þykkir útveggir umhverfis þykkari innri kjarna eru húsið sjálft, ekki mörk
+  const utveggir = ferningur(0, 0, 1500, 1000, 10);
+  const kjarni = ferningur(500, 300, 500, 400, 20);
+  const k3 = husKassi([...utveggir, ...kjarni], dpm)!;
+  assert.ok(k3.x1 - k3.x0 >= 1500, "útveggirnir standa: " + JSON.stringify(k3));
+});
+
+test("húskassi: aðskilið jafnstórt hús 25 m frá er annað hús; brot af sama húsi eru það ekki (7663bfd9)", () => {
+  const dpm = 50;
+  const hus = ferningur(0, 0, 1500, 1000, 15);
+  const nagranni = ferningur(2750, 0, 1500, 1000, 15);
+  const k = husKassi([...hus, ...nagranni], dpm)!;
+  assert.ok(k.x1 < 1600, "nágrannahúsið utan kassans: " + JSON.stringify(k));
+  // tveir útveggir í sömu fjarlægð (vöruhús sem greiningin tengdi ekki, sbr. Breiðhöfða 13) haldast með
+  const brot = [L(2750, 0, 4250, 0, 15), L(4250, 0, 4250, 1000, 15)];
+  const kB = husKassi([...hus, ...brot], dpm)!;
+  assert.ok(kB.x1 > 4200, "útveggjabrotin haldast: " + JSON.stringify(kB));
+});
+
+test("húskassi: 6 × 5 m álma við stórt hús kemst inn; þunnlínu-kassi gerir það ekki (7663bfd9)", () => {
+  const dpm = 50;
+  const hus = ferningur(0, 0, 3000, 2000, 15); // 60 × 40 m
+  const alma = ferningur(3100, 200, 300, 250, 10); // 6 × 5 m, 20 cm veggir, 2 m frá — undir 20 % og 8 % mörkunum
+  const k = husKassi([...hus, ...alma], dpm)!;
+  assert.ok(k.x1 >= 3400, "álman inni: " + JSON.stringify(k));
+  const thunnur = ferningur(3100, 200, 300, 250, 4);
+  const kT = husKassi([...hus, ...thunnur], dpm)!;
+  assert.ok(kT.x1 < 3200, "þunnur kassi utan: " + JSON.stringify(kT));
+});
