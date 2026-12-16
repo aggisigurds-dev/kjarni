@@ -2139,9 +2139,15 @@ export function WhiteboardApp() {
       }}
     >
       {miniUttekt ? (
-        <header className="shrink-0 border-b border-[#344765] bg-[#10233a] px-3 py-2">
-          <h1 className="text-sm font-bold text-white">TurboPrint · Veggir</h1>
-          {miniTilbuid ? <p className="truncate text-xs text-slate-300">{useBoardStore.getState().name}</p> : null}
+        <header className="flex shrink-0 items-center justify-between gap-2 border-b border-[#344765] bg-[#10233a] px-3 py-1">
+          <div className="min-w-0">
+            <h1 className="text-sm font-bold text-white">TurboPrint · Veggir</h1>
+            {miniTilbuid ? <p className="truncate text-xs text-slate-300">{useBoardStore.getState().name}</p> : null}
+          </div>
+          <button type="button" className="min-h-11 shrink-0 px-2 text-sm text-white" onClick={() => {
+            if (window.opener) window.close();
+            else window.history.back();
+          }}>Loka</button>
         </header>
       ) : <>
       <TopBar
