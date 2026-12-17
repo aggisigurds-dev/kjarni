@@ -38,6 +38,7 @@ import {
   HAND_SPASSIA_M,
   husUtlina,
   kassaButar,
+  lengdLinu,
   lesaHandUtlinu,
   lesaVikmork,
   punktIFjolhyrningi,
@@ -543,4 +544,120 @@ test("húskassi: 6 × 5 m álma við stórt hús kemst inn; þunnlínu-kassi ger
   const thunnur = ferningur(3100, 200, 300, 250, 4);
   const kT = husKassi([...hus, ...thunnur], dpm)!;
   assert.ok(kT.x1 < 3200, "þunnur kassi utan: " + JSON.stringify(kT));
+});
+
+// ── húskassi, seinni umferð (7663bfd9): veggjaþykk lóðarmörk, opið nágrannahús og þunn álma ──────────────────────────────
+
+/** Þykktin sem efsti fjórðungur af lengd línanna nær — „útveggjaþykkt" settsins (sama mæling og í husKassi). */
+function utveggjaThykkt(linur: HLina[]): number {
+  const r = [...linur].sort((a, b) => b.t - a.t);
+  const heild = r.reduce((s, l) => s + lengdLinu(l.p), 0);
+  let sum = 0;
+  for (const l of r) {
+    sum += lengdLinu(l.p);
+    if (sum >= heild * 0.25) return l.t;
+  }
+  return 0;
+}
+const mynd = (k: { x0: number; y0: number; x1: number; y1: number } | null) => (k ? [k.x0, k.y0, k.x1, k.y1].map((n) => Math.round(n)) : null);
+const lesaSett = (nafn: string) => JSON.parse(readFileSync(new URL(`./fixtures/${nafn}`, import.meta.url), "utf8")) as { dpm: number; linur: HLina[] };
+/** Raungögn sem sannleikur: leiðréttir veggir Agnars á fjórum hæðum (dílar frummyndar). */
+const RAUNSETT = [
+  { nafn: "R1", ...lesaSett("veggjamaeling/R1.json") },
+  { nafn: "R2", ...lesaSett("veggjamaeling/R2.json") },
+  { nafn: "R3", ...lesaSett("veggjamaeling/R3.json") },
+  { nafn: "R4", ...lesaSett("veggjamaeling/R4.json") },
+];
+
+test("húskassi: veggjaþykk lóðarmörk (12–16 cm) um heila byggingu eru mörk — líka lítið hús á stórri lóð (7663bfd9)", () => {
+  const dpm = 50;
+  // 30 × 20 m hús með 30 cm útveggjum og 24 cm innveggjum; lóðin 6 m utan við, teiknuð 12, 14 og 16 cm þykk
+  const hus = [...ferningur(0, 0, 1500, 1000, 15), L(700, 0, 700, 1000, 12), L(0, 500, 700, 500, 12)];
+  for (const t of [6, 7, 8]) {
+    const k = husKassi([...hus, ...ferningur(-300, -300, 2100, 1600, t)], dpm)!;
+    assert.deepEqual(mynd(k), mynd(husKassi(hus, dpm)), `lóð ${t * 2} cm utan kassans: ${JSON.stringify(k)}`);
+  }
+  // lóðin ófullkomin (þrjár hliðar) er líka mörk
+  const thrjarHlidar = [L(-300, -300, 2100, -300, 8), L(2100, -300, 2100, 1300, 8), L(2100, 1300, -300, 1300, 8)];
+  assert.ok(husKassi([...hus, ...thrjarHlidar], dpm)!.x1 < 1700, "lóð úr þrem hliðum utan kassans");
+  // 12 × 10 m hús á 60 × 50 m lóð: mörkin bera meiri flöt en húsið og mega samt ekki ráða
+  const litid = [...ferningur(1000, 1000, 600, 500, 15), L(1300, 1000, 1300, 1500, 12)];
+  const k2 = husKassi([...litid, ...ferningur(0, 0, 3000, 2500, 7)], dpm)!;
+  assert.ok(k2.x1 - k2.x0 < 800 && k2.y1 - k2.y0 < 700, "kassinn er um húsið, ekki lóðina: " + JSON.stringify(k2));
+  // þykkir útveggir (20 cm) um þykkari kjarna (40 cm) eru húsið sjálft, ekki lóð — þakið á þykktinni er 18 cm
+  const k3 = husKassi([...ferningur(0, 0, 1500, 1000, 10), ...ferningur(500, 300, 500, 400, 20)], dpm)!;
+  assert.ok(k3.x1 - k3.x0 >= 1500, "útveggirnir standa: " + JSON.stringify(k3));
+  // umlykjandi klasi sem er jafnþykkur húsinu er ekki lóð (hún er teiknuð þynnri en útveggirnir)
+  const jafn = husKassi([...ferningur(0, 0, 1500, 1000, 8), ...ferningur(-300, -300, 2100, 1600, 8)], dpm)!;
+  assert.ok(jafn.x1 - jafn.x0 >= 2100, "jafnþykkt umlykjandi klasi er ekki lóð: " + JSON.stringify(jafn));
+});
+
+test("húskassi: lóðarmörk teiknuð 6 m utan við RAUNVEGGI fjögurra hæða komast ekki inn (7663bfd9)", () => {
+  for (const s of RAUNSETT) {
+    const grunnur = husKassi(s.linur, s.dpm, { spassia: 0.02 });
+    assert.ok(grunnur, s.nafn);
+    const ps = s.linur.flatMap((l) => l.p);
+    const xs = ps.filter((_, i) => i % 2 === 0), ys = ps.filter((_, i) => i % 2 === 1), m = 6 * s.dpm;
+    // veggjaþykk lóð: 55 % af útveggjaþykkt hússins
+    const t = 0.55 * utveggjaThykkt(s.linur);
+    const lod = ferningur(Math.min(...xs) - m, Math.min(...ys) - m, Math.max(...xs) - Math.min(...xs) + 2 * m, Math.max(...ys) - Math.min(...ys) + 2 * m, t);
+    assert.deepEqual(mynd(husKassi([...s.linur, ...lod], s.dpm, { spassia: 0.02 })), mynd(grunnur), `${s.nafn}: lóð með þykkt ${t.toFixed(1)} dílar utan kassans`);
+  }
+});
+
+test("húskassi: opið nágrannahús (blaðið klippir það) með vegg að aðalhúsinu er annað hús; brot af sama húsi sem er opið að húsinu er það ekki (7663bfd9)", () => {
+  const dpm = 50;
+  const hus = [...ferningur(0, 0, 1500, 1000, 15), L(700, 0, 700, 1000, 12)];
+  const grunnur = mynd(husKassi(hus, dpm));
+  const vinstri = L(2750, 0, 2750, 1000), efri = L(2750, 0, 4250, 0), nedri = L(2750, 1000, 4250, 1000), haegri = L(4250, 0, 4250, 1000);
+  // þrjár hliðar sjást, hliðin að húsinu er veggur (vantar hægri hlið: blaðbrún)
+  assert.deepEqual(mynd(husKassi([...hus, vinstri, efri, nedri], dpm)), grunnur, "opið hús utan kassans");
+  // tvær hliðar sjást: veggur að húsinu og ein hlið
+  assert.deepEqual(mynd(husKassi([...hus, vinstri, efri], dpm)), grunnur, "L með vegg að húsinu utan kassans");
+  // dyr (1,5 m gat) á veggnum að húsinu: hliðin er enn þakin og telst veggur
+  assert.deepEqual(mynd(husKassi([...hus, L(2750, 0, 2750, 450), L(2750, 525, 2750, 1000), efri, nedri], dpm)), grunnur, "vegg að húsinu með hurðargati");
+  // brot sama húss: tvær hliðar en hliðin að húsinu opin — haldast með (útveggir vöruhúss sem greiningin tengdi ekki)
+  assert.ok(husKassi([...hus, efri, haegri], dpm)!.x1 > 4200, "brot (efri + hægri) haldast");
+  assert.ok(husKassi([...hus, efri, haegri, nedri], dpm)!.x1 > 4200, "U opið að húsinu heldur sér");
+});
+
+test("húskassi: opið nágrannahús við RAUNVEGGI — kassinn helst um húsið, brot opið að húsinu heldur sér (7663bfd9)", () => {
+  // R1, R2, R3: veggir Agnars; nágranninn er 25 m til hægri, 80 % af stærð hússins, með útveggjaþykkt þess
+  for (const s of RAUNSETT.filter((r) => ["R1", "R2", "R3"].includes(r.nafn))) {
+    const g = husKassi(s.linur, s.dpm, { spassia: 0 })!;
+    const w = g.x1 - g.x0, h = g.y1 - g.y0, t = Math.max(utveggjaThykkt(s.linur), 4);
+    const x0 = g.x1 + 25 * s.dpm, y0 = g.y0 + h * 0.1, b = w * 0.8, d = h * 0.8;
+    const opid = [L(x0, y0, x0 + b, y0, t), L(x0, y0 + d, x0 + b, y0 + d, t), L(x0, y0, x0, y0 + d, t)]; // veggur að húsinu, hægri hlið vantar
+    assert.deepEqual(mynd(husKassi([...s.linur, ...opid], s.dpm, { spassia: 0 })), mynd(g), `${s.nafn}: opið nágrannahús utan kassans`);
+    const brot = [L(x0, y0, x0 + b, y0, t), L(x0, y0 + d, x0 + b, y0 + d, t), L(x0 + b, y0, x0 + b, y0 + d, t)]; // hliðin að húsinu opin
+    assert.ok(husKassi([...s.linur, ...brot], s.dpm, { spassia: 0 })!.x1 >= x0 + b, `${s.nafn}: brot sama húss helst með`);
+  }
+});
+
+test("húskassi: þunn álma sem hallar sér að húsinu (veggir á þrem hliðum, opin að húsinu) kemst inn; lokaður þunnur kassi og hárlínur ekki (7663bfd9)", () => {
+  const dpm = 50;
+  const stort = ferningur(0, 0, 3000, 2000, 15); // 60 × 40 m, 30 cm útveggir
+  // 6 × 5 m álma 2 m frá húsinu, veggir 8–16 cm: lokast af útvegg hússins
+  for (const t of [4, 5, 6, 8]) {
+    const alma = [L(3100, 200, 3400, 200, t), L(3400, 200, 3400, 450, t), L(3400, 450, 3100, 450, t)];
+    const k = husKassi([...stort, ...alma], dpm)!;
+    assert.ok(k.x1 >= 3400, `þunn álma (${t * 2} cm) inni: ${JSON.stringify(k)}`);
+  }
+  // 2 m frá húsinu, á hlið sem snýr upp
+  const uppi = [L(500, -400, 500, -100, 4), L(500, -400, 800, -400, 4), L(800, -400, 800, -100, 4)];
+  assert.ok(husKassi([...stort, ...uppi], dpm)!.y0 <= -400, "álma ofan við húsið, opin niður að því");
+  // hús með þunna veggi líka (20 cm): álma með 10 cm veggjum
+  const thunnt = [...ferningur(0, 0, 3000, 2000, 10), L(3100, 200, 3400, 200, 5), L(3400, 200, 3400, 450, 5), L(3400, 450, 3100, 450, 5)];
+  assert.ok(husKassi(thunnt, dpm)!.x1 >= 3400, "þunn álma við þunnt hús");
+  // lokaður þunnur kassi (gámur, húsgögn, titilreitur) með vegg að húsinu kemst EKKI inn
+  assert.ok(husKassi([...stort, ...ferningur(3100, 200, 300, 250, 4)], dpm)!.x1 < 3200, "lokaður þunnur kassi utan");
+  // hárlínu-U (málsetning með útdráttarlínum) er undir 7 cm gólfinu
+  const mals = [L(3100, 200, 3400, 200, 1.5), L(3400, 200, 3400, 450, 1.5), L(3400, 450, 3100, 450, 1.5)];
+  assert.ok(husKassi([...stort, ...mals], dpm)!.x1 < 3200, "hárlínur utan");
+  // U sem opnast frá húsinu (vegg að húsinu en opið út) hallar sér ekki að því
+  const afHusi = [L(3100, 200, 3100, 450, 4), L(3100, 200, 3400, 200, 4), L(3100, 450, 3400, 450, 4)];
+  assert.ok(husKassi([...stort, ...afHusi], dpm)!.x1 < 3200, "U sem snýr frá húsinu utan");
+  // álma lengra en 4 m frá húsinu hallar sér ekki að því
+  const langt = [L(3300, 200, 3600, 200, 4), L(3600, 200, 3600, 450, 4), L(3600, 450, 3300, 450, 4)];
+  assert.ok(husKassi([...stort, ...langt], dpm)!.x1 < 3200, "álma 6 m frá húsinu utan");
 });
