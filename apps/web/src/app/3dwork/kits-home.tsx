@@ -200,7 +200,7 @@ export function KitsHome() {
                 className="flex min-h-14 min-w-0 items-center gap-1.5 rounded-xl border border-[var(--wb-panel-border)] bg-[var(--wb-panel)] px-2 text-left hover:border-[#ae8950] sm:gap-3 sm:p-3"
               >
                 <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-[#342b20] sm:size-9 text-[#e5bd75]"><Upload className="size-4" aria-hidden /></span>
-                <span className="min-w-0 text-xs leading-snug font-semibold sm:text-sm">Flytja inn<span className="block text-xs font-medium text-[var(--wb-ink-mute)]">STL eða 3MF</span></span>
+                <span className="min-w-0 text-xs leading-snug font-semibold sm:text-sm">Flytja inn<span className="block text-[10px] whitespace-nowrap font-medium text-[var(--wb-ink-mute)] sm:text-xs">STL / 3MF</span></span>
               </button>
               <button
                 type="button"
@@ -208,7 +208,7 @@ export function KitsHome() {
                 className="flex min-h-14 min-w-0 items-center gap-1.5 rounded-xl border border-[var(--wb-panel-border)] bg-[var(--wb-panel)] px-2 text-left hover:border-[#ae8950] sm:gap-3 sm:p-3"
               >
                 <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-[#342b20] sm:size-9 text-[#e5bd75]"><PencilRuler className="size-4" aria-hidden /></span>
-                <span className="min-w-0 text-xs leading-snug font-semibold sm:text-sm">2D skissa</span>
+                <span className="min-w-0 text-xs leading-snug font-semibold sm:text-sm">2D<br className="sm:hidden" /> <span className="whitespace-nowrap">skissa</span></span>
               </button>
             </div>
             <input
