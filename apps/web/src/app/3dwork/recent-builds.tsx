@@ -114,7 +114,7 @@ function BuildCard({
             {names.length > 0 ? `: ${names.join(' · ')}` : ''}
           </span>
           {!entry.cloud && (
-            <span className="text-[0.65rem] font-semibold text-amber-600">On this computer only</span>
+            <span className="text-[0.65rem] font-semibold text-amber-600">Aðeins í þessu tæki</span>
           )}
         </span>
       </button>
@@ -147,7 +147,7 @@ export function RecentBuilds({
   compact = false,
 }: {
   onOpen: (entry: ProjectListEntry) => void;
-  /** Small cards: the start page keeps recent work at the bottom, out of the way. */
+  /** Use smaller previews on compact lists. */
   compact?: boolean;
 }) {
   const [entries, setEntries] = useState<ProjectListEntry[] | null>(null);
@@ -231,23 +231,23 @@ export function RecentBuilds({
   }, [generation]);
 
   if (entries === null) {
-    return <p className="px-1 py-6 text-sm text-slate-500">Looking for your builds…</p>;
+    return <p className="px-1 py-6 text-sm text-slate-500">Sæki verkefnin þín…</p>;
   }
 
   return (
     <section>
       <div className="mb-2 flex items-center gap-2 px-1">
         <Clock className="h-4 w-4 text-emerald-600" />
-        <h2 className={LABEL}>Recent work</h2>
+        <h2 className={LABEL}>Nýleg verkefni</h2>
         {cloudFailed && (
           <span className="text-[0.65rem] text-amber-700">
-            Supabase did not answer — showing this computer only.
+            Náði ekki í skýið. Sýni verkefni úr þessu tæki.
           </span>
         )}
       </div>
       {entries.length === 0 ? (
         <p className="px-1 py-4 text-sm text-slate-500">
-          Nothing yet. Open the 3D bench and drop an STL or 3MF on it, or pick parts from Drive below.
+          Engin nýleg verkefni. Veldu Nýtt verkefni eða flyttu inn STL- eða 3MF-skrá.
         </p>
       ) : (
         <div
