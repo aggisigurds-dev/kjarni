@@ -144,7 +144,7 @@ export function KitsHome() {
   }
 
   return (
-    <div className="wb-theme h-dvh overflow-y-auto bg-[var(--wb-ground)] text-[var(--wb-ink)]">
+    <div className="wb-theme wb-dashboard h-dvh overflow-y-auto bg-[var(--wb-ground)] text-[var(--wb-ink)]">
       <div className="flex min-h-full flex-col gap-2 p-2">
         <div className={`${PANEL} bench-chrome relative z-40 flex flex-wrap items-center gap-2 px-2 py-1.5`}>
           <div className="flex min-w-0 items-center gap-2">
