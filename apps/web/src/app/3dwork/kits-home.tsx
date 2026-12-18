@@ -1,21 +1,10 @@
 'use client';
 
-/**
- * First paint of 3dwork — the start page: one collection as a showcase first
- * (Söfn: the parts assembled as an AR-15, the parts by layer underneath — open
- * one, change it, save and close), then the Partasafn with room to sort it
- * (collections, layers you switch on and off, planning boards for pictures of
- * fittings, categories, printed / made / bought), and recent work small at the
- * bottom (17.10.2026: "not that important"). STL / 3MF dropped on the page go
- * straight into the library, no board needed.
- *
- * The 3D bench (Three.js / WebGL) is a separate chunk, so this page stays light
- * until the bench is asked for.
- */
+/** 3Dwork homepage. Load the project tools and 3D views when their section opens. */
 
 import dynamic from 'next/dynamic';
 import { useRef, useState } from 'react';
-import { Boxes, ChevronDown, Cloud, Library, Plus, Upload } from 'lucide-react';
+import { ArrowUpRight, Boxes, ChevronDown, Cloud, FolderOpen, Grid2X2, Library, PencilRuler, Plus, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import type { Favorite } from '@/lib/3dwork/favorites';
 import { isPartFile, PART_FILE_ACCEPT } from '@/lib/3dwork/import-part';
@@ -26,7 +15,7 @@ import { CloudPicker } from './cloud-picker';
 import { KitBoard } from './kit-board';
 import './ragnarok/theme.css';
 import { RecentBuilds } from './recent-builds';
-import { ACTION_GHOST, LABEL, PANEL } from './ui';
+import { LABEL, PANEL } from './ui';
 
 const DriveBrowser = dynamic(
   () => import('./drive-browser').then((mod) => ({ default: mod.DriveBrowser })),
@@ -61,10 +50,15 @@ export type PendingImport = {
 
 type Engine = null | 'bench' | 'sketch';
 
-const TOP_BUTTON =
-  'inline-flex min-h-9 items-center gap-1 rounded border px-2.5 text-[0.7rem] font-extrabold uppercase tracking-[0.03em]';
+const SECTIONS = [
+  { id: 'projects', label: 'Verkefni', Icon: FolderOpen },
+  { id: 'collections', label: 'Söfn', Icon: Grid2X2 },
+  { id: 'library', label: 'Partasafn', Icon: Library },
+] as const;
+type Section = (typeof SECTIONS)[number]['id'];
 
 export function KitsHome() {
+  const [section, setSection] = useState<Section>('projects');
   const [engine, setEngine] = useState<Engine>(null);
   const [pending, setPending] = useState<PendingImport | null>(null);
   const [pendingCloudId, setPendingCloudId] = useState<string | null>(null);
@@ -76,7 +70,6 @@ export function KitsHome() {
   // Bumped on the way back from the bench, so the projects and the library are read again.
   const [visit, setVisit] = useState(0);
   const importInput = useRef<HTMLInputElement | null>(null);
-  const libraryRef = useRef<HTMLDivElement | null>(null);
 
   const goHome = () => {
     setEngine(null);
@@ -145,38 +138,79 @@ export function KitsHome() {
 
   return (
     <div className="wb-theme wb-dashboard h-dvh overflow-y-auto bg-[var(--wb-ground)] text-[var(--wb-ink)]">
-      <div className="flex min-h-full flex-col gap-2 p-2">
-        <div className={`${PANEL} bench-chrome relative z-40 flex flex-wrap items-center gap-2 px-2 py-1.5`}>
-          <div className="flex min-w-0 items-center gap-2">
-            <span className="wb-mark" aria-hidden="true">
-              <i />
-              <i />
-            </span>
-            <Boxes className="h-5 w-5 shrink-0 text-[var(--wb-label)]" />
-            <span className="text-sm font-bold tracking-[0.04em] text-[var(--wb-ink)]">3dwork</span>
-            <span className="hidden text-[0.65rem] text-[var(--wb-ink-mute)] sm:inline">Verkefni og Partasafn</span>
+      <header className="border-b border-[#4f4330] bg-[#181a1d] text-[#f5f0e6]">
+        <div className="relative isolate mx-auto max-w-6xl overflow-hidden px-4 pt-5 sm:px-8 sm:pt-8">
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-y-0 right-0 -z-10 w-2/3 opacity-35 [mask-image:linear-gradient(to_right,transparent,black)]"
+            style={{ backgroundImage: 'linear-gradient(#785f39 1px, transparent 1px), linear-gradient(90deg, #785f39 1px, transparent 1px)', backgroundSize: '32px 32px' }}
+          />
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <span className="flex size-11 items-center justify-center rounded-xl border border-[#675437] bg-[#27231d] text-[#e8c784]">
+                <Boxes className="size-5" aria-hidden />
+              </span>
+              <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">3Dwork</h1>
+            </div>
+            <button
+              type="button"
+              onClick={() => setEngine('bench')}
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-3 text-sm font-semibold hover:bg-white/10"
+            >
+              Vinnuborð <ArrowUpRight className="size-4 text-[#e5bd75]" aria-hidden />
+            </button>
           </div>
-          <div className="ml-auto flex flex-wrap items-center gap-1.5">
-            <button
-              type="button"
-              className="wb-bronze-btn inline-flex min-h-9 items-center gap-1 px-2.5 text-[0.7rem] font-extrabold uppercase tracking-[0.03em]"
-              onClick={() => {
-                setStartFresh(true);
-                setEngine('bench');
-              }}
-            >
-              <Plus className="h-3.5 w-3.5" />
-              Nýtt verkefni
-            </button>
-            <button
-              type="button"
-              className={`${TOP_BUTTON} border-[var(--wb-tool-border)] bg-[var(--wb-tool-bg)] text-[var(--wb-tool-ink)] hover:bg-[var(--wb-tool-hover)]`}
-              onClick={() => importInput.current?.click()}
-              title="STL eða 3MF í nýtt verkefni á bekknum. Til að setja parta í Partasafnið: dragðu þá á það hér fyrir neðan."
-            >
-              <Upload className="h-3.5 w-3.5" />
-              Flytja inn part
-            </button>
+
+          <nav aria-label="Svæði í 3Dwork" className="mt-4 grid grid-cols-3 gap-1.5 sm:mt-6 sm:flex">
+            {SECTIONS.map(({ id, label, Icon }) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={section === id}
+                onClick={() => setSection(id)}
+                className={'flex min-h-12 items-center justify-center gap-1.5 rounded-t-xl border border-b-0 px-2 text-sm font-semibold sm:px-5 ' +
+                  (section === id ? 'border-[#675437] bg-[#2a2721] text-[#f0ce90]' : 'border-transparent text-[#d8cdbb] hover:bg-white/10 hover:text-white')}
+              >
+                <Icon className="size-4 shrink-0" aria-hidden />
+                {label}
+              </button>
+            ))}
+          </nav>
+        </div>
+      </header>
+
+      <main className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-5 sm:gap-5 sm:px-8 sm:py-6">
+        {section === 'projects' && (
+          <>
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+              <button
+                type="button"
+                onClick={() => {
+                  setStartFresh(true);
+                  setEngine('bench');
+                }}
+                className="col-span-2 flex min-h-[4.5rem] items-center gap-3 rounded-2xl bg-[#e5bd75] p-3 text-left text-[#221a0f] hover:bg-[#f0cc8f] sm:col-span-1"
+              >
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#322617] text-[#f0ce90]"><Plus className="size-5" aria-hidden /></span>
+                <span className="text-sm font-semibold">Nýtt verkefni</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => importInput.current?.click()}
+                className="flex min-h-[4.5rem] min-w-0 items-center gap-2 rounded-2xl border border-[var(--wb-panel-border)] bg-[var(--wb-panel)] p-2.5 text-left hover:border-[#ae8950] sm:gap-3 sm:p-3"
+              >
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#342b20] text-[#e5bd75]"><Upload className="size-4" aria-hidden /></span>
+                <span className="min-w-0 text-sm leading-snug font-semibold">Flytja inn<span className="block text-xs font-medium text-[var(--wb-ink-mute)]">STL eða 3MF</span></span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setEngine('sketch')}
+                className="flex min-h-[4.5rem] min-w-0 items-center gap-2 rounded-2xl border border-[var(--wb-panel-border)] bg-[var(--wb-panel)] p-2.5 text-left hover:border-[#ae8950] sm:gap-3 sm:p-3"
+              >
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#342b20] text-[#e5bd75]"><PencilRuler className="size-4" aria-hidden /></span>
+                <span className="min-w-0 text-sm leading-snug font-semibold">2D skissa</span>
+              </button>
+            </div>
             <input
               ref={importInput}
               type="file"
@@ -189,92 +223,68 @@ export function KitsHome() {
                 importToNewBuild(files);
               }}
             />
-            <div className="flex overflow-hidden rounded border border-[var(--wb-tool-border)]">
-              <button
-                type="button"
-                onClick={() => setEngine('bench')}
-                className="bg-[var(--wb-tool-bg)] px-3 py-1.5 text-[0.65rem] font-extrabold uppercase tracking-[0.03em] text-[var(--wb-tool-ink)] hover:bg-[var(--wb-tool-hover)]"
-              >
-                3D bench
-              </button>
-              <button
-                type="button"
-                onClick={() => setEngine('sketch')}
-                className="border-l border-[var(--wb-tool-border)] px-3 py-1.5 text-[0.65rem] font-extrabold uppercase tracking-[0.03em] text-[var(--wb-ink-mute)] hover:text-[var(--wb-ink)]"
-              >
-                2D sketch
-              </button>
-            </div>
-            <button type="button" className={`${ACTION_GHOST} inline-flex items-center gap-1`} onClick={() => setShowCloud(true)}>
-              <Cloud className="h-3.5 w-3.5" />
-              Öll verkefni
-            </button>
-            <button
-              type="button"
-              className={`${ACTION_GHOST} inline-flex items-center gap-1`}
-              onClick={() => libraryRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-            >
-              <Library className="h-3.5 w-3.5" />
-              Partasafn
-            </button>
-          </div>
-        </div>
-
-        <CollectionsView key={`sofn-${visit}`} onEditPart={editPart} />
-
-        <div ref={libraryRef} className="scroll-mt-2 md:h-[calc(100dvh-1rem)] md:min-h-[560px]">
-          <PartsLibrary
-            key={`library-${visit}`}
-            open
-            layout="page"
-            onClose={() => undefined}
-            onOpenBoard={openBoard}
-            onEditPart={editPart}
-          />
-        </div>
-
-        <div className={PANEL}>
-          <button
-            type="button"
-            onClick={() => setShowKits((value) => !value)}
-            className="flex w-full items-center gap-2 px-3 py-2 text-left"
-            aria-expanded={showKits}
-          >
-            <span className={`${LABEL} flex-1`}>Parts from Drive, as pictures</span>
-            <ChevronDown className={`h-4 w-4 text-slate-500 transition-transform ${showKits ? 'rotate-180' : ''}`} />
-          </button>
-          {showKits && (
-            <div className="h-[70dvh] border-t border-slate-200">
-              <KitBoard
-                driveOpen={showDrive}
-                onConnectDrive={() => setShowDrive(true)}
-                onOpenIn3dwork={(files, tags) => {
-                  setPending({ files, tags });
+            <section aria-label="Vistað á vinnuborðum" className="rounded-2xl border border-[var(--wb-panel-border)] bg-[var(--wb-panel)] p-3 sm:p-5">
+              <div className="mb-2 flex justify-end">
+                <button
+                  type="button"
+                  className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[var(--wb-tool-border)] px-3 text-sm font-semibold hover:bg-[var(--wb-tool-hover)]"
+                  onClick={() => setShowCloud(true)}
+                >
+                  <Cloud className="size-4 text-[#e5bd75]" aria-hidden /> Öll verkefni
+                </button>
+              </div>
+              <RecentBuilds
+                key={visit}
+                onOpen={(entry) => {
+                  if (entry.local) rememberOpenProject(entry.id);
+                  else setPendingCloudId(entry.id);
                   setEngine('bench');
                 }}
               />
-            </div>
-          )}
-        </div>
+            </section>
+          </>
+        )}
 
-        <div className={`${PANEL} p-2`}>
-          <RecentBuilds
-            key={`builds-${visit}`}
-            compact
-            onOpen={(entry) => {
-              // A build this computer has opens from its own copy, and the bench
-              // still checks Supabase for a newer one; one made elsewhere comes
-              // straight from Supabase.
-              if (entry.local) {
-                rememberOpenProject(entry.id);
-              } else {
-                setPendingCloudId(entry.id);
-              }
-              setEngine('bench');
-            }}
-          />
-        </div>
-      </div>
+        {section === 'collections' && <CollectionsView key={visit} onEditPart={editPart} />}
+
+        {section === 'library' && (
+          <>
+            <div className="min-w-0 md:h-[calc(100dvh-12rem)] md:min-h-[520px]">
+              <PartsLibrary
+                key={visit}
+                open
+                layout="page"
+                onClose={() => undefined}
+                onOpenBoard={openBoard}
+                onEditPart={editPart}
+              />
+            </div>
+            <div className={PANEL}>
+              <button
+                type="button"
+                onClick={() => setShowKits((value) => !value)}
+                className="flex min-h-11 w-full items-center gap-2 px-3 py-2 text-left"
+                aria-expanded={showKits}
+              >
+                <span className={LABEL + ' flex-1'}>Partar úr Drive</span>
+                <ChevronDown className={'h-4 w-4 text-slate-500 transition-transform ' + (showKits ? 'rotate-180' : '')} />
+              </button>
+              {showKits && (
+                <div className="h-[70dvh] border-t border-slate-200">
+                  <KitBoard
+                    driveOpen={showDrive}
+                    onConnectDrive={() => setShowDrive(true)}
+                    onOpenIn3dwork={(files, tags) => {
+                      setPending({ files, tags });
+                      setEngine('bench');
+                    }}
+                  />
+                </div>
+              )}
+            </div>
+          </>
+        )}
+      </main>
 
       <CloudPicker
         open={showCloud}
