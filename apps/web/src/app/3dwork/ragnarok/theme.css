@@ -252,3 +252,72 @@
   --wb-field-bg: inherit;
   --wb-focus: inherit;
 }
+
+/* Gallery polish: visual presentation only, with distinct empty preview states.
+   Never substitute an unrelated model image for an unavailable thumbnail. */
+.wb-dashboard {
+  scrollbar-color: #5b5650 #1a1b1d;
+}
+.wb-dashboard * {
+  scrollbar-color: #5b5650 #1f2022;
+}
+.wb-dashboard input::placeholder,
+.wb-dashboard textarea::placeholder {
+  color: #aaa49b;
+  opacity: 1;
+}
+.wb-dashboard .dw-project-card {
+  background: linear-gradient(165deg, #292827, #202123 66%);
+  border-color: #43413c;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 4%), 0 3px 14px rgb(0 0 0 / 16%);
+}
+.wb-dashboard .dw-project-card:hover {
+  border-color: #b69a66;
+}
+.wb-dashboard .dw-project-image {
+  background: radial-gradient(ellipse at 50% 35%, #4b4134, #252527 75%);
+  border-bottom: 1px solid #403a32;
+}
+.wb-dashboard .dw-project-image-empty {
+  aspect-ratio: 2 / 1;
+  background:
+    linear-gradient(0deg, rgb(21 22 24 / 10%), rgb(21 22 24 / 65%)),
+    linear-gradient(90deg, rgb(199 166 105 / 6%) 1px, transparent 1px),
+    linear-gradient(0deg, rgb(199 166 105 / 6%) 1px, transparent 1px),
+    radial-gradient(ellipse at 50% 40%, #3b3428, #242527 82%);
+  background-size: auto, 22px 22px, 22px 22px, auto;
+}
+.wb-dashboard .dw-project-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  color: #aaa08e;
+  font-size: 11px;
+  font-weight: 500;
+}
+.wb-dashboard .dw-project-placeholder-icon {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border: 1px solid #615443;
+  border-radius: 11px;
+  color: #d4b77d;
+  background: #292822;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 5%);
+}
+.wb-dashboard .dw-project-caption {
+  border-top: 1px solid rgb(255 255 255 / 3%);
+}
+@media (width < 640px) {
+  .wb-dashboard .dw-project-placeholder {
+    gap: 4px;
+    font-size: 10px;
+  }
+  .wb-dashboard .dw-project-placeholder-icon {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+  }
+}
