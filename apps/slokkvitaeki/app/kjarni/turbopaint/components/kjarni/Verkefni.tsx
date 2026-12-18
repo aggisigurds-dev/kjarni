@@ -261,13 +261,17 @@ export function Verkefni({
   const medStodu = sync.bord.size > 0;
 
   return (
-    <div className="tp-root tp-projects absolute inset-0 z-50 flex flex-col text-stone-900" data-verkefni>
+    <div className="tp-root absolute inset-0 z-50 flex flex-col bg-[#edf1f4] text-[#17253a]" data-verkefni>
       {/* Haus */}
-      <div className="tp-projects-header flex shrink-0 items-center gap-3 border-b px-4 py-3 sm:px-6">
-        <div className="flex size-9 items-center justify-center rounded-lg bg-[#a63f21] text-lg font-bold text-white">T</div>
+      <div className="relative isolate shrink-0 overflow-hidden bg-[#0f2036] text-white">
+        <div aria-hidden className="pointer-events-none absolute inset-y-0 right-0 -z-10 w-2/3 opacity-35 [mask-image:linear-gradient(to_right,transparent,black)]"
+          style={{ backgroundImage: "linear-gradient(#789bc04d 1px, transparent 1px), linear-gradient(90deg, #789bc04d 1px, transparent 1px)", backgroundSize: "24px 24px" }}
+        />
+        <div className="mx-auto flex max-w-[76rem] items-center gap-3 px-4 py-4 sm:px-6 sm:py-5">
+        <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-[#fe653f] text-xl font-bold text-[#23150f]">T</div>
         <div className="min-w-0 flex-1">
-          <h1 className="text-lg font-semibold tracking-tight text-white">Verkefni</h1>
-          <p className="text-xs text-slate-300">TurboPaint</p>
+          <p className="text-[11px] font-semibold tracking-[0.13em] text-[#ffaf99] uppercase">TurboPaint</p>
+          <h1 className="m-0 text-2xl leading-tight font-semibold tracking-tight text-white sm:text-3xl">Verkefni</h1>
         </div>
         {maLoka ? (
           <button
@@ -275,16 +279,17 @@ export function Verkefni({
             onClick={onClose}
             aria-label="Loka"
             title="Til baka í teikninguna"
-            className="flex size-11 items-center justify-center rounded-lg text-slate-200 hover:bg-white/10 hover:text-white"
+            className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-white/20 bg-white/5 text-slate-200 hover:bg-white/15 hover:text-white"
           >
             <X className="size-5" />
           </button>
         ) : null}
+        </div>
       </div>
 
       {/* Flipar: borðin · teikningar eftir heimilisfangi */}
-      <div className="shrink-0 px-4 pt-3 sm:px-6">
-        <div role="tablist" className="inline-flex rounded-xl border border-stone-200 bg-white p-1 shadow-sm" data-verkefni-flipar>
+      <div className="mx-auto w-full max-w-[76rem] shrink-0 px-4 pt-4 sm:px-6">
+        <div role="tablist" aria-label="Verkefni og teikningar" className="flex w-full gap-1 rounded-2xl border border-[#d6dee7] bg-white p-1 sm:w-fit" data-verkefni-flipar>
           {(
             [
               { id: "bord", heiti: "Borðin mín", takn: <LayoutGrid className="size-4" />, fjoldi: bord ? bord.length : null },
@@ -299,8 +304,8 @@ export function Verkefni({
               data-flipi={f.id}
               onClick={() => setFlipi(f.id)}
               className={
-                "flex h-10 items-center gap-2 rounded-lg px-3 text-sm font-medium " +
-                (flipi === f.id ? "bg-stone-900 text-white shadow-sm" : "text-stone-600 hover:bg-stone-100 hover:text-stone-900")
+                "flex min-h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl px-2 text-sm font-semibold sm:px-4 " +
+                (flipi === f.id ? "bg-[#172d49] text-white shadow-sm" : "text-stone-600 hover:bg-stone-100 hover:text-stone-900")
               }
             >
               {f.takn}
@@ -317,7 +322,7 @@ export function Verkefni({
       </div>
 
       {flipi === "teikningar" ? (
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-3 pb-28 sm:px-6" data-teikningaleit>
+        <div className="mx-auto min-h-0 w-full max-w-[76rem] flex-1 overflow-y-auto px-4 pt-3 pb-28 sm:px-6" data-teikningaleit>
           <HeimilisfangLeit
             inline
             onVelja={() => {}}
@@ -347,10 +352,42 @@ export function Verkefni({
           />
         </div>
       ) : (
-        <>
+        <div className="mx-auto min-h-0 w-full max-w-[76rem] flex-1 overflow-y-auto px-4 py-3 sm:px-6">
+          <div className="[display:grid] grid-cols-2 gap-2.5 sm:grid-cols-3">
+            <button
+              type="button"
+              onClick={onNew}
+              className="col-span-2 flex min-h-[4.25rem] items-center gap-3 rounded-2xl bg-[#172d49] px-3.5 py-2.5 text-left text-white shadow-sm hover:bg-[#214061] sm:col-span-1"
+            >
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#fe653f] text-[#23150f]"><Plus className="size-5" /></span>
+              <span className="min-w-0"><span className="block font-semibold">Nýtt verkefni</span><span className="block text-xs text-slate-300">Byrja á auðu borði</span></span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setFlipi("teikningar")}
+              data-opna-teikningaleit
+              className="flex min-h-16 min-w-0 items-center gap-2 rounded-2xl border border-[#d6dee7] bg-white px-2.5 py-2 text-left text-sm font-semibold leading-snug text-[#172d49] hover:border-sky-500 sm:gap-3 sm:px-3.5"
+            >
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sky-50 text-sky-800 sm:size-10"><MapPin className="size-4" /></span>
+              <span className="min-w-0">Teikningar <span className="block text-xs font-medium text-slate-600">Eftir heimilisfangi</span></span>
+            </button>
+            <a
+              href={greiningSlod()}
+              target="_blank"
+              rel="noopener noreferrer"
+              data-greining-fasteignar
+              title="Opnar Greiningu fasteignar í Slökkvitæki-appinu (nýr flipi)"
+              className="flex min-h-16 min-w-0 items-center gap-2 rounded-2xl border border-[#d6dee7] bg-white px-2.5 py-2 text-sm font-semibold leading-snug text-[#172d49] hover:border-amber-500 sm:gap-3 sm:px-3.5"
+            >
+              <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-800 sm:size-10"><Building2 className="size-4" /></span>
+              <span className="min-w-0">Greining fasteignar</span>
+              <ExternalLink className="ml-auto hidden size-3.5 shrink-0 text-slate-500 sm:block" aria-hidden />
+            </a>
+          </div>
+
       {/* Leit */}
-      <div className="shrink-0 px-4 pt-3 sm:px-6">
-        <div className="flex items-center gap-2 rounded-xl border border-stone-300 bg-white px-3 shadow-sm focus-within:border-[#FE653F] focus-within:ring-2 focus-within:ring-[#FE653F]/20">
+      <div className="mt-3">
+        <div className="flex items-center gap-2 rounded-xl border border-[#d6dee7] bg-white px-3 focus-within:border-[#FE653F] focus-within:ring-2 focus-within:ring-[#FE653F]/20">
           <Search className="size-4 shrink-0 text-stone-400" />
           <input
             value={leit}
@@ -368,15 +405,15 @@ export function Verkefni({
       </div>
 
       {/* Sync-síur: staða borðanna gagnvart úttektarteikningunni */}
-      <div className="shrink-0 px-4 pt-3 sm:px-6">
+      <div className="mt-3">
         <div className="flex items-center gap-2 overflow-x-auto pb-1 [scrollbar-width:none]" data-sync-siur>
           <button
             type="button"
             onClick={() => setSia("allt")}
             aria-pressed={sia === "allt"}
             className={
-              "flex h-11 shrink-0 items-center rounded-full border px-3.5 text-sm font-medium " +
-              (sia === "allt" ? "border-stone-900 bg-stone-900 text-white" : "border-stone-300 bg-white text-stone-700 hover:bg-stone-50")
+              "flex min-h-10 shrink-0 items-center rounded-xl border px-3 text-sm font-medium " +
+              (sia === "allt" ? "border-[#172d49] bg-[#172d49] text-white" : "border-[#d6dee7] bg-white text-slate-700 hover:bg-stone-50")
             }
           >
             Allt {bord ? bord.length : ""}
@@ -389,10 +426,11 @@ export function Verkefni({
                   onClick={() => setSia(sia === l ? "allt" : l)}
                   aria-pressed={sia === l}
                   title={SYNC_HEITI[l]}
+                  aria-label={SYNC_HEITI[l] + ": " + talning[l]}
                   data-sync-sia={l}
                   className={
-                    "flex h-11 shrink-0 items-center gap-2 rounded-full border px-3.5 text-sm font-medium " +
-                    (sia === l ? "border-stone-900 bg-stone-900 text-white" : "border-stone-300 bg-white text-stone-700 hover:bg-stone-50")
+                    "flex min-h-10 shrink-0 items-center gap-1.5 rounded-xl border px-2.5 text-sm font-medium " +
+                    (sia === l ? "border-[#172d49] bg-[#172d49] text-white" : "border-[#d6dee7] bg-white text-slate-700 hover:bg-stone-50")
                   }
                 >
                   <span className={`size-2.5 rounded-full ${LITIR[l].punktur}`} aria-hidden />
@@ -407,7 +445,7 @@ export function Verkefni({
             {syncStada === "athuga"
               ? "Ber borðin saman við úttektarteikningarnar…"
               : syncStada === "villa"
-                ? `Náði ekki að athuga stöðuna (án nets?)${sync.kl ? ` — síðast athugað ${klukkan(sync.kl)}` : ""}`
+                ? `Staða náðist ekki${sync.kl ? ` — síðast athugað ${klukkan(sync.kl)}` : ""}`
                 : sync.kl
                   ? `Staða gagnvart úttekt athuguð ${klukkan(sync.kl)}`
                   : ""}
@@ -425,62 +463,8 @@ export function Verkefni({
         </div>
       </div>
 
-      {/* Listinn */}
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3 sm:px-6">
-        {/* `[display:grid]` en ekki `grid`: globals.css (markaðssíðan) á hnattræna `.grid { margin-top: 44px; gap: 18px }`
-            sem er ólagskipt og vinnur því á Tailwind-klasanum — listinn sat 44 px of neðarlega. */}
-        <div className="[display:grid] grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {/* Nýtt verkefni + teikningar eftir heimilisfangi */}
-          {sia === "allt" && !leit ? (
-            <>
-              <button
-                type="button"
-                onClick={onNew}
-                className="tp-project-primary tp-project-action flex min-h-16 items-center gap-3 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-left hover:border-blue-600 active:translate-y-px"
-              >
-                <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-[#FE653F]/12 text-[#e2532f]">
-                  <Plus className="size-6" />
-                </div>
-                <div className="min-w-0">
-                  <div className="font-semibold text-stone-900">Nýtt verkefni</div>
-                  <div className="text-xs text-stone-500">Byrja á auðu borði</div>
-                </div>
-              </button>
-              <button
-                type="button"
-                onClick={() => setFlipi("teikningar")}
-                data-opna-teikningaleit
-                className="tp-project-action flex min-h-16 items-center gap-3 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-left hover:border-blue-600 active:translate-y-px"
-              >
-                <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-sky-100 text-sky-700">
-                  <MapPin className="size-6" />
-                </div>
-                <div className="min-w-0">
-                  <div className="font-semibold text-stone-900">Teikningar eftir heimilisfangi</div>
-                  <div className="text-xs text-stone-600">Veldu teikningar til að opna saman</div>
-                </div>
-              </button>
-              <a
-                href={greiningSlod()}
-                target="_blank"
-                rel="noopener noreferrer"
-                data-greining-fasteignar
-                title="Opnar Greiningu fasteignar í Slökkvitæki-appinu (nýr flipi)"
-                className="tp-project-action flex min-h-16 items-center gap-3 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-left hover:border-blue-600 active:translate-y-px"
-              >
-                <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-800">
-                  <Building2 className="size-6" />
-                </div>
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5 font-semibold text-stone-900">
-                    Greining fasteignar <ExternalLink className="size-3.5 text-stone-400" />
-                  </div>
-                  <div className="text-xs text-stone-600">Byggingarupplýsingar og teikningasafn</div>
-                </div>
-              </a>
-            </>
-          ) : null}
 
+          <div className="[display:grid] grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
           {bord === null ? (
             <div className="col-span-full flex items-center justify-center gap-2 py-10 text-stone-500">
               <Loader2 className="size-4 animate-spin" /> Sæki verkefni…
@@ -508,7 +492,7 @@ export function Verkefni({
                   data-bord-kort={b.id}
                   data-sync-ljos={kort?.ljos ?? ""}
                   className={
-                    "group relative flex items-stretch overflow-hidden rounded-2xl border border-stone-200 bg-white shadow-sm hover:border-stone-300 hover:shadow-md " +
+                    "group relative flex items-stretch overflow-hidden rounded-2xl border border-[#d6dee7] bg-white hover:border-[#a6b8cc] hover:shadow-sm " +
                     (litur ? `border-l-[3px] ${litur.rond}` : "")
                   }
                 >
@@ -516,9 +500,9 @@ export function Verkefni({
                     <button
                       type="button"
                       onClick={() => onOpen(b.id)}
-                      className="flex min-h-[4.25rem] min-w-0 items-center gap-3 px-4 py-3 text-left active:translate-y-px"
+                      className="flex min-h-[4.25rem] min-w-0 items-center gap-3 px-3.5 py-2.5 text-left active:translate-y-px"
                     >
-                      <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-stone-100 text-sm font-bold text-stone-600">
+                      <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-[#eaf0f7] text-sm font-bold text-[#294662]">
                         {(b.name || "?").trim().charAt(0).toUpperCase()}
                       </div>
                       <div className="min-w-0 flex-1">
@@ -604,7 +588,7 @@ export function Verkefni({
                     ) : null}
                   </div>
                   {/* Aðgerðir: sækja fyrir offline · eyða */}
-                  <div className="flex w-12 shrink-0 flex-col border-l border-stone-200">
+                  <div className="flex w-12 shrink-0 flex-col border-l border-slate-100 bg-slate-50/55">
                     <button
                       type="button"
                       disabled={st === "saekja"}
@@ -644,7 +628,6 @@ export function Verkefni({
           )}
         </div>
       </div>
-        </>
       )}
 
       {/* Valdar teikningar: opna saman á einu borði */}
