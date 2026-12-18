@@ -15,7 +15,7 @@
  */
 
 import { useCallback, useEffect, useState } from 'react';
-import { Boxes, Copy, Pencil } from 'lucide-react';
+import { Boxes, Copy, Ellipsis, Pencil } from 'lucide-react';
 import { toast } from 'sonner';
 import { bumpVersionName, copyBuild, failureNote } from '@/lib/3dwork/parts-library';
 import type { Part, Project } from '@/lib/3dwork/project';
@@ -24,7 +24,6 @@ import {
   cleanPartName,
   cloudIsNewer,
   mergeProjectLists,
-  sinceLabel,
   type ProjectListEntry,
 } from '@/lib/3dwork/project-sync';
 import { listProjects, loadGeometry, saveGeometry, saveProject } from '@/lib/3dwork/storage';
@@ -72,15 +71,17 @@ function BuildCard({
 }) {
   const names = (entry.partNames ?? []).map(cleanPartName);
   const picture = entry.thumbnails?.[0];
+  const title = buildLabel(entry.name, entry.partNames);
+  const date = Number.isFinite(entry.updatedAt) ? new Intl.DateTimeFormat('is-IS', { dateStyle: 'short' }).format(entry.updatedAt) : '';
   return (
-    <div className="flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[var(--wb-panel-border)] bg-[var(--wb-panel)] transition-colors hover:border-[#bfa16d]">
+    <div className="relative flex min-w-0 flex-col rounded-2xl border border-[var(--wb-panel-border)] bg-[var(--wb-panel)] transition-colors hover:border-[#bfa16d]">
       <button
         type="button"
         onClick={onOpen}
         title={names.join('\n')}
         className="flex min-w-0 flex-1 flex-col text-left"
       >
-        <span className={'dw-project-image ' + (compact ? 'dw-project-image-compact' : '')}>
+        <span className={'dw-project-image rounded-t-2xl ' + (compact ? 'dw-project-image-compact' : '')}>
           {picture ? (
             // Existing project thumbnails are local data URLs.
             // eslint-disable-next-line @next/next/no-img-element
@@ -89,39 +90,38 @@ function BuildCard({
             <Boxes className="size-9 text-[#a28d6a]" aria-hidden />
           )}
         </span>
-        <span className="flex flex-1 flex-col gap-1 px-3 py-2.5">
+        <span className="flex flex-1 flex-col gap-1 py-2.5 pl-3 pr-12">
           <span className="line-clamp-2 text-sm leading-snug font-semibold text-[var(--wb-ink)] [overflow-wrap:anywhere]">
-            {buildLabel(entry.name, entry.partNames)}
+            {title}
           </span>
           <span className="flex flex-wrap items-baseline justify-between gap-x-2 text-xs text-[var(--wb-ink-mute)]">
             <span>{entry.parts} {entry.parts === 1 ? 'partur' : 'partar'}</span>
-            <span>{sinceLabel(entry.updatedAt)}</span>
+            <span>{date}</span>
           </span>
           {!entry.cloud && (
             <span className="text-[0.65rem] font-semibold text-amber-600">Aðeins í þessu tæki</span>
           )}
         </span>
       </button>
-      <span className={`flex border-t border-slate-200 ${compact ? 'text-[0.62rem]' : 'text-[0.68rem]'} font-bold text-slate-500`}>
-        <button
-          type="button"
-          onClick={onRename}
-          className={`flex ${compact ? 'min-h-7' : 'min-h-9'} flex-1 items-center justify-center gap-1 hover:bg-slate-50 hover:text-slate-900`}
-          aria-label={`Endurnefna ${buildLabel(entry.name, entry.partNames)}`}
-        >
-          <Pencil className="h-3 w-3" />
-          Nafn
-        </button>
-        <button
-          type="button"
-          onClick={onSaveAs}
-          className={`flex ${compact ? 'min-h-7' : 'min-h-9'} flex-1 items-center justify-center gap-1 border-l border-slate-200 hover:bg-slate-50 hover:text-slate-900`}
-          aria-label={`Vista ${buildLabel(entry.name, entry.partNames)} sem afrit`}
-        >
-          <Copy className="h-3 w-3" />
-          Vista sem…
-        </button>
-      </span>
+      <details name="3dwork-project-actions" className="absolute right-1.5 bottom-2">
+        <summary aria-label={`Aðgerðir fyrir ${title}`} className="flex size-10 cursor-pointer list-none items-center justify-center rounded-lg text-[var(--wb-ink-mute)] hover:bg-[var(--wb-tool-hover)] [&::-webkit-details-marker]:hidden">
+          <Ellipsis className="size-5" aria-hidden />
+        </summary>
+        <div className="absolute right-0 bottom-full z-10 w-40 rounded-xl border border-[var(--wb-tool-border)] bg-[var(--wb-panel)] p-1 text-sm shadow-lg">
+          <button type="button" onClick={(event) => {
+            event.currentTarget.closest('details')?.removeAttribute('open');
+            onRename();
+          }} className="flex min-h-11 w-full items-center gap-2 rounded-lg px-2 text-left hover:bg-[var(--wb-tool-hover)]">
+            <Pencil className="size-4" aria-hidden /> Endurnefna
+          </button>
+          <button type="button" onClick={(event) => {
+            event.currentTarget.closest('details')?.removeAttribute('open');
+            onSaveAs();
+          }} className="flex min-h-11 w-full items-center gap-2 rounded-lg px-2 text-left hover:bg-[var(--wb-tool-hover)]">
+            <Copy className="size-4" aria-hidden /> Vista afrit
+          </button>
+        </div>
+      </details>
     </div>
   );
 }
