@@ -1138,7 +1138,7 @@ export function PartsLibrary({
     <div
       className={
         isPage
-          ? 'wb-theme flex h-full min-h-0 flex-col'
+          ? 'wb-theme wb-library-page flex h-full min-h-0 flex-col'
           : 'wb-theme fixed inset-0 z-50 flex items-stretch justify-center bg-slate-900/55 p-0 backdrop-blur-sm sm:items-center sm:p-4'
       }
     >
@@ -1202,7 +1202,7 @@ export function PartsLibrary({
           )}
         </div>
 
-        <div className={`mb-2.5 flex shrink-0 gap-2.5 pb-1 sm:self-start ${isPage ? 'md:hidden' : ''}`} role="tablist">
+        <div className={`mb-2.5 flex min-w-0 shrink-0 gap-1.5 overflow-x-auto overscroll-x-contain pb-1 [scrollbar-width:thin] sm:self-start ${isPage ? 'md:hidden' : ''}`} role="tablist">
           {TABS.map((entry) => (
             <button
               key={entry.tab}
@@ -1439,7 +1439,7 @@ export function PartsLibrary({
             <Search className="pointer-events-none absolute left-2 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--wb-ink-mute)]" />
             <input
               className={`${FIELD} min-h-10 pl-7`}
-              placeholder="Leita að parti eða verkefni…"
+              placeholder="Leita í Partasafni…"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
               aria-label="Leita"

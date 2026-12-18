@@ -4,7 +4,7 @@
 
 import dynamic from 'next/dynamic';
 import { useRef, useState } from 'react';
-import { ArrowUpRight, Boxes, ChevronDown, Cloud, FolderOpen, Grid2X2, Library, PencilRuler, Plus, Upload } from 'lucide-react';
+import { ArrowUpRight, Boxes, ChevronDown, FolderOpen, Grid2X2, Library, PencilRuler, Plus, Upload } from 'lucide-react';
 import { toast } from 'sonner';
 import type { Favorite } from '@/lib/3dwork/favorites';
 import { isPartFile, PART_FILE_ACCEPT } from '@/lib/3dwork/import-part';
@@ -138,8 +138,8 @@ export function KitsHome() {
 
   return (
     <div className="wb-theme wb-dashboard h-dvh overflow-y-auto bg-[var(--wb-ground)] text-[var(--wb-ink)]">
-      <header className="border-b border-[#4f4330] bg-[#181a1d] text-[#f5f0e6]">
-        <div className="relative isolate mx-auto max-w-6xl overflow-hidden px-4 pt-5 sm:px-8 sm:pt-8">
+      <header className="border-b border-white/10 bg-[#18191b] text-[#f5f0e6]">
+        <div className="relative isolate mx-auto max-w-6xl overflow-hidden px-4 py-3 sm:px-8 sm:pt-6 sm:pb-0">
           <div
             aria-hidden
             className="pointer-events-none absolute inset-y-0 right-0 -z-10 w-2/3 opacity-35 [mask-image:linear-gradient(to_right,transparent,black)]"
@@ -150,7 +150,7 @@ export function KitsHome() {
               <span className="flex size-11 items-center justify-center rounded-xl border border-[#675437] bg-[#27231d] text-[#e8c784]">
                 <Boxes className="size-5" aria-hidden />
               </span>
-              <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">3Dwork</h1>
+              <h1 className="text-xl font-semibold tracking-tight sm:text-3xl">3Dwork</h1>
             </div>
             <button
               type="button"
@@ -161,15 +161,15 @@ export function KitsHome() {
             </button>
           </div>
 
-          <nav aria-label="Svæði í 3Dwork" className="mt-4 grid grid-cols-3 gap-1.5 sm:mt-6 sm:flex">
+          <nav aria-label="Svæði í 3Dwork" className="dw-home-nav grid grid-cols-3 gap-1 sm:mt-4 sm:flex">
             {SECTIONS.map(({ id, label, Icon }) => (
               <button
                 key={id}
                 type="button"
                 aria-pressed={section === id}
                 onClick={() => setSection(id)}
-                className={'flex min-h-12 items-center justify-center gap-1.5 rounded-t-xl border border-b-0 px-2 text-sm font-semibold sm:px-5 ' +
-                  (section === id ? 'border-[#675437] bg-[#2a2721] text-[#f0ce90]' : 'border-transparent text-[#d8cdbb] hover:bg-white/10 hover:text-white')}
+                className={'flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl border border-transparent px-2 text-xs font-semibold sm:flex-row sm:gap-2 sm:rounded-b-none sm:px-5 sm:text-sm ' +
+                  (section === id ? 'bg-[#362c1f] text-[#f0ce90] sm:border-[#675437]' : 'text-[#d8cdbb] hover:bg-white/10 hover:text-white')}
               >
                 <Icon className="size-4 shrink-0" aria-hidden />
                 {label}
@@ -179,36 +179,36 @@ export function KitsHome() {
         </div>
       </header>
 
-      <main className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 py-5 sm:gap-5 sm:px-8 sm:py-6">
+      <main className="mx-auto flex w-full max-w-6xl flex-col gap-4 px-4 pt-4 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:gap-6 sm:px-8 sm:py-6">
         {section === 'projects' && (
           <>
-            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
+            <div className="grid grid-cols-[1.4fr_1fr_1fr] gap-2 sm:gap-3">
               <button
                 type="button"
                 onClick={() => {
                   setStartFresh(true);
                   setEngine('bench');
                 }}
-                className="col-span-2 flex min-h-[4.5rem] items-center gap-3 rounded-2xl bg-[#e5bd75] p-3 text-left text-[#221a0f] hover:bg-[#f0cc8f] sm:col-span-1"
+                className="flex min-h-14 min-w-0 items-center gap-1.5 rounded-xl bg-[#e5bd75] px-2 text-left text-[#221a0f] hover:bg-[#f0cc8f] sm:gap-3 sm:px-3"
               >
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#322617] text-[#f0ce90]"><Plus className="size-5" aria-hidden /></span>
-                <span className="text-sm font-semibold">Nýtt verkefni</span>
+                <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-[#322617] sm:size-9 text-[#f0ce90]"><Plus className="size-5" aria-hidden /></span>
+                <span className="text-xs leading-snug font-semibold sm:text-sm">Nýtt verkefni</span>
               </button>
               <button
                 type="button"
                 onClick={() => importInput.current?.click()}
-                className="flex min-h-[4.5rem] min-w-0 items-center gap-2 rounded-2xl border border-[var(--wb-panel-border)] bg-[var(--wb-panel)] p-2.5 text-left hover:border-[#ae8950] sm:gap-3 sm:p-3"
+                className="flex min-h-14 min-w-0 items-center gap-1.5 rounded-xl border border-[var(--wb-panel-border)] bg-[var(--wb-panel)] px-2 text-left hover:border-[#ae8950] sm:gap-3 sm:p-3"
               >
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#342b20] text-[#e5bd75]"><Upload className="size-4" aria-hidden /></span>
-                <span className="min-w-0 text-sm leading-snug font-semibold">Flytja inn<span className="block text-xs font-medium text-[var(--wb-ink-mute)]">STL eða 3MF</span></span>
+                <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-[#342b20] sm:size-9 text-[#e5bd75]"><Upload className="size-4" aria-hidden /></span>
+                <span className="min-w-0 text-xs leading-snug font-semibold sm:text-sm">Flytja inn<span className="block text-[10px] whitespace-nowrap font-medium text-[var(--wb-ink-mute)] sm:text-xs">STL / 3MF</span></span>
               </button>
               <button
                 type="button"
                 onClick={() => setEngine('sketch')}
-                className="flex min-h-[4.5rem] min-w-0 items-center gap-2 rounded-2xl border border-[var(--wb-panel-border)] bg-[var(--wb-panel)] p-2.5 text-left hover:border-[#ae8950] sm:gap-3 sm:p-3"
+                className="flex min-h-14 min-w-0 items-center gap-1.5 rounded-xl border border-[var(--wb-panel-border)] bg-[var(--wb-panel)] px-2 text-left hover:border-[#ae8950] sm:gap-3 sm:p-3"
               >
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-[#342b20] text-[#e5bd75]"><PencilRuler className="size-4" aria-hidden /></span>
-                <span className="min-w-0 text-sm leading-snug font-semibold">2D skissa</span>
+                <span className="flex size-7 shrink-0 items-center justify-center rounded-lg bg-[#342b20] sm:size-9 text-[#e5bd75]"><PencilRuler className="size-4" aria-hidden /></span>
+                <span className="min-w-0 text-xs leading-snug font-semibold sm:text-sm">2D<br className="sm:hidden" /> <span className="whitespace-nowrap">skissa</span></span>
               </button>
             </div>
             <input
@@ -223,25 +223,17 @@ export function KitsHome() {
                 importToNewBuild(files);
               }}
             />
-            <section aria-label="Vistað á vinnuborðum" className="rounded-2xl border border-[var(--wb-panel-border)] bg-[var(--wb-panel)] p-3 sm:p-5">
-              <div className="mb-2 flex justify-end">
-                <button
-                  type="button"
-                  className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-[var(--wb-tool-border)] px-3 text-sm font-semibold hover:bg-[var(--wb-tool-hover)]"
-                  onClick={() => setShowCloud(true)}
-                >
-                  <Cloud className="size-4 text-[#e5bd75]" aria-hidden /> Öll verkefni
-                </button>
-              </div>
+            <div className="min-w-0">
               <RecentBuilds
                 key={visit}
+                onShowAll={() => setShowCloud(true)}
                 onOpen={(entry) => {
                   if (entry.local) rememberOpenProject(entry.id);
                   else setPendingCloudId(entry.id);
                   setEngine('bench');
                 }}
               />
-            </section>
+            </div>
           </>
         )}
 
@@ -249,7 +241,7 @@ export function KitsHome() {
 
         {section === 'library' && (
           <>
-            <div className="min-w-0 md:h-[calc(100dvh-12rem)] md:min-h-[520px]">
+            <div className="dw-library-pane min-w-0 md:h-[calc(100dvh-12rem)] md:min-h-[520px]">
               <PartsLibrary
                 key={visit}
                 open
