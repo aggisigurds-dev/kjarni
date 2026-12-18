@@ -123,3 +123,79 @@
   outline: 2px solid var(--wb-focus);
   outline-offset: 2px;
 }
+
+/* Premium dashboard: a dark presentation layer, separate from the editor.
+   These rules change paint properties only. Existing controls and data stay
+   exactly where they are; the 3D renderer keeps its original settings. */
+.wb-theme.wb-dashboard {
+  color-scheme: dark;
+  --wb-ground: #141517;
+  --wb-panel: #202123;
+  --wb-panel-border: #393a3b;
+  --wb-ink: #f1eee7;
+  --wb-ink-mute: #b3ada4;
+  --wb-label: #d7ba81;
+  --wb-accent: #c6a363;
+  --wb-accent-ink: #211a10;
+  --wb-tool-bg: #2a2b2d;
+  --wb-tool-border: #45433e;
+  --wb-tool-ink: #e1d9cb;
+  --wb-tool-hover: #363432;
+  --wb-field-bg: #232426;
+  --wb-focus: #e2c58b;
+  background: radial-gradient(ellipse at top, #252527 0, #17181a 45%, #141517 75%);
+}
+.wb-dashboard .bench-chrome {
+  background: linear-gradient(155deg, #242527, #1a1b1d);
+  border-color: #42403a;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 24%);
+}
+.wb-dashboard :is(.bg-white, .bg-slate-50, .bg-slate-100) {
+  background-color: #28292c;
+}
+.wb-dashboard :is([class~="bg-white/90"], [class~="bg-white/95"]) {
+  background-color: rgb(34 35 37 / 95%);
+}
+.wb-dashboard :is(.text-slate-900, .text-slate-800, .text-slate-700) {
+  color: #ede8dd;
+}
+.wb-dashboard :is(.text-slate-600, .text-slate-500, .text-slate-400) {
+  color: #b8b2a7;
+}
+.wb-dashboard .text-slate-300 { color: #8f8980; }
+.wb-dashboard :is(.border-slate-200, .border-slate-300, .border-slate-400) {
+  border-color: #484744;
+}
+.wb-dashboard :is(.bg-amber-50, .bg-amber-100, [class~="bg-amber-50/95"]) {
+  background-color: #3a3021;
+}
+.wb-dashboard :is(.text-amber-700, .text-amber-800, .text-amber-500) {
+  color: #ebc487;
+}
+.wb-dashboard .bg-emerald-50 { background-color: #1c352f; }
+.wb-dashboard :is(.text-emerald-600, .text-emerald-700, .text-emerald-900) {
+  color: #88d2ae;
+}
+.wb-dashboard :is(.rgl-chip, .rgl-tab) { color: #e1dbce; }
+.wb-dashboard :is(.rgl-chip, .rgl-tab) > .f { background: #484642; }
+.wb-dashboard :is(.rgl-chip, .rgl-tab) > .f > .i { background: #292a2c; }
+.wb-dashboard :is(.rgl-chip, .rgl-tab):hover > .f { background: #ad905b; }
+.wb-dashboard :is(.rgl-chip, .rgl-tab):hover > .f > .i { background: #33312d; }
+.wb-dashboard :is(.rgl-chip, .rgl-tab) .n {
+  background: #35322b;
+  color: #d9bf8e;
+  border-color: #514937;
+}
+.wb-dashboard :is(.rgl-chip, .rgl-tab).on > .f {
+  background: #c7a76b;
+}
+.wb-dashboard :is(.rgl-chip, .rgl-tab).on > .f > .i {
+  background: #413520;
+  color: #f8ebce;
+}
+.wb-dashboard .rgl-chip.add > .f { background: transparent; }
+.wb-dashboard .rgl-chip.add > .f > .i {
+  background: transparent;
+  color: #e2c58b;
+}
+.wb-dashboard .rgl-chip.dim > .f > .i { color: #aba69c; }
