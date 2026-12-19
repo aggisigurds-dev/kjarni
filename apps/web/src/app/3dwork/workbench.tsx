@@ -6130,7 +6130,7 @@ export function Workbench({
   ];
 
   return (
-    <div className="wb-theme flex h-dvh max-h-dvh flex-col gap-2 bg-[var(--wb-ground)] p-2 text-[var(--wb-ink)]">
+    <div className="wb-theme wb-studio flex h-dvh max-h-dvh flex-col gap-2 bg-[var(--wb-ground)] p-2 text-[var(--wb-ink)]">
       <input
         ref={fileInputRef}
         type="file"
@@ -6143,7 +6143,7 @@ export function Workbench({
         }}
       />
 
-      <div className={`${PANEL} bench-chrome relative z-40 flex flex-col gap-1 px-2 py-1.5`}>
+      <div className={`${PANEL} bench-chrome wb-studio-header relative z-40 flex flex-col gap-1.5 px-2 py-1.5 sm:px-3`}>
         {libraryEdit && (
           <div
             className="flex items-center gap-1.5 rounded border border-emerald-400 bg-emerald-50 px-2 py-1 text-[0.72rem] text-emerald-900"
@@ -6159,13 +6159,13 @@ export function Workbench({
             </button>
           </div>
         )}
-        <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <div className="flex min-w-0 items-center gap-2">
+        <div className="wb-studio-ribbon flex min-w-0 flex-wrap items-center gap-2">
+        <div className="wb-studio-project flex min-w-0 items-center gap-2">
           {onExit ? (
             <button
               type="button"
               onClick={() => (libraryEdit ? void leaveLibraryEdit() : onExit())}
-              className="flex h-7 w-7 shrink-0 items-center justify-center rounded text-[var(--wb-accent)] hover:bg-[var(--wb-tool-hover)]"
+              className="flex size-10 shrink-0 items-center justify-center rounded-xl border border-[var(--wb-tool-border)] bg-[var(--wb-tool-bg)] text-[var(--wb-label)] hover:bg-[var(--wb-tool-hover)]"
               title="Heim — upphafssíðan: verkefni og Partasafn"
               aria-label="Heim"
             >
@@ -6182,7 +6182,7 @@ export function Workbench({
               })
             }
             className="min-w-0 max-w-[12rem] flex-1 rounded border border-transparent bg-transparent px-1 py-0.5 text-sm font-bold text-[var(--wb-ink)] outline-none hover:border-[var(--wb-panel-border)] focus:border-[var(--wb-focus)] sm:max-w-[16rem]"
-            aria-label="Project name"
+            aria-label="Heiti verkefnis"
           />
           <button
             type="button"
@@ -7349,7 +7349,7 @@ export function Workbench({
         )}
 
         <div
-          className={`${PANEL} relative z-0 min-h-0 overflow-hidden md:min-h-[420px] ${
+          className={`${PANEL} wb-studio-stage relative z-0 min-h-0 overflow-hidden rounded-2xl ${
             dragging ? 'border-emerald-500' : ''
           }`}
           onDragOver={(event) => {
@@ -7646,17 +7646,21 @@ export function Workbench({
           )}
 
           {project.parts.length === 0 && (
-            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 text-center">
-              <Upload className="h-8 w-8 text-slate-700" />
-              <p className="text-sm font-bold text-slate-500">Drop your STL or 3MF files here</p>
-              <p className="max-w-xs text-[0.75rem] text-slate-400">
-                Or pick a saved build under Projects. Then Insert → Pipe ⌀28 puts a pipe down the
-                bore, and One piece makes it one printable part.
-              </p>
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-5">
+              <div className="wb-studio-empty w-full max-w-xs rounded-2xl p-5 text-center">
+                <span className="mx-auto mb-3 flex size-11 items-center justify-center rounded-xl bg-[#efe4ce] text-[#735725]">
+                  <Upload className="size-5" aria-hidden />
+                </span>
+                <h2 className="text-base font-semibold text-[var(--wb-ink)]">Autt vinnuborð</h2>
+                <p className="mt-1 text-sm text-[var(--wb-ink-mute)]">Slepptu STL- eða 3MF-skrá hér eða veldu hana úr tækinu.</p>
+                <button type="button" onClick={() => fileInputRef.current?.click()} className="wb-bronze-btn pointer-events-auto mt-4 inline-flex min-h-11 items-center justify-center px-4 text-sm font-semibold">
+                  Velja skrá
+                </button>
+              </div>
             </div>
           )}
 
-          <div className="absolute left-2 top-2 z-10 flex gap-1">
+          <div className="wb-studio-controls absolute z-10 flex gap-1" role="group" aria-label="Sýn vinnuborðs">
             <button
               type="button"
               onClick={() => {
@@ -7670,10 +7674,17 @@ export function Workbench({
                   setShowGallery((open) => !open);
                 }
               }}
-              title={showGallery ? 'Hide parts gallery' : 'Show parts gallery'}
-              className="flex h-11 w-11 items-center justify-center rounded border border-slate-300 bg-white/90 text-slate-500 transition-colors hover:text-slate-900"
+              aria-label="Partar"
+              aria-pressed={showGallery}
+              title={showGallery ? 'Fela parta' : 'Sýna parta'}
+              className="wb-studio-view-button"
             >
-              <PanelLeft className="h-4 w-4" />
+              <PanelLeft className="size-4" aria-hidden />
+              <span className="wb-studio-view-label">Partar</span>
+            </button>
+            <button type="button" className="wb-studio-view-button wb-studio-frame" aria-label="Miðja sýn" onClick={() => setFrameToken((token) => token + 1)}>
+              <Maximize className="size-4" aria-hidden />
+              <span className="wb-studio-view-label">Miðja</span>
             </button>
             <button
               type="button"
@@ -7688,10 +7699,13 @@ export function Workbench({
                   setShowInspector((open) => !open);
                 }
               }}
-              title={showInspector ? 'Hide inspector' : 'Show inspector'}
-              className="flex h-11 w-11 items-center justify-center rounded border border-slate-300 bg-white/90 text-slate-500 transition-colors hover:text-slate-900"
+              aria-label="Eiginleikar"
+              aria-pressed={showInspector}
+              title={showInspector ? 'Fela eiginleika' : 'Sýna eiginleika'}
+              className="wb-studio-view-button"
             >
-              <PanelRight className="h-4 w-4" />
+              <PanelRight className="size-4" aria-hidden />
+              <span className="wb-studio-view-label">Eiginleikar</span>
             </button>
           </div>
 
@@ -7726,15 +7740,15 @@ export function Workbench({
           )}
 
           {isMobile && showGallery && (
-            <div className="absolute inset-x-0 bottom-0 top-[28%] z-20 flex flex-col border-t border-slate-300 bg-white shadow-xl">
+            <div className="absolute inset-x-0 bottom-0 top-[28%] z-20 flex flex-col rounded-t-2xl border border-[var(--wb-panel-border)] bg-[var(--wb-panel)] shadow-xl">
               <div className="flex items-center justify-between border-b border-slate-200 px-3 py-2">
-                <span className="text-[0.72rem] font-bold text-slate-600">Parts</span>
+                <span className="text-sm font-semibold text-[var(--wb-ink)]">Partar</span>
                 <button
                   type="button"
                   className="min-h-10 rounded border border-slate-300 px-3 text-[0.7rem] font-bold text-slate-600"
                   onClick={() => setShowGallery(false)}
                 >
-                  Close
+                  Loka
                 </button>
               </div>
               <div className="min-h-0 flex-1">
@@ -7764,19 +7778,19 @@ export function Workbench({
         <div
           className={
             isMobile
-              ? 'absolute inset-x-0 bottom-0 top-[22%] z-30 flex min-h-0 flex-col bg-white shadow-xl'
+              ? 'absolute inset-x-0 bottom-0 top-[22%] z-30 flex min-h-0 flex-col rounded-t-2xl border border-[var(--wb-panel-border)] bg-[var(--wb-panel)] shadow-xl'
               : 'min-h-0'
           }
         >
           {isMobile && (
             <div className="flex items-center justify-between border-b border-slate-200 px-3 py-2">
-              <span className="text-[0.72rem] font-bold text-slate-600">Inspector</span>
+              <span className="text-sm font-semibold text-[var(--wb-ink)]">Eiginleikar</span>
               <button
                 type="button"
                 className="min-h-10 rounded border border-slate-300 px-3 text-[0.7rem] font-bold text-slate-600"
                 onClick={() => setShowInspector(false)}
               >
-                Close
+                Loka
               </button>
             </div>
           )}
