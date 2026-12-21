@@ -18,6 +18,7 @@
     "@fontsource-variable/jetbrains-mono": "5.3.0",
     "@fontsource/chakra-petch": "5.3.0",
     "@imgly/background-removal": "^1.7.0",
+    "@kjarni/ui": "file:../../packages/ui",
     "@mediapipe/tasks-vision": "0.10.21",
     "@supabase/supabase-js": "2.112.3",
     "@tailwindcss/postcss": "^4.3.0",

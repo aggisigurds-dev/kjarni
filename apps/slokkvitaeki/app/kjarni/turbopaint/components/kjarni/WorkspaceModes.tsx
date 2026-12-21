@@ -7,7 +7,7 @@ import { useBoardStore } from "../../lib/board/store";
 import { useVeggjaRitill } from "../../lib/board/veggja-ritill-stada";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
-} from "../ui/dropdown-menu";
+} from "@kjarni/ui/components/dropdown-menu";
 import { ADGERDIR } from "./HamStika";
 
 const modes = [

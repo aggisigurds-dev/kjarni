@@ -153,7 +153,7 @@ import { keyraSjalfvirkt, type GaediLysing } from "../../lib/board/sjalfvirkt";
 import { useSjalfvirkt, type SkrefId } from "../../lib/board/sjalfvirkt-stada";
 import { teiknaEldvegg, useVeggjaRitill } from "../../lib/board/veggja-ritill-stada";
 import { teikningTilGreiningar } from "../../lib/board/greining-teikning";
-import { Button } from "../ui/button";
+import { Button } from "@kjarni/ui/components/button";
 import {
   Dialog,
   DialogContent,
@@ -161,8 +161,8 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "../ui/dialog";
-import { Input } from "../ui/input";
+} from "@kjarni/ui/components/dialog";
+import { Input } from "@kjarni/ui/components/input";
 
 type ExportScale = 1 | 2 | 3 | 4;
 

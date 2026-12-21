@@ -1,6 +1,6 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  transpilePackages: ["@imgly/background-removal", "onnxruntime-web"],
+  transpilePackages: ["@kjarni/ui", "@imgly/background-removal", "onnxruntime-web"],
   serverExternalPackages: ["tesseract.js"],
   async redirects() {
     return [

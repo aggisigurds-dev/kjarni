@@ -9,9 +9,9 @@ import {
 } from "../../lib/board/rooms";
 import { useBoardStore } from "../../lib/board/store";
 import { CustomColorSwatch } from "./ColorPicker";
-import { Button } from "../ui/button";
-import { Input } from "../ui/input";
-import { Slider } from "../ui/slider";
+import { Button } from "@kjarni/ui/components/button";
+import { Input } from "@kjarni/ui/components/input";
+import { Slider } from "@kjarni/ui/components/slider";
 import { RoomGataStepper } from "./RoomGataStepper";
 
 export function RoomList({ onFocusObject }: { onFocusObject?: (id: string) => void }) {
