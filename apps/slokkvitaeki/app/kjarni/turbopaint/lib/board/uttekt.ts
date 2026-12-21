@@ -4,7 +4,7 @@
  *   haedir = [{ id, nafn, image_url, markers:[{unitId,x,y,kind?,sign?}], frum:{b,h}, … }]  — hnit í PUNKTUM FRUMMYNDAR.
  * Hér er hæð opnuð sem TurboPaint-blað: teikningin flutt inn (vigur-PDF þegar safnið á það), tæki og stimplar settir
  * niður, og „Vista í úttekt" skrifar staðsetningarnar aftur í sömu röð. FloorPlan er sannleikurinn við opnun —
- * eldra TurboPaint-borð með sama nafni er yfirskrifað með núverandi blaði, ekki opnað sem eitthvað annað.
+ * opnun úttektar notar blaðið beint úr teikning_bord.
  *
  * Tengingin lifir á HLUTUNUM sjálfum (aukareitir sem fylgja borðinu í vistun og ský-samstillingu):
  *   mynd.uttekt = { companyId, haedId, frumB, frumH, skurdur? }
@@ -1011,7 +1011,7 @@ export function veljaUttektHaed(haedir: UttektHaed[], haedId?: string | null, pl
     });
     if (match) return match;
   }
-  return haedir.length === 1 ? haedir[0] : haedir[0];
+  return haedId || planUrl ? null : haedir[0];
 }
 
 export function uttektBordNafn(stadur: string, haed: UttektHaed): string {
@@ -1040,15 +1040,15 @@ export async function saekjaUttekt(companyId: number, opts: { leyfaTomt?: boolea
     if (!opts.leyfaTomt) throw new Error("Þessi staður á enga vistaða úttektarteikningu — vistaðu hana fyrst í Slökkvitæki-appinu.");
     if (fyr.error) throw new Error(fyr.error.message);
     if (!fyr.data) throw new Error(`Staður ${companyId} fannst ekki í kerfinu.`);
-    return { nafn, haedir: [] as UttektHaed[], taeki: taekiStadar, anRadar: true };
+    return { nafn, haedir: [] as UttektHaed[], taeki: taekiStadar, anRadar: true, updatedAt: null };
   }
-  const r = rod.data as { markers: UttektMerki[]; image_url: string | null; haedir: UttektHaed[] | null };
+  const r = rod.data as { markers: UttektMerki[]; image_url: string | null; haedir: UttektHaed[] | null; updated_at: string | null };
   // Eldri raðir (fyrir hæðir): ein hæð í markers/image_url.
   const haedir: UttektHaed[] =
     Array.isArray(r.haedir) && r.haedir.length
       ? r.haedir
       : [{ id: "h1", nafn: "1. hæð", image_url: r.image_url, markers: r.markers || [] }];
-  return { nafn, haedir, taeki: taekiStadar, anRadar: false };
+  return { nafn, haedir, taeki: taekiStadar, anRadar: false, updatedAt: r.updated_at };
 }
 
 /** Staður í kerfinu (fyrirtaeki) fyrir „Staður og hæð": nafn, heimilisfang og hve margar hæðir úttektin á (0 = engin
@@ -1421,17 +1421,19 @@ export async function vistaIUttekt(objects: BoardObject[], stimpilBound = 56, op
   const fyrsta = u.haedir[0];
   const rod = {
     haedir: u.haedir,
+    image_url: fyrsta.image_url ?? null,
     markers: fyrsta.markers || [],
     updated_at: new Date().toISOString(),
     updated_by: "TurboPaint",
   };
+  const update = sb.from("teikning_bord").update(rod).eq("company_id", t.companyId);
   const { error, data } = nu.anRadar
     ? await sb
         .from("teikning_bord")
-        .insert({ company_id: t.companyId, image_url: fyrsta.image_url ?? null, ...rod })
+        .insert({ company_id: t.companyId, ...rod })
         .select("company_id")
-    : await sb.from("teikning_bord").update(rod).eq("company_id", t.companyId).select("company_id");
+    : await (nu.updatedAt ? update.eq("updated_at", nu.updatedAt) : update.is("updated_at", null)).select("company_id");
   if (error) throw new Error(error.message);
-  if (!data || !data.length) throw new Error("Ekkert var skrifað — röðin fannst ekki eða aðgangi var hafnað.");
+  if (!data || !data.length) throw new Error("Ekkert var skrifað. Úttektin gæti hafa breyst á meðan — reyndu að vista aftur.");
   return { ...u, nafn: nu.nafn, taeki: nu.taeki };
 }

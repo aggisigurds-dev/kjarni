@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { fotowebDownloadOrder, type FotowebAsset } from "../fotoweb-pick";
 import { MAPIS_TEIKNINGA_HOSTS } from "../mapis";
@@ -26,6 +27,21 @@ const ALLOWED_HOSTS = new Set([
   // sýnir þegar — án þessa gat TurboPaint ekki opnað hæð með slíkri mynd (Krókháls 9, 09.11.2026).
   "osfdzskyvisifcwyjkuk.supabase.co",
 ]);
+// Sama slóðarregla og í _teikn-spegill.cjs hjá Slökkvitækjum. Spegillinn geymir frumskjalið.
+function hafnarfjardarSpegill(target: URL): string | null {
+  if (target.hostname !== "teikningar.hafnarfjordur.is") return null;
+  let path = target.pathname;
+  try { path = decodeURIComponent(path); } catch { /* óbreytt slóð */ }
+  const name = path.split("/").pop() || "skjal";
+  const suffix = /\.[a-z0-9]{2,5}$/i.exec(name)?.[0] || "";
+  const stem = (suffix ? name.slice(0, -suffix.length) : name)
+    .replace(/[æÆ]/g, "ae").replace(/[ðÐ]/g, "d").replace(/[þÞ]/g, "th").replace(/[öÖ]/g, "o")
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9._-]+/gi, "_").replace(/^_+|_+$/g, "").slice(0, 80) || "skjal";
+  const hash = createHash("sha1").update(target.hostname + target.pathname).digest("hex").slice(0, 10);
+  return `https://osfdzskyvisifcwyjkuk.supabase.co/storage/v1/object/public/turbopaint/teikn-spegill/${target.hostname}/${stem}-${hash}${suffix.toLowerCase()}`;
+}
+
 const MAX_BYTES = 80 * 1024 * 1024;
 const OK_TYPES = /^(image\/|application\/pdf)/i;
 
@@ -86,8 +102,8 @@ async function tryRenditionRequest(base: string, renditionHref: string, filename
   return null;
 }
 
-async function tryFetchFile(url: string) {
-  const res = await fetch(url, { redirect: "follow" });
+async function tryFetchFile(url: string, signal?: AbortSignal) {
+  const res = await fetch(url, { redirect: "follow", signal });
   if (!res.ok) return null;
   const type = res.headers.get("content-type") || "";
   if (!OK_TYPES.test(type)) return null;
@@ -148,8 +164,17 @@ export async function GET(req: NextRequest) {
       return bad(502, "Fann enga sækjanlega útgáfu af skránni á permalinkinum");
     }
 
-    // Bein skráaslóð á leyfðum hýsli.
-    const res = await tryFetchFile(target.href);
+    // Fyrir Hafnarfjörð fer sama skrá fyrst um spegilinn og síðan beint ef hún finnst ekki þar.
+    const mirror = hafnarfjardarSpegill(target);
+    let res: Response | null = null;
+    if (mirror) {
+      try {
+        res = await tryFetchFile(mirror, AbortSignal.timeout(8000));
+      } catch (err) {
+        if (err instanceof Error && err.message === "too-large") throw err;
+      }
+    }
+    if (!res) res = await tryFetchFile(target.href);
     if (!res) return bad(502, "Slóðin skilaði ekki mynd eða PDF");
     return passThrough(res, target.pathname.split("/").pop() || "teikning");
   } catch (err) {

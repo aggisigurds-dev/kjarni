@@ -53,14 +53,12 @@ import {
   createBoard,
   getCurrentBoardId,
   haettaBidOgHlada,
-  listBoards,
   loadBoard,
   migrateBoardObjects,
   opnaSkodun,
   persistBoard,
   schedulePersist,
   switchBoard,
-  takaVidBordi,
   vistaSkodunSemBord,
 } from "../../lib/board/persistence";
 import {
@@ -595,6 +593,7 @@ export function WhiteboardApp() {
     world?: { x: number; y: number },
     opts?: {
       asPlan?: boolean;
+      pdfPage?: number;
       skonnun?: { blob: Blob; nafn: string; b: number; h: number; lykill?: string };
       /** Skoðun: teikningin ein — enginn 165.BR1-miði við hliðina. */
       anMerkja?: boolean;
@@ -1354,7 +1353,7 @@ export function WhiteboardApp() {
 
   // ── Úttektarteikning úr Slökkvitæki-appinu: ?uttekt=<fyrirtæki>&haed=<hæð>[&plan=] ─────────────────────
   // FloorPlan er sannleikurinn: blaðið og merkin eru alltaf sótt úr teikning_bord, ekki úr gömlu TurboPaint-borði.
-  // Eitt borð per stað+hæð er endurnýtt (svo listinn fyllist ekki) en innihaldið er endurbyggt. Vista í úttekt
+  // Hæðin er byggð úr úttektinni í minni. Vista í úttekt
   // skrifar merkin til baka í sömu röð.
   const [uttektVistar, setUttektVistar] = useState(false);
   const tengdMynd = useBoardStore((st) => finnaTengduMynd(st.objects));
@@ -1437,24 +1436,10 @@ export function WhiteboardApp() {
         const nafn = uttektBordNafn(u.nafn, haed);
         const slod = planUrl || innflutningsSlod(haed.image_url);
         if (!slod) throw new Error("Teikning hæðarinnar er upphlaðin mynd, ekki úr skjalasafni — flyttu hana inn handvirkt.");
-        const til = miniUttekt ? undefined : (await listBoards()).find((b) => b.name === nafn);
-        if (til) await takaVidBordi(til.id, nafn);
-        else {
-          // 10.11.2026: ekkert borð við opnun (Agnar 06.11.2026: „helling af vistast af teikningunum sem á ekkert að vistast …
-          // ef maður opnar eitthvað, þá verður borð sem er bara þarna“). Hæðin opnast í SKOÐUN (skodun.ts): borðið er aðeins í
-          // minni, engin röð í turbopaint_boards, engin mynd í geymsluna. Fyrsta breytingin (teiknað, fært, merkt) eða
-          // „Vista í úttekt“ gerir skoðunina að borði — sjá vistaUttekt og áhrifið hér að neðan.
-          opnaSkodun(nafn, slod);
-          useSkodun.setState({ uttekt: true, vidBreytingu: !miniUttekt });
-        }
-        useBoardStore.getState().replaceBoard({
-          name: nafn,
-          objects: [],
-          camera: { x: 80, y: 80, scale: 1 },
-          pixelsPerMeter: null,
-          grid: true,
-          snap: true,
-        });
+        // Úttektarhæð býr í teikning_bord: opnun og breytingar búa hvorki til né yfirskrifa verkefnaborð (turbopaint_boards).
+        // Hún er í minni (skoðun) þar til „Vista í úttekt" skrifar merkin til baka í teikning_bord.
+        opnaSkodun(nafn, slod);
+        useSkodun.setState({ uttekt: true, vidBreytingu: false });
         // Hliðrun skarprar skönnunar mæld á húsinu sjálfu (skurður hæðarinnar, dílar JPEG-sins)
         await runUrlImport(slod, { throwOnError: true, asPlan: true, fokus: haed.skurdur ?? null, sida: sidaHaedar(haed.image_url) });
         const myndir = useBoardStore.getState().objects.filter((o) => o.type === "image");
@@ -1665,8 +1650,6 @@ export function WhiteboardApp() {
     }
     setUttektVistar(true);
     try {
-      // Opnað í skoðun (ekkert borð enn): „Vista í úttekt“ festir borðið líka — vistun þýðir vistað, líka borðið.
-      if (erSkodun()) await vistaSkodunSemBord();
       const r = await vistaIUttekt(useBoardStore.getState().objects, getStampSize(), { leidrettAf: opts?.leidrettAf });
       const st = useBoardStore.getState();
       // Nýir stimplar fá unitId sitt á borðinu — næsta vistun færir þá í stað þess að bæta öðrum við.
@@ -1768,6 +1751,7 @@ export function WhiteboardApp() {
         haedaTexti +
         (r.veggir ? ` · ${r.veggir} veggir fylgja í 3D` : "") +
         (auka.length ? " · " + auka.join(" · ") : "");
+      if (erSkodun()) useSkodun.setState({ grunnur: useBoardStore.getState().objects });
       toast.success(texti);
       return { ok: true, texti };
     } catch (err) {
