@@ -1,0 +1,81 @@
+# TurboPaint Rými V3 — útfærsluplan (verk 7cb59dcb, fyrsta skrefið)
+
+Markmið: veggirnir verða lokuð hólf, hólfin verða rými með m², og breidd/lengd hvers rýmis birtist sjálfkrafa.
+Notandinn leiðréttir aðeins veggi; hitt fylgir.
+
+## Það sem er til og er notað óbreytt
+
+| Hluti | Hvar (lib/board) |
+|---|---|
+| Vektorun veggja: í vafra (Worker) og „Veggjavél" á skrifstofutölvunni | `skonnun-veggir*.ts`, `veggjavel.ts` |
+| Hurðaop skráð sem `hurd`-lína yfir gatið, gler sem `gler` | `hurdagreining.ts`, `hurdabogar.ts` |
+| Leiðrétting: draga, eyða, bæta við vegg; tillögur samþykktar/hafnað | veggjaritillinn, `veggja-tillogur.ts` |
+| Fjölhyrningsrými (nafn, m², nettó, Magntafla, útflutningur) | `room-polygon.ts` (verk ce22c08f) |
+
+Vantar aðeins: hólf → rými, mælistikur og uppfærslu við breytingar.
+
+## Mælt: lokast hólfin?
+
+`node tools/turbopaint-holf-maeling.cjs` — leiðréttu veggirnir í `fixtures/veggjamaeling` (veggir, gler og hurðir sem
+hindranir), 5 cm net, hólf ≥ 2 m². Framlenging = hver veggendi lengdur um þetta til að loka götum.
+
+| Teikning | 0 m | 0,3 m | 0,6 m | 1,2 m |
+|---|---|---|---|---|
+| R1 (stór opin rými) | 14 hólf | 20 | 22 | 32 |
+| R2 (þétt fjölbýli) | 26 hólf / 447 m² | 39 / 1243 m² | 43 / 1308 m² | 53 / 1299 m² |
+| R3 (iðnaðarhús) | 11 hólf | 15 | 16 | 19 |
+| R4 (lítil hæð) | 3 hólf | 4 | 7 | 10 |
+
+Ályktun: með framlengingu 0 lekur stór hluti rýmanna út (R2: tveir þriðju flatarins). 0,3–0,6 m lokar flestu;
+við 1,2 m fara hólf að klofna. Sjálfgefið **0,4 m**, stillanlegt með einum sleða. Fjöldinn hefur ekki verið borinn
+saman við réttan herbergjafjölda — það er samþykktarprófið í áfanga 1.
+
+## Aðferð
+
+**Hólf** — rastað í Worker, ekki flatarrakning á miðlínum:
+1. Veggir, gler, hurðir og svalir teiknaðir með þykkt sinni á net (5 cm, úr kvarðanum); stigar ekki.
+2. Hver veggendi framlengdur um 0,4 m (aðeins laus endi, ekki endi sem þegar snertir vegg).
+3. Flóðfylling utan frá; hvert svæði sem eftir stendur og er ≥ 2 m² er hólf.
+4. Útlína svæðisins rakin, einfölduð (Douglas–Peucker, ~10 cm) og skrifuð sem rými með `horn`.
+
+Ástæðan: flöturinn verður innanmál (milli veggflata), ekki miðlína í miðlínu sem ofmetur um hálfa veggþykkt á hverja
+hlið; T- og X-samskeyti og skakkir veggir þurfa enga sérmeðferð. 100 × 60 m hæð er 2,4 M reitir — undir sekúndu.
+Kvarði er skilyrði (sama áminning og í dag: „kvarðaðu fyrst (K)").
+
+**Nöfn lifa endurreikning:** nýtt hólf erfir nafn, lit, „frátalið" og gata af eldra rými ef `labelPoint` þess gamla
+lendir inni í nýja hólfinu. Rými teiknuð í höndunum (án merkisins `ur: "veggir"`) eru aldrei snert.
+
+**Mælistikur** — geisli lárétt og lóðrétt (leiðrétt um skekkju blaðsins) frá `labelPoint` að hólfsmörkunum: tvær
+`measure`-línur á hólf, merktar rýminu svo þær skiptist út með því. L-laga rými fá eina stiku enn á breiðari arminum.
+Hólf undir 4 m² fá aðeins m² (annars verður teikningin ólæsileg), og stikurnar fara á eigið lag sem má fela.
+
+**Leiðrétting** — notandinn vinnur í veggjaritlinum; 400 ms eftir síðustu breytingu eru hólfin reiknuð aftur í Worker.
+⌘Z tekur vegginn og hólfin fylgja. HÆTTA-takki og framvinda eins og í greiningunni.
+
+## Áfangar (hver birtanlegur einn og sér)
+
+1. **Hólf → rými** (takki „Búa til rými úr veggjum"): `holf.ts` + Worker + próf á R1–R4. Samþykkt þegar ≥ 80 % af
+   herbergjum sem talin eru í höndunum á R2 og R4 verða eitt hólf hvert og flatarmál stofu er innan 3 %.
+2. **Uppfærsla við breytingar** með erfð nafna.
+3. **Mælistikur** á eigin lagi.
+4. **Keyrt sjálfkrafa** á eftir „Greina veggi".
+
+## Staða áfanga 1 (16.12.2026): vélin er komin, takkinn ekki
+
+`lib/board/holf.ts` (`finnaHolf`, `veggirTilHolfa`, `rymiUrHolfum`) með prófum í `holf.test.ts`. Ekkert í viðmótinu
+kallar á hana enn. Tvennt bættist við aðferðina hér að ofan: framlenging stöðvast á veggnum sem hún rekst á (og
+reitirnir undir henni fara aftur til næsta hólfs), og sjálfstæð eyja ≥ 2 m² inni í hólfi er skorin úr útlínunni.
+
+| Teikning | R1 | R2 | R3 | R4 |
+|---|---|---|---|---|
+| Hólf / m² við 0,4 m | 20 / 2222 | 38 / 1276 | 15 / 2465 | 4 / 93 |
+
+Rými með opum breiðari en 0,8 m án hurðarlínu renna saman (sést á R4: þrjú svæði íbúðar verða eitt hólf).
+
+Eftir: Worker og takkinn „Búa til rými úr veggjum" (skiptir aðeins út rýmum með `ur: "veggir"`), og
+samþykktarprófið — herbergin á R2 og R4 talin í höndunum á teikningunum sjálfum.
+
+## Ákvörðun sem má bíða þar til í áfanga 3
+
+Þegar tala á mælistiku er leiðrétt: á veggurinn að færast eða kvarðinn að breytast? Tillaga: veggurinn færist
+(kvarðinn er sameiginlegur öllu blaðinu og er stilltur með K).

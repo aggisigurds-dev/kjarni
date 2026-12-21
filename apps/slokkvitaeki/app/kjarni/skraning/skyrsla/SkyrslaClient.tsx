@@ -14,6 +14,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { sb } from "../lib/sb";
 import Haedir, { haedHeiti, haedUndir, type HkPunktur, type HkEftir, type HkStutar, type HkYfirlit } from "./Haedir";
 import { Efni, Verkferli, type EfniGogn } from "./Efni";
+import Fundarblad, { type FbSvaedi, type FundarGogn } from "./Fundarblad";
 
 type Verk = { id: number; heiti: string };
 type Flokkur = { id: number; heiti: string };
@@ -27,7 +28,7 @@ const thridj = (m: number, i: number) => [Math.ceil(m / 3), Math.round(m / 3), M
 const FAG_HOP: Record<string, string | null> = { loftraesting: "Loft", rafmagn: "Rafmagn", golf: "Gólf", annad: null };
 type StadaBr = { markmid?: number; klarad?: number; ath?: string };
 type UtbodBr = { magn?: number; per?: number; lokid?: number; ath?: string };
-type Gogn = EfniGogn & { an_staerda?: boolean; aukaverk_med?: boolean; kaflar?: Record<string, boolean>; heiti?: string; dags?: string; inngangur?: string; lok?: string; thjalfun?: string; gaedi?: string; starfsmenn_nofn?: Record<string, string>; starfsmenn_fela?: string[]; itarlegt?: boolean; alag?: number; starfsmenn_ok?: boolean; gaedi_ok?: boolean; stada?: Record<string, StadaBr>; utbod?: Record<string, UtbodBr> };
+type Gogn = EfniGogn & { fundarblad?: FundarGogn; an_staerda?: boolean; aukaverk_med?: boolean; kaflar?: Record<string, boolean>; heiti?: string; dags?: string; inngangur?: string; lok?: string; thjalfun?: string; gaedi?: string; starfsmenn_nofn?: Record<string, string>; starfsmenn_fela?: string[]; itarlegt?: boolean; alag?: number; starfsmenn_ok?: boolean; gaedi_ok?: boolean; stada?: Record<string, StadaBr>; utbod?: Record<string, UtbodBr> };
 
 /** Kaflar skýrslunnar sem má fela í stillingunum (gogn.kaflar[lykill] === false = falinn). */
 const KAFLAR: [string, string][] = [["texti", "Inngangur og lokaorð"], ["spjold", "Lykiltölur hæða"], ["forsendur", "Forsendur og fyrirvarar"], ["kort", "Staðan á hæðunum"], ["framvinda", "Framvinda eftir mánuðum"], ["flokkar", "Heild eftir flokkum"], ["tafla", "Tölur eftir hæð og deild"], ["aukaverk", "Aukaverk"], ["anstadar", "Skráningar án teikningar (verður eytt)"], ["utbod", "Samanburður við útboð"], ["efni", "Efni og kerfi"], ["verkferli", "Verkferli"], ["starfsmenn", "Starfsmenn og þjálfun"], ["gaedi", "Gæði og eftirlit"]];
@@ -118,6 +119,10 @@ export default function SkyrslaClient() {
   /** Kynningarhamur (?kynning=1): engin stjórntæki til breytinga og engin vistun — aðeins síur, kort og prentun. */
   const [les, setLes] = useState(false);
   useEffect(() => { setLes(new URLSearchParams(window.location.search).has("kynning")); }, []);
+  /** Fundarblað á sniði verkfundar ÞG (?fundarblad=1): sama gögn, annað snið — sjá Fundarblad.tsx. */
+  const [fundar, setFundar] = useState(false);
+  useEffect(() => { setFundar(new URLSearchParams(window.location.search).has("fundarblad")); }, []);
+  const opnaFundarblad = (a: boolean) => { setFundar(a); const u = new URL(window.location.href); if (a) u.searchParams.set("fundarblad", "1"); else u.searchParams.delete("fundarblad"); window.history.replaceState(null, "", u.toString()); window.scrollTo(0, 0); };
 
   useEffect(() => {
     let lifir = true;
@@ -450,8 +455,27 @@ export default function SkyrslaClient() {
   const utbodStikur = utbod.filter((u) => u.lokid != null && u.magn > 0 && (u.re != null || u.br.lokid != null))   // liðir án gagna (enginn flokkur í Ajour) sjást aðeins í töflunni
    .map((u) => ({ nr: u.nr, heiti: u.heiti, lokid: u.lokid as number, magn: u.magn, p: pros(u.lokid as number, u.magn), ein: u.ein }));
 
+  /** Svæði fundarblaðs ÞG: hæð + deild, með þremur hlutum (N, C, S). Sama talning og hæðakortið (taln.hp, markmid hluta):
+   *  „an“ = loft, stál, plast og milliloft; „raf“ = rafmagn (10.3 í kerfi ÞG). Raufar við kantaða stokka hafa ekkert markmið og eru ekki með. */
+  const fundarSvaedi = useMemo<FbSvaedi[]>(() => (["6H", "5H"] as const).flatMap((haed) => DEILDIR.filter((d) => d !== "—").map((deild) => {
+    const hluti = (hopar: string[]) => [0, 1, 2].map((i) => {
+      let kl = 0, m = 0, opid = 0;
+      for (const k of hopar) {
+        const c = taln.hp.get(`${haed}|${deild}|${HLUTAR[i]}|${k}`) || { done: 0, open: 0 }, mk = markmidHluta(haed, deild, i, k);
+        opid += c.open;
+        if (mk != null && mk > 0) { kl += Math.min(c.done, mk); m += mk; }
+      }
+      return { kl, m, opid };
+    });
+    return { id: `${haed}-${deild}`, haed, deild, an: hluti(["Loft", "Stál", "Plast", "Gólf"]), raf: hluti(["Rafmagn"]) };
+  })), [taln, markmidHluta]);
+
   if (stadaTexti) return <p className="sk-hl">{stadaTexti}</p>;
   if (villa && !verk) return <p className="sk-hl">Villa: {villa}</p>;
+  if (fundar) {
+    const g5 = haedaspjold.find((h) => h.haed === "4H");
+    return <Fundarblad svaedi={fundarSvaedi} gogn={gogn.fundarblad} onBreyta={(f) => breyta({ fundarblad: f })} onVista={vista} onTilBaka={() => opnaFundarblad(false)} ovistad={ovistad} villa={villa} golf={g5 ? { kl: g5.klar, m: g5.mark } : null} alag={gogn.alag ?? SJ_ALAG} tolurTil={nyjast} />;
+  }
   return (
     <div className={`sk sk-v2${les ? " sk-les" : ""}${gogn.itarlegt ? "" : " sk-stutt"}`}>
       {verk && !/NLSH/i.test(verk.heiti) && <div role="note" style={{ margin: "0 0 10px", padding: "10px 14px", background: "#fff4e0", border: "1px solid #e0b060", borderRadius: 4, color: "#4a3200", fontSize: 14 }}>Stöðuskýrslan er enn aðeins gerð fyrir Landspítalann (NLSH): hæðirnar 6H, 5H og 4H og deildirnar S1–S5 eru fastar í henni og engin áætlun er skráð fyrir „{verk.heiti}“. Tölurnar hér segja því ekkert um það verk. Gatakortið og Vinna sýna það.</div>}
@@ -461,6 +485,7 @@ export default function SkyrslaClient() {
         <button type="button" onClick={vista} disabled={!ovistad}>Vista</button>
         <label className="sk-val"><input type="checkbox" checked={!gogn.an_staerda} onChange={(e) => breyta({ an_staerda: !e.target.checked })} /> Sýna stærðir</label>
         <button type="button" onClick={() => window.print()}>Prenta / PDF</button>
+        <button type="button" title="Sama talning á sniði verkfundar ÞG: hæðakort, svæði með línum 10.1–10.3, Raun, Áætl. og Frávik, athugasemdir fundar" onClick={() => opnaFundarblad(true)}>Fundarblað (ÞG)</button>
         <button type="button" title="Opnar skýrsluna án stjórntækja til breytinga — til að sýna öðrum" onClick={() => window.open(`${window.location.pathname}?kynning=1`, "_blank")}>Kynningarhamur</button>
         <button type="button" onClick={() => { if (nBr && window.confirm("Hreinsa allar leiðréttingar á tölum? Textar haldast. Breytingin vistast ekki fyrr en þú velur Vista.")) breyta({ stada: {}, utbod: {} }); }} disabled={!nBr}>Hreinsa leiðréttingar</button>
         {villa && <em>Villa: {villa}</em>}

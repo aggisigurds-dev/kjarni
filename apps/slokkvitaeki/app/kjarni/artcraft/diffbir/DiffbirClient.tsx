@@ -335,7 +335,7 @@ export default function DiffbirClient() {
                   checked={settings.keepFace}
                   onChange={(e) => updateSettings({ keepFace: e.target.checked })}
                 />
-                Andlitsvörn — limir upprunalegt andlit ofan á (slekkur á skerpingu andlits)
+                Andlitsvörn — límir upprunalegt andlit ofan á (slekkur á skerpingu andlits)
               </label>
             )}
             <p className="ac-hint">

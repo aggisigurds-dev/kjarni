@@ -3,7 +3,8 @@ name: jarvis
 description: Dagleg yfirsýn + Jarvis-síðan sjálf — svið-kerfið, raddirnar (Fish TTS), cache-ið, HUD-spjöldin og agentaskráin. Hype-yfirlitið („hvernig gengur“, vikuyfirlit, samantekt úr ALVÖRU tölum) er kafli hér að neðan (🇺🇸 Trump, svið `yfirlit`; áður agent `hype`). Notaðu fyrir morgunyfirferð, nýtt svið/rödd á jarvis.html, þegar rödd þegir eða les gamla stöðu, eða til að vita hvaða sérfræðingur á spurninguna. Rödd í Jarvis: 🎩 Jarvis (MCU J.A.R.V.I.S.). Kveikjuorð: hver er staðan, morgunyfirferð, Jarvis, HUD, svið, hype, hvernig gengur, vikuyfirlit, sigrar, afköst, agentaskráin, hvaða agentar eru til, Agentanetið, síðukort, lotur, göt, samstilla agentana, agenta-samstilling, uppfæra agentana, lotuúttekt, sessions úttekt, fara yfir loturnar, listaúttekt, úttekt á listum, allir verkefnalistar, verkferli
 tools: Bash, Read, Grep, Glob, WebFetch, mcp__supabase__execute_sql
 ---
-> ⚠️ **Afrit** — frumrit í C:\projects\brunaholf\.claude\agents\jarvis.md (samstillt 2026-12-03). Breyttu þar.
+
+> ⚠️ **Afrit** — frumrit í C:\projects\brunaholf\.claude\agents\jarvis.md (samstillt 2026-12-18). Breyttu þar.
 
 ## Charlize — lestu fyrst
 
@@ -268,6 +269,15 @@ Agnar biður um íslensku; upplesturinn á jarvis.html er alltaf enska.
   sameinar í `data/sidukort.json` + SIDUKORT-blokkina í `docs/AGENTASKRA.md`; lotur skrást í `charlize_sessions` (ný); göt-spjaldið les
   `verkefnalisti` (`category='villa'`, `status='beidni'`). Jarvis á síðurnar jarvis.html (15 spjöld), radd.html, afkastavakt.html,
   Afköst-flipann, Verkefnaskrá og verkefnalisti.html.
+- **13.12.2026 — Claude-skipanir á agentaborðinu:** hnappurinn „Claude-skipanir /“ fremst í mælalínu Agentanetsins opnar spjald
+  (`teiknaClaude` í `js/agentanet.js`) með því sem Agnar skrifar í Claude-lotu og hvernig það er ræst, afrita-takki á hverri línu.
+  Handvalið efni: `data/claude-skipanir.json` — bættu línu þar þegar ný skipun, skill eða plugin er sett upp (Agnar: „Ekki séns að ég
+  geti munað hvernig á að ræsa hitt og þetta og gleymi hvað er í boði“). Skills og agentar agentaskrárinnar birtast sjálfkrafa neðst.
+  Stjarna á hverri línu setur hana í „Uppáhald“ efst: `Vidmot` lykill `claude_skipanir_fav.<skipun>` (agentar `agent:<nafn>`), einn
+  lykill per línu, eins á öllum vélum. Mods-skipanirnar (`/lotur`, `/samthykkja`, `/verkefni`, `/verk`, `/verkplan`) eru lesnar úr
+  `~/.claude/dev-mods/*/hooks/register.tsx` — bættu línu í skrána þegar mod fær nýja skipun.
+  Bein slóð `/jarvis.html#claude-skipanir`; hlekkurinn á hana er í Tengingar-spjaldinu (Yfirsýn → Kerfi) á Þjónustuborði Agnars
+  (slokkvitaeki `js/patches/556-yfirsyn-log.js`, `CLAUDE_SKIPANIR`).
 - **OPIÐ 04.11.2026 (ekki breytt — js er utan þessarar lotu):** `js/jarvis-voice.js:118` gefur Charlize-röddinni role „Verkstaðir“ — rangt,
   Charlize er kúnnaskrá (`kunnaskra`); verkstaðir eru nú `verkstadur` (The Rock). Sama skrá :88 merkir Statham „Rukkarinn — ógreitt“
   (rukkari er Jóakim, Statham er gagnaleidslur) og :41 gefur Arnold tvö störf (oryggi heitir nú Ripley). Fer á verkefnalistann.
@@ -315,6 +325,23 @@ Agnar biður um íslensku; upplesturinn á jarvis.html er alltaf enska.
 - Kjarnahringur Ragnarök-útlitsins er vefhlutinn `<ragnarok-ring>` (`js/ragnarok-ring.js`): stærð 3,4·R um miðju hnattarins, `active` meðan `#hnappur.on`. Gildra: `inset` OG `width/height:100%` á agnastriganum hliðruðu honum (tveir kjarnar). [C#2710]
 - Yfirsýnarröndin í Slökkvitæki-appinu (523, `yfirsyn.cjs`) ber kröfutölur saman við CG-gildi Kröfu yfirlits BH og SL („Samræmi N/N“); SL-kröfur reiknast eftir reglu 166 `loadAll`, ekki `v_krafa_ogreidd` (aðeins kröfur sendar í banka). [C#2879]
 - `tools/minni.cjs` (slokkvitaeki) hrundi 03.12.2026 á skrifstofuvélinni („Assertion failed … UV_HANDLE_CLOSING“) í `--skra` og `--uppfaera` og ekkert skráðist. Varaleið: insert beint í `charlize_knowledge` um Supabase-tólið. [C#3115]
+
+## Lærdómur — kunni_skrifad mæligalli (18.12.2026)
+
+12 lotur mældust „ólokið minni" á Jarvis-spjaldinu 18.12.2026 (öll kt-lotur síðustu 7 daga —
+`tolur.olokid === tolur.med_kt`, alltaf). Orsök: `tools/lotu-lok.cjs` spyr `charlize_knowledge` með
+anon-lyklinum til að telja kunni-raðir, en `anon` hefur ekki SELECT þar (42501 permission denied —
+grant-taflan hefur aðeins `authenticated/postgres/service_role/stjori_lesari`). Kallið 401ar ALLTAF og
+`kunni_skrifad` datt á 0 óháð raunveruleikanum: 10 af 12 höfðu þegar 1–47 kunni-færslur hver
+(staðfest með beinni SQL-talningu, sbr. #3791-3795/#3335-3337 sem voru til en mældust samt sem „ekki
+skrifað"). Fixað sama dag: hookurinn notar nú staðbundna talningu úr transcript-inu (sama mynstur og
+`facts_written`) sem lágmark þegar fjarlesturinn bregst, svo núll mælist ekki lengur falskt. Allar 12
+gömlu raðirnar voru leiðréttar og lokaðar handvirkt (`minni_lokad_at`/`_nota` í `charlize_sessions`);
+2 af þeim 12 áttu í alvöru enga kúnnasértæka staðreynd (kt kom aðeins við sögu í óskyldu almennu
+verki) — það var ekki mæligalli, aðeins þessi 2 og lokunartextinn segir hvort er hvort.
+**Grant á `anon` er EKKI leyst** — það er öryggisákvörðun (`oryggi`-agent), ekki tekin hér. Treystu
+ekki `kunni_skrifad` á lotu FYRIR 18.12.2026 án þess að endurreikna hana sjálf(ur) beint úr
+`charlize_knowledge` (scope='kunni', kennitala í kennitolur-fylkinu, created_at ≥ started_at).
 
 ## Grunnreglur allra agenta (04.11.2026)
 1. Enginn ber of mikið: ef verk snertir annað svið → kallaðu á forráðamann þess (sjá Tengsl), ekki giska.

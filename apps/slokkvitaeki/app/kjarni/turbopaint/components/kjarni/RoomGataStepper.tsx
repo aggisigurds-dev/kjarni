@@ -8,6 +8,7 @@ import {
   listRooms,
   primaryRoomBoxId,
 } from "../../lib/board/rooms";
+import { labelPoint, localCorners } from "../../lib/board/room-polygon";
 import { useBoardStore } from "../../lib/board/store";
 
 function stop(e: SyntheticEvent) {
@@ -98,8 +99,11 @@ export function RoomGataOverlays({ width, height }: { width: number; height: num
         const origin = screenFromWorld({ x: box.x, y: box.y }, camera);
         const w = Math.abs(box.width) * camera.scale;
         const h = Math.abs(box.height) * camera.scale;
-        const left = origin.x + w / 2;
-        const top = origin.y + h / 2;
+        // Fjölhyrningsrými: takkarnir inni í rýminu (L-laga umgjörð getur haft miðjuna fyrir utan) og rétt NEÐAN
+        // við merkinguna svo þeir hylji ekki nafnið og fermetrana.
+        const midja = box.horn ? labelPoint(localCorners(box)) : null;
+        const left = origin.x + (midja ? midja.x * camera.scale : w / 2);
+        const top = origin.y + (midja ? midja.y * camera.scale + 18 * camera.scale + 14 : h / 2);
         if (left < -60 || top < -30 || left > width + 60 || top > height + 30) return null;
         const selected = selectedIds.some((id) => room.ids.includes(id));
         return (

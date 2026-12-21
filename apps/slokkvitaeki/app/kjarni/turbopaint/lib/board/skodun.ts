@@ -182,9 +182,12 @@ interface SkodunState {
    * þarna … tekur smá tíma að fara inn í og eyða“): ekkert borð verður til fyrr en eitthvað er teiknað/fært/merkt eða
    * „Vista í úttekt“ ýtt — þá verður skoðunin að borði sjálfkrafa (WhiteboardApp). */
   uttekt: boolean;
+  /** Borðið verður til sjálfkrafa við fyrstu breytingu: hæð úr úttekt og teikningar opnaðar af forsíðunni eftir
+   * heimilisfangi. `?skoda=` (Greining fasteignar) hefur þetta ekki — þar vistar aðeins „Vista sem borð". */
+  vidBreytingu: boolean;
 }
 
-export const useSkodun = create<SkodunState>(() => ({ virk: false, titill: "", slod: "", grunnur: null, vistar: false, drog: null, uttekt: false }));
+export const useSkodun = create<SkodunState>(() => ({ virk: false, titill: "", slod: "", grunnur: null, vistar: false, drog: null, uttekt: false, vidBreytingu: false }));
 
 export function erSkodun(): boolean {
   return useSkodun.getState().virk;

@@ -3,6 +3,7 @@
  *  hlutina á borðinu, skrifar ekkert. Birtist í VeggjaYfirlit.tsx. */
 
 import { erVeggur, veggTegundAf, bordDilarAMetra } from "./veggja-leidretting";
+import { rectAreaPx } from "./room-polygon";
 import { giskDilarAMetra, pdfDilarAMetra } from "./hus3d";
 import { veggLengd } from "./veggja-ritill";
 import type { VeggTegund } from "./teikning-veggir";
@@ -61,7 +62,7 @@ export function veggjaSamantekt(objects: BoardObject[], pixelsPerMeter: number |
       if (o.veggTegund === undefined) oflokkadir++;
     } else if (o.type === "rect" && o.isRoom && o.roomCounted !== false) {
       rymi++;
-      if (!o.roomExcluded) rymiPx2 += o.width * o.height;
+      if (!o.roomExcluded) rymiPx2 += rectAreaPx(o);
     } else if (o.type === "symbol") {
       if (o.symbolId.startsWith("extinguisher")) taeki.slokkvitaeki++;
       else if (o.symbolId === "hose") taeki.slanga++;

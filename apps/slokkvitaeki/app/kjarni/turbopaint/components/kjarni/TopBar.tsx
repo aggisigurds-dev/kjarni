@@ -2,15 +2,11 @@
 
 import { toast } from "sonner";
 import {
-  Box,
-  BrickWall,
   Check,
   Cloud,
   Download,
-  DoorOpen,
   Flame,
   Loader2,
-  ScanText,
   Link2,
   Grid3x3,
   HelpCircle,
@@ -26,10 +22,6 @@ import {
   ZoomOut,
 } from "lucide-react";
 import { useRef, useState, type ReactNode } from "react";
-import { GreiningTolSpjald } from "./GreiningTolSpjald";
-import { finnaHurdirTillogur } from "./VeggjaRitill";
-import { useErSimi } from "../../lib/board/simi";
-import type { SkrefId } from "../../lib/board/sjalfvirkt-stada";
 import Link from "next/link";
 import { boardBounds, cameraFit } from "../../lib/board/geometry";
 import { IMPORT_FILE_ACCEPT, IMPORT_SIZE_HINT } from "../../lib/board/import-limits";
@@ -52,7 +44,7 @@ import { useBoardStore } from "../../lib/board/store";
 import { Button } from "../ui/button";
 import { HeimilisfangLeit } from "./HeimilisfangLeit";
 import { ADGERDIR } from "./HamStika";
-import { GREININGAR_ADGERDIR, HAMIR, getHamur, useHamur, type HamAdgerd } from "../../lib/board/hamir";
+import { GREININGAR_ADGERDIR, getHamur, useHamur, type HamAdgerd } from "../../lib/board/hamir";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -91,7 +83,7 @@ export function TopBar({
   onVeljaTeikningu,
   onOpenLayers,
   onOpenHome,
-  greining,
+  submission,
   viewSize,
 }: {
   onImport: (files: File[]) => void;
@@ -111,11 +103,9 @@ export function TopBar({
   onOpenLayers?: () => void;
   /** Opna Verkefni-forsíðuna (listi yfir öll borð). */
   onOpenHome?: () => void;
-  /** Greining-flipinn í stikunni (skjáborð): aðeins þegar teikning er á borðinu. */
-  greining?: { onAdgerd: (a: HamAdgerd) => void; keyraCombo: (valin: SkrefId[]) => void; uttekt: boolean } | null;
+  submission?: ReactNode;
   viewSize: { width: number; height: number };
 }) {
-  const simi = useErSimi();
   const fileRef = useRef<HTMLInputElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
   const name = useBoardStore((s) => s.name);
@@ -129,6 +119,7 @@ export function TopBar({
   const syncState = useBoardStore((s) => s.syncState);
   const skodun = useSkodun((s) => s.virk);
   const skodunUttekt = useSkodun((s) => s.uttekt);
+  const skodunVidBreytingu = useSkodun((s) => s.vidBreytingu);
   const [boards, setBoards] = useState<BoardListEntry[]>([]);
   // „Sækja fyrir offline": staða hvers borðs í „Borðin mín".
   const [offline, setOffline] = useState<Record<string, OfflineStada>>({});
@@ -186,7 +177,9 @@ export function TopBar({
   const syncLook = skodun
     ? skodunUttekt
       ? { color: "text-stone-400", label: "Ekkert borð enn — verður til við fyrstu breytingu eða „Vista í úttekt“" }
-      : { color: "text-amber-300", label: "Skoðun — ekki vistað (hverfur þegar glugganum er lokað)" }
+      : skodunVidBreytingu
+        ? { color: "text-stone-400", label: "Ekkert borð enn — verður til við fyrstu breytingu eða „Vista sem borð“" }
+        : { color: "text-amber-300", label: "Skoðun — ekki vistað (hverfur þegar glugganum er lokað)" }
     : syncState === "synced"
       ? { color: "text-emerald-400", label: "Vistað í ský — opnast á öllum tækjum" }
       : syncState === "saving"
@@ -196,15 +189,12 @@ export function TopBar({
           : { color: "text-stone-500", label: "Vistað á þessu tæki" };
 
   return (
-    <header className="tp-topbar tp-ui-scale flex h-14 min-w-0 items-center gap-1 border-b border-white/8 bg-[#1a1d2e] px-2 text-stone-100 sm:gap-2 sm:px-3">
+    <header className="tp-topbar tp-ui-scale flex h-14 shrink-0 min-w-0 items-center gap-1 border-b border-white/8 bg-[#1a1d2e] px-2 text-stone-100 sm:gap-2 sm:px-3">
       <Link href="/kjarni" className="flex shrink-0 items-center gap-2.5 pr-1" title="Kjarni">
         <div className="flex size-8 items-center justify-center rounded-full bg-[#FE653F] text-white">
           <span className="text-sm font-bold leading-none">T</span>
         </div>
-        <div className="hidden leading-tight 2xl:block">
-          <div className="text-[11px] font-semibold tracking-[0.14em] text-[#FE653F]">TURBOPAINT</div>
-          <div className="text-xs text-white/55">Kjarni · sjálfstæð síða</div>
-        </div>
+        <span className="tp-wordmark hidden lg:inline">TurboPaint</span>
       </Link>
       <div className="hidden h-6 w-px bg-white/10 sm:block" />
       {onOpenHome ? (
@@ -240,7 +230,7 @@ export function TopBar({
             <Button
               size="icon-sm"
               variant="ghost"
-              className="shrink-0 text-stone-300 hover:bg-white/10 max-sm:size-9"
+              className="tp-board-switch shrink-0 text-stone-300 hover:bg-white/10 max-sm:size-9"
               title="Borðin mín — hoppa á milli verkefna"
             />
           }
@@ -335,6 +325,7 @@ export function TopBar({
       </DropdownMenu>
       <input
         ref={nameRef}
+        data-tp-board-name
         value={name}
         onChange={(e) => setName(e.target.value)}
         onFocus={(e) => {
@@ -413,7 +404,7 @@ export function TopBar({
       <Button
         size="sm"
         variant="ghost"
-        className="text-stone-200 hover:bg-white/10 hover:text-white"
+        className="tp-topbar-import text-stone-200 hover:bg-white/10 hover:text-white"
         title={IMPORT_SIZE_HINT}
         onClick={() => fileRef.current?.click()}
       >
@@ -431,34 +422,10 @@ export function TopBar({
         <Link2 className="size-4" />
         <span className="hidden xl:inline">Af slóð</span>
       </Button>
-      {/* Greining: einn samanbrotinn flipi með öllum greiningartólunum (Agnar 04.11.2026: „setja greiningartakkana í top panel stikuna“).
-          Á síma stendur hann á borðinu efst til hægri (WhiteboardApp) — stikan er of þröng. */}
-      {greining && !simi ? (
-        <>
-          {/* Greiningartakkarnir beint í stikunni (≥ 2xl; á þrengri skjá er allt í „Greining“ flipanum hér við hliðina). */}
-          <div className="hidden items-center gap-0.5 2xl:flex" role="toolbar" aria-label="Greiningartól" data-greining-stika>
-            {(
-              [
-                { id: "veggir", texti: "Veggir", titill: "Greina veggi: vigur-PDF lesið beint, skönnun greind af veggjavélinni eða í vafranum", takn: <BrickWall className="size-4" />, keyra: () => greining.onAdgerd("veggir") },
-                { id: "hurdir", texti: "Hurðir", titill: "Finna hurðir: hurðabogar og op í veggjum sem tillögur", takn: <DoorOpen className="size-4" />, keyra: () => void finnaHurdirTillogur() },
-                { id: "ei", texti: "EI", titill: "Lesa EI-merkingar teikningarinnar og lita eldveggina", takn: <Flame className="size-4 text-[#FE653F]" />, keyra: () => greining.onAdgerd("ei") },
-                { id: "taeki", texti: "Búnaður", titill: "Búnaður af teikningu: SLT, BRSL, reykskynjarar, segullokar, BO, ÚT", takn: <ScanText className="size-4" />, keyra: () => greining.onAdgerd("slt-brsl") },
-                { id: "3d", texti: "3D", titill: "Húsið í þrívídd úr veggjum og tækjum allra hæða", takn: <Box className="size-4" />, keyra: () => greining.onAdgerd("thrividd") },
-              ] as const
-            ).map((t) => (
-              <Button key={t.id} size="sm" variant="ghost" className="text-stone-200 hover:bg-white/10 hover:text-white" title={t.titill} data-greining-stika-takki={t.id} onClick={t.keyra}>
-                {t.takn}
-                {t.texti}
-              </Button>
-            ))}
-          </div>
-          <GreiningTolSpjald onAdgerd={greining.onAdgerd} keyraCombo={greining.keyraCombo} uttekt={greining.uttekt} />
-        </>
-      ) : null}
-      {/* E-30/E-60, Gegnumtök, Hreinsa, Veggir og 3D búa í hamstikunni (HamStika) og í Greining-flipanum. */}
+      {submission}
       <Button
         size="sm"
-        className="hidden bg-[#FE653F] text-white hover:bg-[#E8553F] sm:inline-flex"
+        className="hidden text-stone-200 hover:bg-white/10 hover:text-white sm:inline-flex"
         title="Flytja út PNG / PDF / JSON"
         onClick={onExport}
       >
@@ -474,16 +441,6 @@ export function TopBar({
           <RotateCcw className="size-4" />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-48">
-          {/* Á síma / þröngum skjá: hamurinn og aðgerðir hans hér — hliðarspjaldið þarf ekki að opna til þess. */}
-          {HAMIR.map((x) => (
-            <DropdownMenuItem key={x.id} className="lg:hidden" onClick={() => useHamur.getState().setHamur(x.id)}>
-              <span className={x.id === hamur ? "font-semibold text-[#FE653F]" : ""}>
-                {x.id === hamur ? "● " : "○ "}
-                {x.heiti}
-              </span>
-            </DropdownMenuItem>
-          ))}
-          <DropdownMenuSeparator className="lg:hidden" />
           {getHamur(hamur).adgerdir.filter((a) => !GREININGAR_ADGERDIR.includes(a)).map((a) => (
             <DropdownMenuItem key={a} className="lg:hidden" onClick={() => onHamAdgerd?.(a)}>
               {ADGERDIR[a].texti}
@@ -601,7 +558,7 @@ export function TopBar({
         <Button
           size="icon-sm"
           variant="ghost"
-          className="text-stone-300 hover:bg-white/10 lg:hidden max-sm:size-9"
+          className="tp-open-inspector text-stone-300 hover:bg-white/10 lg:hidden max-sm:size-9"
           title="Lög og eiginleikar"
           onClick={onOpenLayers}
         >

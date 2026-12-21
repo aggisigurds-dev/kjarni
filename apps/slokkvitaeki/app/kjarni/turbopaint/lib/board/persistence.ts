@@ -52,6 +52,19 @@ let dirtySincePush = false;
 let eyttISkyi: { id: string; kl: string } | null = null;
 let ovisstUmSky: string | null = null;
 
+// Nýtt, autt borð sem ekkert hefur verið gert við lifir aðeins í minni (Agnar 05.11.2026: „ef maður opnar eitthvað þá
+// verður borð sem er bara þarna"): engin færsla á tækinu né röð í skýinu fyrr en eitthvað er sett á það eða því gefið
+// nafn. Yfirgefið autt borð hverfur þá af sjálfu sér.
+let obirt: { id: string; nafn: string } | null = null;
+
+function erObirt(): boolean {
+  if (!obirt || obirt.id !== currentBoardId) return false;
+  const s = useBoardStore.getState();
+  if (!s.objects.length && s.name === obirt.nafn) return true;
+  obirt = null;
+  return false;
+}
+
 /** Er tímastimpill `a` ÖRUGGLEGA nýrri en `b`? Tölulegur samanburður: staðbundin skjöl bera `…Z` en skýið skilar
  * `…+00:00` með styttum sekúndubrotum, svo strengjasamanburður er ónothæfur þvert á þau. Vanti annan eða sé hann
  * óþáttanlegur er svarið nei. */
@@ -345,8 +358,8 @@ async function pushAssets(doc: BoardDocument) {
 }
 
 async function pushBoard() {
-  // Skoðun: ekkert fer í skýið (hvorki borð né mynd) — fyrr en „Vista sem borð".
-  if (erSkodun()) return;
+  // Skoðun: ekkert fer í skýið (hvorki borð né mynd) — fyrr en „Vista sem borð". Sama um nýtt autt borð (erObirt).
+  if (erSkodun() || erObirt()) return;
   const sb = getSupabase();
   if (!sb || !currentBoardId) return;
   if (pushInFlight) {
@@ -561,7 +574,7 @@ export async function loadBoard() {
       grid: true,
       snap: true,
     });
-    await persistBoard();
+    obirt = { id: currentBoardId, nafn: "Nýtt borð" };
     useBoardStore.getState().setSyncState("error");
     useBoardStore.getState().setHydrated(true);
     return;
@@ -591,6 +604,7 @@ export async function persistBoard() {
   // Skoðun: borðið er AÐEINS í minni — engin IndexedDB-færsla, enginn borðalisti, engin ský-ýting.
   if (erSkodun()) return;
   if (!currentBoardId) currentBoardId = newId();
+  if (erObirt()) return;
   const content = contentSnapshot();
   const changed = content !== lastContentJson;
   if (changed) {
@@ -739,7 +753,7 @@ export async function createBoard(name = "Nýtt borð") {
     snap: true,
   });
   useBoardStore.getState().setSyncState("idle");
-  await persistBoard();
+  obirt = { id: currentBoardId, nafn: name }; // vistast fyrst þegar eitthvað er gert (persistBoard)
 }
 
 /** Soft-delete the current board (cloud keeps the row with deleted=true). Viðmótið notar eydaBordi (ský fyrst — ekkert
@@ -794,7 +808,7 @@ async function fjarlaegjaOgOpnaNaesta(id: string) {
     snap: true,
   });
   useBoardStore.getState().setSyncState("idle");
-  await persistBoard();
+  obirt = { id: currentBoardId, nafn: "Nýtt borð" };
 }
 
 /** Staðbundið eintak borðs (IndexedDB) án þess að opna það. Sync-athugunin (sync-saekja.ts) notar það í stað þess að
@@ -877,7 +891,7 @@ export async function clearBoard() {
 
 /** Opnar tómt skoðunarborð í minni. Síðasta borðið, borðalistinn og samstillingin eru ósnert. */
 export function opnaSkodun(titill: string, slod: string) {
-  useSkodun.setState({ virk: true, titill, slod, grunnur: null, vistar: false, drog: null, uttekt: false });
+  useSkodun.setState({ virk: true, titill, slod, grunnur: null, vistar: false, drog: null, uttekt: false, vidBreytingu: false });
   if (typeof window !== "undefined") window.clearTimeout(pushTimer);
   currentBoardId = null;
   lastContentJson = "";
@@ -907,7 +921,7 @@ export async function haettaBidOgHlada() {
 /** Skoðun lýkur (vistuð, eða skipt yfir á annað borð) — venjuleg vistun tekur við. */
 function haettaSkodun() {
   if (!erSkodun()) return;
-  useSkodun.setState({ virk: false, grunnur: null, vistar: false, drog: null, uttekt: false });
+  useSkodun.setState({ virk: false, grunnur: null, vistar: false, drog: null, uttekt: false, vidBreytingu: false });
   installSyncListeners();
 }
 

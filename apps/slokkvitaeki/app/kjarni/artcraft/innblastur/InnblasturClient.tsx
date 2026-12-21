@@ -253,7 +253,7 @@ export default function InnblasturClient() {
           <section className="ac-panel">
             <h2>Stillingar</h2>
             <div className="ac-settings">
-              <label title="Hlutfoll endanlegra afbrigda. Match input notar somu hlutfoll og innblastursmyndin.">
+              <label title="Hlutföll endanlegra afbrigða. Match input notar sömu hlutföll og innblástursmyndin.">
                 Hlutföll
                 <select
                   value={settings.aspectRatio}

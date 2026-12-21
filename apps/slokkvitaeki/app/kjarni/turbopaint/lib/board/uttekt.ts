@@ -60,7 +60,7 @@ import {
   type TaekjaKostur,
   type TaekjaTegund,
 } from "./sjalftenging";
-import { erVeggTegund, tegundUrVistun, vistunarSnid, type FrumVeggur } from "./teikning-veggir";
+import { erVeggTegund, tegundUrVistun, veggAfbrigdiUrVistun, vistunarSnid, type FrumVeggur } from "./teikning-veggir";
 import type { BladHluti, BoardObject, ImageObject, LineObject, SymbolObject, UttektTenging } from "./types";
 import { erVeggur, VEGG_LITIR, VEGG_NOFN } from "./veggja-leidretting";
 
@@ -325,7 +325,15 @@ export function veggirIFrum(
       for (let i = 0; i < p.length; i += 2) { sx += p[i]; sy += p[i + 1]; }
       if (!innanSvaedis({ x: sx / n, y: sy / n }, sv)) continue;
     }
-    if (p.length >= 4) ut.push({ p, t: Math.max(1, Math.round(o.strokeWidth * kx)), ...vistunarSnid(o.veggTegund) });
+    if (p.length < 4) continue;
+    const tegund = o.veggTegund ?? "veggur";
+    const afbrigdi = veggAfbrigdiUrVistun(o.veggAfbrigdi, tegund);
+    const litur = /^#[\da-f]{6}$/i.test(o.stroke) && o.stroke !== VEGG_LITIR[tegund] ? o.stroke : undefined;
+    ut.push({
+      p, t: Math.max(1, Math.round(o.strokeWidth * kx)), ...vistunarSnid(tegund),
+      ...(afbrigdi ? { afbrigdi } : {}),
+      ...(litur ? { litur } : {}),
+    });
   }
   return ut;
 }
@@ -344,15 +352,17 @@ export function veggirIBord(
     .filter((v) => Array.isArray(v.p) && v.p.length >= 4)
     .map((v) => {
       const tegund = erVeggTegund(v.tegund) || v.eld ? tegundUrVistun(v.tegund, v.eld) : "veggur";
+      const afbrigdi = veggAfbrigdiUrVistun(v.afbrigdi, tegund);
       const lina: LineObject = {
         id: newId(),
         type: "polyline",
         x: 0,
         y: 0,
         points: v.p.map((n, i) => (i % 2 === 0 ? b.x + n * kx : b.y + n * ky)),
-        stroke: VEGG_LITIR[tegund],
+        stroke: typeof v.litur === "string" && /^#[\da-f]{6}$/i.test(v.litur) ? v.litur : VEGG_LITIR[tegund],
         strokeWidth: Math.max(1, (v.t || 1) * kx),
-        dash: "solid",
+        dash: afbrigdi === "lagur" ? "dashed" : "solid",
+        ...(afbrigdi ? { veggAfbrigdi: afbrigdi } : {}),
         rotation: 0,
         opacity: 0.9,
         locked: false,
@@ -976,12 +986,11 @@ export function innflutningsSlod(imageUrl: string | null | undefined): string {
   }
 }
 
-/** Úttektarhæð sýnir eina síðu, eins og Teikningar. Bakfær eldri próxýslóðir án síðunúmers í síðu 1. */
-export function pdfSidaUttektar(imageUrl: string | null | undefined) {
-  if (!imageUrl) return 1;
+/** Síða PDF-setts sem hæðin sýnir: `&sida=N` á image_url (valin í „Veldu teikningu" í Slökkvitæki-appinu), annars 1. */
+export function sidaHaedar(imageUrl: string | null | undefined): number {
   try {
-    const sida = Number(new URL(imageUrl, "https://slokkvitaeki.netlify.app").searchParams.get("sida"));
-    return Number.isSafeInteger(sida) && sida > 0 ? sida : 1;
+    const n = parseInt(new URL(imageUrl || "", "https://slokkvitaeki.netlify.app").searchParams.get("sida") || "", 10);
+    return n > 1 ? n : 1;
   } catch {
     return 1;
   }
@@ -1364,6 +1373,36 @@ export function utbuaVistun(
       return s;
     }, {}),
   };
+}
+
+/** Mini TurboPrint skrifar veggjalínur á virku hæðina með sömu vörpun og fulli ritillinn. */
+export async function vistaVeggiIUttekt(objects: BoardObject[]) {
+  const mynd = finnaTengduMynd(objects);
+  const t = mynd?.uttekt;
+  if (!mynd || !t) throw new Error("Teikningin er ekki tengd hæð.");
+  const sb = getSupabase();
+  if (!sb) throw new Error("Engin tenging við gagnagrunn.");
+  const { data, error } = await sb.from("teikning_bord")
+    .select("haedir,updated_at").eq("company_id", t.companyId).single();
+  if (error) throw new Error(error.message);
+  const haedir = data?.haedir as UttektHaed[] | null;
+  if (!Array.isArray(haedir) || !haedir.some((h) => h.id === t.haedId)) {
+    throw new Error("Hæðin fannst ekki í úttektinni.");
+  }
+  const frum = { b: t.frumB, h: t.frumH };
+  const veggir = veggirIFrum(objects, mynd, frum);
+  const kl = new Date().toISOString();
+  const naestu = skrifaVeggiIHaed(haedir, t.haedId, veggir, kl).map((h) =>
+    h.id === t.haedId && !h.frum ? { ...h, frum } : h
+  );
+  const uppfaera = sb.from("teikning_bord")
+    .update({ haedir: naestu, updated_at: kl, updated_by: "TurboPaint" }).eq("company_id", t.companyId);
+  const nidurstada = await (data.updated_at == null
+    ? uppfaera.is("updated_at", null)
+    : uppfaera.eq("updated_at", data.updated_at)).select("company_id");
+  if (nidurstada.error) throw new Error(nidurstada.error.message);
+  if (!nidurstada.data?.length) throw new Error("Úttektin breyttist í vistun. Ýttu aftur á Vista.");
+  return veggir.length;
 }
 
 /** Skrifar staðsetningar tengdra tákna aftur í teikning_bord. Les röðina FERSKA fyrst svo breytingar úr appinu

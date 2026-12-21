@@ -1,82 +1,57 @@
-/*
- * 3dwork × Ragnarök — dark gold chrome over the existing light work area.
- *
- * Reuses the bench's existing CSS-variable theme (.wb-theme = light work area,
- * .bench-chrome = dark top chrome; see ../ui.ts) and redefines both sets of
- * --wb-* tokens with the REAL values measured from the two places this look
- * already exists in production:
- *   - apps/slokkvitaeki/app/kjarni/ragnarok/ragnarok.css (the Stjórnstöð's
- *     "Ragnarök" skin — molten gold / black steel, Chakra Petch)
- *   - brunaholf.netlify.app/jarvis.html ("Wasteland Protocol" panel) — same
- *     brushed-gold frame gradient, confirmed via getComputedStyle
- * Nothing here is invented; every hex below is copied from one of those two.
- *
- * Deliberately does NOT touch the light work area's font — only the dark
- * chrome gets Chakra Petch. Dense, readable content (part names, numbers,
- * the 3D preview) stays in the app's normal type, full brightness, on paper.
- */
-
+/* 3Dwork Premium — local visual tokens for the 3Dwork interface.
+   Keep light content surfaces readable with existing slate-text controls;
+   reserve the dark graphite and satin-gold treatment for navigation. */
 .wb-theme {
-  /* "gullinn pappír" — the same light paper the Stjórnstöð's other (non-dark)
-     tools get under the Ragnarök skin, so 3dwork's work area matches its
-     sibling tools instead of inventing its own cream. */
-  --wb-ground: #f4ead4;
-  --wb-panel: #fff8e8;
-  --wb-panel-border: #d7c398;
-  --wb-ink: #1a1208;
-  --wb-ink-mute: #6b5a3c;
-  --wb-label: #9a6f22;
-  --wb-accent: #b8862b;
-  --wb-accent-ink: #2e2004;
-  --wb-tool-bg: #fff8e8;
-  --wb-tool-border: #d7c398;
-  --wb-tool-ink: #4a463f;
-  --wb-tool-hover: #f0e2c4;
-  --wb-field-bg: #ffffff;
-  --wb-focus: #b8862b;
+  color-scheme: light;
+  --wb-ground: #e8e5e0;
+  --wb-panel: #f9f7f3;
+  --wb-panel-border: #d7d0c5;
+  --wb-ink: #242321;
+  --wb-ink-mute: #625d56;
+  --wb-label: #78602e;
+  --wb-accent: #b49250;
+  --wb-accent-ink: #20190f;
+  --wb-tool-bg: #f9f7f3;
+  --wb-tool-border: #d6cec0;
+  --wb-tool-ink: #4b4640;
+  --wb-tool-hover: #eee8dc;
+  --wb-field-bg: #fff;
+  --wb-focus: #9a7435;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
-.bench-chrome {
-  --wb-panel: #141414;
-  --wb-panel-border: rgba(201, 160, 74, 0.35);
-  --wb-ground: #020202;
-  --wb-ink: #f3e4bf;
-  --wb-ink-mute: #9c7a45;
-  --wb-label: #ffcf6a;
-  --wb-accent: #e6b04a;
-  --wb-accent-ink: #1a0d04;
-  --wb-tool-bg: #1c1c1c;
-  --wb-tool-border: rgba(201, 160, 74, 0.3);
-  --wb-tool-ink: #bf9a5d;
-  --wb-tool-hover: #23211e;
-  --wb-field-bg: #0c0c0c;
-  --wb-focus: #ff9a3a;
-  font-family: var(--font-rg), 'Chakra Petch', monospace;
+.wb-theme .bench-chrome {
+  --wb-panel: #202123;
+  --wb-panel-border: #41403b;
+  --wb-ground: #18191b;
+  --wb-ink: #f4f1eb;
+  --wb-ink-mute: #b7afa2;
+  --wb-label: #dfc187;
+  --wb-accent: #d2ad68;
+  --wb-accent-ink: #211a10;
+  --wb-tool-bg: #292a2c;
+  --wb-tool-border: #48453e;
+  --wb-tool-ink: #d7cdbd;
+  --wb-tool-hover: #353432;
+  --wb-field-bg: #222325;
+  --wb-focus: #dfc187;
+  font-family: inherit;
   position: relative;
+  color: var(--wb-ink);
+  border-radius: 10px;
+  box-shadow: 0 2px 10px rgb(20 18 15 / 12%);
 }
 
-/* The molten-gold glow strip along the chrome's lower edge — copied from the
-   Stjórnstöð's own .stn-bar::after. The one big "wow" move, used sparingly:
-   only on the dark chrome, never bleeding into the light work area. */
-.bench-chrome::after {
+/* A quiet satin edge, rather than the previous glowing orange strip. */
+.wb-theme .bench-chrome::after {
   content: '';
   position: absolute;
-  left: 0;
-  right: 0;
-  bottom: -2px;
-  height: 2px;
+  left: 10px;
+  right: 10px;
+  bottom: 0;
+  height: 1px;
   pointer-events: none;
-  background: linear-gradient(
-    90deg,
-    #3e1a06,
-    #ff8c2a 20%,
-    #ffd98a 35%,
-    #7a3a0c 50%,
-    #ffb347 70%,
-    #d2691e 90%,
-    #3e1a06
-  );
-  box-shadow: 0 0 14px rgba(255, 120, 40, 0.45);
+  background: linear-gradient(90deg, transparent, #b79556 25%, #d8bd86 50%, #977543 75%, transparent);
 }
 
 /* The spinning gold mark — identical construction to the Stjórnstöð header's
@@ -97,13 +72,13 @@
   inset: 0;
   background: conic-gradient(
     from 0deg,
-    #ffb347 0 40deg,
+    #d3b477 0 40deg,
     transparent 40deg 55deg,
-    #ff8c2a 55deg 130deg,
+    #b38d4e 55deg 130deg,
     transparent 130deg 160deg,
-    #ffcf6a 160deg 250deg,
+    #dfc187 160deg 250deg,
     transparent 250deg 300deg,
-    #d2691e 300deg 330deg,
+    #8f6d38 300deg 330deg,
     transparent 330deg
   );
   -webkit-mask: radial-gradient(circle, transparent 6px, #000 7px, #000 10px, transparent 11px);
@@ -113,7 +88,7 @@
 .wb-mark i:last-child {
   inset: 8px;
   background: #fff0c0;
-  box-shadow: 0 0 8px #ff9a3a;
+  box-shadow: 0 0 8px #a68b57;
 }
 @keyframes wb-ring-spin {
   to {
@@ -126,29 +101,154 @@
   }
 }
 
-/* Primary-action buttons: dark gold metal (Agnar 2026-10-25: "breyttu gulu tökkunum í dark gull metal", and "notaðu þennan
-   gulllit" — the gold of the Brunahólf wordmark and the Tímabil badge). The ramp is brunaholf's own --gold-face
-   (#f3dc95 → #d9b25a → #b8892e → #8f6a1c → #cfa54a) pulled DARK: body #d9b25a → #7a5612, a soft diagonal glare, a
-   2px deep-bronze rim drawn as an inset shadow, cream text. Cut top-left / bottom-right like the Ragnarök Light chips.
-   It replaces the light tan "forged bronze" of #220. Crisp on purpose: no blur, no glow, no brightness filter. */
+
+
+/* Restrained solid-metal primary control. No cut corners or heavy shadow. */
 .wb-bronze-btn {
-  border: 0;
-  border-radius: 0;
-  clip-path: polygon(6px 0, 100% 0, 100% calc(100% - 6px), calc(100% - 6px) 100%, 0 100%, 0 6px);
-  color: #fff7df;
-  text-shadow: 0 1px 0 rgba(30, 16, 2, 0.75);
-  background:
-    linear-gradient(115deg, rgba(255, 255, 255, 0) 30%, rgba(255, 244, 209, 0.2) 46%, rgba(255, 255, 255, 0) 54%),
-    linear-gradient(180deg, #d9b25a 0%, #b8892e 22%, #8f6a1c 50%, #7a5612 54%, #8f6a1c 100%);
-  box-shadow:
-    inset 0 0 0 2px #4a2c06,
-    inset 0 4px 0 -1px rgba(255, 236, 170, 0.28);
+  border: 1px solid #a88547;
+  border-radius: 7px;
+  clip-path: none;
+  color: #241c10;
+  text-shadow: none;
+  background: linear-gradient(180deg, #e2c58b, #c5a05e);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 35%), 0 1px 2px rgb(0 0 0 / 10%);
 }
 .wb-bronze-btn:hover {
-  background:
-    linear-gradient(115deg, rgba(255, 255, 255, 0) 30%, rgba(255, 244, 209, 0.26) 46%, rgba(255, 255, 255, 0) 54%),
-    linear-gradient(180deg, #e8cb7a 0%, #c9a54a 22%, #a07420 50%, #86621a 54%, #a07420 100%);
+  background: linear-gradient(180deg, #ecd49f, #d2b174);
 }
 .wb-bronze-btn:active {
-  background: linear-gradient(180deg, #7a5612, #6b4a0e);
+  background: #bc9858;
+}
+.wb-theme :is(button, a, input, select, textarea):focus-visible {
+  outline: 2px solid var(--wb-focus);
+  outline-offset: 2px;
+}
+
+/* Premium dashboard: a dark presentation layer, separate from the editor.
+   These rules change paint properties only. Existing controls and data stay
+   exactly where they are; the 3D renderer keeps its original settings. */
+.wb-theme.wb-dashboard {
+  color-scheme: dark;
+  --wb-ground: #141517;
+  --wb-panel: #202123;
+  --wb-panel-border: #393a3b;
+  --wb-ink: #f1eee7;
+  --wb-ink-mute: #b3ada4;
+  --wb-label: #d7ba81;
+  --wb-accent: #c6a363;
+  --wb-accent-ink: #211a10;
+  --wb-tool-bg: #2a2b2d;
+  --wb-tool-border: #45433e;
+  --wb-tool-ink: #e1d9cb;
+  --wb-tool-hover: #363432;
+  --wb-field-bg: #232426;
+  --wb-focus: #e2c58b;
+  background: radial-gradient(ellipse at top, #252527 0, #17181a 45%, #141517 75%);
+}
+.wb-dashboard .bench-chrome {
+  background: linear-gradient(155deg, #242527, #1a1b1d);
+  border-color: #42403a;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 24%);
+}
+.wb-dashboard :is(.bg-white, .bg-slate-50, .bg-slate-100) {
+  background-color: #28292c;
+}
+.wb-dashboard :is([class~="bg-white/90"], [class~="bg-white/95"]) {
+  background-color: rgb(34 35 37 / 95%);
+}
+.wb-dashboard :is(.text-slate-900, .text-slate-800, .text-slate-700) {
+  color: #ede8dd;
+}
+.wb-dashboard :is(.text-slate-600, .text-slate-500, .text-slate-400) {
+  color: #b8b2a7;
+}
+.wb-dashboard .text-slate-300 { color: #8f8980; }
+.wb-dashboard :is(.border-slate-200, .border-slate-300, .border-slate-400) {
+  border-color: #484744;
+}
+.wb-dashboard :is(.bg-amber-50, .bg-amber-100, [class~="bg-amber-50/95"]) {
+  background-color: #3a3021;
+}
+.wb-dashboard :is(.text-amber-700, .text-amber-800, .text-amber-500) {
+  color: #ebc487;
+}
+.wb-dashboard .bg-emerald-50 { background-color: #1c352f; }
+.wb-dashboard :is(.text-emerald-600, .text-emerald-700, .text-emerald-900) {
+  color: #88d2ae;
+}
+.wb-dashboard :is(.rgl-chip, .rgl-tab) { color: #e1dbce; }
+.wb-dashboard :is(.rgl-chip, .rgl-tab) > .f { background: #484642; }
+.wb-dashboard :is(.rgl-chip, .rgl-tab) > .f > .i { background: #292a2c; }
+.wb-dashboard :is(.rgl-chip, .rgl-tab):hover > .f { background: #ad905b; }
+.wb-dashboard :is(.rgl-chip, .rgl-tab):hover > .f > .i { background: #33312d; }
+.wb-dashboard :is(.rgl-chip, .rgl-tab) .n {
+  background: #35322b;
+  color: #d9bf8e;
+  border-color: #514937;
+}
+.wb-dashboard :is(.rgl-chip, .rgl-tab).on > .f {
+  background: #c7a76b;
+}
+.wb-dashboard :is(.rgl-chip, .rgl-tab).on > .f > .i {
+  background: #413520;
+  color: #f8ebce;
+}
+.wb-dashboard .rgl-chip.add > .f { background: transparent; }
+.wb-dashboard .rgl-chip.add > .f > .i {
+  background: transparent;
+  color: #e2c58b;
+}
+.wb-dashboard .rgl-chip.dim > .f > .i { color: #aba69c; }
+
+/* The mobile home uses the same navigation in all three sections. */
+@media (width < 640px) {
+  .dw-home-nav {
+    position: fixed;
+    z-index: 30;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    padding: 6px 12px max(6px, env(safe-area-inset-bottom));
+    border-top: 1px solid #46403a;
+    background: #1b1b1d;
+  }
+}
+
+.dw-project-image {
+  display: grid;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  place-items: center;
+  overflow: hidden;
+  background: radial-gradient(ellipse at 50% 40%, #514636, #222224 76%);
+}
+
+.dw-project-image img {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.dw-project-image-compact {
+  aspect-ratio: 2 / 1;
+}
+
+.wb-dashboard .wb-library-page {
+  color-scheme: inherit;
+  --wb-ground: inherit;
+  --wb-panel: inherit;
+  --wb-panel-border: inherit;
+  --wb-ink: inherit;
+  --wb-ink-mute: inherit;
+  --wb-label: inherit;
+  --wb-accent: inherit;
+  --wb-accent-ink: inherit;
+  --wb-tool-bg: inherit;
+  --wb-tool-border: inherit;
+  --wb-tool-ink: inherit;
+  --wb-tool-hover: inherit;
+  --wb-field-bg: inherit;
+  --wb-focus: inherit;
 }

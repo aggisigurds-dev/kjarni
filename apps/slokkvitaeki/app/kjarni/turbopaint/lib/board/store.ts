@@ -23,7 +23,9 @@ import { crossingSignature, isCrossingMark, replaceCrossingMarks } from "./cross
 import { GRID_GAP, objectsOnDocument, rescaleObject, snapValue } from "./geometry";
 import {
   DEFAULT_ROOM_COLOR,
+  DEFAULT_ROOM_NAME,
   DEFAULT_ROOM_OPACITY,
+  fillAlpha,
   listRooms,
   renameRoomObjects,
   setRoomCounted as applyRoomCounted,
@@ -32,6 +34,7 @@ import {
   styleRoomObjects,
   type RoomAppearance,
 } from "./rooms";
+import { addCorner, lokahlidSker, polygonBox, type HornNidurstada } from "./room-polygon";
 
 const MAX_HISTORY = 80;
 
@@ -61,6 +64,14 @@ interface BoardStore {
   /** While set, new room boxes join this group (L-shaped / irregular rými). */
   roomDraftGroupId: string | null;
   roomStyle: { color: string; opacity: number; counted: boolean };
+  /** Fjölhyrningsrými í smíðum (tólið „roomPoly"): hornin í borðhnitum, [x0, y0, …]. */
+  roomCorners: number[];
+  startRoomPoly: () => void;
+  addRoomCorner: (x: number, y: number, tol: number, frjalst?: boolean) => HornNidurstada;
+  undoRoomCorner: () => void;
+  /** Lokar rýminu og setur það á borðið. false = vantar horn eða hliðar skerast (haldið áfram að teikna). */
+  finishRoomPoly: () => boolean;
+  cancelRoomPoly: () => void;
   startRoomDraft: () => void;
   commitRoomDraft: () => void;
   cancelRoomDraft: () => void;
@@ -192,6 +203,7 @@ export const useBoardStore = create<BoardStore>((set, get) => ({
   spacePan: false,
   roomDraftGroupId: null,
   roomStyle: { color: DEFAULT_ROOM_COLOR, opacity: DEFAULT_ROOM_OPACITY, counted: true },
+  roomCorners: [],
   syncState: "idle",
   setSyncState: (syncState) => set({ syncState }),
   gridGap: GRID_GAP,
@@ -219,8 +231,56 @@ export const useBoardStore = create<BoardStore>((set, get) => ({
     if (get().tool === "room" && tool !== "room" && get().roomDraftGroupId) {
       get().commitRoomDraft();
     }
+    // Skipt um tól í miðju fjölhyrningsrými (V, K …): loka því ef það er nothæft, annars sleppa hornunum.
+    if (tool !== "roomPoly" && get().roomCorners.length) {
+      get().finishRoomPoly();
+      set({ roomCorners: [] });
+    }
     set({ tool, selectedIds: tool === "select" ? get().selectedIds : [] });
   },
+  startRoomPoly: () => {
+    if (get().roomDraftGroupId) get().commitRoomDraft();
+    set({ roomCorners: [], tool: "roomPoly", selectedIds: [] });
+  },
+  addRoomCorner: (x, y, tol, frjalst) => {
+    const next = addCorner(get().roomCorners, { x, y }, tol, frjalst);
+    if (next.kind === "added") set({ roomCorners: next.points });
+    if (next.kind === "closed" && !get().finishRoomPoly()) return "ignored";
+    return next.kind;
+  },
+  undoRoomCorner: () => set({ roomCorners: get().roomCorners.slice(0, -2) }),
+  finishRoomPoly: () => {
+    const corners = get().roomCorners;
+    const box = lokahlidSker(corners) ? null : polygonBox(corners);
+    if (!box) return false;
+    const id = newId();
+    const rs = get().roomStyle;
+    set({ roomCorners: [] });
+    get().addObjects([
+      {
+        id,
+        type: "rect",
+        ...box,
+        fill: fillAlpha(rs.color, rs.opacity),
+        stroke: rs.color,
+        strokeWidth: 2,
+        cornerRadius: 0,
+        rotation: 0,
+        opacity: 1,
+        locked: false,
+        hidden: false,
+        name: DEFAULT_ROOM_NAME,
+        isRoom: true,
+        groupId: newId(),
+        roomCounted: rs.counted,
+        roomOpacity: rs.opacity,
+        roomGataCount: 0,
+      },
+    ]);
+    set({ tool: "select" });
+    return true;
+  },
+  cancelRoomPoly: () => set({ roomCorners: [], tool: "select", selectedIds: [] }),
   startRoomDraft: () => {
     if (get().roomDraftGroupId) get().commitRoomDraft();
     set({ roomDraftGroupId: newId(), tool: "room", selectedIds: [] });
@@ -389,6 +449,7 @@ export const useBoardStore = create<BoardStore>((set, get) => ({
       past: [],
       future: [],
       roomDraftGroupId: null,
+      roomCorners: [],
     });
   },
   addObjects: (incoming, select = true) => {
@@ -543,6 +604,8 @@ export const useBoardStore = create<BoardStore>((set, get) => ({
     });
   },
   undo: () => {
+    // Í miðju fjölhyrningsrými tekur „Afturkalla" síðasta hornið, ekki eldri aðgerð á borðinu.
+    if (get().roomCorners.length) return get().undoRoomCorner();
     const { past, objects, future } = get();
     if (!past.length) return;
     const prev = past[past.length - 1];

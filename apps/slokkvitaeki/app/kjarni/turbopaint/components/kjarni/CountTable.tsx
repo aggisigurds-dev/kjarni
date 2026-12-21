@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { formatM2, objectsOnDocument } from "../../lib/board/geometry";
 import { newId } from "../../lib/board/ids";
 import { LAYER_ALMENNT } from "../../lib/board/layers";
+import { rectAreaPx } from "../../lib/board/room-polygon";
 import { listRooms, roomAreaPx } from "../../lib/board/rooms";
 import { useBoardStore } from "../../lib/board/store";
 import { NOTKUNARFLOKKAR, greinaTharfir, type Notkunarflokkur } from "../../lib/board/krofur";
@@ -142,7 +143,7 @@ export function CountTable() {
     let gross = roomList.reduce((s, r) => s + r.m2, 0);
     for (const o of onPlan) {
       if (o.type !== "rect" || o.isRoom || o.isCheckbox || o.fill !== "transparent") continue;
-      const a = (o.width / pixelsPerMeter) * (o.height / pixelsPerMeter);
+      const a = rectAreaPx(o) / ppm2;
       if (o.name.startsWith("Frádráttur")) {
         net -= a;
         gross -= a;

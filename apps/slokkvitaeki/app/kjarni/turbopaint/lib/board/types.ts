@@ -19,6 +19,7 @@ export type Tool =
   | "hvitpensill"
   | "eydalinu"
   | "room"
+  | "roomPoly"
   | "checkbox"
   | "fjolcrop"
   | "gegnumtak";
@@ -165,6 +166,11 @@ export interface RectObject extends BaseObject {
   roomOpacity?: number;
   /** Leiðbeinandi fjöldi gata sem eftir eru í rýminu (heil tala ≥ 0). */
   roomGataCount?: number;
+  /** Fjölhyrningsrými (óreglulegt): hornin sem hlutföll af width × height, [x0, y0, x1, y1, …] — sjá
+   * room-polygon.ts. Vantar = venjulegur ferningur. */
+  horn?: number[];
+  /** Rýmið varð til úr veggjunum (holf.ts) — endurreikningur skiptir þessum rýmum út en aldrei handteiknuðum. */
+  ur?: "veggir";
   /** Gátreitur: hakreitur með ✓-merki í horni sem grænkar þegar hakað er. */
   isCheckbox?: boolean;
   /** Veggbútur greindur úr teikningunni (lag „Veggir"). Endurgreining skiptir þeim út; handteiknaðir haldast. */
@@ -193,6 +199,7 @@ export interface LineObject extends BaseObject {
   veggur?: boolean;
   /** Tegund veggjar (leiðrétting): venjulegur veggur, glerveggur/gluggi, hurð, eldveggur EI-60 / EI-30, svalir (lágur
    * svalaveggur, 1,1 m) eða stigi (3D þrepastigi). Vantar = veggur. */
+  veggAfbrigdi?: "lagur" | "gluggi";
   veggTegund?: "veggur" | "gler" | "hurd" | "ei60" | "ei30" | "svalir" | "stigi";
   /** Veggurinn kom úr „Greina veggi" — auðkenni lotunnar (`g<tími36>`), svo hægt sé að eyða einni greiningu í heild. */
   greining?: string;

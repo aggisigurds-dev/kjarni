@@ -61,9 +61,9 @@ export default function BorgarferdirClient() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "add",
-          title: "Borgarferðir: endurnýja rannsóknina (tilboð úrelt/upppseld)",
+          title: "Borgarferðir: endurnýja rannsóknina (tilboð úrelt/uppseld)",
           description:
-            `Tilboðin á /borgarferdir eru orðin úreld — mörg upppseld eða útrunnin. ` +
+            `Tilboðin á /borgarferdir eru orðin úrelt — mörg uppseld eða útrunnin. ` +
             `Vinsamlegast farið yfir flug og hótel aftur fyrir ${hvada} (${dagsetning(s.out)} – ${dagsetning(ret)}) ` +
             `og uppfærið gögnin í apps/slokkvitaeki/app/borgarferdir/trip.ts með nýjum verðum, dagsetningum og tenglum.`,
           status: "beidni",
@@ -102,7 +102,7 @@ export default function BorgarferdirClient() {
           </header>
 
           <div className="bf-refresh">
-            <p>Tilboðin hér eldast hratt — mörg eru núna upppseld eða útrunnin. Smelltu til að biðja um að rannsóknin verði gerð aftur.</p>
+            <p>Tilboðin hér eldast hratt — mörg eru núna uppseld eða útrunnin. Smelltu til að biðja um að rannsóknin verði gerð aftur.</p>
             <button
               type="button"
               className={`bf-refresh-btn${req === "sent" ? " ok" : ""}${req === "error" ? " err" : ""}`}

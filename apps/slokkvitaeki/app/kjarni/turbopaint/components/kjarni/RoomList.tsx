@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus } from "lucide-react";
+import { Pentagon, Plus } from "lucide-react";
 import {
   DEFAULT_ROOM_NAME,
   ROOM_COLORS,
@@ -34,8 +34,8 @@ export function RoomList({ onFocusObject }: { onFocusObject?: (id: string) => vo
     <div className="mb-5 border-b border-white/8 pb-4">
       <div className="mb-2 text-[11px] font-medium tracking-[0.12em] text-[#FE653F]">RÝMI</div>
       <p className="mb-2 text-[11px] leading-relaxed text-stone-500">
-        Óreglulegt rými: teiknaðu nokkra kassa, svo Búa til. Nafn, litur og gata eftir stillast
-        hér.
+        Óreglulegt rými: smelltu á hornin eitt af öðru (eða teiknaðu nokkra kassa). Nafn, litur og
+        gata eftir stillast hér.
       </p>
       {drafting ? (
         <div className="mb-2 space-y-2 rounded-md border border-[#FE653F]/40 bg-[#FE653F]/10 px-2 py-2">
@@ -73,6 +73,16 @@ export function RoomList({ onFocusObject }: { onFocusObject?: (id: string) => vo
           rými
         </button>
       )}
+      {tool !== "roomPoly" && !drafting ? (
+        <button
+          type="button"
+          className="mb-2 flex w-full items-center justify-center gap-1 rounded-md border border-white/10 bg-white/5 px-2 py-1.5 text-[12px] font-medium text-stone-200 hover:bg-white/10 hover:text-white"
+          onClick={() => useBoardStore.getState().startRoomPoly()}
+        >
+          <Pentagon className="size-3.5" />
+          rými með hornum
+        </button>
+      ) : null}
       {editor && !drafting ? (
         <label className="mb-2 block space-y-1">
           <div className="text-[11px] text-stone-500">Nafn</div>
@@ -198,7 +208,7 @@ export function RoomList({ onFocusObject }: { onFocusObject?: (id: string) => vo
                 </span>
               ) : null}
               {room.ids.length > 1 ? (
-                <span className="text-[10px] text-stone-600">{room.ids.length} kassar</span>
+                <span className="text-[10px] text-stone-600">{room.ids.length} hlutar</span>
               ) : null}
             </button>
           );
