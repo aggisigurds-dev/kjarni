@@ -373,4 +373,44 @@ describe('makeOnePiece', () => {
     expect(joined.volume).toBeGreaterThan(halves - bore);
     expect(joined.volume).toBeLessThan(halves - bore + 480 * 0.4);
   });
+
+  /** A block finely meshed all over, every corner nudged a hair up or down, as a detailed export arrives. */
+  function finelyMeshed(width: number, height: number, z: number, edge: number, turn: number, seed: number) {
+    const cube = wasm.Manifold.cube([width, width, height], false);
+    const fine = cube.refineToLength(edge);
+    const centred = fine.translate([-width / 2, -width / 2, 0]);
+    const turned = centred.rotate([0, 0, turn]);
+    const placed = turned.translate([0, 0, z]);
+    const mesh = placed.getMesh();
+    for (const manifold of [cube, fine, centred, turned, placed]) manifold.delete();
+    let state = seed;
+    for (let at = 2; at < mesh.vertProperties.length; at += mesh.numProp) {
+      state = (state * 16807) % 2147483647;
+      mesh.vertProperties[at] += (state / 2147483647 - 0.5) * 0.002;
+    }
+    return kernelToSoup(mesh.vertProperties, mesh.triVerts);
+  }
+
+  it('closes a seam between finely meshed faces without cutting them into slivers', () => {
+    // Facing sides a seam apart, meshed in different directions. Added as they
+    // came, the bridges were cut along every edge of both faces and the mesh
+    // more than doubled — on a receiver that ran the kernel out of memory.
+    const lower = finelyMeshed(10, 5, 0, 0.25, 0, 1);
+    const upper = finelyMeshed(10, 5, 5.5, 0.31, 90, 2);
+    const triangles = (lower.length + upper.length) / 9;
+    const { report } = makeOnePiece(wasm, {
+      bodies: [
+        { name: 'lower', soup: lower },
+        { name: 'upper', soup: upper },
+      ],
+      pipes: [],
+      options: { ...options, seamMm: 0.5 },
+    });
+    expect(report.pieces).toBe(1);
+    expect(report.seamsBridged).toBe(1);
+    expect(report.triangles).toBeLessThan(triangles * 1.5);
+    // Both blocks and the half millimetre between them, with little to spare.
+    expect(report.volume).toBeGreaterThan(1049);
+    expect(report.volume).toBeLessThan(1056);
+  });
 });

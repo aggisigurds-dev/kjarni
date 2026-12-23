@@ -142,6 +142,9 @@ const BRIDGE_DUST_MM3 = 0.1;
 /** A join that grows the triangle count more than this many times over is thrown away. */
 const BLOWUP = 2;
 
+/** Seam fills are rebuilt from convex pieces of a grid this fine, mm. See convexFill. */
+const FILL_CELL_MM = 1;
+
 function boreSegments(radius: number): number {
   const ideal = Math.PI * Math.sqrt(radius / (2 * BORE_SAGITTA));
   return Math.min(256, Math.max(48, Math.ceil(ideal / 2) * 2));
@@ -450,6 +453,219 @@ function offsetSurface(wasm: ManifoldToplevel, solid: Manifold, distance: number
   }
 }
 
+type Point = [number, number, number];
+
+/**
+ * The part of a polygon, given as flat x, y, z triples, on one side of a plane
+ * square to an axis: where that coordinate is at least `bound` for side 1, and
+ * at most `bound` for side −1.
+ */
+function clipPolygon(polygon: number[], axis: number, bound: number, side: 1 | -1): number[] {
+  const out: number[] = [];
+  const count = polygon.length / 3;
+  for (let corner = 0; corner < count; corner++) {
+    const a = corner * 3;
+    const b = ((corner + 1) % count) * 3;
+    const here = side * (polygon[a + axis] - bound);
+    const next = side * (polygon[b + axis] - bound);
+    if (here >= 0) out.push(polygon[a], polygon[a + 1], polygon[a + 2]);
+    if (here < 0 !== next < 0) {
+      const t = here / (here - next);
+      const at = out.length;
+      out.push(
+        polygon[a] + t * (polygon[b] - polygon[a]),
+        polygon[a + 1] + t * (polygon[b + 1] - polygon[a + 1]),
+        polygon[a + 2] + t * (polygon[b + 2] - polygon[a + 2])
+      );
+      out[at + axis] = bound;
+    }
+  }
+  return out;
+}
+
+const clipBetween = (polygon: number[], axis: number, low: number, high: number) =>
+  clipPolygon(clipPolygon(polygon, axis, low, 1), axis, high, -1);
+
+/**
+ * Where the line running along x through (y, z) passes a triangle, given as
+ * flat x, y, z corners: [x, 1] where the line enters the solid the triangle
+ * bounds, [x, −1] where it leaves, or null. A line through an edge or a corner
+ * that triangles share counts for one of them only.
+ */
+function lineCrossing(corners: number[], y: number, z: number): [number, number] | null {
+  // Twice the triangle's area seen along x, which is its normal's x part.
+  const area =
+    (corners[4] - corners[1]) * (corners[8] - corners[2]) - (corners[5] - corners[2]) * (corners[7] - corners[1]);
+  if (area === 0) return null;
+  const turn = area > 0 ? 1 : -1;
+  const weights = [0, 0, 0];
+  for (let corner = 0; corner < 3; corner++) {
+    // The edge facing this corner, run so that the triangle lies on its left.
+    const a = ((corner + 1) % 3) * 3;
+    const b = ((corner + 2) % 3) * 3;
+    const dy = turn * (corners[b + 1] - corners[a + 1]);
+    const dz = turn * (corners[b + 2] - corners[a + 2]);
+    const weight = dy * (z - corners[a + 2]) - dz * (y - corners[a + 1]);
+    // Right on an edge, only the triangle on one agreed side of it takes the line.
+    if (weight < 0 || (weight === 0 && !(dz > 0 || (dz === 0 && dy < 0)))) return null;
+    weights[corner] = weight;
+  }
+  const total = weights[0] + weights[1] + weights[2];
+  const x = (weights[0] * corners[0] + weights[1] * corners[3] + weights[2] * corners[6]) / total;
+  return [x, area < 0 ? 1 : -1];
+}
+
+/**
+ * Collect, cell by cell of a grid, the points that span the convex hull of a
+ * closed surface's share of the cell: its triangles clipped to the cell, and
+ * the cell's corners that lie inside the surface. A slab lying across a grid
+ * plane has no triangle on that plane, only corners.
+ *
+ * Every cell reaches `overlap` into its neighbours, so that neighbouring hulls
+ * overlap instead of meeting face to face, where rounding can leave them a
+ * hairline apart.
+ */
+function gatherCells(
+  mesh: SurfaceMesh,
+  origin: Point,
+  size: number,
+  cells: Map<number, number[]>,
+  overlap = 0
+): void {
+  const positions = mesh.vertProperties;
+  const tri = mesh.triVerts;
+  const stride = mesh.numProp;
+  const cellOf = (value: number, axis: number) => Math.floor((value - origin[axis]) / size);
+  const add = (i: number, j: number, k: number, points: number[]) => {
+    const key = (i * 65536 + j) * 65536 + k;
+    const list = cells.get(key);
+    if (list) list.push(...points);
+    else cells.set(key, points.slice());
+  };
+  // A corner shared by triangles in one cell is one point, not one per triangle.
+  const taken = new Uint8Array(positions.length / stride);
+  // Where each grid line running along x crosses the surface, by its y and z.
+  const crossings = new Map<number, [number, number][]>();
+
+  for (let t = 0; t + 2 < tri.length; t += 3) {
+    const corners: number[] = [];
+    for (let c = 0; c < 3; c++) {
+      const at = tri[t + c] * stride;
+      corners.push(positions[at], positions[at + 1], positions[at + 2]);
+    }
+    const min = [0, 1, 2].map((axis) => Math.min(corners[axis], corners[axis + 3], corners[axis + 6]));
+    const max = [0, 1, 2].map((axis) => Math.max(corners[axis], corners[axis + 3], corners[axis + 6]));
+    const low = min.map((value, axis) => cellOf(value - overlap, axis));
+    const high = max.map((value, axis) => cellOf(value + overlap, axis));
+
+    if (low[0] === high[0] && low[1] === high[1] && low[2] === high[2]) {
+      for (let c = 0; c < 3; c++) {
+        if (taken[tri[t + c]]) continue;
+        taken[tri[t + c]] = 1;
+        add(low[0], low[1], low[2], corners.slice(c * 3, c * 3 + 3));
+      }
+    } else {
+      const from = (cell: number, axis: number) => origin[axis] + cell * size - overlap;
+      const to = (cell: number, axis: number) => origin[axis] + (cell + 1) * size + overlap;
+      for (let i = low[0]; i <= high[0]; i++) {
+        const inX = clipBetween(corners, 0, from(i, 0), to(i, 0));
+        if (inX.length < 9) continue;
+        for (let j = low[1]; j <= high[1]; j++) {
+          const inY = clipBetween(inX, 1, from(j, 1), to(j, 1));
+          if (inY.length < 9) continue;
+          for (let k = low[2]; k <= high[2]; k++) {
+            const inZ = clipBetween(inY, 2, from(k, 2), to(k, 2));
+            if (inZ.length >= 9) add(i, j, k, inZ);
+          }
+        }
+      }
+    }
+
+    for (let j = cellOf(min[1], 1) + 1; origin[1] + j * size <= max[1]; j++) {
+      for (let k = cellOf(min[2], 2) + 1; origin[2] + k * size <= max[2]; k++) {
+        const hit = lineCrossing(corners, origin[1] + j * size, origin[2] + k * size);
+        if (!hit) continue;
+        const line = j * 65536 + k;
+        const hits = crossings.get(line);
+        if (hits) hits.push(hit);
+        else crossings.set(line, [hit]);
+      }
+    }
+  }
+
+  // Counting entries against exits, not just crossings, keeps a stray inside-out
+  // bit of surface from turning the rest of a line inside out.
+  for (const [line, hits] of crossings) {
+    hits.sort((a, b) => a[0] - b[0]);
+    const j = Math.floor(line / 65536);
+    const k = line % 65536;
+    let inside = 0;
+    for (let h = 0; h + 1 < hits.length; h++) {
+      inside += hits[h][1];
+      if (inside <= 0) continue;
+      for (let i = Math.ceil((hits[h][0] - origin[0]) / size); origin[0] + i * size < hits[h + 1][0]; i++) {
+        const x = origin[0] + i * size;
+        const y = origin[1] + j * size;
+        const z = origin[2] + k * size;
+        // Into each of the eight cells around the corner, moved out of that cell by the overlap.
+        for (let di = -1; di <= 0; di++) {
+          for (let dj = -1; dj <= 0; dj++) {
+            for (let dk = -1; dk <= 0; dk++) {
+              add(i + di, j + dj, k + dk, [
+                x + (di < 0 ? overlap : -overlap),
+                y + (dj < 0 ? overlap : -overlap),
+                z + (dk < 0 ? overlap : -overlap),
+              ]);
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+/**
+ * The same material as the parts, rebuilt from convex pieces: each cell of a
+ * grid `size` wide holds the convex hull of the parts' share of it, and the
+ * hulls are joined into one solid with an ID of its own.
+ *
+ * A hull has a handful of large flat faces, which a finely meshed face crosses
+ * along one line at most, however close the two lie; and it is a clean solid
+ * whatever folds the parts carried. What it adds is the dent a part leaves in
+ * its cell, never wider than the cell.
+ */
+function convexFill(wasm: ManifoldToplevel, parts: Manifold[], size: number): Manifold | null {
+  const low: Point = [Infinity, Infinity, Infinity];
+  for (const part of parts) {
+    const box = part.boundingBox();
+    for (let axis = 0; axis < 3; axis++) low[axis] = Math.min(low[axis], box.min[axis]);
+  }
+  // Set off the parts' own corner by odd fractions, so no grid plane runs along
+  // a face squared up to the axes.
+  const origin: Point = [low[0] - 0.3183 * size, low[1] - 0.2717 * size, low[2] - 0.1413 * size];
+  const cells = new Map<number, number[]>();
+  for (const part of parts) gatherCells(part.getMesh(), origin, size, cells, size / 100);
+
+  const hulls: Manifold[] = [];
+  try {
+    for (const points of cells.values()) {
+      const corners: Point[] = [];
+      for (let p = 0; p + 2 < points.length; p += 3) corners.push([points[p], points[p + 1], points[p + 2]]);
+      const hull = wasm.Manifold.hull(corners);
+      // Points all in one plane span no solid.
+      if (hull.isEmpty() || hull.volume() <= 0) hull.delete();
+      else hulls.push(hull);
+    }
+    if (hulls.length === 0) return null;
+    const joined = wasm.Manifold.union(hulls);
+    const fill = joined.asOriginal();
+    joined.delete();
+    return fill;
+  } finally {
+    for (const hull of hulls) release(hull);
+  }
+}
+
 /**
  * Fill the hairline gaps between pieces that should have been one.
  *
@@ -461,6 +677,10 @@ function offsetSurface(wasm: ManifoldToplevel, solid: Manifold, distance: number
  * together are a sliver the shape of the gap that reaches into both sides; only
  * those slivers are added. Growing both pieces by half alone left a sliver
  * floating in any gap wider than half the setting, touching neither side.
+ *
+ * Finely meshed slivers are rebuilt from small convex pieces before they are
+ * added (see convexFill): as they come, their faces are copies of the pieces'
+ * own faces, lying a fraction of a millimetre off them and off each other.
  *
  * The pieces' own surfaces never move — growing everything and shrinking it
  * back instead folds the surface in inside corners — and where a seam meets a
@@ -489,11 +709,12 @@ function bridgeSeams(
   onProgress?.(`Closing seams up to ${seam} mm between ${pieces.length} pieces…`);
   const grown: { full: Manifold; half: Manifold; box: Box }[] = [];
   const bridges: Manifold[] = [];
+  const gaps: Manifold[] = [];
   // The overlap is mostly the gap, but also dust wherever two grown surfaces
   // graze each other — hundreds of bits per seam on the Valken receiver, which
   // made the join crawl — so dust is dropped here. A slab floating in a gap a
   // little wider than the seam cannot be picked out this early: asking whether
-  // it touches a piece stalled on that receiver too. Instead every part gets an
+  // it touches a piece stalled on that receiver too. Instead the fill gets an
   // ID of its own, and the sweep drops what holds no material from the bodies.
   const addOverlap = (a: Manifold, b: Manifold) => {
     const overlap = wasm.Manifold.intersection([a, b]);
@@ -502,8 +723,8 @@ function bridgeSeams(
       return;
     }
     for (const part of overlap.decompose()) {
-      if (part.volume() >= BRIDGE_DUST_MM3) bridges.push(part.asOriginal());
-      part.delete();
+      if (part.volume() >= BRIDGE_DUST_MM3) bridges.push(part);
+      else part.delete();
     }
     overlap.delete();
   };
@@ -533,20 +754,36 @@ function bridgeSeams(
     }
     if (bridges.length === 0) return null;
 
-    // One at a time. A single union of the solid with every bridge took minutes
-    // on the Valken receiver, and with its halves a little closer it never
-    // finished; one by one each part takes a second or two.
-    //
-    // Except where a bridge lies almost flat against a finely detailed piece:
-    // the kernel then cuts both surfaces into slivers. On the receiver one part
-    // took a solid of about a million triangles to 5.7 million, and the kernel
-    // ran out of memory on the next step. Such a gap is left open and the job
-    // goes on, rather than losing the whole piece.
+    // Added as they came, finely meshed overlaps met the finely meshed faces
+    // beside them edge by edge: on the Valken receiver at seams of 0.5 mm, the
+    // second of the two strips filling the seam over the bore ran the kernel out
+    // of memory inside that one join, before any guard could look at the result.
+    // Those are rebuilt from convex pieces. A part with fewer triangles than the
+    // cells its fill would take is plainly meshed and goes in as it is: rebuilt
+    // cell by cell, two big flat plates took 22 seconds instead of a fraction of one.
+    const fine: Manifold[] = [];
+    for (const bridge of bridges) {
+      if (bridge.numTri() > bridge.surfaceArea() / 2 / FILL_CELL_MM ** 2) fine.push(bridge);
+      else gaps.push(bridge.asOriginal());
+    }
+    if (fine.length > 0) {
+      onProgress?.(`Closing seams up to ${seam} mm: shaping the fill…`);
+      const fill = convexFill(wasm, fine, FILL_CELL_MM);
+      if (fill) {
+        gaps.push(...fill.decompose());
+        release(fill);
+      }
+    }
+    for (const bridge of bridges.splice(0)) release(bridge);
+    if (gaps.length === 0) return null;
+
+    // One gap at a time, so should a join still explode, only that gap is left
+    // open and the job goes on.
     let joined = solid;
-    for (const [index, bridge] of bridges.entries()) {
-      onProgress?.(`Closing seams up to ${seam} mm: filling gap ${index + 1} of ${bridges.length}…`);
-      const next = joined.add(bridge);
-      if (next.numTri() > (joined.numTri() + bridge.numTri()) * BLOWUP) {
+    for (const [index, gap] of gaps.entries()) {
+      onProgress?.(`Closing seams up to ${seam} mm: filling gap ${index + 1} of ${gaps.length}…`);
+      const next = joined.add(gap);
+      if (next.numTri() > (joined.numTri() + gap.numTri()) * BLOWUP) {
         next.delete();
         continue;
       }
@@ -562,6 +799,7 @@ function bridgeSeams(
       release(entry.half);
     }
     for (const bridge of bridges) release(bridge);
+    for (const gap of gaps) release(gap);
   }
 }
 
