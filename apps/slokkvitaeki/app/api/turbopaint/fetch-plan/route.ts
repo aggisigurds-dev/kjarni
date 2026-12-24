@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { fotowebDownloadOrder, type FotowebAsset } from "../fotoweb-pick";
 import { MAPIS_TEIKNINGA_HOSTS } from "../mapis";
+import { saekjaEintak } from "../spegill";
 
 // Proxy fyrir TurboPaint: sækir gólfplan af leyfðum ytri slóðum (CORS bannar
 // vafranum að gera það sjálfur). Skilur FotoWeb-permalink skjalasafns
@@ -48,6 +49,19 @@ function passThrough(upstream: Response, filename: string) {
   return new Response(upstream.body, { status: 200, headers });
 }
 
+// Tímaþak þar til HAUSARNIR koma (ekki á lestur skrárinnar: 10 MB skönnun má taka sinn tíma). Án þess beið opnunin í allt að
+// mínútu eftir safni sem svarar ekki, t.d. Hafnarfirði sem lokar á erlenda netþjóna.
+async function saekja(url: string, init: RequestInit = {}, ms = 20000): Promise<Response> {
+  const ac = new AbortController();
+  const t = setTimeout(() => ac.abort(), ms);
+  try {
+    return await fetch(url, { ...init, signal: ac.signal });
+  } finally {
+    clearTimeout(t);
+  }
+}
+const LOKAR_ERLENDUM = new Set(["teikningar.hafnarfjordur.is"]);
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 // FotoWeb "rendition request": Download-hnappurinn á safninu notar þetta flæði
@@ -55,7 +69,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 // /fotoweb/services/renditions gefur 202 + Location á background-task sem
 // skilar fullu skránni (t.d. 9933px TIF) þegar hún er tilbúin.
 async function tryRenditionRequest(base: string, renditionHref: string, filename: string) {
-  const res = await fetch(`${base}/fotoweb/services/renditions`, {
+  const res = await saekja(`${base}/fotoweb/services/renditions`, {
     method: "POST",
     headers: {
       "content-type": "application/vnd.fotoware.rendition-request+json",
@@ -73,7 +87,7 @@ async function tryRenditionRequest(base: string, renditionHref: string, filename
   const taskUrl = location.startsWith("http") ? location : base + location;
   for (let attempt = 0; attempt < 22; attempt++) {
     if (attempt) await sleep(1500);
-    const file = await fetch(taskUrl, { redirect: "follow" });
+    const file = await saekja(taskUrl, { redirect: "follow" });
     if (file.status === 200) {
       const type = file.headers.get("content-type") || "";
       if (/text\/html|json/i.test(type)) continue;
@@ -86,8 +100,8 @@ async function tryRenditionRequest(base: string, renditionHref: string, filename
   return null;
 }
 
-async function tryFetchFile(url: string) {
-  const res = await fetch(url, { redirect: "follow" });
+async function tryFetchFile(url: string, ms?: number) {
+  const res = await saekja(url, { redirect: "follow" }, ms);
   if (!res.ok) return null;
   const type = res.headers.get("content-type") || "";
   if (!OK_TYPES.test(type)) return null;
@@ -114,9 +128,13 @@ export async function GET(req: NextRequest) {
   }
 
   try {
+    // Eintakið okkar á Supabase fyrst; safnið aðeins ef blaðið hefur aldrei verið sótt.
+    const okkar = await saekjaEintak(target.href, req.nextUrl.searchParams.get("prefer"));
+    if (okkar) return passThrough(okkar.svar, okkar.nafn);
+
     // FotoWeb-permalink (…/<skrá>.info) → asset-JSON → besta rendition.
     if (target.pathname.endsWith(".info")) {
-      const meta = await fetch(target.href, {
+      const meta = await saekja(target.href, {
         headers: { accept: "application/vnd.fotoware.asset+json" },
         redirect: "follow",
       });
@@ -149,7 +167,7 @@ export async function GET(req: NextRequest) {
     }
 
     // Bein skráaslóð á leyfðum hýsli.
-    const res = await tryFetchFile(target.href);
+    const res = await tryFetchFile(target.href, LOKAR_ERLENDUM.has(target.hostname) ? 4000 : undefined);
     if (!res) return bad(502, "Slóðin skilaði ekki mynd eða PDF");
     return passThrough(res, target.pathname.split("/").pop() || "teikning");
   } catch (err) {

@@ -50,7 +50,7 @@ export const useStadurOgHaed = create<{
   loka: () => set({ opid: false, myndId: null }),
 }));
 
-type UttektStadar = { companyId: number; nafn: string; haedir: UttektHaed[]; taeki: UttektTaeki[]; anRadar: boolean };
+type UttektStadar = { companyId: number; nafn: string; haedir: UttektHaed[]; taeki: UttektTaeki[]; anRadar: boolean; taekiThekkt?: boolean; taekiVilla?: string | null };
 
 /** Staður myndarinnar (tenging, blaðhluti) eða borðsins (opnuð úttekt). */
 function stadurMyndar(m: ImageObject | null, gognCid: number | null): number | null {
@@ -215,7 +215,7 @@ function StadurOgHaedSpjald() {
         st.commitHistory();
         useBoardStore.setState({ objects: r.objects });
       }
-      useUttektGogn.getState().setGogn({ companyId: cid, nafn: rett.nafn, haedir: rett.haedir, taeki: rett.taeki });
+      useUttektGogn.getState().setGogn({ companyId: cid, nafn: rett.nafn, haedir: rett.haedir, taeki: rett.taeki, taekiThekkt: rett.taekiThekkt, taekiVilla: rett.taekiVilla });
       toast.success(
         `Tengt: ${rett.nafn} · „${nafnHaedar}“${nafnNyrrar ? " (ný)" : ""}` +
           (r.sett ? ` · ${r.sett} merki hæðarinnar sett á teikninguna` : "") +

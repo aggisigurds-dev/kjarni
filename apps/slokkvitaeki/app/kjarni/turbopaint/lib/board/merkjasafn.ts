@@ -82,6 +82,8 @@ export const STIMPLAR: Stimpill[] = [
   { id: "segull", nafn: "Segulloki", stutt: "SG", litur: "#c93c1d", glyff: "magnet" },
   // 15.10.2026 (Agnar, skýringar Trönuhrauns 10): BO = björgunarop — opnanlegur gluggi sem flóttaleið.
   { id: "bjorgunarop", nafn: "Björgunarop", stutt: "BO", litur: "#15803d", glyff: "window" },
+  // 557 (Herbergi á hótelum): númerið stendur í `nr` merkisins og er miðinn undir tákninu
+  { id: "herbergi", nafn: "Herbergi / íbúð", stutt: "HB", litur: "#15803d", glyff: "pin" },
 ];
 
 /** 433 TAEKI_TAKN — tækjategundirnar. */
@@ -109,6 +111,7 @@ export const SJALF: Record<string, Glyff> = {
   bjalla: "alarm",
   segull: "magnet",
   bjorgunarop: "window",
+  herbergi: "pin",
 };
 
 export interface Litur {
@@ -140,6 +143,7 @@ export const LITIR: Record<string, Litur> = {
   handbodi: { bg: "#f57c00", fg: "#fff" },
   bjorgunarop: { bg: "#15803d", fg: "#fff" },
   annad: { bg: "#e11d2e", fg: "#fff" },
+  herbergi: { bg: "#15803d", fg: "#fff" },
 };
 
 /** 434 STIMPIL_LYKILL — `sign` í teikning_bord → lykill. */
@@ -155,6 +159,7 @@ export const STIMPIL_LYKILL: Record<string, string> = {
   bjalla: "bjalla",
   segull: "segull",
   bjorgunarop: "bjorgunarop",
+  herbergi: "herbergi", // 557 teiknar kassann sjálft í appinu; hér dugar pinni með númerinu
 };
 
 /** Tegundir TÆKJA (uttaeki.type → lykill). 15.10.2026 (Agnar: „búnaður … síðan getur maður tengt það við tækin sjálf"):

@@ -10,12 +10,19 @@ import { useEffect, useState } from "react";
 export const UI_SCALE_STEPS = [1, 1.15, 1.3, 1.5, 1.75];
 const LYKILL = "tp_ui_scale";
 
+/** Upphafsstærðin þegar ekkert hefur verið valið. Sími í „Tölvusíðu" teiknar 980+ px síðu á 411 dp skjá: 40 px takki er þar
+ *  17 dp og letrið 5 dp (mælt 24.12.2026). Þá byrja stikurnar í mestu stækkun; −/+ í valmyndinni ræður eftir það. */
+export function sjalfgefinUiScale(sidubreidd: number, skjabreidd: number, snerting: boolean): number {
+  return snerting && skjabreidd > 0 && skjabreidd < 600 && sidubreidd / skjabreidd > 1.6 ? 1.75 : 1;
+}
+
 export function lesaUiScale(): number {
+  const sjalf = sjalfgefinUiScale(window.innerWidth, window.screen?.width ?? 0, !!window.matchMedia?.("(pointer: coarse)").matches);
   try {
     const v = Number(window.localStorage.getItem(LYKILL));
-    return UI_SCALE_STEPS.includes(v) ? v : 1;
+    return UI_SCALE_STEPS.includes(v) ? v : sjalf;
   } catch {
-    return 1; // einkagluggi
+    return sjalf; // einkagluggi
   }
 }
 

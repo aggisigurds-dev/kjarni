@@ -240,6 +240,9 @@ export interface SymbolObject extends BaseObject {
   /** Stærð táknsins (borðdílar) þegar það kom úr úttektinni eða var sett — breytist hún hefur notandinn stækkað/minnkað
    * táknið og ný `staerd` vistast í merkið. */
   uttektPx?: number;
+  /** Hvar merkið stóð í úttektinni þegar borðið fékk það (dílar frummyndar) og á hvaða hæð. Standi táknið þar enn við
+   * vistun hreyfði notandinn það ekki HÉR: þá ræður staðurinn sem appið hefur vistað síðan (uttekt.ts utbuaVistun). */
+  uttektVid?: { haedId: string; x: number; y: number };
   /** `color` merkisins í teikning_bord — plötuliturinn eins og Teikning-glugginn teiknar hann. */
   uttektLitur?: string;
   /** Tæki sem „SLT / BRSL af teikningu" setti: `slt` = slökkvitæki án ákveðinnar tegundar, `brsl` = brunaslanga.

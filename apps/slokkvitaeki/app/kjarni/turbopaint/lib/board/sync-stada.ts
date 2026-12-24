@@ -22,7 +22,8 @@ export type SyncLjos = "graent" | "rautt" | "gult" | "gratt";
 /** Úttekt eins staðar eins og appið les hana (saekjaUttekt): hæðir + tæki staðarins. */
 export interface SyncUttekt {
   haedir: UttektHaed[];
-  taeki: UttektTaeki[];
+  /** null = tækjalistinn náðist ekki (TurboPaint opið án appsins): ekkert er fullyrt um tæki. */
+  taeki: UttektTaeki[] | null;
   /** teikning_bord.updated_at */
   uppfaert: string | null;
 }
@@ -84,7 +85,7 @@ export function veggjaMunur(uttekt: Veggur[], bord: Veggur[]): { adeinsUttekt: n
 export function taekiATeikningu(u: SyncUttekt): { virk: number; aTeikningu: number } {
   const lyklar = new Set<string>();
   for (const h of u.haedir) for (const m of h.markers || []) lyklar.add(merkiLykill(m.unitId));
-  const virk = u.taeki.filter((t) => String(t.status || "").toLowerCase() !== "urelt");
+  const virk = (u.taeki ?? []).filter((t) => String(t.status || "").toLowerCase() !== "urelt");
   return { virk: virk.length, aTeikningu: virk.filter((t) => lyklar.has(String(t.id))).length };
 }
 
@@ -112,7 +113,7 @@ export function metaBord(
     mat.raud.push("Staðurinn á enga úttektarteikningu lengur");
     return mat;
   }
-  mat.taeki = taekiATeikningu(uttekt);
+  if (uttekt.taeki) mat.taeki = taekiATeikningu(uttekt);
   const haedir = uttekt.haedir;
   const tBord = ms(bord.updatedAt);
   const tUttekt = ms(uttekt.uppfaert);
@@ -120,7 +121,7 @@ export function metaBord(
   let u: ReturnType<typeof utbuaVistun>;
   try {
     // Afrit hæðanna: sama úttekt er metin fyrir mörg borð staðarins og þurrkeyrslan má aldrei hrófla við henni.
-    u = utbuaVistun(objs, structuredClone(haedir), new Date().toISOString(), undefined, 56, { taeki: uttekt.taeki });
+    u = utbuaVistun(objs, structuredClone(haedir), new Date().toISOString(), undefined, 56, { taeki: uttekt.taeki }, { berSaman: true });
   } catch (e) {
     const villa = e instanceof Error ? e.message : String(e);
     mat.raud.push(/ekki lengur til/.test(villa) ? "Hæðin er ekki lengur til í úttektinni (endurgerð eða eytt)" : `Vistun myndi mistakast: ${villa}`);

@@ -363,6 +363,24 @@ body:has(.tp-root),
   min-height: 1.55rem;
 }
 
+/* „← Slökkvitæki" (TilBakaIApp): alltaf fremst og aldrei klippt, textinn við hliðina víkur í síma */
+.tp-linked-floor .tp-til-baka {
+  background: #233e60;
+}
+.tp-linked-floor > span {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (pointer: coarse) {
+  .tp-linked-floor button {
+    min-height: 2.75rem;
+    padding-inline: 0.75rem;
+  }
+}
+
 .tp-root .tp-drawing-surface {
   background: var(--tp-paper);
 }
@@ -428,6 +446,39 @@ body:has(.tp-root),
   .tp-analysis-sheet {
     border-radius: 0.9rem 0.9rem 0 0;
   }
+}
+
+/* Sími í „Tölvusíðu" með stækkaðar stikur: skjárinn er 980 px en stikan aðeins ~560 px eftir stækkun, svo sm:-brotin í
+   Tailwind miða við ranga breidd. Sömu styttingar og á mjóum síma; það sem hverfur af stikunni er í valmyndinni (⋮). */
+[data-tp-throngt] .tp-mode-full {
+  display: none;
+}
+[data-tp-throngt] .tp-mode-short {
+  display: inline;
+}
+[data-tp-throngt] .tp-topbar :is(.sm\:inline-flex, .sm\:inline, .sm\:flex, .sm\:block, .md\:flex, .md\:block, .md\:inline, .lg\:inline, .xl\:inline) {
+  display: none;
+}
+/* „Vista í úttekt" sést alltaf: heitið og leitin gefa eftir */
+[data-tp-throngt] .tp-topbar > * {
+  min-width: 0;
+}
+[data-tp-throngt] .tp-topbar > :is(button, a) {
+  flex: none;
+}
+[data-tp-throngt] .tp-topbar [data-tp-board-name] {
+  flex: 1 1 6rem;
+  width: 6rem;
+}
+[data-tp-throngt] .tp-topbar > div:has(input[placeholder]) {
+  flex: 1 1 5rem;
+}
+[data-tp-throngt] .tp-topbar > div input {
+  width: 100%;
+  min-width: 0;
+}
+.tp-root :is(.tp-workspace, .tp-linked-floor, .tp-mobile-dock) {
+  zoom: var(--tp-ui, 1);
 }
 
 .tp-projects {

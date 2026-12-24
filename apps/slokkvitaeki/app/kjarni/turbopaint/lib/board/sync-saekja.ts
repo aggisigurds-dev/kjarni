@@ -1,6 +1,7 @@
 /** Sync-athugun borðanna gagnvart úttekt — sókn og skyndiminni (flokkunin sjálf er í sync-stada.ts).
  *
- * AÐEINS LESTUR: select á turbopaint_boards, teikning_bord og uttaeki — sömu töflur og appið les hvort eð er.
+ * AÐEINS LESTUR: select á turbopaint_boards og teikning_bord. Tækjalistinn kemur úr Slökkvitæki-appinu (app-bru.ts); sé
+ * TurboPaint opið eitt og sér er borðið metið án hans (24.12.2026 — áður féll öll athugunin og ekkert ljós kviknaði).
  *
  * Gagnamagn (mælt 15.11.2026, 54 borð / 17 staðir): full athugun ≈ 600 KB þjappað. Því er niðurstaðan geymd í vafranum
  * (localStorage) með tímastimpli borðsins og úttektarinnar sem hún var reiknuð úr, og næsta athugun sækir aðeins
@@ -8,6 +9,7 @@
  * eintak borðsins (IndexedDB) er notað í stað niðurhals þegar það er sama útgáfa og í listanum. */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { appGluggi, taekiMargraStada } from "./app-bru";
 import { lesaBordDocStadbundid, type BoardListEntry } from "./persistence";
 import { getSupabase } from "./supabase";
 import { ljosBorda, metaBord, type SyncBord, type SyncMat, type SyncNidurstada, type SyncUttekt } from "./sync-stada";
@@ -23,6 +25,8 @@ interface GeymtBord {
   /** teikning_bord.updated_at staðarins sem matið var reiknað úr (null = ótengt / engin úttekt). */
   uttektKl: string | null;
   mat: SyncMat;
+  /** Metið án tækjalista: metið aftur þegar TurboPaint er opnað úr appinu. */
+  anTaekja?: boolean;
 }
 interface Geymt {
   v: number;
@@ -91,26 +95,23 @@ type TeikningRod = {
 /** Úttekt staðanna eins og saekjaUttekt les hana (hæðir + tæki), margir staðir í einu. */
 async function saekjaUttektir(sb: SupabaseClient, cids: number[]): Promise<Map<number, SyncUttekt>> {
   const ut = new Map<number, SyncUttekt>();
+  let medTaekjum = !!appGluggi();
   for (const hluti of bita(cids, 8)) {
     const rod = await sb.from("teikning_bord").select("company_id,markers,image_url,haedir,updated_at").in("company_id", hluti);
     if (rod.error) throw new Error(rod.error.message);
-    // Tæki staðanna, síðuskipt: þjónninn skilar mest 1000 röðum í einu
-    const taeki = new Map<number, UttektTaeki[]>();
-    for (let fra = 0; ; fra += 1000) {
-      const tk = await sb
-        .from("uttaeki")
-        .select("id,serial,type,status,fyrirtaeki_id")
-        .in("fyrirtaeki_id", hluti)
-        .order("id")
-        .range(fra, fra + 999);
-      if (tk.error) throw new Error(tk.error.message);
-      const radir = (tk.data ?? []) as (UttektTaeki & { fyrirtaeki_id: number })[];
-      for (const t of radir) {
-        const c = Number(t.fyrirtaeki_id);
-        if (!taeki.has(c)) taeki.set(c, []);
-        taeki.get(c)!.push({ id: t.id, serial: t.serial, type: t.type, status: t.status });
+    let taeki: Map<number, UttektTaeki[]> | null = null;
+    if (medTaekjum) {
+      try {
+        const radir = await taekiMargraStada(hluti);
+        taeki = new Map();
+        for (const t of radir) {
+          const c = Number(t.fyrirtaeki_id);
+          if (!taeki.has(c)) taeki.set(c, []);
+          taeki.get(c)!.push({ id: t.id, serial: t.serial, type: t.type, status: t.status });
+        }
+      } catch {
+        medTaekjum = false; // appið svarar ekki: ekki bíða aftur eftir því við hvern bita
       }
-      if (radir.length < 1000) break;
     }
     for (const r of (rod.data ?? []) as TeikningRod[]) {
       const cid = Number(r.company_id);
@@ -119,7 +120,7 @@ async function saekjaUttektir(sb: SupabaseClient, cids: number[]): Promise<Map<n
         Array.isArray(r.haedir) && r.haedir.length
           ? r.haedir
           : [{ id: "h1", nafn: "1. hæð", image_url: r.image_url, markers: r.markers || [] }];
-      ut.set(cid, { haedir, taeki: taeki.get(cid) || [], uppfaert: r.updated_at });
+      ut.set(cid, { haedir, taeki: taeki ? taeki.get(cid) || [] : null, uppfaert: r.updated_at });
     }
   }
   return ut;
@@ -144,7 +145,7 @@ export async function athugaSync(listi: BoardListEntry[]): Promise<SyncSyn> {
   // 2) Borð sem þarf að meta: ný, breytt, eða úttekt staðarins breytt síðan síðast
   const tharf = listi.filter((b) => {
     const m = g.bord[b.id];
-    if (!m || m.bordKl !== b.updatedAt) return true;
+    if (!m || m.bordKl !== b.updatedAt || (m.anTaekja && appGluggi())) return true;
     return m.mat.cid != null && (uttektKl.get(m.mat.cid) ?? null) !== m.uttektKl;
   });
 
@@ -186,6 +187,7 @@ export async function athugaSync(listi: BoardListEntry[]): Promise<SyncSyn> {
       bordKl: b.updatedAt,
       uttektKl: u?.uppfaert ?? null,
       mat: metaBord({ name: b.name, updatedAt: b.updatedAt, objects: objs }, u),
+      ...(u && !u.taeki ? { anTaekja: true } : {}),
     };
   }
   const til = new Set(listi.map((b) => b.id));
