@@ -128,6 +128,8 @@ export interface UttektTenging {
   stimpilStaerd?: number;
   /** `stimpilStaerd` hæðarinnar við opnun / síðustu vistun — vistun skrifar `stimpilStaerd` aðeins ef hún breyttist. */
   stimpilStaerdVid?: number;
+  /** Veggir borðsins eins og þeir komu úr hæðinni (eða fóru síðast í hana). Óbreyttir veggir eru ekki skrifaðir aftur. */
+  veggirVid?: string;
   /** Borðdílar á hvern skjádíl Teikning-gluggans (sett við opnun/tengingu: lengri hlið hússins ÷ 28 = 56 px). Geymt svo
    * stærðirnar haldist þótt skurður myndarinnar breytist síðar („Croppa teikningu"). */
   taknEining?: number;

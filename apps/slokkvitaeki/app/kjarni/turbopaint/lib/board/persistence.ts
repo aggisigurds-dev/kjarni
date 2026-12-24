@@ -817,19 +817,21 @@ export async function lesaBordDocStadbundid(id: string): Promise<BoardDocument |
   return (await get<BoardDocument>(boardKey(id))) ?? null;
 }
 
-/** Skjal borðs til LESTURS (staðbundið eintak eða skýið, það sem er nýrra) — opna borðið er ósnert. null = náðist ekki. */
-export async function lesaBordDoc(id: string): Promise<BoardDocument | null> {
+/** Skjal borðs til LESTURS (staðbundið eintak eða skýið, það sem er nýrra) — opna borðið er ósnert.
+ * `naed` = skýið svaraði. Sé það ósatt er ekki vitað hvað er á borðinu og það má ekki skrifa yfir það. */
+export async function lesaBordDoc(id: string): Promise<{ doc: BoardDocument | null; naed: boolean }> {
   const heima = await lesaBordDocStadbundid(id).catch(() => null);
   const sb = getSupabase();
-  if (!sb) return heima;
+  if (!sb) return { doc: heima, naed: !!heima };
   try {
     const q = sb.from("turbopaint_boards").select("doc").eq("id", id).eq("deleted", false);
     const sig = timeoutSignal(8000);
     const { data, error } = await (sig ? q.abortSignal(sig) : q).maybeSingle();
-    const sky = error ? null : ((data?.doc as BoardDocument | undefined) ?? null);
-    return sky && (!heima || erNyrra(sky.updatedAt, heima.updatedAt)) ? sky : heima;
+    if (error) return { doc: heima, naed: false };
+    const sky = (data?.doc as BoardDocument | undefined) ?? null;
+    return { doc: sky && (!heima || erNyrra(sky.updatedAt, heima.updatedAt)) ? sky : heima, naed: true };
   } catch {
-    return heima;
+    return { doc: heima, naed: false };
   }
 }
 

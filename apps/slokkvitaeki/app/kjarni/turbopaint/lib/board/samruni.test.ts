@@ -4,7 +4,7 @@ import { eiginHlutirBords } from "./eigin-hlutir";
 import { erOvistadIUttekt } from "./uttekt-vistad";
 import type { BoardObject, ImageObject, SymbolObject } from "./types";
 import { grunnStaerdHaedar } from "./merkjasafn";
-import { merkiLykill, samstillaTakn, skrifaVeggiIHaed, taknFyrirMerki, utbuaVistun, veljaUttektHaed, type UttektHaed, type UttektTaeki } from "./uttekt";
+import { breyttFra, merkiLykill, samstillaTakn, skrifaVeggiIHaed, taknFyrirMerki, utbuaVistun, veggirIBord, veggjaFingrafar, veljaUttektHaed, type UttektHaed, type UttektTaeki } from "./uttekt";
 
 /* TurboPaint opið í einum flipa, Teikning-glugginn í appinu notaður á meðan (24.12.2026). Borðið má aldrei færa til baka það
  * sem appið gerði síðan borðið var opnað, og appið má ekki tapa því sem var gert á borðinu. */
@@ -131,4 +131,41 @@ test("óbreyttir eldveggir fá ekki nýjan „leiðrétt“-stimpil", () => {
   const eins = [{ p: [0, 1, 100, 0], t: 7, tegund: "veggur" as const, eld: 60 }, { p: [0, 0, 0, 80], t: 7, tegund: "gler" as const }];
   assert.equal(skrifaVeggiIHaed([h], "h", eins as never, KL)[0], h);
   assert.equal((skrifaVeggiIHaed([h], "h", eins.slice(1) as never, KL)[0].leidrett as { kl: string }).kl, KL);
+});
+
+const LINA = (y: number) => ({ p: [100, y, 900, y], t: 12, tegund: "veggur" as const });
+function medVeggjum(hs: UttektHaed[], vid: boolean): BoardObject[] {
+  const bord = opna(hs), mynd = bord[0] as ImageObject;
+  const veggir = veggirIBord(hs[0].veggjaLinur as never, mynd, FRUM).map((v, i) => ({ ...v, id: `v${i}` })) as BoardObject[];
+  const allt = [mynd, ...veggir, ...bord.slice(1)];
+  if (vid) mynd.uttekt = { ...mynd.uttekt!, veggirVid: veggjaFingrafar(allt, mynd) };
+  return allt;
+}
+test("veggir lagaðir annars staðar á meðan borðið stóð opið: borð sem færir aðeins tæki skrifar ekki gömlu veggina", () => {
+  const hs = haedir();
+  hs[0].veggjaLinur = [LINA(200)] as never;
+  const bord = medVeggjum(hs, true);
+  hs[0].veggjaLinur = [LINA(200), LINA(600)] as never;
+  const u = vista(faera(bord, 2, 50), hs);
+  assert.equal((u.haedir[0].veggjaLinur as unknown[]).length, 2, "nýju veggirnir standa");
+  assert.equal(u.veggirAnnars, 1, "og notandinn fær að vita það");
+  // eldra borð án viðmiðs hegðar sér eins og áður, og veggur sem er lagaður HÉR er skrifaður
+  const gamalt = haedir();
+  gamalt[0].veggjaLinur = [LINA(200)] as never;
+  assert.equal((vista(medVeggjum(gamalt, false), hs).haedir[0].veggjaLinur as unknown[]).length, 1);
+  const lagad = bord.map((o) => (o.id === "v0" ? ({ ...o, y: (o as { y: number }).y + 40 }) as BoardObject : o));
+  const w = vista(lagad, hs);
+  assert.equal((w.haedir[0].veggjaLinur as unknown[]).length, 1);
+  assert.equal(w.veggirAnnars, 0);
+});
+
+test("tákn sem er fært á meðan vistunin er á leiðinni stendur, og borðið telst óvistað", () => {
+  const hs = haedir(), sent = opna(hs), u = vista(sent, hs);
+  const nu = faera(sent, 1, 80), hreyfd = breyttFra(sent, nu);
+  assert.equal(hreyfd.size, 1);
+  const p = samstillaTakn(nu, u.haedir, hreyfd);
+  assert.ok(p.every((x) => x.patch.x === undefined), "ekkert fer til baka");
+  assert.ok(samstillaTakn(nu, u.haedir).some((x) => x.patch.x !== undefined), "án varnarinnar hefði það gert það");
+  assert.equal(breyttFra(sent, [...sent]).size, 0);
+  assert.equal(breyttFra(sent, sent.slice(1)).size, 1, "eyðing telst líka");
 });

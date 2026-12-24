@@ -28,13 +28,15 @@ const ALLOWED_HOSTS = new Set([
   "osfdzskyvisifcwyjkuk.supabase.co",
 ]);
 const MAX_BYTES = 80 * 1024 * 1024;
-const OK_TYPES = /^(image\/|application\/pdf)/i;
+// Aðeins teikningasnið fara áfram á okkar léni
+const OK_TYPES = /^(image\/(jpeg|pjpeg|png|webp|tiff|gif|bmp)|application\/pdf)\b/i;
 
 function bad(status: number, error: string) {
   return NextResponse.json({ error }, { status });
 }
 
-function passThrough(upstream: Response, filename: string) {
+/** `val`: röð kostsins hjá skjalasafninu; 0 = sá sem beðið var um. teikn-mynd geymir aðeins hann (myndin ber pixla merkjanna). */
+function passThrough(upstream: Response, filename: string, val = 0) {
   const headers = new Headers();
   let type = upstream.headers.get("content-type") || "application/octet-stream";
   // Background-task TIF kemur sem octet-stream — merkja rétt eftir endingu.
@@ -42,6 +44,9 @@ function passThrough(upstream: Response, filename: string) {
   // Sama með upprunalegt PDF — án réttrar tegundar færi það í TIF-lesarann í vafranum.
   if (/octet-stream/i.test(type) && /\.pdf$/i.test(filename)) type = "application/pdf";
   headers.set("content-type", type);
+  headers.set("x-content-type-options", "nosniff");
+  headers.set("x-plan-val", String(val));
+  if (!/pdf/i.test(type)) headers.set("content-security-policy", "sandbox; default-src 'none'");
   const len = upstream.headers.get("content-length");
   if (len) headers.set("content-length", len);
   headers.set("x-plan-filename", encodeURIComponent(filename));
@@ -68,7 +73,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 // og það er opið nafnlausum þó bein GET á ORIGINAL skili 404 — POST á
 // /fotoweb/services/renditions gefur 202 + Location á background-task sem
 // skilar fullu skránni (t.d. 9933px TIF) þegar hún er tilbúin.
-async function tryRenditionRequest(base: string, renditionHref: string, filename: string) {
+async function tryRenditionRequest(base: string, renditionHref: string, filename: string, val = 0) {
   const res = await saekja(`${base}/fotoweb/services/renditions`, {
     method: "POST",
     headers: {
@@ -93,7 +98,7 @@ async function tryRenditionRequest(base: string, renditionHref: string, filename
       if (/text\/html|json/i.test(type)) continue;
       const len = Number(file.headers.get("content-length") || 0);
       if (len > MAX_BYTES) throw new Error("too-large");
-      return passThrough(file, filename);
+      return passThrough(file, filename, val);
     }
     if (file.status >= 400 && file.status !== 404) return null;
   }
@@ -130,7 +135,7 @@ export async function GET(req: NextRequest) {
   try {
     // Eintakið okkar á Supabase fyrst; safnið aðeins ef blaðið hefur aldrei verið sótt.
     const okkar = await saekjaEintak(target.href, req.nextUrl.searchParams.get("prefer"));
-    if (okkar) return passThrough(okkar.svar, okkar.nafn);
+    if (okkar && (OK_TYPES.test(okkar.svar.headers.get("content-type") || "") || /octet-stream/i.test(okkar.svar.headers.get("content-type") || ""))) return passThrough(okkar.svar, okkar.nafn);
 
     // FotoWeb-permalink (…/<skrá>.info) → asset-JSON → besta rendition.
     if (target.pathname.endsWith(".info")) {
@@ -150,18 +155,18 @@ export async function GET(req: NextRequest) {
       const preferTif = prefer === "tif";             // skörp skönnun: TIF-frumritið eitt, aldrei JPEG í staðinn
       const rod = fotowebDownloadOrder(asset, target.pathname, { preferImage, preferOriginal, preferTif });
       if (preferTif && !rod.length) return bad(415, "Teikningin er ekki skönnuð TIF");
-      for (const cand of rod) {
+      for (const [val, cand] of rod.entries()) {
         const href = cand.href.startsWith("http") ? cand.href : base + cand.href;
         if (cand.kind === "original") {
           try {
-            const full = await tryRenditionRequest(base, cand.href, cand.name);
+            const full = await tryRenditionRequest(base, cand.href, cand.name, val);
             if (full) return full;
           } catch (err) {
             if (err instanceof Error && err.message === "too-large") throw err;
           }
         }
         const res = await tryFetchFile(href);
-        if (res) return passThrough(res, cand.name);
+        if (res) return passThrough(res, cand.name, val);
       }
       return bad(502, "Fann enga sækjanlega útgáfu af skránni á permalinkinum");
     }

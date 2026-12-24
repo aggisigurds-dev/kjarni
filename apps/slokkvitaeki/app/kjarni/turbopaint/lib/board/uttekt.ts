@@ -425,6 +425,16 @@ export function skrifaVeggiIHaed<T extends UttektHaed>(haedir: T[], haedId: stri
   });
 }
 
+/** Fingrafar veggja tengdrar myndar: segir hvort veggjum var breytt Á BORÐINU, óháð því hvað hæðin geymir núna. */
+export function veggjaFingrafar(objects: BoardObject[], mynd: ImageObject): string {
+  const v = vorpunMyndar(mynd);
+  if (!v) return "";
+  const s = JSON.stringify(veggirIFrum(objects, mynd, v.frum, v.svaedi, true));
+  let h = 5381;
+  for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
+  return `${mynd.uttekt?.haedId ?? ""}:${s.length}-${h.toString(36)}`; // hæðin með: sama borð tengt annarri hæð skrifar veggina þangað
+}
+
 /** Sömu veggir (röð og tegund eins, endapunktar og þykkt innan við 2 díla frummyndar — námundun fram og til baka)? */
 export function somuVeggir(a: UttektVeggur[], b: UttektVeggur[]): boolean {
   if (a.length !== b.length) return false;
@@ -1366,7 +1376,7 @@ export function utbuaVistun(
   const b = byggjaStodurMargar(virkir, lidir, nyttId, sjalf ? { taeki: sjalf.taeki, haedir: hs, nyttLykill: sjalf.nyttLykill } : undefined);
   // Nýtt-merki sem fengu skráð tæki (sjálftenging) fara úr hæðinni — tækið kemur í staðinn
   const nyttTengd = b.hlutar.flatMap((h) => h.sjalftengd.flatMap((x) => (x.varNytt ? [x.varNytt] : [])));
-  let breytt = 0, ny = 0, tekin = 0, veggirAlls = 0;
+  let breytt = 0, ny = 0, tekin = 0, veggirAlls = 0, veggirAnnars = 0;
   /** Hæðir sem fengu nýja stimpilStaerd („Stærð allra merkja"). */
   const stimpilBreytt: string[] = [];
   const veggjaFjoldi: number[] = [];
@@ -1391,7 +1401,12 @@ export function utbuaVistun(
     // Veggirnir fylgja með, með tegund (veggur/gler/hurð), og hæðin merkist leiðrétt í TurboPaint — ef einhverjir eru
     // á myndinni; annars haldast þeir sem fyrir voru.
     const veggir = veggirIFrum(objects, m, lidir[i].frum, lidir[i].svaedi, true);
-    hs = skrifaVeggiIHaed(hs, t.haedId, veggir, kl, opts.leidrettAf ?? "turbopaint");
+    // Veggir sem enginn snerti hér eru ekki skrifaðir: borð sem hefur staðið opið frá morgni setti annars gömlu veggina yfir þá
+    // sem voru lagaðir annars staðar á meðan. Sjálfvirka verkferlið skrifar alltaf sína.
+    const osnertir = !!t.veggirVid && opts.leidrettAf !== "sjalfvirkt" && t.veggirVid === veggjaFingrafar(objects, m);
+    const medVeggjum = skrifaVeggiIHaed(hs, t.haedId, veggir, kl, opts.leidrettAf ?? "turbopaint");
+    if (!osnertir) hs = medVeggjum;
+    else if (medVeggjum.some((h, j) => h !== hs[j])) veggirAnnars++;
     hs = skrifaStillingarIHaed(hs, t.haedId, t, m, lidir[i].frum, lidir[i].svaedi);
     veggjaFjoldi.push(veggir.length);
     veggirAlls += veggir.length;
@@ -1426,6 +1441,8 @@ export function utbuaVistun(
     utan: summa((h) => h.utan),
     tvitekin: summa((h) => h.tvitekin),
     veggir: veggirAlls,
+    /** Hæðir þar sem veggirnir voru lagaðir annars staðar og borðið sýnir enn þá eldri. */
+    veggirAnnars,
     nyirStimplar: b.hlutar.flatMap((h) => h.nyirStimplar),
     /** Merki (fyrstu) hæðarinnar sem borðið sýnir ekki — sjá `hlutar` fyrir hverja hæð. */
     utanBords: hlutar[0].utanBords,
@@ -1452,9 +1469,21 @@ export function utbuaVistun(
   };
 }
 
+/** Hlutir sem breyttust (eða bættust við/hurfu) frá því `sent` fór af stað: notandinn vann áfram á meðan beðið var. */
+export function breyttFra(sent: BoardObject[], nu: BoardObject[]): Set<string> {
+  const a = new Map(sent.map((o) => [o.id, o]));
+  const ut = new Set<string>();
+  for (const o of nu) {
+    if (a.get(o.id) !== o) ut.add(o.id);
+    a.delete(o.id);
+  }
+  for (const id of a.keys()) ut.add(id);
+  return ut;
+}
+
 /** Eftir „Vista í úttekt": hvert tengt tákn fær staðinn sem stendur í röðinni sem viðmið (`uttektVid`), og standi það
  * annars staðar en röðin segir (appið færði það á meðan) er það fært þangað. Skilar aðeins táknum sem breytast. */
-export function samstillaTakn(objects: BoardObject[], haedir: UttektHaed[]): { id: string; patch: Partial<SymbolObject> }[] {
+export function samstillaTakn(objects: BoardObject[], haedir: UttektHaed[], hreyfd?: Set<string>): { id: string; patch: Partial<SymbolObject> }[] {
   const ut: { id: string; patch: Partial<SymbolObject> }[] = [];
   const stadir = new Map<string, { m: UttektMerki; haedId: string }>();
   for (const h of haedir) for (const m of h.markers || []) stadir.set(merkiLykill(m.unitId), { m, haedId: h.id });
@@ -1468,7 +1497,8 @@ export function samstillaTakn(objects: BoardObject[], haedir: UttektHaed[]): { i
     const x = Number(s.m.x), y = Number(s.m.y);
     const patch: Partial<SymbolObject> = {};
     const p = taknIMerki(o, mynd, v.frum, v.svaedi);
-    if (Math.abs(p.x - x) > 0.5 + 1e-6 || Math.abs(p.y - y) > 0.5 + 1e-6) {
+    // tákn sem notandinn færði á meðan vistunin var á leiðinni stendur þar sem hann setti það; næsta vistun tekur það með
+    if (!hreyfd?.has(o.id) && (Math.abs(p.x - x) > 0.5 + 1e-6 || Math.abs(p.y - y) > 0.5 + 1e-6)) {
       const st = merkiIBord(s.m, mynd, v.frum, o.size, o.rotation || 0, v.svaedi);
       patch.x = st.x;
       patch.y = st.y;

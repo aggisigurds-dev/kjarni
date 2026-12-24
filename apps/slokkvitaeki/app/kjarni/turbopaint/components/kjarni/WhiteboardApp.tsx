@@ -85,7 +85,9 @@ import {
   erBladHaedar,
   finnaTengduMynd,
   giskaFrumStaerd,
+  breyttFra,
   samstillaTakn,
+  veggjaFingrafar,
   innanSvaedis,
   innflutningsSlod,
   sidaHaedar,
@@ -1468,9 +1470,12 @@ export function WhiteboardApp() {
         // tómt eftir, og mælingar og minnispunktar á því hurfu við hverja opnun. Nú opnast hæðin alltaf í minni, það sem notandinn
         // setti sjálfur á borðið fylgir með, og borðið er fyrst skrifað (sama röð) þegar einhverju er breytt eða „Vista í úttekt".
         const til = miniUttekt ? undefined : (await listBoards()).find((b) => b.name === nafn);
-        const eldra = til ? await lesaBordDoc(til.id) : null;
+        const lesid = til ? await lesaBordDoc(til.id) : null;
+        const eldra = lesid?.doc ?? null;
+        // Náist eldra borðið ekki er ekki vitað hvað er á því: hæðin opnast, en breytingar fara á nýtt borð í stað þess að skrifa yfir hitt
+        const naed = !til || !!lesid?.naed;
         const eldriMyndir = (eldra?.objects ?? []).filter((o): o is ImageObject => o.type === "image" && !!o.uttekt);
-        const samaBord = !!til && eldriMyndir.length <= 1 && (!eldriMyndir.length || (eldriMyndir[0].uttekt!.companyId === cid && eldriMyndir[0].uttekt!.haedId === haed.id));
+        const samaBord = !!til && naed && eldriMyndir.length <= 1 && (!eldriMyndir.length || (eldriMyndir[0].uttekt!.companyId === cid && eldriMyndir[0].uttekt!.haedId === haed.id));
         {
           // 10.11.2026: ekkert borð við opnun (Agnar 06.11.2026: „helling af vistast af teikningunum sem á ekkert að vistast …
           // ef maður opnar eitthvað, þá verður borð sem er bara þarna“). Hæðin opnast í SKOÐUN (skodun.ts): borðið er aðeins í
@@ -1539,12 +1544,17 @@ export function WhiteboardApp() {
           const ramma = skurdurIBord(sk, mynd, frum) ?? boardBounds(useBoardStore.getState().objects);
           useBoardStore.getState().setCamera(cameraFit(ramma, view.clientWidth, view.clientHeight));
         }
+        const inni = useBoardStore.getState().objects.find((o): o is ImageObject => o.type === "image" && o.id === mynd.id);
+        if (inni?.uttekt) {
+          useBoardStore.getState().patchObject(inni.id, { uttekt: { ...inni.uttekt, veggirVid: veggjaFingrafar(useBoardStore.getState().objects, inni) } } as Partial<BoardObject>, false);
+        }
         // Grunnlínan í skoðun: allt sem kom inn við opnun. Breytist `objects` eftir þetta hefur notandinn gert eitthvað.
         if (erSkodun()) useSkodun.setState({ grunnur: useBoardStore.getState().objects });
         if (miniUttekt) {
           setMiniTilbuid(true);
           return;
         }
+        if (!naed) toast.warning("Eldra borð hæðarinnar náðist ekki. Það er ósnert; breytingar hér fara á nýtt borð.", { duration: 9000 });
         toast.success(
           `${nafn}: ${takn.length} merki á teikningunni` +
             (u.taekiThekkt ? "" : " · tækjalistinn fylgir aðeins þegar opnað er úr appinu") +
@@ -1696,8 +1706,11 @@ export function WhiteboardApp() {
     try {
       // Opnað í skoðun (ekkert borð enn): „Vista í úttekt“ festir borðið líka — vistun þýðir vistað, líka borðið.
       if (erSkodun()) await vistaSkodunSemBord();
-      const r = await vistaIUttekt(useBoardStore.getState().objects, getStampSize(), { leidrettAf: opts?.leidrettAf });
+      const send = useBoardStore.getState().objects;
+      const r = await vistaIUttekt(send, getStampSize(), { leidrettAf: opts?.leidrettAf });
       const st = useBoardStore.getState();
+      // Striginn er opinn á meðan beðið er: það sem var hreyft síðan er ekki vistað og fer ekki til baka
+      const hreyfd = breyttFra(send, st.objects);
       if (r.farinTakn.length) {
         const burt = new Set(r.farinTakn);
         useBoardStore.setState({ objects: useBoardStore.getState().objects.filter((o) => !burt.has(o.id)) });
@@ -1759,6 +1772,8 @@ export function WhiteboardApp() {
         sott += ny.length;
         const tenging: UttektTenging = { ...mynd.uttekt, merki: [...hl.merkiABordi, ...ny.map((s) => merkiLykill(s.uttektUnitId))] };
         delete tenging.nyHaed; // hæðin er nú til í úttektinni
+        const sendMynd = send.find((o): o is ImageObject => o.type === "image" && o.id === hl.myndId);
+        if (sendMynd && !r.veggirAnnars) tenging.veggirVid = veggjaFingrafar(send, sendMynd);
         delete tenging.skurdurSjalfvirkt; // sjálfvirki skurðurinn er nú skurður hæðarinnar
         // Vistaða stærðin er nú viðmiðið: næsta vistun skrifar stimpilStaerd aðeins ef henni er breytt aftur.
         if (tenging.stimpilStaerd) tenging.stimpilStaerdVid = tenging.stimpilStaerd;
@@ -1776,10 +1791,10 @@ export function WhiteboardApp() {
         );
       }
       // Staðirnir í röðinni eru nú viðmið næstu vistunar; tákn sem appið færði á meðan fer á sinn nýja stað hér líka
-      for (const b of samstillaTakn(useBoardStore.getState().objects, r.haedir)) st.patchObject(b.id, b.patch as Partial<BoardObject>, false);
+      for (const b of samstillaTakn(useBoardStore.getState().objects, r.haedir, hreyfd)) st.patchObject(b.id, b.patch as Partial<BoardObject>, false);
       useUttektGogn.getState().setGogn({ companyId: r.tenging.companyId, nafn: r.nafn, haedir: r.haedir, taeki: r.taeki, taekiThekkt: r.taekiThekkt });
       const eftir = useBoardStore.getState();
-      useUttektVistad.setState({ bord: finnaTengduMynd(eftir.objects)?.id ?? null, objects: eftir.objects });
+      useUttektVistad.setState({ bord: finnaTengduMynd(eftir.objects)?.id ?? null, objects: hreyfd.size ? send : eftir.objects });
       // Borð með mörgum hæðum fær nafn allra hæðanna — annars endurbyggði „Opna í TurboPaint" á 1. hæð það (eitt borð
       // á hverja stað+hæð er endurnýtt) og hlutarnir og tengingarnar hyrfu.
       if (r.hlutar.length > 1) {
@@ -1794,6 +1809,8 @@ export function WhiteboardApp() {
         r.tvitekin ? `${r.tvitekin} afrit af tæki vistast ekki (tæki er á einum stað)` : "",
         sott ? `${sott} merki úr appinu sett á borðið` : "",
         r.farinTakn.length ? `${r.farinTakn.length} merki sem voru tekin af eða flutt í appinu fóru líka héðan` : "",
+        r.veggirAnnars ? "veggirnir voru lagaðir annars staðar og standa þannig; opnaðu hæðina aftur til að sjá þá" : "",
+        hreyfd.size ? "breytingar sem þú gerðir á meðan eru óvistaðar" : "",
         r.taekiThekkt ? "" : "ný tákn vistuðust sem „Nýtt“ því tækjalistinn náðist ekki",
       ].filter(Boolean);
       const haedaTexti =
