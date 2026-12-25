@@ -75,11 +75,13 @@ export type HusGerd = "hus" | "holf" | "milliloft" | "haed" | "veggur" | "op";
 
 /** 6.8.2 gr. og rg. 581/1995 4. gr.: lofthæð vinnurýma, frá fullfrágengnu gólfi að lofti. */
 export const LAGMARKS_LOFTHAED = 2.5;
-/** 9.3.1 / 9.3.2 gr.: opinn millipallur stærri en þetta (eða meira en helmingur hæðarinnar undir) telst sérstök hæð. */
+/** 9.3.2 gr.: opinn millipallur stærri en þetta í notkunarflokki 1 (eða yfir helmingi hæðarinnar undir) telst sérstök hæð;
+ * í öðrum notkunarflokkum eru mörkin 100 m². */
 export const PALLUR_ER_HAED_M2 = 200;
 
-/** 9.6.11 gr. tafla 9.06 (EI), 9.6.12 gr. tafla 9.07 (stærð, með reyklosun og brunaviðvörun en án úðakerfis) og 9.9.3 gr.
- * tafla 9.10 (R). Burðarvirki sem heldur EI-vegg má ekki hafa lægri kröfu en veggurinn, svo R fylgir EI (9.9.2 gr.). */
+/** Meginbrunahólf í einnar til tveggja hæða húsi: 9.6.11 gr. tafla 9.06 (EI), 9.6.12 gr. tafla 9.07 (stærð, með reyklosun og
+ * brunaviðvörun en án úðakerfis) og 9.9.3 gr. tafla 9.11 (R, „meðal" áhætta). Burðarvirki sem heldur EI-vegg má ekki hafa
+ * lægri kröfu en veggurinn, svo R fylgir EI (9.9.2 gr.). */
 export const ALAG_REGLUR: Record<Alag, { heiti: string; stutt: string; ei: EiFlokkur; r: EiFlokkur; hamark: number }> = {
   lagt: { heiti: "undir 800 MJ/m²", stutt: "undir 800", ei: 90, r: 90, hamark: 2000 },
   medal: { heiti: "800–1.600 MJ/m²", stutt: "800–1.600", ei: 90, r: 90, hamark: 1000 },
@@ -424,6 +426,8 @@ export interface HolfMal {
   golf: number;
   /** Milliloft innan hennar (eftir breytingu: það sem er fyrir og nýtt, ekki það sem fer). */
   loft: number;
+  /** Gólf og pallar saman. Taflan telur „allar hæðir hólfsins"; pallur undir mörkum 9.3.2 gr. telst ekki hæð, svo talan er
+   * varfærin og brunahönnuður sker úr. */
   samtals: number;
   hamark: number;
   /** Hvað er eftir að hámarki (neikvætt = yfir). */

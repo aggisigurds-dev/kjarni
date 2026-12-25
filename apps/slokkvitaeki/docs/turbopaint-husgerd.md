@@ -28,10 +28,10 @@ Aðaluppdrættir og skráningartafla gefa salarhæð: gólf að efri brún þaks
 | Hvað | Grein | Í kóða |
 |---|---|---|
 | Vinnurými: 2,50 m undir og ofan á milliloft | 6.8.2 og rg. 581/1995 | `LAGMARKS_LOFTHAED` |
-| Veggir hólfs: EI 60 · EI 90 · EI 120 (undir 800 · 800–1.600 · yfir 1.600 MJ/m²) | 9.6.11, tafla 9.06 | `ALAG_REGLUR.ei` |
-| Burður: R 60 · R 90 · R 120 | 9.9.3, tafla 9.10 | `ALAG_REGLUR.r` |
-| Stærð hólfs án úðakerfis: 2.000 · 1.000 m², allar hæðir hólfsins samanlagt, brúttó | 9.6.12, tafla 9.07 | `ALAG_REGLUR.hamark` |
-| Milliloft yfir 200 m² eða helmingi gólfsins telst sérstök hæð | 9.3.1 / 9.3.2 | `PALLUR_ER_HAED_M2` |
+| Veggir meginbrunahólfs, ein til tvær hæðir: EI 90 · EI 90 · EI 120 (undir 800 · 800–1.600 · yfir 1.600 MJ/m²) | 9.6.11, tafla 9.06 | `ALAG_REGLUR.ei` |
+| Burður, meðal áhætta: R 60 · R 90 · R 120, þó aldrei lægra en veggurinn sem hann heldur | 9.9.2 og 9.9.3, tafla 9.11 | `ALAG_REGLUR.r` |
+| Stærð meginbrunahólfs án úðakerfis: 2.000 m² undir 800 MJ/m², 1.000 m² yfir. Pallar eru taldir með (varfærið) | 9.6.12, tafla 9.07 | `ALAG_REGLUR.hamark` |
+| Milliloft yfir 200 m² eða helmingi gólfsins telst sérstök hæð | 9.3.2 (notkunarflokkur 1) | `PALLUR_ER_HAED_M2` |
 
 Stærðir bíla (`BILAR`) eru dæmigerð mál án spegla og bilin (`BIL_I_HURD`, `BIL_YFIR`, `VINNUBIL`) vinnuviðmið hamsins, ekki
 reglugerð. Súlubil eru lesin af uppdrætti; hvort vindstífing er í bili sér burðarvirkishönnuður.
