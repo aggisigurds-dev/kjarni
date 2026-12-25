@@ -1316,6 +1316,20 @@ export function Workbench({
     setShowInspector(false);
   }, [isMobile]);
 
+  // Phone: the bottom-left buttons (Parts, Inspector, test run) sit in the thumb's reach,
+  // and ride just above an open sheet's top edge so you can switch sheets directly.
+  const phoneButtonsAt = showGallery
+    ? 'bottom-[calc(50%+0.5rem)]'
+    : showInspector
+      ? 'bottom-[calc(55%+0.5rem)]'
+      : 'bottom-3';
+  // Phone: one layer at a time — starting a move puts any open sheet away.
+  useEffect(() => {
+    if (!isMobile || !moveModeId) return;
+    setShowGallery(false);
+    setShowInspector(false);
+  }, [isMobile, moveModeId]);
+
   useEffect(() => {
     if (focusId && !project.parts.some((part) => part.id === focusId)) setFocusId(null);
   }, [focusId, project.parts]);
@@ -7478,13 +7492,13 @@ export function Workbench({
             onClash={setMotionClash}
           />
 
-          {workspace === 'bench' && (
+          {workspace === 'bench' && !(isMobile && moveModeId) && (
             <button
               type="button"
               onClick={toggleMotion}
               title="Prufukeyrsla — spila blowback-hringinn á pörtunum"
-              className={`absolute top-3 z-20 flex items-center gap-1.5 rounded-full border text-[0.8rem] font-bold shadow-lg transition ${
-                isMobile ? 'left-[6.5rem] h-11 w-11 justify-center' : 'left-1/2 -translate-x-1/2 px-4 py-2'
+              className={`absolute z-20 flex items-center gap-1.5 rounded-full border text-[0.8rem] font-bold shadow-lg transition ${
+                isMobile ? `${phoneButtonsAt} left-[7rem] h-12 w-12 justify-center` : 'left-1/2 top-3 -translate-x-1/2 px-4 py-2'
               } ${
                 motionMode
                   ? 'border-amber-300 bg-amber-500 text-amber-950'
@@ -7763,7 +7777,10 @@ export function Workbench({
             </div>
           )}
 
-          <div className="absolute left-2 top-2 z-10 flex gap-1">
+          {/* Phone: bottom-left, in the thumb's reach; hidden while the move dock is up, so a
+              sheet never stacks on the dock — one layer at a time. */}
+          {!(isMobile && moveModeId) && (
+          <div className={`absolute left-2 z-10 flex gap-1 ${isMobile ? phoneButtonsAt : 'top-2'}`}>
             <button
               type="button"
               onClick={() => {
@@ -7778,7 +7795,7 @@ export function Workbench({
                 }
               }}
               title={showGallery ? 'Hide parts gallery' : 'Show parts gallery'}
-              className="flex h-11 w-11 items-center justify-center rounded border border-slate-300 bg-white/90 text-slate-500 transition-colors hover:text-slate-900"
+              className="flex h-12 w-12 items-center justify-center rounded border border-slate-300 bg-white/90 text-slate-500 transition-colors hover:text-slate-900"
             >
               <PanelLeft className="h-4 w-4" />
             </button>
@@ -7796,11 +7813,12 @@ export function Workbench({
                 }
               }}
               title={showInspector ? 'Hide inspector' : 'Show inspector'}
-              className="flex h-11 w-11 items-center justify-center rounded border border-slate-300 bg-white/90 text-slate-500 transition-colors hover:text-slate-900"
+              className="flex h-12 w-12 items-center justify-center rounded border border-slate-300 bg-white/90 text-slate-500 transition-colors hover:text-slate-900"
             >
               <PanelRight className="h-4 w-4" />
             </button>
           </div>
+          )}
 
           <div className="pointer-events-none absolute bottom-2 left-2 hidden flex-wrap gap-3 rounded bg-white px-2 py-1 font-mono text-[0.65rem] text-slate-500 md:flex">
             <span>
