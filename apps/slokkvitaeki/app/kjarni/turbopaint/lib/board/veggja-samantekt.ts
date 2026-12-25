@@ -6,6 +6,7 @@ import { erVeggur, veggTegundAf, bordDilarAMetra } from "./veggja-leidretting";
 import { rectAreaPx } from "./room-polygon";
 import { giskDilarAMetra, pdfDilarAMetra } from "./hus3d";
 import { veggLengd } from "./veggja-ritill";
+import { lykillTakns } from "./merkjasafn";
 import type { VeggTegund } from "./teikning-veggir";
 import type { BoardObject, ImageObject } from "./types";
 
@@ -46,6 +47,10 @@ function kvardiBords(objects: BoardObject[], pixelsPerMeter: number | null): { p
   return gisk ? { ppm: gisk, kvardi: "agiskun" } : { ppm: null, kvardi: null };
 }
 
+/** Eldri tákn TurboPaint eða tækin og merkin úr úttektinni (`teikn:<lykill>`) — þau síðari voru ótalin og stikan sagði 0 tæki. */
+const SLOKKVITAEKI = new Set(["lettvatn", "duft", "co2"]);
+const UTMERKI = new Set(["ut", "neydarutgangur"]);
+
 export function veggjaSamantekt(objects: BoardObject[], pixelsPerMeter: number | null): VeggjaSamantekt {
   const { ppm, kvardi } = kvardiBords(objects, pixelsPerMeter);
   const dilar: Record<VeggTegund, number> = { veggur: 0, ei60: 0, ei30: 0, gler: 0, hurd: 0, svalir: 0, stigi: 0 };
@@ -64,9 +69,10 @@ export function veggjaSamantekt(objects: BoardObject[], pixelsPerMeter: number |
       rymi++;
       if (!o.roomExcluded) rymiPx2 += rectAreaPx(o);
     } else if (o.type === "symbol") {
-      if (o.symbolId.startsWith("extinguisher")) taeki.slokkvitaeki++;
-      else if (o.symbolId === "hose") taeki.slanga++;
-      else if (o.symbolId === "exit") taeki.ut++;
+      const l = lykillTakns(o.symbolId) ?? "";
+      if (o.symbolId.startsWith("extinguisher") || SLOKKVITAEKI.has(l)) taeki.slokkvitaeki++;
+      else if (o.symbolId === "hose" || l === "slanga") taeki.slanga++;
+      else if (o.symbolId === "exit" || UTMERKI.has(l)) taeki.ut++;
     }
   }
   const m = (px: number) => (ppm ? Math.round((px / ppm) * 10) / 10 : null);

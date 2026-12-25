@@ -272,7 +272,7 @@ body:has(.tp-root),
 
 .tp-mode-button:hover,
 .tp-action-button:hover,
-.tp-linked-floor button:hover {
+.tp-tengi:hover {
   background: #233e60;
   color: #fff;
 }
@@ -293,8 +293,7 @@ body:has(.tp-root),
   display: none;
 }
 
-.tp-workspace-actions,
-.tp-linked-floor {
+.tp-workspace-actions {
   display: flex;
   min-width: 0;
   align-items: center;
@@ -315,7 +314,7 @@ body:has(.tp-root),
 
 .tp-action-button,
 .tp-save-action,
-.tp-linked-floor button {
+.tp-tengi {
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -348,34 +347,39 @@ body:has(.tp-root),
 
 .tp-workspace button:focus-visible,
 .tp-save-action:focus-visible,
-.tp-linked-floor button:focus-visible {
+.tp-tengi:focus-visible {
   outline: 2px solid #ffc29e;
   outline-offset: -2px;
 }
 
-.tp-linked-floor {
-  justify-content: space-between;
-  color: #bbcee5;
-  font-size: 0.75rem;
+/* Ein lína: „← Slökkvitæki", samantekt veggjanna, staða tengingar og „Staður og hæð" (VeggjaYfirlit) */
+.tp-samantekt-lina {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.15rem 0.6rem;
 }
 
-.tp-linked-floor button {
-  min-height: 1.55rem;
+.tp-tengi {
+  min-height: 1.75rem;
+  border: 1px solid #3b5271;
 }
 
 /* „← Slökkvitæki" (TilBakaIApp): alltaf fremst og aldrei klippt, textinn við hliðina víkur í síma */
-.tp-linked-floor .tp-til-baka {
+.tp-til-baka {
   background: #233e60;
 }
-.tp-linked-floor > span {
+.tp-tenging-texti {
   min-width: 0;
-  flex: 1;
+  color: #bbcee5;
+  font-size: 0.75rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 @media (pointer: coarse) {
-  .tp-linked-floor button {
+  .tp-tengi {
     min-height: 2.75rem;
     padding-inline: 0.75rem;
   }
@@ -477,7 +481,13 @@ body:has(.tp-root),
   width: 100%;
   min-width: 0;
 }
-.tp-root :is(.tp-workspace, .tp-linked-floor, .tp-mobile-dock) {
+.tp-tenging-ein {
+  flex: 1;
+}
+[data-tp-throngt] .tp-tenging-texti:not(.tp-tenging-ein) {
+  display: none;
+}
+.tp-root :is(.tp-workspace, .tp-mobile-dock) {
   zoom: var(--tp-ui, 1);
 }
 

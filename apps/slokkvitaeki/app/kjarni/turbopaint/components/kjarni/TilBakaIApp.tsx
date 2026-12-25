@@ -4,6 +4,7 @@
 // baka: í síma þurfti að finna flipann sjálfur, og óvistaðar breytingar fóru aldrei í úttektina án þess að neitt segði frá því.
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { APPID, appGluggi } from "../../lib/board/app-bru";
 import { useSkodun } from "../../lib/board/skodun";
 import { useBoardStore } from "../../lib/board/store";
@@ -26,6 +27,7 @@ export function TilBakaIApp({ companyId, myndId, vista }: { companyId: number | 
   const [spyr, setSpyr] = useState(false);
   const [gengur, setGengur] = useState(false);
   const ok = useRef<HTMLButtonElement>(null);
+  const takki = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (spyr) ok.current?.focus();
   }, [spyr]);
@@ -49,10 +51,11 @@ export function TilBakaIApp({ companyId, myndId, vista }: { companyId: number | 
 
   return (
     <>
-      <button type="button" className="tp-til-baka" onClick={() => (ovistad ? setSpyr(true) : fara())} aria-label="Til baka í Slökkvitæki-appið">
+      <button ref={takki} type="button" className="tp-tengi tp-til-baka" onClick={() => (ovistad ? setSpyr(true) : fara())} aria-label="Til baka í Slökkvitæki-appið">
         ← Slökkvitæki
       </button>
-      {spyr ? (
+      {/* Út úr stikunni: hún er stækkuð (zoom) og spurningin varð þá tvöfalt stækkuð í síma */}
+      {spyr ? createPortal(
         <div className="fixed inset-0 z-[90] grid place-items-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-label="Óvistaðar breytingar" onKeyDown={(e) => e.key === "Escape" && setSpyr(false)}>
           <div className="tp-ui-scale w-full max-w-sm rounded-xl border border-white/10 bg-[#1b1a18] p-4 text-stone-100 shadow-2xl">
             <div className="text-[15px] font-semibold">Breytingarnar eru ekki komnar í úttektina</div>
@@ -81,7 +84,8 @@ export function TilBakaIApp({ companyId, myndId, vista }: { companyId: number | 
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        takki.current?.closest(".tp-root") ?? document.body
       ) : null}
     </>
   );

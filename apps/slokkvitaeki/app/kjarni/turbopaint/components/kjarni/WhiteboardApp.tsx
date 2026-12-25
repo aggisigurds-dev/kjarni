@@ -2242,7 +2242,15 @@ export function WhiteboardApp() {
       <WorkspaceModes onAction={hamAdgerd} analysis={hefurMyndGr ? (
         <GreiningTolSpjald onAdgerd={hamAdgerd} keyraCombo={keyraGreiningu} uttekt={!!tengdMynd?.uttekt} />
       ) : null} />
-      <VeggjaYfirlit />
+      <VeggjaYfirlit
+        fremst={vistaSyn ? <TilBakaIApp companyId={tengdMynd?.uttekt?.companyId ?? null} myndId={tengdMynd?.id ?? null} vista={vistaUttekt} /> : null}
+        tenging={vistaSyn ? (hlutarABordi > 0 ? `${tengdirHlutar} af ${hlutarABordi} hlutum tengdir hæðum` : "Tengd úttektarteikning") : undefined}
+        aftast={vistaSyn ? (
+          <button type="button" className="tp-tengi" data-stadur-og-haed-takki onClick={() => useStadurOgHaed.getState().opna()}>
+            {otengtABordi ? "Velja stað og hæð" : "Staður og hæð"}
+          </button>
+        ) : null}
+      />
       </>}
       {!miniUttekt && skodunVirk && !skodunUttekt ? (
         <div
@@ -2273,17 +2281,6 @@ export function WhiteboardApp() {
         <Hus3D objects={objects} pixelsPerMeter={pixelsPerMeter} onClose={() => setThrividd(false)} />
       ) : null}
       <StadurOgHaed />
-      {!miniUttekt && vistaSyn ? (
-        <div className="tp-linked-floor">
-          {!miniUttekt ? <TilBakaIApp companyId={tengdMynd?.uttekt?.companyId ?? null} myndId={tengdMynd?.id ?? null} vista={vistaUttekt} /> : null}
-          <span>
-            {hlutarABordi > 0 ? `${tengdirHlutar} af ${hlutarABordi} hlutum tengdir hæðum` : "Tengd úttektarteikning"}
-          </span>
-          <button type="button" data-stadur-og-haed-takki onClick={() => useStadurOgHaed.getState().opna()}>
-            {otengtABordi ? "Velja stað og hæð" : "Staður og hæð"}
-          </button>
-        </div>
-      ) : null}
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <div
           ref={shellRef}
