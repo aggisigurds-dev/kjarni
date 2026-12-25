@@ -93,3 +93,13 @@ test("útkoman er sannreynd: gat, samruni eða röng tala telst ekki rétt", () 
   assert.equal(malStemmir(holf(nytt.filter((v) => !["m1", "m2", "hurd"].includes(v.id))), s, 4.95 * DPM, DPM), false, "herbergin runnu saman");
   assert.equal(malStemmir([], s, 4.95 * DPM, DPM), false);
 });
+
+test("hin hlið herbergisins telst ekki rétt mál þótt hún sé jafnlöng", () => {
+  // Stóra herbergið er 4,8 × 3,8 m. Breiddin á að verða 3,8 en ekkert færist: hæðin er 3,8 og má ekki blekkja.
+  for (const horn of [0, 0.2]) {
+    const veggir = HUS().map((v) => snua(v, horn));
+    const stort = holf(veggir).sort((a, b) => b.m2 - a.m2)[0]!;
+    const s = ([0, 1] as const).map((as) => stika(stort.punktar, as)).find((q) => Math.abs(q.lengd - 4.8) < 0.01)!;
+    assert.equal(malStemmir(holf(veggir), s, 3.8 * DPM, DPM), false, `horn ${horn}`);
+  }
+});

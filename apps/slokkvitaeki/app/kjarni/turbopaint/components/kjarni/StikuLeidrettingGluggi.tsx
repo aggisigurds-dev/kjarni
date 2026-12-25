@@ -5,6 +5,7 @@
 
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { afturkallaSkref } from "../../lib/board/afturkalla-skref";
 import { lesaMetra, useMaelistikur } from "../../lib/board/maelistikur-stada";
 import { useBoardStore } from "../../lib/board/store";
 import type { ImageObject } from "../../lib/board/types";
@@ -71,15 +72,13 @@ export function StikuLeidrettingGluggi() {
       if (!kassi) return;
       st.updateObjects([l.rymiId], (o) => (o.type === "rect" ? { ...o, ...kassi, rotation: 0 } : o));
     }
-    const skref = useBoardStore.getState().past.length;
+    const aftur = afturkallaSkref();
     toast.success(`${urVeggjum ? "Veggurinn" : "Hliðin"} færð${urVeggjum ? "ur" : ""} ${fra} um ${cm(nytt - nu)}`, {
       duration: 8000,
       action: {
         label: "Afturkalla",
         onClick: () => {
-          const s = useBoardStore.getState();
-          if (s.past.length === skref) s.undo();
-          else toast.message("Borðið hefur breyst síðan. Notaðu Afturkalla til að fara skref fyrir skref til baka.");
+          if (!aftur()) toast.message("Borðið hefur breyst síðan. Notaðu Afturkalla til að fara skref fyrir skref til baka.");
         },
       },
       actionButtonStyle: { minHeight: 44, padding: "0 14px" },

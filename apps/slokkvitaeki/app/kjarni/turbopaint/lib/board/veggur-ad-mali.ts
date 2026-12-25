@@ -124,7 +124,10 @@ export function malStemmir(holf: Holf[], stika: StikaIBordi, nyLengd: number, di
   const adur = shoelaceArea(stika.horn);
   // Herbergið má ekki hafa runnið saman við annað eða klofnað
   if (Math.abs(shoelaceArea(herbergi.punktar) - adur) > 0.3 * adur) return false;
-  return maelistikur(herbergi.punktar).some((q) => Math.abs(q.lengd - nyLengd) <= 0.025 * dilarAMetra);
+  // Aðeins stikan í sömu stefnu: hin hlið herbergisins getur fyrir tilviljun verið jafnlöng nýja málinu.
+  const [dx, dy] = [stika.b[0] - stika.a[0], stika.b[1] - stika.a[1]];
+  const samsida = (ex: number, ey: number) => Math.abs(dx * ey - dy * ex) <= 0.3 * Math.hypot(dx, dy) * Math.hypot(ex, ey);
+  return maelistikur(herbergi.punktar).some((q) => samsida(q.bx - q.ax, q.by - q.ay) && Math.abs(q.lengd - nyLengd) <= 0.025 * dilarAMetra);
 }
 
 /** Heiti veggjanna við enda stikunnar eins og þeir sjást á skjánum. */

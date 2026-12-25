@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { Group, Line, Text as KonvaText } from "react-konva";
 import type Konva from "konva";
 import { toast } from "sonner";
+import { afturkallaSkref } from "../../lib/board/afturkalla-skref";
 import { formatM2 } from "../../lib/board/geometry";
 import { useHamur } from "../../lib/board/hamir";
 import { labelPoint } from "../../lib/board/room-polygon";
@@ -99,16 +100,14 @@ export function RymiTillagaSpjald({ simi, onGreinaVeggi }: { simi: boolean; onGr
     // Nöfn, litir og Magntafla rýmanna eru í Rými-hamnum; búnaðarhamirnir sýna Magntöfluna þegar.
     const h = useHamur.getState();
     if (h.hamur !== "slokkvitaeki" && h.hamur !== "brunakerfi") h.setHamur("rymi");
-    const skref = useBoardStore.getState().past.length;
+    const aftur = afturkallaSkref();
     toast.success(`${n.fjoldi} rými sett inn, ${formatM2(n.m2)}`, {
       duration: 8000,
       // Í síma er Afturkalla falið í „Meira". Hafi borðið breyst síðan tæki þetta annað skref til baka en rýmin.
       action: {
         label: "Afturkalla",
         onClick: () => {
-          const st = useBoardStore.getState();
-          if (st.past.length === skref) st.undo();
-          else toast.message("Borðið hefur breyst síðan. Notaðu Afturkalla til að fara skref fyrir skref til baka.");
+          if (!aftur()) toast.message("Borðið hefur breyst síðan. Notaðu Afturkalla til að fara skref fyrir skref til baka.");
         },
       },
       actionButtonStyle: { minHeight: 44, padding: "0 14px" },
