@@ -70,9 +70,12 @@ export function RymiTillagaSpjald({ simi, onGreinaVeggi }: { simi: boolean; onGr
     if (t.stig === "vantar-kvarda" && kvardi) void finnaRymi(t.planId);
   }, [t.stig, t.planId, kvardi]);
 
-  // Skilaboðin birtast neðst í síma, ofan á spjaldinu: þau víkja þegar það skiptir um efni.
+  // Skilaboðin birtast neðst í síma, ofan á spjaldinu: þau víkja þegar það skiptir um efni, nema villur og viðvaranir.
   useEffect(() => {
-    if (simi && opid) toast.dismiss();
+    if (!simi || !opid) return;
+    for (const b of toast.getToasts()) {
+      if (!("type" in b && (b.type === "error" || b.type === "warning"))) toast.dismiss(b.id);
+    }
   }, [simi, opid, t.stig]);
 
   useEffect(() => {
