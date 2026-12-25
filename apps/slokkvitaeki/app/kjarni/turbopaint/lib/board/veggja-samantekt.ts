@@ -32,6 +32,8 @@ export interface VeggjaSamantekt {
   rymiM2: number | null;
   /** Tæki á borðinu eftir tegund tákns. */
   taeki: { slokkvitaeki: number; slanga: number; ut: number };
+  /** Tillögur Arnolds úr búnaðargreiningunni (`n:<lykill>:gt…`): ekki tæki. Sama regla og Sían í appinu (478). */
+  tillogur: number;
   /** Hvaðan metrarnir koma: kvarði (K) eða ágiskun út frá tengdu úttektarmyndinni — null = engir metrar. */
   kvardi: "kvardi" | "agiskun" | null;
 }
@@ -57,6 +59,7 @@ export function veggjaSamantekt(objects: BoardObject[], pixelsPerMeter: number |
   const fjoldi: Record<VeggTegund, number> = { veggur: 0, ei60: 0, ei30: 0, gler: 0, hurd: 0, svalir: 0, stigi: 0 };
   let veggir = 0, oflokkadir = 0, rymi = 0, rymiPx2 = 0;
   const taeki = { slokkvitaeki: 0, slanga: 0, ut: 0 };
+  let tillogur = 0;
   for (const o of objects) {
     if (o.hidden) continue;
     if (erVeggur(o)) {
@@ -70,8 +73,9 @@ export function veggjaSamantekt(objects: BoardObject[], pixelsPerMeter: number |
       if (!o.roomExcluded) rymiPx2 += rectAreaPx(o);
     } else if (o.type === "symbol") {
       const l = lykillTakns(o.symbolId) ?? "";
-      if (o.symbolId.startsWith("extinguisher") || SLOKKVITAEKI.has(l)) taeki.slokkvitaeki++;
-      else if (o.symbolId === "hose" || l === "slanga") taeki.slanga++;
+      if (/^n:[a-z0-9]+:gt/.test(String(o.uttektUnitId ?? ""))) tillogur++;
+      else if (o.symbolId.startsWith("extinguisher") || SLOKKVITAEKI.has(l)) taeki.slokkvitaeki++;
+      else if (o.symbolId === "hose" || l === "slanga" || l === "hose") taeki.slanga++;
       else if (o.symbolId === "exit" || UTMERKI.has(l)) taeki.ut++;
     }
   }
@@ -87,6 +91,7 @@ export function veggjaSamantekt(objects: BoardObject[], pixelsPerMeter: number |
     rymi,
     rymiM2: ppm ? Math.round(rymiPx2 / (ppm * ppm)) : null,
     taeki,
+    tillogur,
     kvardi,
   };
 }

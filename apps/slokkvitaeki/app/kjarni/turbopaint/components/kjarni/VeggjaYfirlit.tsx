@@ -40,6 +40,7 @@ export function VeggjaYfirlit({ fremst, tenging, aftast }: {
   if (t.hurd.n) linur.push({ k: "hurd", texti: `Hurðir ${t.hurd.n}`, litur: VEGG_LITIR.hurd });
   if (s.rymi) linur.push({ k: "rymi", texti: `Rými ${s.rymi}${s.rymiM2 != null ? ` · ${tala(s.rymiM2)} m²` : ""}` });
   if (taekiAlls) linur.push({ k: "taeki", texti: `SLT ${s.taeki.slokkvitaeki} · BRSL ${s.taeki.slanga} · ÚT ${s.taeki.ut}` });
+  if (s.tillogur) linur.push({ k: "tillogur", texti: `Tillögur ${s.tillogur}` });
 
   return (
     <section
@@ -101,6 +102,7 @@ export function VeggjaYfirlit({ fremst, tenging, aftast }: {
             <div className="flex justify-between"><span>Slökkvitæki</span><span className="tabular-nums">{s.taeki.slokkvitaeki}</span></div>
             <div className="flex justify-between"><span>Brunaslöngur</span><span className="tabular-nums">{s.taeki.slanga}</span></div>
             <div className="flex justify-between"><span>ÚT-merki</span><span className="tabular-nums">{s.taeki.ut}</span></div>
+            {s.tillogur ? <div className="flex justify-between"><span>Tillögur að tækjum</span><span className="tabular-nums">{s.tillogur}</span></div> : null}
           </div>
           <div className="w-full space-y-0.5 text-[11px] text-white/55">
             {s.oflokkadir > 0 ? (

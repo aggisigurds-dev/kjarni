@@ -60,3 +60,10 @@ test("veggjaSamantekt: tæki og merki úr úttektinni (teikn:…) teljast; skilt
   const obj = ["lettvatn", "duft", "co2", "slanga", "ut", "neydarutgangur", "skilti_slt", "skilti_slanga", "reykskynjari", "annad"].map((l, i) => tákn("u" + i, "teikn:" + l));
   assert.deepEqual(veggjaSamantekt(obj, 100).taeki, { slokkvitaeki: 3, slanga: 1, ut: 2 });
 });
+
+test("veggjaSamantekt: tillögur Arnolds teljast sér, ekki sem tæki; Nýtt-tæki og slöngumerki teljast (sama regla og Sían í appinu)", () => {
+  const ur = (id: string, lykill: string, unitId: string | number): SymbolObject => ({ ...tákn(id, "teikn:" + lykill), uttektUnitId: unitId });
+  const s = veggjaSamantekt([ur("a", "lettvatn", 12), ur("b", "lettvatn", "n:lettvatn:k3x"), ur("c", "hose", "s:hose:1"), ur("d", "lettvatn", "n:lettvatn:gt1"), ur("e", "slanga", "n:slanga:gt2")], 100);
+  assert.deepEqual(s.taeki, { slokkvitaeki: 2, slanga: 1, ut: 0 });
+  assert.equal(s.tillogur, 2);
+});
