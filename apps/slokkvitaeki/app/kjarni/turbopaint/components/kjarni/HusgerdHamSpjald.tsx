@@ -46,6 +46,8 @@ import {
 import { LEIDBEINING, baetaBil, baetaInnkeyrslu, bilaKassi, byrjaTeikningu, haettaTeikningu, useHusgerd } from "../../lib/board/husgerd-stada";
 import { useBoardStore } from "../../lib/board/store";
 import type { BoardObject } from "../../lib/board/types";
+import { HusgerdLeidsogn } from "./HusgerdLeidsogn";
+import { InnrettingSpjald } from "./InnrettingSpjald";
 
 const STODUR: { id: Stada; texti: string }[] = [
   { id: "til", texti: "Er fyrir" },
@@ -335,15 +337,8 @@ export function HusgerdHamSpjald() {
 
   if (!ppm) {
     return (
-      <div className="border-b border-white/8 px-4 py-3 text-[12.5px] leading-snug text-stone-300">
-        <p>Kvarðaðu teikninguna fyrst, svo metrar og fermetrar séu réttir.</p>
-        <button
-          type="button"
-          onClick={() => useBoardStore.getState().setTool("calibrate")}
-          className="mt-2 min-h-9 w-full rounded-md bg-[#FE653F] px-3 text-[12.5px] font-semibold text-[#1a0d08]"
-        >
-          Kvarða teikninguna
-        </button>
+      <div className="max-h-[70%] shrink-0 overflow-y-auto border-b border-white/8 px-4 py-3" data-husgerd-spjald>
+        <HusgerdLeidsogn h={h} />
       </div>
     );
   }
@@ -373,15 +368,17 @@ export function HusgerdHamSpjald() {
         </div>
       ) : null}
 
+      <HusgerdLeidsogn h={h} />
+
       <button
         type="button"
         data-husgerd-3d
         disabled={!h.hus}
         onClick={() => useHusgerd.getState().setThrividd(true)}
-        className="mb-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-md bg-[#FE653F] text-[13px] font-semibold text-[#1a0d08] disabled:opacity-40"
+        className="mb-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-md border border-white/15 bg-white/6 text-[13px] font-semibold text-stone-100 hover:bg-white/12 disabled:opacity-40"
       >
         <Box className="size-4" aria-hidden="true" />
-        Sjá húsið í 3D
+        Hæðir og brunaveggir í 3D
       </button>
 
       <Kafli titill="Lofthæð" hnappur={h.hus ? null : <Teikna gerd="hus" texti="Útlína húss" />}>
@@ -430,6 +427,8 @@ export function HusgerdHamSpjald() {
       </Kafli>
 
       <Innkeyrsla h={h} ppm={ppm} validOp={validOp} valinnBill={valinnBill} />
+
+      <InnrettingSpjald h={h} ppm={ppm} valdir={selectedIds} />
 
       <Kafli titill="Brunaveggir" hnappur={<Teikna gerd="veggur" texti="Veggur" />}>
         {ei.map((g) => (

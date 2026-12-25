@@ -149,15 +149,19 @@ function HusgerdMerki({ obj, pixelsPerMeter }: { obj: BoardObject; pixelsPerMete
     x = m.x;
     y = m.y;
     // Merkið víkur ekki út fyrir lítinn pall: letrið minnkar niður að helmingi.
-    if (!obj.horn) letur = Math.max(letur * 0.5, Math.min(letur, obj.width / (lengst * 0.58), obj.height / (linur.length * 1.25)));
+    // Löng og mjó röð (rekkar) ber nafnið eftir lengdinni.
+    const rod = obj.husgerd?.gerd === "hlutur" && obj.height > obj.width * 1.8;
+    if (rod) snuningur = -90;
+    const [b, h] = rod ? [obj.height, obj.width] : [obj.width, obj.height];
+    if (!obj.horn) letur = Math.max(letur * 0.5, Math.min(letur, b / (lengst * 0.58), h / (linur.length * 1.25)));
   } else if (obj.type === "line" || obj.type === "polyline") {
     const p = obj.points;
     const dx = p[2] - p[0], dy = p[3] - p[1], lengd = Math.hypot(dx, dy) || 1;
     // Stuttir bútar og gönguhurðir bera ekki merki: þau lægju hvert ofan á öðru við horn hólfsins.
     if (obj.husgerd?.gerd === "op" ? lengd < 2 * pixelsPerMeter : lengd < lengst * letur * 0.62) return null;
     snuningur = Math.abs(dx) >= Math.abs(dy) ? 0 : -90;
-    // Hurðir standa þétt á vegg: merkið er aldrei meira en helmingi lengra en hurðin.
-    if (obj.husgerd?.gerd === "op") letur = Math.min(letur, (lengd * 1.5) / (lengst * 0.56));
+    // Hurðir standa þétt á vegg: merkið er varla lengra en hurðin.
+    if (obj.husgerd?.gerd === "op") letur = Math.min(letur, (lengd * 1.15) / (lengst * 0.56));
     // Mál hurðar stendur utan við húsið, svo það lendi ekki ofan á bílum og rýminu innan við hana.
     const ut = (letur * 0.65 + obj.strokeWidth) * utHlid;
     x = (p[0] + p[2]) / 2 + (snuningur ? ut : 0);
