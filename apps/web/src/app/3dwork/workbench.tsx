@@ -244,8 +244,10 @@ import { renderThumbnail } from './thumbnail';
 import { Viewport, type MotionDrive, type ViewportCallout, type ViewportPart, type ViewportSeamBrush } from './viewport';
 import { SeamBrushBar, type SeamStrength, type SeamTool } from './seam-brush-bar';
 import { RevivePanel } from './revive';
-import { ManipBar, type MoveAxis, type RotateAxis } from './manip-bar';
+import { DEFAULT_DOCK_FOLDS, ManipBar, type DockFolds, type MoveAxis, type RotateAxis } from './manip-bar';
 import { alignDelta, fitNote as tubeFitNote, type AlignHow } from '@/lib/3dwork/align';
+import { useBackClose } from '@/lib/3dwork/back-close';
+import { useSwipe } from '@/lib/3dwork/swipe';
 import { PaintBar } from './paint-bar';
 import { AddStockDialog } from './add-stock-dialog';
 import { AddVolumeBar } from './add-volume-bar';
@@ -495,6 +497,21 @@ export function Workbench({
   const [showMenus, setShowMenus] = useState(false);
   // The part the move bar lines the moving part up against (Align to).
   const [alignTargetId, setAlignTargetId] = useState<string | null>(null);
+  // Phone move dock: which sections are folded — kept here so they stay folded between moves.
+  const [dockFolds, setDockFolds] = useState<DockFolds>(DEFAULT_DOCK_FOLDS);
+  // Android back closes the topmost open layer (dock, sheet, menu) before it leaves the bench.
+  useBackClose(isMobile && Boolean(moveModeId), () => setMoveModeId(null));
+  useBackClose(isMobile && showInspector, () => setShowInspector(false));
+  useBackClose(isMobile && showGallery, () => setShowGallery(false));
+  useBackClose(isMobile && showMenus, () => setShowMenus(false));
+  // Sheets, Material 3 style: swipe the header down to shrink (or close), up to fill the bench.
+  const sheetSwipe = (close: () => void) => (dir: 'up' | 'down') => {
+    if (dir === 'up') setSheetTall(true);
+    else if (sheetTall) setSheetTall(false);
+    else close();
+  };
+  const inspectorSwipe = useSwipe(sheetSwipe(() => setShowInspector(false)));
+  const gallerySwipe = useSwipe(sheetSwipe(() => setShowGallery(false)));
   /** Copied parts (⌘C) — every marked part, with the mesh you could see at the time. */
   const [clipboard, setClipboard] = useState<{ soup: Float32Array; part: Part }[]>([]);
 
@@ -2536,8 +2553,9 @@ export function Workbench({
       const nameOf = (id: string) => project.parts.find((part) => part.id === id)?.name ?? 'part';
       const done = { coaxial: 'lined up with', inside: 'centred inside', end: 'butted onto the end of' }[how];
       toast.success(`${nameOf(movingId)} ${done} ${nameOf(targetId)}.`);
+      if (isMobile && typeof navigator !== 'undefined' && 'vibrate' in navigator) navigator.vibrate(12);
     },
-    [snapNeighbors, movingWith, nudgeParts, project.parts]
+    [snapNeighbors, movingWith, nudgeParts, project.parts, isMobile]
   );
 
   // Resize a part so one axis measures `mm`, keeping its proportions (uniform
@@ -6266,7 +6284,7 @@ export function Workbench({
               onClick={() => setShowMenus((open) => !open)}
               aria-expanded={showMenus}
               title="Verkefni, útflutningur og vinnusvæði"
-              className={`ml-auto flex h-9 w-9 shrink-0 items-center justify-center rounded border ${
+              className={`-my-1.5 ml-auto flex h-12 w-12 shrink-0 items-center justify-center rounded border ${
                 showMenus
                   ? 'border-[var(--wb-accent)] text-[var(--wb-accent)]'
                   : 'border-transparent text-[var(--wb-tool-ink)]'
@@ -7548,6 +7566,8 @@ export function Workbench({
             return (
             <ManipBar
               touch={isMobile}
+              folds={dockFolds}
+              onFolds={setDockFolds}
               alignTargets={others.map(({ id, name }) => {
                 // Two parts called the same (two Pipe ⌀20s) get a number, so the pick is never a guess.
                 const same = others.filter((entry) => entry.name === name);
@@ -7814,12 +7834,13 @@ export function Workbench({
 
           {isMobile && showGallery && (
             <div className={`absolute inset-x-0 bottom-0 ${sheetTall ? 'top-0' : 'top-[50%]'} z-20 flex flex-col rounded-t-2xl border-t border-slate-300 bg-white shadow-[0_-8px_24px_rgba(15,23,42,0.18)]`}>
-              <div className="flex items-center justify-between border-b border-slate-200 px-3 py-1.5">
+              <div {...gallerySwipe} className="relative flex touch-none items-center justify-between border-b border-slate-200 px-3 pb-1 pt-3">
+                <span aria-hidden className="wb-handle" />
                 <span className="text-[0.72rem] font-bold text-slate-600">Parts</span>
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
-                    className="flex h-10 w-10 items-center justify-center rounded border border-slate-300 text-slate-600"
+                    className="flex h-12 w-12 items-center justify-center rounded border border-slate-300 text-slate-600"
                     onClick={() => setSheetTall((tall) => !tall)}
                     aria-label={sheetTall ? 'Minnka' : 'Stækka'}
                     title={sheetTall ? 'Minnka — sjá bekkinn' : 'Stækka — fylla skjáinn'}
@@ -7828,7 +7849,7 @@ export function Workbench({
                   </button>
                   <button
                     type="button"
-                    className="min-h-10 rounded border border-slate-300 px-3 text-[0.7rem] font-bold text-slate-600"
+                    className="h-12 rounded border border-slate-300 px-3.5 text-[0.72rem] font-bold text-slate-600"
                     onClick={() => setShowGallery(false)}
                   >
                     Close
@@ -7867,12 +7888,13 @@ export function Workbench({
           }
         >
           {isMobile && (
-            <div className="flex items-center justify-between border-b border-slate-200 px-3 py-1.5">
+            <div {...inspectorSwipe} className="relative flex touch-none items-center justify-between border-b border-slate-200 px-3 pb-1 pt-3">
+              <span aria-hidden className="wb-handle" />
               <span className="text-[0.72rem] font-bold text-slate-600">Inspector</span>
               <div className="flex items-center gap-1.5">
                   <button
                     type="button"
-                    className="flex h-10 w-10 items-center justify-center rounded border border-slate-300 text-slate-600"
+                    className="flex h-12 w-12 items-center justify-center rounded border border-slate-300 text-slate-600"
                     onClick={() => setSheetTall((tall) => !tall)}
                     aria-label={sheetTall ? 'Minnka' : 'Stækka'}
                     title={sheetTall ? 'Minnka — sjá bekkinn' : 'Stækka — fylla skjáinn'}
@@ -7881,7 +7903,7 @@ export function Workbench({
                   </button>
                 <button
                   type="button"
-                  className="min-h-10 rounded border border-slate-300 px-3 text-[0.7rem] font-bold text-slate-600"
+                  className="h-12 rounded border border-slate-300 px-3.5 text-[0.72rem] font-bold text-slate-600"
                   onClick={() => setShowInspector(false)}
                 >
                   Close

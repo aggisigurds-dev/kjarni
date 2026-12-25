@@ -51,7 +51,7 @@ test('phone: size and pipe numbers are folded away until asked for', () => {
 test('phone: nudge buttons are finger-sized and still nudge', () => {
   const props = renderBar({ touch: true });
   const plusX = screen.getByRole('button', { name: 'X plus 1 mm' });
-  expect(plusX.className).toContain('h-11');
+  expect(plusX.className).toContain('h-12');
   fireEvent.click(plusX);
   expect(props.onNudge).toHaveBeenCalledWith('x', 1);
 });
@@ -93,4 +93,27 @@ test('phone: typed numbers are 16 px so a phone does not zoom in on them', () =>
   renderBar({ touch: true });
   fireEvent.click(screen.getByRole('button', { name: /size and pipe/i }));
   expect(screen.getByTitle('X size (mm)').className).toContain('text-base');
+});
+
+test('phone: each section folds on its own and keeps a one-line summary', () => {
+  renderBar({ touch: true });
+  // Align to folds to its target (and whether it fits)
+  fireEvent.click(screen.getByRole('button', { name: /^align to/i }));
+  expect(screen.queryByRole('button', { name: 'Inside' })).toBeNull();
+  expect(screen.getByText('Pipe ⌀28 × 1.5 wall — 300 mm · fits')).toBeTruthy();
+  // Nudge folds to its step; the axis keys go away
+  fireEvent.click(screen.getByRole('button', { name: /^nudge/i }));
+  expect(screen.queryByRole('button', { name: 'X plus 1 mm' })).toBeNull();
+  expect(screen.getByText('1mm')).toBeTruthy();
+  // and they open again
+  fireEvent.click(screen.getByRole('button', { name: /^align to/i }));
+  expect(screen.getByRole('button', { name: 'Inside' })).toBeTruthy();
+});
+
+test('phone: the bench holds the folds, so they survive the dock closing', () => {
+  const onFolds = vi.fn();
+  renderBar({ touch: true, folds: { align: true, nudge: false, size: true }, onFolds });
+  expect(screen.queryByRole('button', { name: 'Inside' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: /^nudge/i }));
+  expect(onFolds).toHaveBeenCalledWith({ align: true, nudge: true, size: true });
 });

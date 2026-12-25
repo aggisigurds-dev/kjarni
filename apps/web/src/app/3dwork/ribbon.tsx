@@ -97,7 +97,7 @@ export function Ribbon({
               }}
               aria-expanded={compact && isOn ? toolsShown : undefined}
               className={`flex shrink-0 items-center gap-0.5 border-b-2 font-extrabold uppercase tracking-[0.09em] transition-colors ${
-                compact ? 'min-h-10 px-2.5 text-[0.7rem]' : 'px-3 pb-1.5 pt-1 text-[0.72rem]'
+                compact ? 'min-h-12 px-2.5 text-[0.72rem]' : 'px-3 pb-1.5 pt-1 text-[0.72rem]'
               } ${
                 isOn
                   ? 'border-[var(--wb-accent)] text-[var(--wb-ink)]'

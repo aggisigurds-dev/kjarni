@@ -13,9 +13,10 @@
  * itself stays in view.
  */
 
-import { useState } from 'react';
-import { ChevronDown, ChevronUp, RotateCcw, RotateCw } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { ChevronDown, ChevronRight, ChevronUp, RotateCcw, RotateCw } from 'lucide-react';
 import type { AlignHow, FitNote } from '@/lib/3dwork/align';
+import { useSwipe } from '@/lib/3dwork/swipe';
 import {
   DEFAULT_MOVE_STEP,
   DEFAULT_ROTATE_STEP,
@@ -65,7 +66,19 @@ interface ManipBarProps {
   onAlign?: (how: AlignHow) => void;
   /** One line on whether the two pipes fit inside each other, or null. */
   fitNote?: FitNote | null;
+  /** Phone: which dock sections are folded. Held by the bench so they stay folded between moves. */
+  folds?: DockFolds;
+  onFolds?: (folds: DockFolds) => void;
 }
+
+/** Phone dock sections; true = folded to its one-line summary. */
+export interface DockFolds {
+  align: boolean;
+  nudge: boolean;
+  size: boolean;
+}
+
+export const DEFAULT_DOCK_FOLDS: DockFolds = { align: false, nudge: false, size: true };
 
 const ALIGN_ACTIONS: { how: AlignHow; label: string; title: string }[] = [
   { how: 'coaxial', label: 'Coaxial', title: 'Samása: á miðlínu hins partsins — rennur enn eftir henni' },
@@ -107,7 +120,7 @@ function MiniNum({
       }}
       className={`border px-1 text-center font-mono focus:outline-none ${
         big
-          ? 'h-10 w-16 rounded-[10px] border-[var(--wb-tool-border)] bg-[var(--wb-field-bg)] text-base text-[var(--wb-ink)] focus:border-[var(--wb-focus)]'
+          ? 'h-12 w-16 rounded-[10px] border-[var(--wb-tool-border)] bg-[var(--wb-field-bg)] text-base text-[var(--wb-ink)] focus:border-[var(--wb-focus)]'
           : 'h-7 w-14 rounded border-slate-300 text-[0.68rem] text-slate-700 focus:border-emerald-500'
       }`}
     />
@@ -137,11 +150,21 @@ export function ManipBar({
   onAlignTarget,
   onAlign,
   fitNote = null,
+  folds: foldsProp,
+  onFolds,
 }: ManipBarProps) {
   const [keepProp, setKeepProp] = useState(true);
-  const [showSize, setShowSize] = useState(false);
+  const [ownFolds, setOwnFolds] = useState<DockFolds>(DEFAULT_DOCK_FOLDS);
+  const folds = foldsProp ?? ownFolds;
+  const toggleFold = (key: keyof DockFolds) => {
+    const next = { ...folds, [key]: !folds[key] };
+    if (onFolds) onFolds(next);
+    else setOwnFolds(next);
+  };
   // Phone: fold the dock down to its header so the whole part is in view.
   const [docked, setDocked] = useState(false);
+  // Swipe the dock's header down to fold it to one line, up to open it again.
+  const dockSwipe = useSwipe((dir) => setDocked(dir === 'down'));
   const canAlign = mode === 'move' && Boolean(onAlign) && alignTargets.length > 0;
   const target = alignTargets.find((entry) => entry.id === alignTargetId) ?? alignTargets[0] ?? null;
   const step = mode === 'move' ? moveStep : rotateStep;
@@ -224,21 +247,69 @@ export function ManipBar({
       </div>
     );
 
+  /**
+   * A dock section's header. Folded: the whole row is the toggle and keeps a
+   * one-line summary. Open: the toggle shrinks to its label and the row carries
+   * the section's first control (the Align picker, the step chips), so an open
+   * section costs one row less.
+   */
+  const sectionHead = (key: keyof DockFolds, label: string, summary: string, inline?: ReactNode) => {
+    const chevron = folds[key] ? (
+      <ChevronRight className="h-4 w-4 shrink-0 text-[var(--wb-label)]" aria-hidden />
+    ) : (
+      <ChevronDown className="h-4 w-4 shrink-0 text-[var(--wb-label)]" aria-hidden />
+    );
+    const caption = (
+      <span className="shrink-0 text-[0.62rem] font-extrabold uppercase tracking-[0.09em] text-[var(--wb-label)]">{label}</span>
+    );
+    if (folds[key] || !inline) {
+      return (
+        <button
+          type="button"
+          onClick={() => toggleFold(key)}
+          aria-expanded={!folds[key]}
+          className="wb-hit flex h-10 w-full items-center gap-1.5 rounded-[10px] px-1 text-left active:bg-[var(--wb-tool-hover)]"
+        >
+          {chevron}
+          {caption}
+          {folds[key] && summary ? (
+            <span className="min-w-0 flex-1 truncate text-right text-[0.72rem] font-semibold text-[var(--wb-ink-mute)]">{summary}</span>
+          ) : null}
+        </button>
+      );
+    }
+    return (
+      <div className="flex items-center gap-1.5">
+        <button
+          type="button"
+          onClick={() => toggleFold(key)}
+          aria-expanded
+          className="wb-hit flex h-12 shrink-0 items-center gap-1.5 rounded-[10px] px-1 active:bg-[var(--wb-tool-hover)]"
+        >
+          {chevron}
+          {caption}
+        </button>
+        <div className="min-w-0 flex-1">{inline}</div>
+      </div>
+    );
+  };
+
   if (touch) {
     return (
       <div
         data-manip-dock
         className="wb-dock absolute inset-x-0 bottom-0 z-10 max-h-[62%] overflow-y-auto rounded-t-2xl px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2.5 text-[var(--wb-ink)] motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-4 motion-safe:duration-200"
       >
-        {/* header: mode · name · done */}
-        <div className="flex items-center gap-2">
+        <span aria-hidden className="wb-handle" />
+        {/* header: mode · name · done — also the drag handle */}
+        <div {...dockSwipe} className="flex touch-none items-center gap-2 pt-1.5">
           <div className="flex overflow-hidden rounded-[10px] border border-[var(--wb-tool-border)]">
             {(['move', 'rotate'] as const).map((m) => (
               <button
                 key={m}
                 type="button"
                 aria-pressed={mode === m}
-                className={`h-10 px-3.5 text-[0.8rem] font-bold ${
+                className={`h-12 px-3.5 text-[0.8rem] font-bold ${
                   mode === m ? 'bg-[#202123] text-[#f4f1eb]' : 'bg-[var(--wb-field-bg)] text-[var(--wb-tool-ink)]'
                 }`}
                 onClick={() => onMode(m)}
@@ -250,14 +321,14 @@ export function ManipBar({
           <span className="min-w-0 flex-1 truncate text-[0.72rem] font-semibold text-[var(--wb-ink-mute)]">{name}</span>
           <button
             type="button"
-            className="wb-key flex h-10 w-10 shrink-0 items-center justify-center text-[var(--wb-tool-ink)]"
+            className="wb-key flex h-12 w-12 shrink-0 items-center justify-center text-[var(--wb-tool-ink)]"
             onClick={() => setDocked((d) => !d)}
             aria-label={docked ? 'Show move controls' : 'Hide move controls'}
             aria-expanded={!docked}
           >
             {docked ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
           </button>
-          <button type="button" className="wb-key h-10 shrink-0 px-3.5 text-[0.8rem] font-bold" onClick={onDone}>
+          <button type="button" className="wb-key h-12 shrink-0 px-3.5 text-[0.8rem] font-bold" onClick={onDone}>
             Done
           </button>
         </div>
@@ -267,119 +338,133 @@ export function ManipBar({
 
         {/* line it up against another part — the one-tap way to get a pipe into a pipe */}
         {canAlign && (
-          <div className="wb-well mt-2.5 p-2">
-            <div className="flex items-center gap-2">
-              <span className="shrink-0 text-[0.62rem] font-extrabold uppercase tracking-[0.09em] text-[var(--wb-label)]">Align to</span>
-              <div className="relative min-w-0 flex-1">
-                {alignSelect('wb-key h-10 w-full appearance-none truncate pl-2 pr-8 text-base')}
+          <div className="wb-well mt-2 px-2 py-1">
+            {sectionHead(
+              'align',
+              'Align to',
+              `${target?.name ?? ''}${fitNote ? (fitNote.fits ? ' · fits' : ' · ⚠ does not fit') : ''}`,
+              <div className="relative">
+                {alignSelect('wb-key h-12 w-full appearance-none truncate pl-2 pr-8 text-base')}
                 <ChevronDown className="pointer-events-none absolute right-2 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--wb-label)]" aria-hidden />
               </div>
-            </div>
-            <div className="mt-2 grid grid-cols-3 gap-1.5">
-              {ALIGN_ACTIONS.map((action) => (
-                <button
-                  key={action.how}
-                  type="button"
-                  title={action.title}
-                  // Inside is the move this exists for (a pipe in a pipe): the one bronze key.
-                  className={`h-11 text-[0.8rem] font-bold ${action.how === 'inside' ? 'wb-bronze-btn' : 'wb-key-gold'}`}
-                  onClick={() => onAlign?.(action.how)}
-                >
-                  {action.label}
-                </button>
-              ))}
-            </div>
-            {fitNote && (
-              <div
-                role="status"
-                className={`mt-1.5 text-center text-[0.72rem] font-semibold ${fitNote.fits ? 'text-[var(--wb-label)]' : 'text-[#a3341f]'}`}
-              >
-                {fitNote.fits ? '' : '⚠ '}
-                {fitNote.text}
+            )}
+            {!folds.align && (
+              <div className="pb-1">
+                <div className="mt-1.5 grid grid-cols-3 gap-1.5">
+                  {ALIGN_ACTIONS.map((action) => (
+                    <button
+                      key={action.how}
+                      type="button"
+                      title={action.title}
+                      // Inside is the move this exists for (a pipe in a pipe): the one bronze key.
+                      className={`h-12 text-[0.8rem] font-bold ${action.how === 'inside' ? 'wb-bronze-btn' : 'wb-key-gold'}`}
+                      onClick={() => onAlign?.(action.how)}
+                    >
+                      {action.label}
+                    </button>
+                  ))}
+                </div>
+                {fitNote && (
+                  <div
+                    role="status"
+                    className={`mt-1.5 text-center text-[0.72rem] font-semibold ${fitNote.fits ? 'text-[var(--wb-label)]' : 'text-[#a3341f]'}`}
+                  >
+                    {fitNote.fits ? '' : '⚠ '}
+                    {fitNote.text}
+                  </div>
+                )}
               </div>
             )}
           </div>
         )}
 
-        {/* rotate axis */}
-        {mode === 'rotate' && (
-          <div className="mt-2 grid grid-cols-4 gap-1.5">
-            {(['y', 'x', 'z', 'free'] as const).map((axis) => (
-              <button
-                key={axis}
-                type="button"
-                aria-pressed={rotateAxis === axis}
-                className={`h-10 font-mono text-[0.8rem] font-bold uppercase ${rotateAxis === axis ? 'wb-key-gold bg-[var(--wb-tool-hover)]' : 'wb-key'}`}
-                onClick={() => onRotateAxis(axis)}
-              >
-                <span className={axis === 'free' ? '' : AXIS_TEXT[axis]}>{axis}</span>
-              </button>
-            ))}
-          </div>
-        )}
-
-        {/* step */}
-        <div className="mt-2 flex gap-1.5 overflow-x-auto">
-          {stepOptions.map((option) => (
-            <button
-              key={option}
-              type="button"
-              aria-pressed={step === option}
-              className={`h-9 min-w-[3.25rem] shrink-0 px-2 font-mono text-[0.8rem] ${
-                step === option ? 'wb-bronze-btn font-bold' : 'wb-key text-[var(--wb-tool-ink)]'
-              }`}
-              onClick={() => (mode === 'move' ? onMoveStep(option) : onRotateStep(option))}
-            >
-              {option}
-              {unit}
-            </button>
-          ))}
-        </div>
-
-        {/* nudge — finger-sized */}
-        <div className="mt-2 grid grid-cols-3 gap-1.5">
-          {(['x', 'y', 'z'] as const).map((axis) => (
-            <div key={axis} className="wb-well flex items-center justify-between gap-1 p-1">
-              <button
-                type="button"
-                className="wb-key flex h-11 w-11 items-center justify-center text-xl leading-none"
-                onClick={() => onNudge(axis, -1)}
-                aria-label={`${axis.toUpperCase()} minus ${step} ${unit}`}
-              >
-                {mode === 'rotate' ? <RotateCw className={`h-5 w-5 ${AXIS_TEXT[axis]}`} /> : '−'}
-              </button>
-              <span className={`text-[0.8rem] font-extrabold ${AXIS_TEXT[axis]}`}>{axis.toUpperCase()}</span>
-              <button
-                type="button"
-                className="wb-key flex h-11 w-11 items-center justify-center text-xl leading-none"
-                onClick={() => onNudge(axis, 1)}
-                aria-label={`${axis.toUpperCase()} plus ${step} ${unit}`}
-              >
-                {mode === 'rotate' ? <RotateCcw className={`h-5 w-5 ${AXIS_TEXT[axis]}`} /> : '+'}
-              </button>
+        {/* nudge (or turn) — step and the three axes, folded to one line when not needed */}
+        <div className="mt-1.5">
+          {sectionHead(
+            'nudge',
+            mode === 'move' ? 'Nudge' : 'Turn',
+            `${step}${unit}`,
+            <div className="flex gap-2 overflow-x-auto px-1 py-1">
+              {stepOptions.map((option) => (
+                <button
+                  key={option}
+                  type="button"
+                  aria-pressed={step === option}
+                  className={`wb-hit h-10 min-w-[3.25rem] shrink-0 px-2 font-mono text-[0.8rem] ${
+                    step === option ? 'wb-bronze-btn font-bold' : 'wb-key text-[var(--wb-tool-ink)]'
+                  }`}
+                  onClick={() => (mode === 'move' ? onMoveStep(option) : onRotateStep(option))}
+                >
+                  {option}
+                  {unit}
+                </button>
+              ))}
             </div>
-          ))}
+          )}
+          {!folds.nudge && (
+            <>
+              {mode === 'rotate' && (
+                <div className="mt-1 grid grid-cols-4 gap-1.5">
+                  {(['y', 'x', 'z', 'free'] as const).map((axis) => (
+                    <button
+                      key={axis}
+                      type="button"
+                      aria-pressed={rotateAxis === axis}
+                      className={`wb-hit h-10 font-mono text-[0.8rem] font-bold uppercase ${rotateAxis === axis ? 'wb-key-gold bg-[var(--wb-tool-hover)]' : 'wb-key'}`}
+                      onClick={() => onRotateAxis(axis)}
+                    >
+                      <span className={axis === 'free' ? '' : AXIS_TEXT[axis]}>{axis}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+              <div className="mt-1.5 grid grid-cols-3 gap-1.5">
+                {(['x', 'y', 'z'] as const).map((axis) => (
+                  <div key={axis} className="wb-well flex items-center justify-between gap-1 p-1">
+                    <button
+                      type="button"
+                      className="wb-key flex h-12 w-12 items-center justify-center text-xl leading-none"
+                      onClick={() => onNudge(axis, -1)}
+                      aria-label={`${axis.toUpperCase()} minus ${step} ${unit}`}
+                    >
+                      {mode === 'rotate' ? <RotateCw className={`h-5 w-5 ${AXIS_TEXT[axis]}`} /> : '−'}
+                    </button>
+                    <span className={`text-[0.8rem] font-extrabold ${AXIS_TEXT[axis]}`}>{axis.toUpperCase()}</span>
+                    <button
+                      type="button"
+                      className="wb-key flex h-12 w-12 items-center justify-center text-xl leading-none"
+                      onClick={() => onNudge(axis, 1)}
+                      aria-label={`${axis.toUpperCase()} plus ${step} ${unit}`}
+                    >
+                      {mode === 'rotate' ? <RotateCcw className={`h-5 w-5 ${AXIS_TEXT[axis]}`} /> : '+'}
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
         </div>
 
-        {/* size and pipe numbers, folded away so the part stays in view */}
+        {/* size and pipe numbers */}
         {(size || tube) && (
-          <>
-            <button
-              type="button"
-              className="mt-2 flex h-9 w-full items-center justify-center gap-1 rounded-[10px] text-[0.72rem] font-bold text-[var(--wb-ink-mute)] active:bg-[var(--wb-tool-hover)]"
-              onClick={() => setShowSize((open) => !open)}
-              aria-expanded={showSize}
-            >
-              {tube ? 'Size and pipe' : 'Size'}
-              {showSize ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-            </button>
-            {showSize && (
+          <div className="mt-1.5">
+            {sectionHead(
+              'size',
+              tube ? 'Size and pipe' : 'Size',
+              [
+                size ? `${round1(size.x)} × ${round1(size.y)} × ${round1(size.z)}` : '',
+                tube?.isPipe ? `⌀${round1(tube.outer)} / ${round1(tube.wall)}` : '',
+              ]
+                .filter(Boolean)
+                .join(' · ')
+            )}
+            {!folds.size && (
               <>
                 {sizeRow(true)}
                 {tubeRow(true)}
               </>
             )}
-          </>
+          </div>
         )}
         </>
         )}
