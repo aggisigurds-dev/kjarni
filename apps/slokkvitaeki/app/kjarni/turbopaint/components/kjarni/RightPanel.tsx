@@ -24,6 +24,7 @@ import { LayerList } from "./LayerList";
 import { HamStika } from "./HamStika";
 import { VeggjaHamSpjald } from "./VeggjaRitill";
 import { LagnaHamSpjald } from "./LagnaHamSpjald";
+import { HusgerdHamSpjald } from "./HusgerdHamSpjald";
 import { useHamur, type HamAdgerd, type HamurId } from "../../lib/board/hamir";
 import { RoomList } from "./RoomList";
 import { CustomColorSwatch } from "./ColorPicker";
@@ -69,6 +70,8 @@ const HAM_HOPAR: Record<HamurId, LayerGroupId[]> = {
   veggir: [],
   // Lagnir-hamur: tólin í LagnaHamSpjald — enginn hlutalisti
   lagnir: [],
+  // Hús og breytingar: tólin í HusgerdHamSpjald — enginn hlutalisti
+  husgerd: [],
 };
 
 function layerGroupOf(obj: BoardObject): LayerGroupId {
@@ -142,6 +145,7 @@ export function RightPanel({
       {onHamAdgerd ? <HamStika onAdgerd={onHamAdgerd} /> : null}
       {hamur === "veggir" ? <VeggjaHamSpjald /> : null}
       {hamur === "lagnir" ? <LagnaHamSpjald /> : null}
+      {hamur === "husgerd" ? <HusgerdHamSpjald /> : null}
       {selected.length ? (
       <div className="border-b border-white/8 px-4 py-3">
         <div className="text-[11px] font-medium tracking-[0.12em] text-[#FE653F]">EIGINLEIKAR</div>

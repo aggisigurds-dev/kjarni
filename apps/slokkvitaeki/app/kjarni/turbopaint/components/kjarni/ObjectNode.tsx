@@ -30,6 +30,7 @@ import { bladIBordi } from "../../lib/board/uttekt";
 import { useUttektGogn } from "../../lib/board/uttekt-gogn";
 import { liturMerkimida } from "../../lib/board/sjalftenging";
 import { erVeggur } from "../../lib/board/veggja-leidretting";
+import { merkiHlutar, rymstiStadur, type HusObj } from "../../lib/board/husgerd";
 import { dempadOgagnsaei, erAthugasemd, synilegurVegglitur, useVeggjaSyn } from "../../lib/board/veggja-syn";
 import { SkarptPdfLag } from "./SkarptPdfLag";
 import { SymbolNode } from "./SymbolNode";
@@ -122,6 +123,56 @@ function HaedarMerki({ obj }: { obj: Extract<BoardObject, { type: "image" }> }) 
       <Rect perfectDrawEnabled={false} width={breidd} height={fs + 2 * pad} fill={tengd ? "#FE653F" : "#44403c"} opacity={0.95} cornerRadius={5 * k} />
       <KonvaText perfectDrawEnabled={false} x={pad} y={pad} text={texti} fontSize={fs} fontStyle="bold" fill="#ffffff" />
     </Group>
+  );
+}
+
+/** Merkið á hlut hamsins „Hús og breytingar" (hæð undir og ofan á milliloft, flokkur veggjar, mál hurðar). Sér hluti með
+ * eigin áskrift: textinn breytist þegar HÚSIÐ breytist þótt hluturinn sjálfur sé óbreyttur, og ObjectNode er minnisaður. */
+function HusgerdMerki({ obj, pixelsPerMeter }: { obj: BoardObject; pixelsPerMeter: number | null }) {
+  const texti = useBoardStore((s) => merkiHlutar(obj, (s.objects.find((o) => o.husgerd?.gerd === "hus" && o.type === "rect" && !o.hidden) as HusObj | undefined) ?? null, pixelsPerMeter));
+  if (!texti || !pixelsPerMeter) return null;
+  const linur = texti.split("\n");
+  const lengst = Math.max(...linur.map((l) => l.length));
+  let letur = Math.max(5, pixelsPerMeter * 0.95);
+  let x = 0, y = 0, snuningur = 0;
+  if (obj.type === "rect") {
+    const m = obj.horn ? rymstiStadur(localCorners(obj)) : { x: obj.width / 2, y: obj.height / 2 };
+    x = m.x;
+    y = m.y;
+    // Merkið víkur ekki út fyrir lítinn pall: letrið minnkar niður að helmingi.
+    if (!obj.horn) letur = Math.max(letur * 0.5, Math.min(letur, obj.width / (lengst * 0.58), obj.height / (linur.length * 1.25)));
+  } else if (obj.type === "line" || obj.type === "polyline") {
+    const p = obj.points;
+    const dx = p[2] - p[0], dy = p[3] - p[1], lengd = Math.hypot(dx, dy) || 1;
+    // Stuttir bútar og gönguhurðir bera ekki merki: þau lægju hvert ofan á öðru við horn hólfsins.
+    if (obj.husgerd?.gerd === "op" ? lengd < 2 * pixelsPerMeter : lengd < lengst * letur * 0.62) return null;
+    snuningur = Math.abs(dx) >= Math.abs(dy) ? 0 : -90;
+    const ut = letur * 0.65 + obj.strokeWidth;
+    x = (p[0] + p[2]) / 2 - (snuningur ? ut : 0);
+    y = (p[1] + p[3]) / 2 - (snuningur ? 0 : ut);
+  }
+  const breidd = letur * Math.max(10, lengst * 0.8);
+  const haed = linur.length * letur * 1.15;
+  return (
+    <KonvaText perfectDrawEnabled={false}
+      x={x}
+      y={y}
+      offsetX={breidd / 2}
+      offsetY={haed / 2}
+      rotation={snuningur}
+      width={breidd}
+      text={texti}
+      fontSize={letur}
+      lineHeight={1.15}
+      fontStyle="bold"
+      align="center"
+      fill={(obj as { stroke?: string }).stroke ?? "#1c1917"}
+      stroke="#ffffff"
+      strokeWidth={letur * 0.22}
+      fillAfterStrokeEnabled
+      fontFamily="Inter, sans-serif"
+      listening={false}
+    />
   );
 }
 
@@ -314,7 +365,8 @@ function ObjectNodeImpl({
     const radius = (12 * letur) / 15;
     const merkibreidd = hornrymi ? 220 : 160;
     const mal = showDims && hornrymi && room?.ids.length === 1 && pixelsPerMeter ? rymisMalTexti(localCorners(obj), pixelsPerMeter) : "";
-    const labelLines = [
+    // Hlutir hamsins „Hús og breytingar" bera sitt eigið merki (HusgerdMerki), ekki mál kassans.
+    const labelLines = obj.husgerd ? [] : [
       roomName,
       showDims && !obj.horn && !(room && room.ids.length > 1) ? `${formatMm(wM)} × ${formatMm(hM)} mm` : "",
       mal.length * letur * 0.55 < obj.width ? mal : "",
@@ -390,6 +442,7 @@ function ObjectNodeImpl({
             listening={false}
           />
         ) : null}
+        {obj.husgerd ? <HusgerdMerki obj={obj} pixelsPerMeter={pixelsPerMeter} /> : null}
       </Group>
     );
   }
@@ -447,6 +500,7 @@ function ObjectNodeImpl({
             fontFamily="Inter, sans-serif"
           />
         ) : null}
+        {obj.husgerd ? <HusgerdMerki obj={obj} pixelsPerMeter={pixelsPerMeter} /> : null}
       </Group>
     );
   }

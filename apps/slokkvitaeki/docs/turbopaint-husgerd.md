@@ -1,0 +1,42 @@
+# TurboPaint: hamurinn „Hús og breytingar" (25.12.2026)
+
+Agnar 25.12.2026: „Vantar þar líka helst lofthæðina og svona hálfgert 3d af húsinu … smíða milliloft og breyta
+brunaveggjum í ei90" · „frekar bara sér ham í turboprint".
+
+Svarar þremur spurningum áður en breytt er: **hver er frí lofthæð**, **kemst milliloft fyrir** og **hvaða brunaveggir
+hækka um flokk**. Fleiri vinnuhamir → „Hús og breytingar", eða bein slóð: `/kjarni/turbopaint?bord=<id>&ham=husgerd`.
+
+## Röðin
+
+1. Kvarðaðu teikninguna (K) og teiknaðu **útlínu hússins**.
+2. „Mál af sniði": salarhæð við vegg og í mæni, þykkt þaks, og hæð undir bitum ef þeir standa niður úr þakinu.
+3. **Afmarkaðu** rýmið (brunahólfið) eftir miðjum veggjum og veldu brunaálag.
+4. Teiknaðu **veggi** hólfsins, **milliloft** (er fyrir / nýtt / fer), **hurðir** og **hæð yfir rýminu**.
+5. „Sjá húsið í 3D": Í dag · Eftir breytingu · Þak · Vista mynd.
+
+## Salarhæð er ekki lofthæð
+
+Aðaluppdrættir og skráningartafla gefa salarhæð: gólf að efri brún þaks (eða næsta gólfs). Frí hæð er það sem er eftir
+þegar þakið er dregið frá, og undir bitum er hún enn minni. Hamurinn sýnir báðar og bilið frá vegg að mæni.
+
+## Reglurnar sem spjaldið reiknar eftir (112/2012, lesin 25.12.2026)
+
+| Hvað | Grein | Í kóða |
+|---|---|---|
+| Vinnurými: 2,50 m undir og ofan á milliloft | 6.8.2 og rg. 581/1995 | `LAGMARKS_LOFTHAED` |
+| Veggir hólfs: EI 60 · EI 90 · EI 120 (undir 800 · 800–1.600 · yfir 1.600 MJ/m²) | 9.6.11, tafla 9.06 | `ALAG_REGLUR.ei` |
+| Burður: R 60 · R 90 · R 120 | 9.9.3, tafla 9.10 | `ALAG_REGLUR.r` |
+| Stærð hólfs án úðakerfis: 2.000 · 1.000 m², allar hæðir hólfsins samanlagt, brúttó | 9.6.12, tafla 9.07 | `ALAG_REGLUR.hamark` |
+| Milliloft yfir 200 m² eða helmingi gólfsins telst sérstök hæð | 9.3.1 / 9.3.2 | `PALLUR_ER_HAED_M2` |
+
+Leiðbeinandi mat. Brunahönnuður staðfestir; yfir 800 MJ/m² er brunahönnun skylda (9.2.4).
+
+## Skipulag
+
+- `lib/board/husgerd.ts` reiknikjarninn (hrein föll, próf í `husgerd.test.ts`), `husgerd-3d.ts` rúmfræðin.
+- `lib/board/husgerd-stada.ts` hvað er verið að teikna; í síma víkur spjaldið á meðan og opnast svo aftur.
+- `HusgerdHamSpjald.tsx` spjaldið, `HusgerdThrividd.tsx` þrívíddin (three r128 af cdnjs, sama niðurhal og Hus3D).
+- Hlutirnir eru venjulegir hlutir á borðinu með reitinn `husgerd`. „Vista í úttekt" skrifar þá **aldrei** (próf): nöfnin
+  mega því ekki byrja á „Vegg", „EI-veggur" eða „Eldveggur".
+
+Vafrapróf: `tools/turbopaint-husgerd.cjs` (tölva, 390 px og 980 px), engin skrif út.

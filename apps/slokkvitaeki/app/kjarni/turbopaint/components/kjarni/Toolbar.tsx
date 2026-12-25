@@ -111,6 +111,7 @@ const HAM_TOL: Record<HamurId, Tool[]> = {
   // Veggir og Lagnir eru greiningarhamir (tólin búa í hægra spjaldinu) — á borðinu nægir að velja, færa og mæla.
   veggir: ["select", "hand", "polyline", "eydalinu", "measure"],
   lagnir: ["select", "hand", "gegnumtak", "ellipse", "text", "measure"],
+  husgerd: ["select", "hand", "measure", "calibrate", "text"],
 };
 
 const FLEIRI_LYKILL = "tp_tol_fleiri";
