@@ -32,6 +32,7 @@ import { isRightMouseButton, shouldPanView } from "../../lib/board/pan";
 import { GridLayer } from "./GridLayer";
 import { ObjectNode } from "./ObjectNode";
 import { RoomGataOverlays } from "./RoomGataStepper";
+import { RymiTillaguSyn } from "./RymiTillaga";
 
 /** Brunahólfun er RAUÐ og hálfgegnsæ — sjá FIREWALL_PALETTE í firewall-rating.
  * Litirnir koma ÞAÐAN svo handvirku takkarnir og sjálfvirka greiningin noti
@@ -1207,6 +1208,7 @@ export function BoardCanvas({
         rotation: node.rotation,
         width: Math.max(8, obj.width * Math.abs(node.scaleX || 1)),
         height: Math.max(8, obj.height * Math.abs(node.scaleY || 1)),
+        ...(obj.type === "rect" && obj.ur ? { ur: undefined } : null),
       };
       if (obj.type === "image") {
         // Fylgihlutirnir voru áður aðeins hliðraðir með teikningunni; nú
@@ -1329,7 +1331,10 @@ export function BoardCanvas({
     const snapped = isSymbol ? { x, y } : snapPoint(x, y);
     useBoardStore.getState().commitHistory();
     if (!drag || drag.imageId !== id) {
-      useBoardStore.getState().patchObject(id, { x: snapped.x, y: snapped.y }, false);
+      const faert = useBoardStore.getState().objects.find((o) => o.id === id);
+      // Rými úr veggjum sem notandinn færir er orðið hans (types.ts `ur`).
+      const eigid = faert?.type === "rect" && faert.ur ? { ur: undefined } : null;
+      useBoardStore.getState().patchObject(id, { x: snapped.x, y: snapped.y, ...eigid } as Partial<BoardObject>, false);
       useBoardStore.getState().refreshCrossings(false);
       documentDragRef.current = null;
       return;
@@ -1693,6 +1698,7 @@ export function BoardCanvas({
               pixelsPerMeter={pixelsPerMeter}
             />
           ) : null}
+          <RymiTillaguSyn skali={camera.scale} virk={selectLike && !spacePan} />
           {draft && draft.kind === "marquee" ? (
             <Rect perfectDrawEnabled={false}
               {...rectFromPoints(draft.ax, draft.ay, draft.bx, draft.by)}

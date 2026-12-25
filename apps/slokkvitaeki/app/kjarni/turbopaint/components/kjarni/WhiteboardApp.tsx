@@ -140,6 +140,7 @@ import type { BoardDocument, BoardObject, ImageObject, UttektTenging } from "../
 import { BoardCanvas } from "./BoardCanvas";
 import { CountTable } from "./CountTable";
 import { RightPanel } from "./RightPanel";
+import { RymiTillagaSpjald, byrjaAdFinnaRymi } from "./RymiTillaga";
 import { StadurOgHaed, useStadurOgHaed } from "./StadurOgHaed";
 import { StyleStrip, Toolbar } from "./Toolbar";
 import { SymbolTray } from "./SymbolTray";
@@ -159,6 +160,7 @@ import { erSimi, useErSimi } from "../../lib/board/simi";
 import { SjalfvirktSpjald } from "./SjalfvirktSpjald";
 import { keyraSjalfvirkt, type GaediLysing } from "../../lib/board/sjalfvirkt";
 import { useSjalfvirkt, type SkrefId } from "../../lib/board/sjalfvirkt-stada";
+import { useRymiTillaga } from "../../lib/board/rymi-tillaga-stada";
 import { teiknaEldvegg, useVeggjaRitill } from "../../lib/board/veggja-ritill-stada";
 import { teikningTilGreiningar } from "../../lib/board/greining-teikning";
 import { Button } from "../ui/button";
@@ -262,6 +264,7 @@ export function WhiteboardApp() {
   const markBusyRef = useRef(false);
   const hydrated = useBoardStore((s) => s.hydrated);
   const importProgress = useBoardStore((s) => s.importProgress);
+  const rymiTillagaOpin = useRymiTillaga((s) => s.stig !== "lokad");
   const objects = useBoardStore((s) => s.objects);
   const pixelsPerMeter = useBoardStore((s) => s.pixelsPerMeter);
   const hamur = useHamur((s) => s.hamur);
@@ -903,6 +906,12 @@ export function WhiteboardApp() {
           st.startRoomDraft();
           toast.message("Rými: dragðu ferninga sem mynda rýmið — Enter lýkur, svo nafn og staða í hægra spjaldinu");
           return;
+        case "finna-rymi":
+          // Í síma er hliðarspjaldið ofan á teikningunni — tillagan sést ekki undir því.
+          setPanelOpen(false);
+          setMobileToolsOpen(false);
+          void byrjaAdFinnaRymi();
+          return;
         case "rymi-horn":
           st.startRoomPoly();
           toast.message("Rými með hornum: smelltu á hvert horn og lokaðu á fyrsta horninu — nafnið kemur í hægra spjaldinu");
@@ -1411,6 +1420,7 @@ export function WhiteboardApp() {
   const simi = useErSimi() || miniUttekt;
   const mobileWallMode = hamur === "veggir" || hamur === "brunathettingar";
   const equipmentMode = hamur === "slokkvitaeki" || hamur === "brunakerfi";
+  const magntaflaSyn = equipmentMode || hamur === "rymi";
   useEffect(() => setMobileToolsOpen(false), [hamur]);
   // Í skoðun er „Vista í úttekt" falið — skoðun skrifar hvergi (aðeins „Vista sem borð").
   const vistaSyn = (!skodunVirk || skodunUttekt) && (!!tengdMynd?.uttekt || hlutarABordi > 0);
@@ -2328,6 +2338,7 @@ export function WhiteboardApp() {
           )}
           {hydrated && (!miniUttekt || miniTilbuid) ? <VeggjaRitill mini={miniUttekt} /> : null}
           <SjalfvirktSpjald />
+          {!miniUttekt ? <RymiTillagaSpjald simi={simi} onGreinaVeggi={greinaVeggi} /> : null}
           {!simi ? <div className="pointer-events-none absolute inset-0">
             {/* Verkfærasúlan var lóðrétt MIÐJUÐ (top-1/2 + -translate-y-1/2).
                 Á síma er hún hærri en borðið, svo hún klipptist af að ofan OG
@@ -2339,7 +2350,7 @@ export function WhiteboardApp() {
               <Toolbar />
             </div>
             <div className="tp-ui-scale absolute top-3 right-3 flex flex-col items-end gap-2">
-              {equipmentMode ? (
+              {magntaflaSyn && !rymiTillagaOpin ? (
                 <div className="pointer-events-auto" data-magntafla>
                   <CountTable />
                 </div>
@@ -2472,6 +2483,10 @@ export function WhiteboardApp() {
           ) : equipmentMode ? (
             <div className="tp-mobile-context">
               <SymbolTray />
+            </div>
+          ) : hamur === "rymi" && !rymiTillagaOpin && !mobileToolsOpen && objects.some((o) => o.type === "rect" && o.isRoom) ? (
+            <div className="tp-mobile-context">
+              <CountTable simi />
             </div>
           ) : null}
           {mobileToolsOpen ? (

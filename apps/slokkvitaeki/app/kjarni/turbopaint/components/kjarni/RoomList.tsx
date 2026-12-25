@@ -1,6 +1,6 @@
 "use client";
 
-import { Pentagon, Plus } from "lucide-react";
+import { Pentagon, Plus, SquareDashedMousePointer } from "lucide-react";
 import {
   DEFAULT_ROOM_NAME,
   ROOM_COLORS,
@@ -14,7 +14,7 @@ import { Input } from "../ui/input";
 import { Slider } from "../ui/slider";
 import { RoomGataStepper } from "./RoomGataStepper";
 
-export function RoomList({ onFocusObject }: { onFocusObject?: (id: string) => void }) {
+export function RoomList({ onFocusObject, onFinnaRymi }: { onFocusObject?: (id: string) => void; onFinnaRymi?: () => void }) {
   const objects = useBoardStore((s) => s.objects);
   const selectedIds = useBoardStore((s) => s.selectedIds);
   const tool = useBoardStore((s) => s.tool);
@@ -33,6 +33,18 @@ export function RoomList({ onFocusObject }: { onFocusObject?: (id: string) => vo
   return (
     <div className="mb-5 border-b border-white/8 pb-4">
       <div className="mb-2 text-[11px] font-medium tracking-[0.12em] text-[#FE653F]">RÝMI</div>
+      {onFinnaRymi ? (
+        <button
+          type="button"
+          data-finna-rymi
+          title="Lokuðu hólfin milli veggjanna verða rými með m². Þú sérð tillöguna og samþykkir fyrst."
+          className="mb-2 flex min-h-11 w-full items-center justify-center gap-1.5 rounded-md bg-[#c2410c] px-2 text-[13px] font-semibold text-white hover:bg-[#9a3412] active:translate-y-px"
+          onClick={onFinnaRymi}
+        >
+          <SquareDashedMousePointer className="size-4" aria-hidden="true" />
+          Finna rými úr veggjum
+        </button>
+      ) : null}
       <p className="mb-2 text-[11px] leading-relaxed text-stone-500">
         Óreglulegt rými: smelltu á hornin eitt af öðru (eða teiknaðu nokkra kassa). Nafn, litur og
         gata eftir stillast hér.
