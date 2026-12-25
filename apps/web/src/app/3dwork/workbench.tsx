@@ -70,6 +70,9 @@ import {
   SquarePen,
   BookmarkPlus,
   Gauge,
+  Maximize2,
+  Minimize2,
+  EllipsisVertical,
 } from 'lucide-react';
 import {
   alignPaintedVertices,
@@ -242,6 +245,7 @@ import { Viewport, type MotionDrive, type ViewportCallout, type ViewportPart, ty
 import { SeamBrushBar, type SeamStrength, type SeamTool } from './seam-brush-bar';
 import { RevivePanel } from './revive';
 import { ManipBar, type MoveAxis, type RotateAxis } from './manip-bar';
+import { alignDelta, fitNote as tubeFitNote, type AlignHow } from '@/lib/3dwork/align';
 import { PaintBar } from './paint-bar';
 import { AddStockDialog } from './add-stock-dialog';
 import { AddVolumeBar } from './add-volume-bar';
@@ -485,6 +489,12 @@ export function Workbench({
   const [projectList, setProjectList] = useState<ProjectListEntry[]>([]);
   const [showGallery, setShowGallery] = useState(true);
   const [showInspector, setShowInspector] = useState(true);
+  // Phone: the Parts / Inspector sheets cover half the bench; this lets one fill it.
+  const [sheetTall, setSheetTall] = useState(false);
+  // Phone: the Projects / Project / Export / workspace menus fold behind one button.
+  const [showMenus, setShowMenus] = useState(false);
+  // The part the move bar lines the moving part up against (Align to).
+  const [alignTargetId, setAlignTargetId] = useState<string | null>(null);
   /** Copied parts (⌘C) — every marked part, with the mesh you could see at the time. */
   const [clipboard, setClipboard] = useState<{ soup: Float32Array; part: Part }[]>([]);
 
@@ -2506,6 +2516,25 @@ export function Workbench({
     }));
     if (mode !== 'free') setMode('free');
   }, [pickedOnTable, selectedId, snapNeighbors, partWorldPos, mode, patchProject]);
+
+  // Line one part up against another from the move bar — no multi-select, so
+  // it works on a phone. coaxial: onto the target's centre-line (its longest
+  // axis), still free to slide along it. inside: also centred along it (a pipe
+  // in a pipe). end: coaxial and butted against the target's nearer end. Moves
+  // whatever moves with the part (a picked group), never the target itself.
+  const alignPartTo = useCallback(
+    (movingId: string, targetId: string, how: AlignHow) => {
+      if (movingId === targetId) return;
+      const boxById = new Map(snapNeighbors.map((entry) => [entry.id, entry.box]));
+      const box = boxById.get(movingId);
+      const target = boxById.get(targetId);
+      if (!box || !target) return;
+      const delta = alignDelta(box, target, how);
+      const ids = movingWith(movingId).filter((id) => id !== targetId);
+      nudgeParts(ids.length > 0 ? ids : [movingId], delta);
+    },
+    [snapNeighbors, movingWith, nudgeParts]
+  );
 
   // Resize a part so one axis measures `mm`, keeping its proportions (uniform
   // scale) — the on-canvas version of the inspector's resize-to-measurement.
@@ -6160,7 +6189,7 @@ export function Workbench({
           </div>
         )}
         <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <div className="flex min-w-0 items-center gap-2">
+        <div className={`flex min-w-0 items-center gap-2 ${isMobile ? 'w-full' : ''}`}>
           {onExit ? (
             <button
               type="button"
@@ -6224,11 +6253,27 @@ export function Workbench({
               className="flex shrink-0 items-center gap-1 rounded border border-emerald-500 bg-emerald-50 px-1.5 py-0.5 text-[0.6rem] font-extrabold uppercase tracking-wide text-emerald-800 hover:bg-emerald-100 disabled:opacity-40"
             >
               <BookmarkPlus className="h-3 w-3" />
-              Vista í safn
+              <span className="hidden sm:inline">Vista í safn</span>
+            </button>
+          )}
+          {isMobile && (
+            <button
+              type="button"
+              onClick={() => setShowMenus((open) => !open)}
+              aria-expanded={showMenus}
+              title="Verkefni, útflutningur og vinnusvæði"
+              className={`ml-auto flex h-9 w-9 shrink-0 items-center justify-center rounded border ${
+                showMenus
+                  ? 'border-[var(--wb-accent)] text-[var(--wb-accent)]'
+                  : 'border-transparent text-[var(--wb-tool-ink)]'
+              }`}
+            >
+              <EllipsisVertical className="h-5 w-5" />
             </button>
           )}
         </div>
 
+        {(!isMobile || showMenus) && (
         <MenuBar>
           <Menu label={`Projects · ${projectList.length}`} width={460}>
             <MenuItem
@@ -6889,10 +6934,11 @@ export function Workbench({
             </MenuCheckItem>
           </Menu>
         </MenuBar>
+        )}
         </div>
 
         {workspace === 'bench' && (
-          <Ribbon tabs={ribbonTabs} active={ribbonTab} onActive={setRibbonTab} />
+          <Ribbon tabs={ribbonTabs} active={ribbonTab} onActive={setRibbonTab} compact={isMobile} />
         )}
 
         {false && (
@@ -7415,14 +7461,16 @@ export function Workbench({
               type="button"
               onClick={toggleMotion}
               title="Prufukeyrsla — spila blowback-hringinn á pörtunum"
-              className={`absolute left-1/2 top-3 z-20 flex -translate-x-1/2 items-center gap-1.5 rounded-full border px-4 py-2 text-[0.8rem] font-bold shadow-lg transition ${
+              className={`absolute top-3 z-20 flex items-center gap-1.5 rounded-full border text-[0.8rem] font-bold shadow-lg transition ${
+                isMobile ? 'left-[6.5rem] h-11 w-11 justify-center' : 'left-1/2 -translate-x-1/2 px-4 py-2'
+              } ${
                 motionMode
                   ? 'border-amber-300 bg-amber-500 text-amber-950'
                   : 'border-amber-500/60 bg-slate-900/90 text-amber-300 hover:bg-slate-800'
               }`}
             >
               <Gauge className="h-4 w-4" />
-              Prufukeyrsla
+              <span className={isMobile ? 'sr-only' : ''}>Prufukeyrsla</span>
             </button>
           )}
 
@@ -7470,8 +7518,37 @@ export function Workbench({
                 ? mp.hardware
                 : null;
             const single = movingWith(moveModeId).length <= 1;
+            // Align to: every other part drawn on the table, nearest first.
+            const boxById = new Map(snapNeighbors.map((entry) => [entry.id, entry.box]));
+            const myBox = boxById.get(moveModeId);
+            const mid = (b: { min: readonly number[]; max: readonly number[] }) =>
+              [0, 1, 2].map((i) => (b.min[i] + b.max[i]) / 2);
+            const myMid = myBox ? mid(myBox) : [0, 0, 0];
+            const others = project.parts
+              .filter((part) => part.id !== moveModeId && boxById.has(part.id))
+              .map((part) => {
+                const m = mid(boxById.get(part.id)!);
+                return { id: part.id, name: part.name, d: Math.hypot(m[0] - myMid[0], m[1] - myMid[1], m[2] - myMid[2]) };
+              })
+              .sort((a, b) => a.d - b.d);
+            const targetId = others.some((entry) => entry.id === alignTargetId) ? alignTargetId : (others[0]?.id ?? null);
+            // How two pipes / rods fit: the moving one in the target's bore, or the other way round.
+            const targetHw = project.parts.find((part) => part.id === targetId)?.hardware;
+            const tube = (hw: typeof targetHw) =>
+              hw && (hw.kind === 'pipe' || hw.kind === 'rod')
+                ? { outer: hw.diameter, bore: hw.kind === 'pipe' ? hw.diameter - 2 * (hw.wall ?? 2) : 0 }
+                : null;
+            const mine = tube(mp?.hardware);
+            const theirs = tube(targetHw);
+            const fitNote = mine && theirs ? tubeFitNote(mine, theirs) : null;
             return (
             <ManipBar
+              touch={isMobile}
+              alignTargets={others.map(({ id, name }) => ({ id, name }))}
+              alignTargetId={targetId}
+              onAlignTarget={setAlignTargetId}
+              onAlign={(how) => targetId && alignPartTo(moveModeId, targetId, how)}
+              fitNote={fitNote}
               name={
                 manip === 'move' && movingWith(moveModeId).length > 1
                   ? `${movingWith(moveModeId).length} parts`
@@ -7604,13 +7681,15 @@ export function Workbench({
             !focusId && (
               <div className="pointer-events-none absolute top-14 left-1/2 max-w-[min(100%-8rem,28rem)] -translate-x-1/2 rounded-full border border-slate-300 bg-white/90 px-3 py-2 text-center text-[0.7rem] font-medium text-slate-500 shadow-sm">
                 {builderView
-                  ? 'Drag a picked part to move every picked part · Ctrl-click adds or removes one'
+                  ? isMobile
+                    ? 'Drag a picked part to move it · Sticky (right) picks several'
+                    : 'Drag a picked part to move every picked part · Ctrl-click adds or removes one'
                   : 'Double-tap a part to move or rotate it · drags snap to neighbours'}
               </div>
             )
           )}
 
-          {builderView && project.parts.length > 0 && !painting && (
+          {builderView && project.parts.length > 0 && !painting && !(isMobile && moveModeId) && (
             <BuilderPanel
               picked={pickedOnTable.length}
               total={drawnIds.length}
@@ -7726,16 +7805,27 @@ export function Workbench({
           )}
 
           {isMobile && showGallery && (
-            <div className="absolute inset-x-0 bottom-0 top-[28%] z-20 flex flex-col border-t border-slate-300 bg-white shadow-xl">
-              <div className="flex items-center justify-between border-b border-slate-200 px-3 py-2">
+            <div className={`absolute inset-x-0 bottom-0 ${sheetTall ? 'top-0' : 'top-[50%]'} z-20 flex flex-col rounded-t-2xl border-t border-slate-300 bg-white shadow-[0_-8px_24px_rgba(15,23,42,0.18)]`}>
+              <div className="flex items-center justify-between border-b border-slate-200 px-3 py-1.5">
                 <span className="text-[0.72rem] font-bold text-slate-600">Parts</span>
-                <button
-                  type="button"
-                  className="min-h-10 rounded border border-slate-300 px-3 text-[0.7rem] font-bold text-slate-600"
-                  onClick={() => setShowGallery(false)}
-                >
-                  Close
-                </button>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    className="flex h-10 w-10 items-center justify-center rounded border border-slate-300 text-slate-600"
+                    onClick={() => setSheetTall((tall) => !tall)}
+                    aria-label={sheetTall ? 'Minnka' : 'Stækka'}
+                    title={sheetTall ? 'Minnka — sjá bekkinn' : 'Stækka — fylla skjáinn'}
+                  >
+                    {sheetTall ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+                  </button>
+                  <button
+                    type="button"
+                    className="min-h-10 rounded border border-slate-300 px-3 text-[0.7rem] font-bold text-slate-600"
+                    onClick={() => setShowGallery(false)}
+                  >
+                    Close
+                  </button>
+                </div>
               </div>
               <div className="min-h-0 flex-1">
                 <Gallery
@@ -7764,20 +7854,31 @@ export function Workbench({
         <div
           className={
             isMobile
-              ? 'absolute inset-x-0 bottom-0 top-[22%] z-30 flex min-h-0 flex-col bg-white shadow-xl'
+              ? `absolute inset-x-0 bottom-0 ${sheetTall ? 'top-0' : 'top-[45%]'} z-30 flex min-h-0 flex-col rounded-t-2xl bg-white shadow-[0_-8px_24px_rgba(15,23,42,0.18)]`
               : 'min-h-0'
           }
         >
           {isMobile && (
-            <div className="flex items-center justify-between border-b border-slate-200 px-3 py-2">
+            <div className="flex items-center justify-between border-b border-slate-200 px-3 py-1.5">
               <span className="text-[0.72rem] font-bold text-slate-600">Inspector</span>
-              <button
-                type="button"
-                className="min-h-10 rounded border border-slate-300 px-3 text-[0.7rem] font-bold text-slate-600"
-                onClick={() => setShowInspector(false)}
-              >
-                Close
-              </button>
+              <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    className="flex h-10 w-10 items-center justify-center rounded border border-slate-300 text-slate-600"
+                    onClick={() => setSheetTall((tall) => !tall)}
+                    aria-label={sheetTall ? 'Minnka' : 'Stækka'}
+                    title={sheetTall ? 'Minnka — sjá bekkinn' : 'Stækka — fylla skjáinn'}
+                  >
+                    {sheetTall ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+                  </button>
+                <button
+                  type="button"
+                  className="min-h-10 rounded border border-slate-300 px-3 text-[0.7rem] font-bold text-slate-600"
+                  onClick={() => setShowInspector(false)}
+                >
+                  Close
+                </button>
+              </div>
             </div>
           )}
           <Inspector

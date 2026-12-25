@@ -2,13 +2,20 @@
 
 /**
  * On-canvas move / rotate / size strip. A compact panel over the viewport:
- * nudge a part, resize it to a measurement (free or keeping proportions), and
- * — for generated pipe/rod stock — toggle hollow (pipe) vs solid (rod) and set
- * the outer Ø and wall, without opening the inspector.
+ * nudge a part, line it up against another part in one tap (coaxial, inside,
+ * end to end — no multi-select needed), resize it to a measurement (free or
+ * keeping proportions), and — for generated pipe/rod stock — toggle hollow
+ * (pipe) vs solid (rod) and set the outer Ø and wall, without opening the
+ * inspector.
+ *
+ * `touch` is the phone layout: a dock along the bottom edge with finger-sized
+ * buttons, the align row up front, and size / pipe folded away so the part
+ * itself stays in view.
  */
 
 import { useState } from 'react';
-import { RotateCcw, RotateCw } from 'lucide-react';
+import { ChevronDown, ChevronUp, RotateCcw, RotateCw } from 'lucide-react';
+import type { AlignHow } from '@/lib/3dwork/align';
 import {
   DEFAULT_MOVE_STEP,
   DEFAULT_ROTATE_STEP,
@@ -48,7 +55,23 @@ interface ManipBarProps {
   onTube: (patch: { toPipe?: boolean; diameter?: number; wall?: number }) => void;
   onDone: () => void;
   snapHint: string | null;
+  /** Phone layout: bottom dock, finger-sized buttons, size and pipe folded away. */
+  touch?: boolean;
+  /** Other parts on the table this one can be lined up against. */
+  alignTargets?: { id: string; name: string }[];
+  alignTargetId?: string | null;
+  onAlignTarget?: (id: string) => void;
+  /** coaxial = onto the target's centre-line, inside = also centred along it, end = butted end to end. */
+  onAlign?: (how: AlignHow) => void;
+  /** One line on whether the two pipes fit inside each other, or null. */
+  fitNote?: string | null;
 }
+
+const ALIGN_ACTIONS: { how: AlignHow; label: string; title: string }[] = [
+  { how: 'coaxial', label: 'Coaxial', title: 'Samása: á miðlínu hins partsins — rennur enn eftir henni' },
+  { how: 'inside', label: 'Inside', title: 'Inn í: á miðlínu og miðjaður eftir henni (pípa inni í pípu)' },
+  { how: 'end', label: 'End to end', title: 'Enda við enda: á miðlínu og stendur við nær endann' },
+];
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
 
@@ -60,15 +83,19 @@ function MiniNum({
   value,
   onCommit,
   title,
+  big,
 }: {
   value: number;
   onCommit: (n: number) => void;
   title?: string;
+  /** Finger-sized (phone). */
+  big?: boolean;
 }) {
   return (
     <input
       key={value}
       type="number"
+      inputMode="decimal"
       defaultValue={round1(value)}
       title={title}
       onKeyDown={(event) => {
@@ -78,7 +105,9 @@ function MiniNum({
         const n = parseFloat(event.target.value);
         if (Number.isFinite(n)) onCommit(n);
       }}
-      className="h-7 w-14 rounded border border-slate-300 px-1 text-center font-mono text-[0.68rem] text-slate-700 focus:border-emerald-500 focus:outline-none"
+      className={`rounded border border-slate-300 px-1 text-center font-mono text-slate-700 focus:border-emerald-500 focus:outline-none ${
+        big ? 'h-10 w-16 text-sm' : 'h-7 w-14 text-[0.68rem]'
+      }`}
     />
   );
 }
@@ -100,12 +129,250 @@ export function ManipBar({
   onTube,
   onDone,
   snapHint,
+  touch = false,
+  alignTargets = [],
+  alignTargetId = null,
+  onAlignTarget,
+  onAlign,
+  fitNote = null,
 }: ManipBarProps) {
   const [keepProp, setKeepProp] = useState(true);
+  const [showSize, setShowSize] = useState(false);
+  // Phone: fold the dock down to its header so the whole part is in view.
+  const [docked, setDocked] = useState(false);
+  const canAlign = mode === 'move' && Boolean(onAlign) && alignTargets.length > 0;
+  const target = alignTargets.find((entry) => entry.id === alignTargetId) ?? alignTargets[0] ?? null;
   const step = mode === 'move' ? moveStep : rotateStep;
   const unit = mode === 'move' ? 'mm' : '°';
   const stepOptions = mode === 'move' ? MOVE_STEP_PRESETS : ROTATE_STEP_PRESETS;
   const inner = tube ? Math.max(0, round1(tube.outer - 2 * tube.wall)) : 0;
+
+  const alignSelect = (cls: string) => (
+    <select
+      value={target?.id ?? ''}
+      onChange={(event) => onAlignTarget?.(event.target.value)}
+      className={cls}
+      aria-label="Part to line up against"
+    >
+      {alignTargets.map((entry) => (
+        <option key={entry.id} value={entry.id}>
+          {entry.name}
+        </option>
+      ))}
+    </select>
+  );
+
+  const sizeRow = (big: boolean) =>
+    size && (
+      <div className={`flex flex-wrap items-center border-t border-slate-200 ${big ? 'mt-2 gap-2 pt-2' : 'mt-1.5 gap-1.5 pt-1.5'}`}>
+        <span className="text-[0.6rem] font-extrabold uppercase tracking-wide text-slate-400">Size</span>
+        {(['x', 'y', 'z'] as const).map((axis) => (
+          <label key={axis} className="flex items-center gap-0.5">
+            <span className={`font-bold text-slate-500 ${big ? 'text-[0.75rem]' : 'text-[0.64rem]'}`}>{axis.toUpperCase()}</span>
+            <MiniNum big={big} value={size[axis]} onCommit={(n) => onResize(axis, n, keepProp)} title={`${axis.toUpperCase()} size (mm)`} />
+          </label>
+        ))}
+        <label
+          className={`flex items-center gap-1 text-slate-500 ${big ? 'min-h-10 text-[0.72rem]' : 'text-[0.62rem]'}`}
+          title="On: resize all axes together (keep proportions). Off: free — the typed axis only."
+        >
+          <input
+            type="checkbox"
+            checked={keepProp}
+            onChange={(event) => setKeepProp(event.target.checked)}
+            className={`${big ? 'h-5 w-5' : 'h-3.5 w-3.5'} accent-emerald-600`}
+          />
+          keep proportions
+        </label>
+      </div>
+    );
+
+  const tubeRow = (big: boolean) =>
+    tube && (
+      <div className={`flex flex-wrap items-center border-t border-slate-200 ${big ? 'mt-2 gap-2 pt-2' : 'mt-1.5 gap-1.5 pt-1.5'}`}>
+        <label className={`flex items-center gap-1 ${big ? 'min-h-10' : ''}`} title="On: hollow pipe. Off: solid rod / cylinder.">
+          <input
+            type="checkbox"
+            checked={tube.isPipe}
+            onChange={(event) => onTube({ toPipe: event.target.checked })}
+            className={`${big ? 'h-5 w-5' : 'h-3.5 w-3.5'} accent-emerald-600`}
+          />
+          <span className="text-[0.6rem] font-extrabold uppercase tracking-wide text-slate-500">Pipe</span>
+        </label>
+        {tube.isPipe && (
+          <>
+            <label className="flex items-center gap-0.5" title="Outside diameter (mm)">
+              <span className={`font-bold text-slate-500 ${big ? 'text-[0.75rem]' : 'text-[0.64rem]'}`}>⌀</span>
+              <MiniNum big={big} value={tube.outer} onCommit={(n) => onTube({ diameter: Math.max(0.5, n) })} />
+            </label>
+            <label className="flex items-center gap-0.5" title="Wall thickness (mm)">
+              <span className={`font-bold text-slate-500 ${big ? 'text-[0.75rem]' : 'text-[0.64rem]'}`}>wall</span>
+              <MiniNum big={big} value={tube.wall} onCommit={(n) => onTube({ wall: Math.max(0.05, n) })} />
+            </label>
+            <label className="flex items-center gap-0.5" title="Inside diameter (mm) — changes the wall, the outside stays">
+              <span className={`font-bold text-slate-500 ${big ? 'text-[0.75rem]' : 'text-[0.64rem]'}`}>inner ⌀</span>
+              <MiniNum
+                big={big}
+                value={inner}
+                onCommit={(n) => onTube({ wall: Math.max(0.05, (tube.outer - Math.max(0, n)) / 2) })}
+              />
+            </label>
+          </>
+        )}
+      </div>
+    );
+
+  if (touch) {
+    const tb = 'rounded-lg border font-bold';
+    return (
+      <div
+        data-manip-dock
+        className="absolute inset-x-0 bottom-0 z-10 max-h-[62%] overflow-y-auto rounded-t-2xl border-t border-slate-300 bg-white/97 px-2.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 text-slate-700 shadow-[0_-8px_24px_rgba(15,23,42,0.18)] backdrop-blur-sm"
+      >
+        {/* header: mode · name · done */}
+        <div className="flex items-center gap-2">
+          <div className="flex overflow-hidden rounded-lg border border-slate-300">
+            {(['move', 'rotate'] as const).map((m) => (
+              <button
+                key={m}
+                type="button"
+                className={`h-10 px-3 text-[0.8rem] font-bold ${mode === m ? 'bg-slate-800 text-white' : 'bg-white text-slate-600'}`}
+                onClick={() => onMode(m)}
+              >
+                {m === 'move' ? 'Move' : 'Rotate'}
+              </button>
+            ))}
+          </div>
+          <span className="min-w-0 flex-1 truncate text-[0.72rem] font-semibold text-slate-500">{name}</span>
+          <button
+            type="button"
+            className={`${tb} flex h-10 w-10 shrink-0 items-center justify-center border-slate-300 text-slate-600`}
+            onClick={() => setDocked((d) => !d)}
+            aria-label={docked ? 'Show move controls' : 'Hide move controls'}
+            aria-expanded={!docked}
+          >
+            {docked ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
+          </button>
+          <button type="button" className={`${tb} h-10 shrink-0 border-slate-300 px-3 text-[0.8rem] text-slate-700`} onClick={onDone}>
+            Done
+          </button>
+        </div>
+
+        {!docked && (
+        <>
+
+        {/* line it up against another part — the one-tap way to get a pipe into a pipe */}
+        {canAlign && (
+          <div className="mt-2 rounded-xl border border-emerald-200 bg-emerald-50/60 p-2">
+            <div className="flex items-center gap-2">
+              <span className="shrink-0 text-[0.62rem] font-extrabold uppercase tracking-wide text-emerald-800">Align to</span>
+              {alignSelect(
+                'h-10 min-w-0 flex-1 rounded-lg border border-emerald-300 bg-white px-2 text-[0.8rem] text-slate-700'
+              )}
+            </div>
+            <div className="mt-2 grid grid-cols-3 gap-1.5">
+              {ALIGN_ACTIONS.map((action) => (
+                <button
+                  key={action.how}
+                  type="button"
+                  title={action.title}
+                  className={`${tb} h-11 border-emerald-500 bg-white text-[0.78rem] text-emerald-800 active:bg-emerald-100`}
+                  onClick={() => onAlign?.(action.how)}
+                >
+                  {action.label}
+                </button>
+              ))}
+            </div>
+            {fitNote && <div className="mt-1.5 text-center text-[0.72rem] font-semibold text-emerald-900">{fitNote}</div>}
+          </div>
+        )}
+
+        {/* rotate axis */}
+        {mode === 'rotate' && (
+          <div className="mt-2 grid grid-cols-4 gap-1.5">
+            {(['y', 'x', 'z', 'free'] as const).map((axis) => (
+              <button
+                key={axis}
+                type="button"
+                className={`${tb} h-10 font-mono text-[0.8rem] uppercase ${
+                  rotateAxis === axis ? 'border-emerald-500 bg-emerald-50 text-emerald-700' : 'border-slate-300 bg-white text-slate-600'
+                }`}
+                onClick={() => onRotateAxis(axis)}
+              >
+                <span className={axis === 'free' ? '' : AXIS_TEXT[axis]}>{axis}</span>
+              </button>
+            ))}
+          </div>
+        )}
+
+        {/* step */}
+        <div className="mt-2 flex gap-1.5 overflow-x-auto">
+          {stepOptions.map((option) => (
+            <button
+              key={option}
+              type="button"
+              className={`${tb} h-9 min-w-[3.25rem] shrink-0 px-2 font-mono text-[0.74rem] ${
+                step === option ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-300 bg-white text-slate-600'
+              }`}
+              onClick={() => (mode === 'move' ? onMoveStep(option) : onRotateStep(option))}
+            >
+              {option}
+              {unit}
+            </button>
+          ))}
+        </div>
+
+        {/* nudge — finger-sized */}
+        <div className="mt-2 grid grid-cols-3 gap-1.5">
+          {(['x', 'y', 'z'] as const).map((axis) => (
+            <div key={axis} className="flex items-center justify-between gap-1 rounded-xl border border-slate-200 p-1">
+              <button
+                type="button"
+                className={`${tb} flex h-11 w-11 items-center justify-center border-slate-300 bg-white text-xl leading-none text-slate-700 active:bg-slate-100`}
+                onClick={() => onNudge(axis, -1)}
+                aria-label={`${axis.toUpperCase()} minus ${step} ${unit}`}
+              >
+                {mode === 'rotate' ? <RotateCw className={`h-5 w-5 ${AXIS_TEXT[axis]}`} /> : '−'}
+              </button>
+              <span className={`text-[0.8rem] font-extrabold ${AXIS_TEXT[axis]}`}>{axis.toUpperCase()}</span>
+              <button
+                type="button"
+                className={`${tb} flex h-11 w-11 items-center justify-center border-slate-300 bg-white text-xl leading-none text-slate-700 active:bg-slate-100`}
+                onClick={() => onNudge(axis, 1)}
+                aria-label={`${axis.toUpperCase()} plus ${step} ${unit}`}
+              >
+                {mode === 'rotate' ? <RotateCcw className={`h-5 w-5 ${AXIS_TEXT[axis]}`} /> : '+'}
+              </button>
+            </div>
+          ))}
+        </div>
+
+        {/* size and pipe numbers, folded away so the part stays in view */}
+        {(size || tube) && (
+          <>
+            <button
+              type="button"
+              className="mt-2 flex h-9 w-full items-center justify-center gap-1 rounded-lg text-[0.72rem] font-bold text-slate-500 active:bg-slate-100"
+              onClick={() => setShowSize((open) => !open)}
+              aria-expanded={showSize}
+            >
+              {tube ? 'Size and pipe' : 'Size'}
+              {showSize ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+            </button>
+            {showSize && (
+              <>
+                {sizeRow(true)}
+                {tubeRow(true)}
+              </>
+            )}
+          </>
+        )}
+        </>
+        )}
+        {snapHint ? <div className="mt-1 text-center text-[0.68rem] font-semibold text-emerald-600">snap {snapHint}</div> : null}
+      </div>
+    );
+  }
 
   return (
     <div className="absolute bottom-2 left-1/2 z-10 max-h-[72%] w-[min(100%-0.75rem,24rem)] -translate-x-1/2 overflow-y-auto rounded-lg border border-slate-300 bg-white/95 p-1.5 text-slate-700 shadow-lg backdrop-blur-sm">
@@ -204,67 +471,31 @@ export function ManipBar({
         ))}
       </div>
 
-      {/* resize to a measurement, with a keep-proportions toggle */}
-      {size && (
-        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 border-t border-slate-200 pt-1.5">
-          <span className="text-[0.6rem] font-extrabold uppercase tracking-wide text-slate-400">Size</span>
-          {(['x', 'y', 'z'] as const).map((axis) => (
-            <label key={axis} className="flex items-center gap-0.5">
-              <span className="text-[0.64rem] font-bold text-slate-500">{axis.toUpperCase()}</span>
-              <MiniNum value={size[axis]} onCommit={(n) => onResize(axis, n, keepProp)} title={`${axis.toUpperCase()} size (mm)`} />
-            </label>
+      {/* line it up against another part without multi-select */}
+      {canAlign && (
+        <div className="mt-1.5 flex flex-wrap items-center gap-1 border-t border-slate-200 pt-1.5">
+          <span className="text-[0.6rem] font-extrabold uppercase tracking-wide text-slate-400">Align to</span>
+          {alignSelect('h-7 min-w-0 max-w-[11rem] flex-1 truncate rounded border border-slate-300 bg-white px-1 py-0 text-[0.66rem] leading-none text-slate-700')}
+          {ALIGN_ACTIONS.map((action) => (
+            <button
+              key={action.how}
+              type="button"
+              title={action.title}
+              className="h-7 rounded border border-emerald-500 px-1.5 text-[0.64rem] font-bold text-emerald-700 hover:bg-emerald-50"
+              onClick={() => onAlign?.(action.how)}
+            >
+              {action.label}
+            </button>
           ))}
-          <label
-            className="flex items-center gap-1 text-[0.62rem] text-slate-500"
-            title="On: resize all axes together (keep proportions). Off: free — the typed axis only."
-          >
-            <input
-              type="checkbox"
-              checked={keepProp}
-              onChange={(event) => setKeepProp(event.target.checked)}
-              className="h-3.5 w-3.5 accent-emerald-600"
-            />
-            keep proportions
-          </label>
+          {fitNote && <span className="w-full text-center text-[0.62rem] font-semibold text-emerald-700">{fitNote}</span>}
         </div>
       )}
 
+      {/* resize to a measurement, with a keep-proportions toggle */}
+      {sizeRow(false)}
+
       {/* pipe (hollow) vs rod (solid) + outer Ø / wall / inner Ø — the inner one sets the wall */}
-      {tube && (
-        <div className="mt-1.5 flex flex-wrap items-center gap-1.5 border-t border-slate-200 pt-1.5">
-          <label className="flex items-center gap-1" title="On: hollow pipe. Off: solid rod / cylinder.">
-            <input
-              type="checkbox"
-              checked={tube.isPipe}
-              onChange={(event) => onTube({ toPipe: event.target.checked })}
-              className="h-3.5 w-3.5 accent-emerald-600"
-            />
-            <span className="text-[0.6rem] font-extrabold uppercase tracking-wide text-slate-500">Pipe</span>
-          </label>
-          {tube.isPipe && (
-            <>
-              <label className="flex items-center gap-0.5" title="Outside diameter (mm)">
-                <span className="text-[0.64rem] font-bold text-slate-500">⌀</span>
-                <MiniNum value={tube.outer} onCommit={(n) => onTube({ diameter: Math.max(0.5, n) })} />
-              </label>
-              <label className="flex items-center gap-0.5" title="Wall thickness (mm)">
-                <span className="text-[0.64rem] font-bold text-slate-500">wall</span>
-                <MiniNum value={tube.wall} onCommit={(n) => onTube({ wall: Math.max(0.05, n) })} />
-              </label>
-              <label
-                className="flex items-center gap-0.5"
-                title="Inside diameter (mm) — changes the wall, the outside stays"
-              >
-                <span className="text-[0.64rem] font-bold text-slate-500">inner ⌀</span>
-                <MiniNum
-                  value={inner}
-                  onCommit={(n) => onTube({ wall: Math.max(0.05, (tube.outer - Math.max(0, n)) / 2) })}
-                />
-              </label>
-            </>
-          )}
-        </div>
-      )}
+      {tubeRow(false)}
 
       <div className="mt-1 text-center text-[0.58rem] text-slate-400">
         {mode === 'rotate' ? 'litirnir passa við hringina á partinum · ↺ snýr eins og örin · ' : ''}

@@ -6,9 +6,13 @@
  * the old menu bar + toolbar. Data-driven — the workbench builds the tabs and
  * wires every button to its handler. Dark gold chrome, cream text, gold only on
  * the active tab and primary / toggled-on buttons (the Boss theme).
+ *
+ * `compact` is the phone version: no group captions, a scrolling tab strip,
+ * and tapping the open tab folds its tools away so the bench gets the room.
  */
 
-import type { ElementType, ReactNode } from 'react';
+import { useState, type ElementType, type ReactNode } from 'react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 
 export interface RibbonButton {
   icon: ElementType;
@@ -45,32 +49,48 @@ export function Ribbon({
   active,
   onActive,
   right,
+  compact = false,
 }: {
   tabs: RibbonTabDef[];
   active: string;
   onActive: (id: string) => void;
   /** Right-aligned slot in the tab row (the workspace switch). */
   right?: ReactNode;
+  /** Phone: no captions, scrolling tabs, tap the open tab to fold the tools away. */
+  compact?: boolean;
 }) {
   const current = tabs.find((tab) => tab.id === active) ?? tabs[0];
+  const [folded, setFolded] = useState(false);
+  const toolsShown = !compact || !folded;
   return (
     <div className="bench-chrome flex flex-col border-t border-[var(--wb-panel-border)]">
       {/* tab strip */}
-      <div className="flex items-center gap-0.5 px-2 pt-1">
+      <div className={`flex items-center gap-0.5 ${compact ? 'overflow-x-auto px-1' : 'px-2 pt-1'}`}>
         {tabs.map((tab) => {
           const isOn = tab.id === current.id;
           return (
             <button
               key={tab.id}
               type="button"
-              onClick={() => onActive(tab.id)}
-              className={`shrink-0 border-b-2 px-3 pb-1.5 pt-1 text-[0.72rem] font-extrabold uppercase tracking-[0.09em] transition-colors ${
+              onClick={() => {
+                if (compact && isOn) {
+                  setFolded((f) => !f);
+                  return;
+                }
+                setFolded(false);
+                onActive(tab.id);
+              }}
+              aria-expanded={compact && isOn ? toolsShown : undefined}
+              className={`flex shrink-0 items-center gap-0.5 border-b-2 font-extrabold uppercase tracking-[0.09em] transition-colors ${
+                compact ? 'min-h-10 px-2.5 text-[0.7rem]' : 'px-3 pb-1.5 pt-1 text-[0.72rem]'
+              } ${
                 isOn
                   ? 'border-[var(--wb-accent)] text-[var(--wb-ink)]'
                   : 'border-transparent text-[var(--wb-tool-ink)] hover:text-[var(--wb-ink)]'
               }`}
             >
               {tab.label}
+              {compact && isOn && (toolsShown ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />)}
             </button>
           );
         })}
@@ -78,6 +98,7 @@ export function Ribbon({
       </div>
 
       {/* tool groups for the active tab */}
+      {toolsShown && (
       <div className="flex items-stretch gap-0 overflow-x-auto border-t border-[var(--wb-panel-border)] px-1 py-1">
         {current.groups.map((group, gi) => (
           <div key={`${current.id}-${gi}`} className="flex items-stretch">
@@ -110,13 +131,16 @@ export function Ribbon({
                   </button>
                 ))}
               </div>
-              <div className="px-1 pt-0.5 text-center text-[0.5rem] font-bold uppercase tracking-wider text-[var(--wb-ink-mute)]">
-                {group.cap}
-              </div>
+              {!compact && (
+                <div className="px-1 pt-0.5 text-center text-[0.5rem] font-bold uppercase tracking-wider text-[var(--wb-ink-mute)]">
+                  {group.cap}
+                </div>
+              )}
             </div>
           </div>
         ))}
       </div>
+      )}
     </div>
   );
 }
