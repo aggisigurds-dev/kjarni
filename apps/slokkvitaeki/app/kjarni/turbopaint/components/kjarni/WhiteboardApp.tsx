@@ -316,12 +316,13 @@ export function WhiteboardApp() {
   });
   // Forsíða (Verkefni, Agnar 2026-11-14): opnast sjálfkrafa á síma við venjulega ræsingu — EKKI þegar djúptengill
   // (?skoda=/?uttekt=) opnar tiltekna teikningu. Verkefni-hnappurinn opnar hana líka hvenær sem er.
-  // `?bord=<id>&ham=<hamur>` (Agnar 25.12.2026, „Hús og breytingar"): slóð sem opnar tiltekið borð beint í tilteknum ham.
+  // `?bord=<id>&ham=<hamur>` (Agnar 25.12.2026, „Hús og breytingar"): slóð sem opnar tiltekið borð beint í tilteknum ham, með
+  // allri teikningunni á skjánum. `&syn=3d` opnar þrívíddina strax (í síma er hún annars undir „Verkfæri").
   const [bordBeidni] = useState(() => {
     if (typeof window === "undefined") return null;
     const q = new URLSearchParams(window.location.search);
     const id = q.get("bord") || "";
-    return /^[\w-]{6,40}$/.test(id) ? { id, ham: q.get("ham") || "" } : null;
+    return /^[\w-]{6,40}$/.test(id) ? { id, ham: q.get("ham") || "", thrividd: q.get("syn") === "3d" } : null;
   });
   const [heimaOpin, setHeimaOpin] = useState(() => !skodunBeidni && !uttektBeidni && !bordBeidni && erSimi());
   const skodunVirk = useSkodun((s) => s.virk);
@@ -342,12 +343,17 @@ export function WhiteboardApp() {
         const til = await veljaBordVidRaesingu(bordBeidni.id).catch(() => true);
         if (til && HAMIR.some((x) => x.id === bordBeidni.ham)) useHamur.getState().setHamur(bordBeidni.ham as HamurId);
         const hrein = new URL(window.location.href);
-        ["bord", "ham"].forEach((k) => hrein.searchParams.delete(k));
+        ["bord", "ham", "syn"].forEach((k) => hrein.searchParams.delete(k));
         window.history.replaceState({}, "", hrein.pathname + hrein.search);
         await loadBoard();
         if (getCurrentBoardId() !== bordBeidni.id || !useBoardStore.getState().objects.length) {
           toast.error(til ? "Náði ekki í borðið. Athugaðu netið og opnaðu slóðina aftur." : "Borðið fannst ekki. Síðasta borð er opið í staðinn.");
+          return;
         }
+        const bord = useBoardStore.getState(), teikningar = bord.objects.filter((o) => o.type === "image");
+        const flotur = document.querySelector(".tp-drawing-surface")?.getBoundingClientRect();
+        if (flotur?.width) bord.setCamera(cameraFit(boardBounds(teikningar.length ? teikningar : bord.objects), flotur.width, flotur.height));
+        if (bordBeidni.thrividd && bord.objects.some((o) => o.husgerd?.gerd === "hus")) useHusgerd.getState().setThrividd(true);
       })();
     } else void loadBoard();
     // Prófunar-krókur: reykprófin (tools/turbopaint-smoke.cjs) lesa raun-stöðu

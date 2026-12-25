@@ -5,6 +5,7 @@ brunaveggjum í ei90" · „frekar bara sér ham í turboprint".
 
 Svarar þremur spurningum áður en breytt er: **hver er frí lofthæð**, **kemst milliloft fyrir** og **hvaða brunaveggir
 hækka um flokk**. Fleiri vinnuhamir → „Hús og breytingar", eða bein slóð: `/kjarni/turbopaint?bord=<id>&ham=husgerd`.
+Með `&syn=3d` opnast þrívíddin strax; í síma er hún annars undir „Verkfæri".
 
 ## Röðin
 

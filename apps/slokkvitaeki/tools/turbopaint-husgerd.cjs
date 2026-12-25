@@ -29,7 +29,9 @@ const DOC = {
   objects: [{ id: "blad", type: "rect", name: "Blað", x: 0, y: 0, width: 1400, height: 800, fill: "#ffffff", stroke: "#d6d3d1", strokeWidth: 1, cornerRadius: 0, rotation: 0, opacity: 1, locked: true, hidden: false }],
 };
 
-async function opna(b, taeki, bord = BORD) {
+const SKEMMA = { ...DOC.objects[0], id: "skemma", name: "Skemma", x: HUS.x, y: HUS.y, width: HUS.b * PPM, height: HUS.d * PPM, fill: "transparent", husgerd: { gerd: "hus", vegghaed: 5.7, maenir: 7, thak: 0.33 } };
+
+async function opna(b, taeki, bord = BORD, syn = "") {
   const ctx = await b.newContext(STILLINGAR[taeki]);
   const gripid = [];
   await ctx.route("**/*", (route) => {
@@ -37,7 +39,7 @@ async function opna(b, taeki, bord = BORD) {
     const skrif = !["GET", "HEAD", "OPTIONS"].includes(r.method());
     if (skrif) gripid.push(`${r.method()} ${u.replace(/\?.*$/, "")}`);
     if (!skrif && /turbopaint_boards/.test(u) && u.includes(`id=eq.${BORD}`)) {
-      const rod = { id: BORD, doc: DOC, updated_at: DOC.updatedAt, deleted: false };
+      const rod = { id: BORD, doc: syn ? { ...DOC, objects: [...DOC.objects, SKEMMA] } : DOC, updated_at: DOC.updatedAt, deleted: false };
       return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(/pgrst\.object/.test(r.headers().accept || "") ? rod : [rod]) });
     }
     if (skrif || /supabase\.co\//.test(u)) return route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
@@ -47,7 +49,7 @@ async function opna(b, taeki, bord = BORD) {
   const page = await ctx.newPage();
   const villur = [];
   page.on("pageerror", (e) => villur.push(e.message));
-  await page.goto(`${BASE}/kjarni/turbopaint?bord=${bord}&ham=husgerd`, { waitUntil: "domcontentloaded", timeout: 180000 });
+  await page.goto(`${BASE}/kjarni/turbopaint?bord=${bord}&ham=husgerd${syn}`, { waitUntil: "domcontentloaded", timeout: 180000 });
   await page.waitForFunction(() => window.__tpStore?.getState().hydrated, null, { timeout: 120000 });
   return { ctx, page, villur, gripid };
 }
@@ -236,6 +238,16 @@ const hlutir = (page) => page.evaluate(() => window.__tpStore.getState().objects
     check(N("engar villur í vafra"), !villur.length, villur.join(" | "));
     check(N("skrif aðeins á borðið sjálft og öll gripin"), gripid.every((g) => /turbopaint_boards|turbopaint\//.test(g)), [...new Set(gripid)].join(" "));
     await ctx.close();
+
+    // Hlekkur beint á þrívíddina (`&syn=3d`): sími sýnir húsið strax og alla teikninguna undir.
+    const beint = await opna(b, taeki, BORD, "&syn=3d");
+    check(N("&syn=3d opnar þrívíddina beint"), await beint.page.getByRole("button", { name: "Vista mynd" }).waitFor({ timeout: 15000 }).then(() => true, () => false));
+    await beint.page.keyboard.press("Escape");
+    await beint.page.waitForTimeout(300);
+    const sest = await beint.page.evaluate(() => { const s = window.__tpStore.getState(), sv = document.querySelector(".tp-drawing-surface").getBoundingClientRect(), o = s.objects.find((x) => x.husgerd), c = s.camera; return { v: o.x * c.scale + c.x, h: (o.x + o.width) * c.scale + c.x, breidd: sv.width, slod: location.search }; });
+    check(N("húsið sést allt á skjánum þegar þrívíddinni er lokað"), sest.v >= 0 && sest.h <= sest.breidd && !sest.slod, JSON.stringify(sest));
+    check(N("&syn=3d skrifar ekkert og engar villur"), !beint.gripid.length && !beint.villur.length, [...beint.gripid, ...beint.villur].join(" | "));
+    await beint.ctx.close();
   }
   if (TAEKI.includes("tolva")) {
     const { ctx, page, villur } = await opna(b, "tolva", "nErEkkiTil0001");
