@@ -4,7 +4,8 @@
 // leið og byrjað er að teikna.
 
 import { create } from "zustand";
-import { ALAG_REGLUR, EI_LITIR, HUS_UTLIT, lesaHusid, type HusGerd, type HusHlutur } from "./husgerd";
+import { ALAG_REGLUR, BILAR, EI_LITIR, HUS_UTLIT, INNKEYRSLA, lesaHusid, stadurBils, stadurInnkeyrslu, type BilTegund, type HusGerd, type HusHlutur } from "./husgerd";
+import { newId } from "./ids";
 import { useBoardStore } from "./store";
 import type { BoardObject, Tool } from "./types";
 
@@ -94,6 +95,42 @@ export function haettaTeikningu() {
   if (useHusgerd.getState().bida) useHusgerd.setState({ bida: null });
 }
 
+const sameiginlegt = { rotation: 0, locked: false, hidden: false };
+
+/** Setur 4,0 × 3,5 m innkeyrsluhurð í næsta lausa bil á útveggnum. false = hvergi pláss. */
+export function baetaInnkeyrslu(): boolean {
+  const s = useBoardStore.getState(), ppm = s.pixelsPerMeter, h = lesaHusid(s.objects);
+  const p = ppm ? stadurInnkeyrslu(h, ppm) : null;
+  if (!p || !ppm) return false;
+  haettaTeikningu();
+  s.addObjects([{
+    ...sameiginlegt, id: newId(), name: "Innkeyrsluhurð", type: "line", x: p[0], y: p[1], points: [0, 0, p[2] - p[0], p[3] - p[1]],
+    stroke: HUS_UTLIT.milliloft.stroke, strokeWidth: Math.max(2, ppm * 0.5), dash: "solid", opacity: 0.9, husgerd: { gerd: "op", haed: INNKEYRSLA.haed, stada: "nytt" },
+  } as BoardObject]);
+  return true;
+}
+
+/** Setur bíl í réttri stærð inn af næstu lausu innkeyrsluhurð. false = hvergi pláss. */
+export function baetaBil(tegund: BilTegund): boolean {
+  const s = useBoardStore.getState(), ppm = s.pixelsPerMeter;
+  const p = ppm ? stadurBils(lesaHusid(s.objects), ppm, tegund) : null;
+  if (!p || !ppm) return false;
+  haettaTeikningu();
+  const { stefna, ...k } = p;
+  s.addObjects([{
+    ...sameiginlegt, ...k, id: newId(), name: BILAR[tegund].heiti, type: "rect", stroke: "#334155", fill: "#94a3b8cc", strokeWidth: Math.max(1, ppm * 0.06),
+    cornerRadius: ppm * 0.35, opacity: 1, husgerd: { gerd: "bill", tegund, stefna },
+  } as BoardObject]);
+  return true;
+}
+
+/** Bíllinn eftir stærð tegundar og stefnu, um sömu miðju. */
+export function bilaKassi(o: { x: number; y: number; width: number; height: number }, tegund: BilTegund, stefna: number, ppm: number) {
+  const t = BILAR[tegund], langs = stefna % 180 === 0;
+  const width = (langs ? t.lengd : t.breidd) * ppm, height = (langs ? t.breidd : t.lengd) * ppm;
+  return { x: o.x + (o.width - width) / 2, y: o.y + (o.height - height) / 2, width, height };
+}
+
 /** Velur tólið og bíður eftir næsta hlut af réttri tegund. Skipti notandinn um tól án þess að teikna er hætt við. */
 export function byrjaTeikningu(gerd: HusGerd) {
   haettaTeikningu();
@@ -108,7 +145,12 @@ export function byrjaTeikningu(gerd: HusGerd) {
     if (nyr) {
       haettaTeikningu();
       bord.getState().patchObject(nyr.id, sniddurHlutur(nyr, gerd, s.objects, s.pixelsPerMeter), false);
-      if (gerd === "hus" || gerd === "holf") bord.setState({ objects: undirHina(bord.getState().objects, nyr.id) });
+      if (gerd === "hus" || gerd === "holf") {
+        // „Teikna aftur": nýja útlínan tekur við nafni og málum þeirrar gömlu, sem hverfur í sama sögu-skrefi.
+        const gamalt = lesaHusid(s.objects)[gerd];
+        if (gamalt) bord.getState().patchObject(nyr.id, { husgerd: gamalt.husgerd, name: gamalt.name } as Partial<BoardObject>, false);
+        bord.setState({ objects: undirHina(bord.getState().objects, nyr.id).filter((o) => o.id !== gamalt?.id) });
+      }
       bord.getState().setTool("select");
       useHusgerd.setState({ sidasti: nyr.id });
       return;

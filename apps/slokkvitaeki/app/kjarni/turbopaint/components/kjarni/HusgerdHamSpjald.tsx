@@ -4,20 +4,27 @@
 // brunahólfsins, reiknað af því sem er teiknað á borðið. Hægra spjaldið; þrívíddin er í HusgerdThrividd. Reiknikjarninn og
 // reglurnar með greinanúmerum eru í lib/board/husgerd.ts.
 
-import { AlertTriangle, Box, Check, Plus, X } from "lucide-react";
+import { AlertTriangle, Box, Check, Plus, RotateCw, X } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
+import { toast } from "sonner";
 import {
   ALAG_REGLUR,
+  BILAR,
   EI_FLOKKAR,
   EI_LITIR,
   LAGMARKS_LOFTHAED,
   PALLUR_ER_HAED_M2,
+  VINNUBIL,
+  bilKemstInn,
+  bilMal,
   bilTexti,
+  butarLinu,
   eiHeiti,
   eiSamantekt,
   friHaed,
   holfMal,
   hornABordi,
+  innkeyrslur,
   lesaHusid,
   lesaTolu,
   loftMal,
@@ -25,14 +32,18 @@ import {
   tala,
   veggMal,
   type Alag,
+  type BilTegund,
+  type BillObj,
   type EiFlokkur,
   type HusGerd,
   type HusHlutur,
+  type Husid,
   type LoftObj,
+  type OpObj,
   type Stada,
   type VeggObj,
 } from "../../lib/board/husgerd";
-import { LEIDBEINING, byrjaTeikningu, haettaTeikningu, useHusgerd } from "../../lib/board/husgerd-stada";
+import { LEIDBEINING, baetaBil, baetaInnkeyrslu, bilaKassi, byrjaTeikningu, haettaTeikningu, useHusgerd } from "../../lib/board/husgerd-stada";
 import { useBoardStore } from "../../lib/board/store";
 import type { BoardObject } from "../../lib/board/types";
 
@@ -124,6 +135,24 @@ function Mat({ gott, children }: { gott: boolean; children: ReactNode }) {
   );
 }
 
+function StoduVal({ gildi, onVal }: { gildi: Stada; onVal: (s: Stada) => void }) {
+  return (
+    <div className="mb-1 flex gap-1" role="group" aria-label="Staða">
+      {STODUR.map((s) => (
+        <button
+          key={s.id}
+          type="button"
+          aria-pressed={gildi === s.id}
+          onClick={() => onVal(s.id)}
+          className={`min-h-9 flex-1 rounded-md text-[12px] font-medium ${gildi === s.id ? "bg-[#0f766e] text-white" : "bg-white/6 text-stone-300 hover:bg-white/12"}`}
+        >
+          {s.texti}
+        </button>
+      ))}
+    </div>
+  );
+}
+
 function Loft({ o, hus, ppm }: { o: LoftObj; hus: ReturnType<typeof lesaHusid>["hus"]; ppm: number }) {
   const r = o.husgerd;
   const m = loftMal(o, hus, ppm);
@@ -140,21 +169,7 @@ function Loft({ o, hus, ppm }: { o: LoftObj; hus: ReturnType<typeof lesaHusid>["
         </span>
       </button>
       {!opid ? null : <>
-      {pallur ? (
-        <div className="mb-1 flex gap-1" role="group" aria-label="Staða">
-          {STODUR.map((s) => (
-            <button
-              key={s.id}
-              type="button"
-              aria-pressed={r.stada === s.id}
-              onClick={() => breyta(o.id, { ...r, stada: s.id })}
-              className={`min-h-9 flex-1 rounded-md text-[12px] font-medium ${r.stada === s.id ? "bg-[#0f766e] text-white" : "bg-white/6 text-stone-300 hover:bg-white/12"}`}
-            >
-              {s.texti}
-            </button>
-          ))}
-        </div>
-      ) : null}
+      {pallur ? <StoduVal gildi={r.stada} onVal={(stada) => breyta(o.id, { ...r, stada })} /> : null}
       <Metrar heiti="Gólf í hæð" gildi={r.golf} onGildi={(n) => n != null && breyta(o.id, { ...r, golf: n })} />
       <Metrar heiti="Þykkt gólfs" gildi={r.thykkt} onGildi={(n) => n != null && breyta(o.id, { ...r, thykkt: n })} />
       <Lina a="Frí hæð undir" b={`${tala(m.undir)} m`} sterk />
@@ -212,6 +227,105 @@ function ValinnVeggur({ o, hus, ppm }: { o: VeggObj; hus: ReturnType<typeof lesa
   );
 }
 
+const BIL_TEGUNDIR = Object.keys(BILAR) as BilTegund[];
+
+function ValinHurd({ o, ppm }: { o: OpObj; ppm: number }) {
+  const r = o.husgerd;
+  const b = butarLinu(o)[0];
+  const breidd = b ? Math.hypot(b.bx - b.ax, b.by - b.ay) / ppm : 0;
+  /** Breiddin breytist um miðju, svo hurðin situr áfram á sínum stað. */
+  const breidka = (n: number) => {
+    if (!b || !(n > 0.5) || !breidd) return;
+    const k = n / breidd, mx = (b.ax + b.bx) / 2, my = (b.ay + b.by) / 2, dx = (b.bx - b.ax) * k, dy = (b.by - b.ay) * k;
+    breyta(o.id, r, { x: mx - dx / 2, y: my - dy / 2, points: [0, 0, dx, dy] } as Partial<BoardObject>);
+  };
+  return (
+    <div className="mt-2 rounded-md border border-[#FE653F] bg-white/4 p-2">
+      <p className="pb-1 text-[12.5px] font-semibold text-white">{o.name}</p>
+      <StoduVal gildi={r.stada ?? "til"} onVal={(stada) => breyta(o.id, { ...r, stada })} />
+      <Metrar heiti="Breidd ops" gildi={breidd} onGildi={(n) => n && breidka(n)} />
+      <Metrar heiti="Hæð ops" gildi={r.haed} onGildi={(n) => n && breyta(o.id, { ...r, haed: n })} />
+    </div>
+  );
+}
+
+function ValinnBill({ o, h, ppm }: { o: BillObj; h: Husid; ppm: number }) {
+  const r = o.husgerd, t = BILAR[r.tegund];
+  const m = bilMal(o, h, ppm);
+  const setja = (tegund: BilTegund, stefna: number) =>
+    breyta(o.id, { gerd: "bill", tegund, stefna: (stefna % 360) as typeof r.stefna }, { ...bilaKassi(o, tegund, stefna, ppm), rotation: 0, ...(o.name === t.heiti ? { name: BILAR[tegund].heiti } : {}) } as Partial<BoardObject>);
+  return (
+    <div className="mt-2 rounded-md border border-[#FE653F] bg-white/4 p-2">
+      <div className="flex gap-2">
+        <select
+          aria-label="Tegund bíls"
+          value={r.tegund}
+          onChange={(e) => setja(e.target.value as BilTegund, r.stefna)}
+          className="h-9 flex-1 rounded-md border border-white/15 bg-[#1b1e29] px-1.5 text-[12.5px] text-white"
+        >
+          {BIL_TEGUNDIR.map((x) => (
+            <option key={x} value={x}>
+              {BILAR[x].heiti}
+            </option>
+          ))}
+        </select>
+        <button type="button" onClick={() => setja(r.tegund, r.stefna + 90)} className="flex min-h-9 items-center gap-1 rounded-md border border-white/15 bg-white/6 px-2 text-[12px] font-medium text-stone-100 hover:bg-white/12">
+          <RotateCw className="size-3.5" aria-hidden="true" />
+          Snúa
+        </button>
+      </div>
+      <Lina a="Lengd × breidd × hæð" b={`${tala(t.lengd, 1)} × ${tala(t.breidd, 1)} × ${tala(t.haed, 1)} m`} />
+      {Number.isFinite(m.friHaed) ? <Lina a="Frí hæð yfir honum" b={`${tala(m.friHaed)} m`} /> : null}
+      {m.naesti != null ? <Lina a="Í næsta bíl" b={`${tala(m.naesti, 1)} m`} /> : null}
+    </div>
+  );
+}
+
+/** Innkeyrsluhurðir og bílar: hvað er komið, hvað rekst á, og takkar sem setja næstu hurð og næsta bíl á lausan stað. */
+function Innkeyrsla({ h, ppm, validOp, valinnBill }: { h: Husid; ppm: number; validOp?: OpObj; valinnBill?: BillObj }) {
+  const inn = innkeyrslur(h, ppm);
+  const nyjar = inn.filter((i) => i.stada === "nytt").length;
+  const bilar = h.bilar.map((b) => bilMal(b, h, ppm, inn));
+  const vandi: string[] = [];
+  for (const i of inn) {
+    if (i.undir && !bilKemstInn("jeppi", i)) vandi.push(`${i.undir.name} liggur yfir hurð. Þar eru ${tala(i.friHaed)} m undir, ${bilKemstInn("folksbill", i) ? "nóg fyrir fólksbíl en ekki jeppa." : "of lágt fyrir bíl."}`);
+  }
+  const telja = (n: number, eitt: string, fleiri: string) => n && vandi.push(n === 1 ? `1 bíll ${eitt}` : `${n} bílar ${fleiri}`);
+  telja(bilar.filter((b) => !b.inni).length, "stendur út úr rýminu.", "standa út úr rýminu.");
+  telja(bilar.filter((b) => !b.haedNaegir).length, "rekst upp undir.", "rekast upp undir.");
+  telja(bilar.filter((b) => !b.hurdir).length, "kemst ekki um neina hurð.", "komast ekki um neina hurð.");
+  telja(bilar.filter((b) => b.naesti != null && b.naesti < VINNUBIL - 0.05).length, `er nær næsta bíl en ${tala(VINNUBIL, 0)} m.`, `eru nær næsta bíl en ${tala(VINNUBIL, 0)} m.`);
+  const takki = "flex min-h-9 items-center gap-1 rounded-md border border-white/15 bg-white/6 px-2 text-[12px] font-medium text-stone-100 hover:bg-white/12 disabled:opacity-40";
+  return (
+    <Kafli
+      titill="Innkeyrsla"
+      hnappur={
+        <button type="button" data-husgerd-innkeyrsla disabled={!h.hus} className={takki} onClick={() => baetaInnkeyrslu() || toast.message("Hvergi er laust bil á útveggnum. Teiknaðu hurðina með „Hurð“.")}>
+          <Plus className="size-3.5" aria-hidden="true" />
+          Innkeyrsluhurð
+        </button>
+      }
+    >
+      {inn.length ? <Lina a="Innkeyrsluhurðir" b={nyjar ? `${inn.length}, þar af ${nyjar} ${nyjar === 1 ? "ný" : "nýjar"}` : inn.length} sterk /> : null}
+      {bilar.length ? <Lina a="Bílar inni" b={bilar.length} sterk /> : null}
+      <div className="flex flex-wrap gap-1.5 pt-1.5" role="group" aria-label="Bæta við bíl">
+        {BIL_TEGUNDIR.map((t) => (
+          <button key={t} type="button" data-husgerd-bill={t} disabled={!inn.length} className={takki} onClick={() => baetaBil(t) || toast.message(`${BILAR[t].heiti} kemst hvergi fyrir innan við hurð sem er laus.`)}>
+            <Plus className="size-3.5" aria-hidden="true" />
+            {BILAR[t].heiti}
+          </button>
+        ))}
+      </div>
+      {valinnBill ? <ValinnBill key={valinnBill.id} o={valinnBill} h={h} ppm={ppm} /> : null}
+      {validOp ? <ValinHurd key={validOp.id} o={validOp} ppm={ppm} /> : null}
+      {vandi.map((v) => (
+        <Mat key={v} gott={false}>{v}</Mat>
+      ))}
+      {bilar.length && !vandi.length ? <Mat gott>Allir komast inn og {tala(VINNUBIL, 0)} m eða meira er á milli þeirra.</Mat> : null}
+    </Kafli>
+  );
+}
+
 export function HusgerdHamSpjald() {
   const objects = useBoardStore((s) => s.objects);
   const ppm = useBoardStore((s) => s.pixelsPerMeter);
@@ -244,6 +358,7 @@ export function HusgerdHamSpjald() {
   const undirHaed = hm && hm.haedYfir > 0.5 ? Math.min(...haedir.filter((l) => skorunVidKassa(hornABordi(h.holf!), l) > 0).map((l) => l.husgerd.golf - l.husgerd.thykkt)) : 0;
   const valinn = h.veggir.find((v) => selectedIds.includes(v.id));
   const validOp = h.op.find((v) => selectedIds.includes(v.id));
+  const valinnBill = h.bilar.find((v) => selectedIds.includes(v.id));
   const regla = h.holf ? ALAG_REGLUR[h.holf.husgerd.alag] : null;
   const vantarFlokk = regla ? ei.filter((g) => g.verdur < regla.ei) : [];
 
@@ -298,6 +413,9 @@ export function HusgerdHamSpjald() {
                   <Metrar heiti="Bil milli bita" gildi={r.bitabil ?? null} tomt="–" onGildi={(n) => breyta(h.hus!.id, { ...r, bitabil: n ?? undefined })} />
                 </>
               ) : null}
+              <div className="pt-2">
+                <Teikna gerd="hus" texti="Teikna útlínuna aftur" />
+              </div>
             </details>
           </>
         ) : (
@@ -310,6 +428,8 @@ export function HusgerdHamSpjald() {
           <Loft key={o.id} o={o} hus={h.hus} ppm={ppm} />
         ))}
       </Kafli>
+
+      <Innkeyrsla h={h} ppm={ppm} validOp={validOp} valinnBill={valinnBill} />
 
       <Kafli titill="Brunaveggir" hnappur={<Teikna gerd="veggur" texti="Veggur" />}>
         {ei.map((g) => (
@@ -338,7 +458,7 @@ export function HusgerdHamSpjald() {
         {vantarFlokk.length && regla ? <Mat gott={false}>Brunaálagið kallar á EI {regla.ei} allan hringinn. {tala(vantarFlokk.reduce((s, g) => s + g.lengd, 0), 0)} m eru lægri.</Mat> : null}
       </Kafli>
 
-      <Kafli titill="Brunahólfið" hnappur={h.holf ? null : <Teikna gerd="holf" texti="Afmarka" />}>
+      <Kafli titill="Brunahólfið" hnappur={<Teikna gerd="holf" texti={h.holf ? "Afmarka aftur" : "Afmarka"} />}>
         {hm && h.holf && regla ? (
           <>
             <Lina a="Gólf" b={`${tala(hm.golf, 0)} m²`} />
@@ -373,7 +493,6 @@ export function HusgerdHamSpjald() {
       </Kafli>
 
       <Kafli titill="Hurðir og efri hæð" hnappur={<Teikna gerd="op" texti="Hurð" />}>
-        {validOp ? <Metrar key={validOp.id} heiti="Hæð ops" gildi={validOp.husgerd.haed} onGildi={(n) => n && breyta(validOp.id, { gerd: "op", haed: n })} /> : null}
         {haedir.map((o) => (
           <Loft key={o.id} o={o} hus={h.hus} ppm={ppm} />
         ))}

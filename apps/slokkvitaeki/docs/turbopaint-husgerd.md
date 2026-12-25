@@ -12,7 +12,11 @@ hækka um flokk**. Fleiri vinnuhamir → „Hús og breytingar", eða bein sló�
 2. „Mál af sniði": salarhæð við vegg og í mæni, þykkt þaks, og hæð undir bitum ef þeir standa niður úr þakinu.
 3. **Afmarkaðu** rýmið (brunahólfið) eftir miðjum veggjum og veldu brunaálag.
 4. Teiknaðu **veggi** hólfsins, **milliloft** (er fyrir / nýtt / fer), **hurðir** og **hæð yfir rýminu**.
-5. „Sjá húsið í 3D": Í dag · Eftir breytingu · Þak · Vista mynd.
+5. **Innkeyrsla:** „+ Innkeyrsluhurð" setur 4,0 × 3,5 m hurð mitt í næsta bil á milli burðarsúlna þar sem ekkert op er
+   (`bitabil` ræður bilunum). „+ Fólksbíll / Jeppi / Breyttur jeppi / Sendibíll" setur bíl í réttri stærð inn af næstu
+   lausu hurð sem hann kemst um. Hvort tveggja má draga til. Spjaldið varar við palli sem er of lágur yfir hurð, bíl sem
+   rekst upp undir, stendur út úr rýminu, kemst ekki um neina hurð eða er nær næsta bíl en 1 m.
+6. „Sjá húsið í 3D": Í dag · Eftir breytingu · Þak · Vista mynd.
 
 ## Salarhæð er ekki lofthæð
 
@@ -28,6 +32,9 @@ Aðaluppdrættir og skráningartafla gefa salarhæð: gólf að efri brún þaks
 | Burður: R 60 · R 90 · R 120 | 9.9.3, tafla 9.10 | `ALAG_REGLUR.r` |
 | Stærð hólfs án úðakerfis: 2.000 · 1.000 m², allar hæðir hólfsins samanlagt, brúttó | 9.6.12, tafla 9.07 | `ALAG_REGLUR.hamark` |
 | Milliloft yfir 200 m² eða helmingi gólfsins telst sérstök hæð | 9.3.1 / 9.3.2 | `PALLUR_ER_HAED_M2` |
+
+Stærðir bíla (`BILAR`) eru dæmigerð mál án spegla og bilin (`BIL_I_HURD`, `BIL_YFIR`, `VINNUBIL`) vinnuviðmið hamsins, ekki
+reglugerð. Súlubil eru lesin af uppdrætti; hvort vindstífing er í bili sér burðarvirkishönnuður.
 
 Leiðbeinandi mat. Brunahönnuður staðfestir; yfir 800 MJ/m² er brunahönnun skylda (9.2.4).
 

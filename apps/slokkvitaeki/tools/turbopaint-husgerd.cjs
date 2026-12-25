@@ -126,6 +126,64 @@ const hlutir = (page) => page.evaluate(() => window.__tpStore.getState().objects
     check(N("spjaldið: takkar ≥ 36 px, ekkert klippt, ekkert lárétt skrun"), !m.lagir.length && m.ut <= 0 && m.inni && m.skrun <= 0, JSON.stringify(m));
     await mynd("spjald");
 
+    // Brunahólfið: horn fyrir horn með fjölhyrningstólinu, L-laga, og efri hæð sem liggur yfir hluta þess
+    const holf = [[0, 15], [60, 15], [60, 30], [30, 30], [30, 22], [0, 22]];
+    const afmarka = async () => {
+      await opnaSpjald();
+      await page.locator('[data-husgerd-teikna="holf"]:visible').first().click();
+      await page.waitForTimeout(250);
+      for (const [x, y] of [...holf, holf[0]]) {
+        const p = await pkt(x, y);
+        await (simi ? page.touchscreen.tap(...p) : page.mouse.click(...p));
+        await page.waitForTimeout(120);
+      }
+      await page.waitForTimeout(300);
+    };
+    await afmarka();
+    await draga("haed", 45, 18, 60, 30);
+    await page.evaluate(() => window.__tpStore.getState().setSelected([]));
+    await opnaSpjald();
+    const allir = await hlutir(page), hh = allir.find((o) => o.g.gerd === "holf");
+    check(N("brunahólfið er hlutur hamsins, ekki 🏠 rými, og liggur undir veggnum"), hh && !hh.isRoom && allir.findIndex((o) => o.g.gerd === "holf") < allir.findIndex((o) => o.g.gerd === "veggur"), JSON.stringify(allir.map((o) => o.g.gerd)));
+    const th = await spjaldTexti(page);
+    const golf = Number((th.match(/Gólf ([\d.]+) m²/) || [])[1]), yfir = Number((th.match(/REI 90 ([\d.]+) m²/) || [])[1]);
+    check(N("L-laga hólf mælist 660 m² og hæðin yfir því 180 m²"), Math.abs(golf - 660) <= 12 && Math.abs(yfir - 180) <= 8, `${golf} / ${yfir}`);
+    check(N("hæðin yfir rýminu: 2,84 m undir henni"), /Undir efri hæð, 1\d\d m² 2,84 m/.test(th), th.slice(0, 260));
+    // Innkeyrsluhurð og bílar: takkarnir velja staðinn sjálfir, og hlutirnir eru í réttri stærð
+    const smella = async (val) => {
+      await page.evaluate(() => window.__tpStore.getState().setSelected([]));
+      await opnaSpjald();
+      await page.locator(`${val}:visible`).first().click();
+      await page.waitForTimeout(150);
+    };
+    await smella("[data-husgerd-innkeyrsla]");
+    await smella("[data-husgerd-innkeyrsla]");
+    await smella('[data-husgerd-bill="jeppi"]');
+    await smella('[data-husgerd-bill="folksbill"]');
+    await smella('[data-husgerd-bill="sendibill"]');
+    const inn = await hlutir(page), nyjar = inn.filter((o) => o.g.gerd === "op" && o.g.stada === "nytt"), bilar = inn.filter((o) => o.g.gerd === "bill");
+    check(N("tvær innkeyrsluhurðir og þrír bílar komnir"), nyjar.length === 2 && bilar.length === 3, JSON.stringify(inn.map((o) => [o.name, o.g.gerd])));
+    const jeppi = bilar.find((o) => o.g.tegund === "jeppi");
+    check(N("jeppinn er 2 × 5 m og stendur þvert á hurðina"), jeppi && Math.abs(Math.min(jeppi.w, jeppi.h) / PPM - 2) < 0.02 && Math.abs(Math.max(jeppi.w, jeppi.h) / PPM - 5) < 0.02, jeppi && `${jeppi.w} × ${jeppi.h}`);
+    await page.getByRole("button", { name: "Snúa" }).locator("visible=true").first().click();
+    await page.waitForTimeout(150);
+    const snuinn = (await hlutir(page)).filter((o) => o.g.gerd === "bill").find((o) => o.g.tegund === "sendibill"), adur = bilar.find((o) => o.g.tegund === "sendibill");
+    check(N("„Snúa“ snýr bílnum um 90° um eigin miðju"), Math.abs(snuinn.w - adur.h) < 0.5 && Math.abs(snuinn.x + snuinn.w / 2 - adur.x - adur.w / 2) < 0.5 && snuinn.g.stefna === (adur.g.stefna + 90) % 360, JSON.stringify([adur, snuinn]));
+    await page.evaluate(() => { window.__tpStore.getState().undo(); window.__tpStore.getState().setSelected([]); });
+    await opnaSpjald();
+    const ti = await spjaldTexti(page);
+    check(N("spjaldið telur hurðir og bíla"), /Innkeyrsluhurðir \d, þar af 2 nýjar/.test(ti) && /Bílar inni 3/.test(ti), (ti.match(/Innkeyrsla .{0,260}/) || [])[0]);
+    await mynd("bilar");
+    // Teikna aftur: ný útlína tekur við málum þeirrar gömlu
+    await page.locator('[data-husgerd-spjald]:visible summary').first().click().catch(() => {});
+    if (!(await page.locator('[data-husgerd-teikna="hus"]:visible').count())) await page.locator('[data-husgerd-spjald]:visible summary').first().click();
+    await draga("hus", 0, 0, HUS.b, HUS.d);
+    const eftirHus = (await hlutir(page)).filter((o) => o.g.gerd === "hus");
+    check(N("„Teikna útlínuna aftur“: eitt hús og málin haldast"), eftirHus.length === 1 && eftirHus[0].id !== hus.id && eftirHus[0].g.vegghaed === 5.7 && eftirHus[0].g.maenir === 7, JSON.stringify(eftirHus.map((o) => o.g)));
+    await page.evaluate(() => window.__tpStore.getState().setSelected([]));
+    await opnaSpjald();
+    await mynd("holf");
+
     // Þrívíddin
     await page.locator("[data-husgerd-3d]:visible").first().click();
     const g3 = page.locator("[data-husgerd3d]");
@@ -133,7 +191,7 @@ const hlutir = (page) => page.evaluate(() => window.__tpStore.getState().objects
     await page.waitForTimeout(700);
     const lesa = async () => JSON.parse(await g3.getAttribute("data-husgerd3d"));
     const e = await lesa();
-    check(N("3D: veggur, milliloft og hurð komin, sýnir stöðuna eftir breytingu"), e.veggir === 1 && e.loft === 1 && e.op === 1 && e.eftir === true, JSON.stringify(e));
+    check(N("3D: veggur, milliloft, hurðir og bílar komin, sýnir stöðuna eftir breytingu"), e.veggir === 1 && e.loft === 2 && e.op === 3 && e.bilar === 3 && e.eftir === true, JSON.stringify(e));
     const litir = () => page.evaluate(() => {
       const c = document.querySelector("[data-husgerd3d] canvas"), k = document.createElement("canvas");
       k.width = 300; k.height = Math.round((300 * c.height) / c.width);
@@ -164,7 +222,7 @@ const hlutir = (page) => page.evaluate(() => window.__tpStore.getState().objects
     await page.keyboard.press("Delete");
     await page.keyboard.press("Escape");
     await page.waitForTimeout(300);
-    check(N("3D lokast með Esc og Delete eyddi engu á borðinu undir"), !(await g3.count()) && (await hlutir(page)).length === 4);
+    check(N("3D lokast með Esc og Delete eyddi engu á borðinu undir"), !(await g3.count()) && (await hlutir(page)).length === 11);
 
     // Hætta við: tólið fer til baka og næsti kassi er venjulegur
     await opnaSpjald();

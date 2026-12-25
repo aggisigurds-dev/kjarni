@@ -130,6 +130,13 @@ function HaedarMerki({ obj }: { obj: Extract<BoardObject, { type: "image" }> }) 
  * eigin áskrift: textinn breytist þegar HÚSIÐ breytist þótt hluturinn sjálfur sé óbreyttur, og ObjectNode er minnisaður. */
 function HusgerdMerki({ obj, pixelsPerMeter }: { obj: BoardObject; pixelsPerMeter: number | null }) {
   const texti = useBoardStore((s) => merkiHlutar(obj, (s.objects.find((o) => o.husgerd?.gerd === "hus" && o.type === "rect" && !o.hidden) as HusObj | undefined) ?? null, pixelsPerMeter));
+  const utHlid = useBoardStore((s) => {
+    if (obj.husgerd?.gerd !== "op" || (obj.type !== "line" && obj.type !== "polyline")) return -1;
+    const h = s.objects.find((o) => o.husgerd?.gerd === "hus" && o.type === "rect" && !o.hidden);
+    if (h?.type !== "rect") return -1;
+    const p = obj.points, larett = Math.abs(p[2] - p[0]) >= Math.abs(p[3] - p[1]);
+    return (larett ? obj.y + (p[1] + p[3]) / 2 > h.y + h.height / 2 : obj.x + (p[0] + p[2]) / 2 > h.x + h.width / 2) ? 1 : -1;
+  });
   if (!texti || !pixelsPerMeter) return null;
   const linur = texti.split("\n");
   const lengst = Math.max(...linur.map((l) => l.length));
@@ -147,9 +154,12 @@ function HusgerdMerki({ obj, pixelsPerMeter }: { obj: BoardObject; pixelsPerMete
     // Stuttir bútar og gönguhurðir bera ekki merki: þau lægju hvert ofan á öðru við horn hólfsins.
     if (obj.husgerd?.gerd === "op" ? lengd < 2 * pixelsPerMeter : lengd < lengst * letur * 0.62) return null;
     snuningur = Math.abs(dx) >= Math.abs(dy) ? 0 : -90;
-    const ut = letur * 0.65 + obj.strokeWidth;
-    x = (p[0] + p[2]) / 2 - (snuningur ? ut : 0);
-    y = (p[1] + p[3]) / 2 - (snuningur ? 0 : ut);
+    // Hurðir standa þétt á vegg: merkið er aldrei meira en helmingi lengra en hurðin.
+    if (obj.husgerd?.gerd === "op") letur = Math.min(letur, (lengd * 1.5) / (lengst * 0.56));
+    // Mál hurðar stendur utan við húsið, svo það lendi ekki ofan á bílum og rýminu innan við hana.
+    const ut = (letur * 0.65 + obj.strokeWidth) * utHlid;
+    x = (p[0] + p[2]) / 2 + (snuningur ? ut : 0);
+    y = (p[1] + p[3]) / 2 + (snuningur ? 0 : ut);
   }
   const breidd = letur * Math.max(10, lengst * 0.8);
   const haed = linur.length * letur * 1.15;

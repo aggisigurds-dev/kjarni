@@ -8,6 +8,7 @@ import { X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getAssetBlob } from "../../lib/board/assets";
 import {
+  BILAR,
   EI_LITIR,
   HUS_UTLIT,
   bilTexti,
@@ -23,7 +24,7 @@ import {
   type EiFlokkur,
   type HusObj,
 } from "../../lib/board/husgerd";
-import { bitar3D, midjaHuss, thak3D, utveggir3D, veggir3D } from "../../lib/board/husgerd-3d";
+import { BIL_SNID, bitar3D, midjaHuss, thak3D, utveggir3D, veggir3D } from "../../lib/board/husgerd-3d";
 import { saekjaThree, type Three } from "../../lib/board/three-hleda";
 import type { BoardObject, ImageObject } from "../../lib/board/types";
 
@@ -90,7 +91,7 @@ interface Sjonarhorn {
 export default function HusgerdThrividd({ objects, pixelsPerMeter, titill, onClose }: { objects: BoardObject[]; pixelsPerMeter: number | null; titill: string; onClose: () => void }) {
   const gamur = useRef<HTMLDivElement>(null);
   const h = useMemo(() => lesaHusid(objects), [objects]);
-  const breytingar = h.loft.some((l) => l.husgerd.stada !== "til") || h.veggir.some((v) => v.husgerd.nu !== v.husgerd.verdur);
+  const breytingar = h.loft.some((l) => l.husgerd.stada !== "til") || h.veggir.some((v) => v.husgerd.nu !== v.husgerd.verdur) || h.op.some((o) => (o.husgerd.stada ?? "til") !== "til") || h.bilar.length > 0;
   const [eftir, setEftir] = useState(true);
   const [thak, setThak] = useState(false);
   const [villa, setVilla] = useState<string | null>(null);
@@ -262,21 +263,55 @@ export default function HusgerdThrividd({ objects, pixelsPerMeter, titill, onClo
           } else if (!mjor) midi([l.name, `hæð undir ${tala(mal.undir)} m`], litur, cx, g.golf + 0.2, cz, 5);
         }
 
-        // Hurðarop: blár flötur í réttri hæð
-        const opE = efni(HUS_UTLIT.op.stroke, 0.7, { depthWrite: true });
+        // Hurðarop: blár flötur í réttri hæð, nýjar hurðir grænar eins og nýtt milliloft
+        const opE = efni(HUS_UTLIT.op.stroke, 0.7, { depthWrite: true }), nyE = efni("#0f766e", 0.78, { depthWrite: true });
         for (const o of h.op) {
+          const stada = o.husgerd.stada ?? "til";
+          if (stada === (eftir ? "burt" : "nytt")) continue;
           for (const b of butarLinu(o)) {
             const L = Math.hypot(b.bx - b.ax, b.by - b.ay) / ppm;
             const g = new T.BoxGeometry(L, o.husgerd.haed, 0.34);
             losa.push(g);
-            const k = new T.Mesh(g, opE);
+            const k = new T.Mesh(g, stada === "nytt" ? nyE : opE);
             const x = ((b.ax + b.bx) / 2 - m.x) / ppm, z = ((b.ay + b.by) / 2 - m.y) / ppm;
             k.position.set(x, o.husgerd.haed / 2, z);
             k.rotation.y = -Math.atan2(b.by - b.ay, b.bx - b.ax);
             k.renderOrder = 6;
             svid.add(k);
-            if (L >= 2 && !mjor) midi([`${tala(L, 1)} × ${tala(o.husgerd.haed)} m`], "#0369a1", x, o.husgerd.haed + 0.1, z, 4);
+            if (L >= 2 && !mjor) midi([`${tala(L, 1)} × ${tala(o.husgerd.haed)} m`], stada === "nytt" ? "#0f766e" : "#0369a1", x, o.husgerd.haed + 0.1, z, 4);
           }
+        }
+
+        // Bílar í réttri stærð: aðeins í „Eftir breytingu"
+        if (eftir) {
+          const ruda = efni(0x1e293b), dekk = efni(0x1c1917), lakk = [0xc3c8d0, 0x475569, 0x8c8577, 0x274060].map((l) => efni(l));
+          h.bilar.forEach((b, i) => {
+            const t = BILAR[b.husgerd.tegund], sn = BIL_SNID[b.husgerd.tegund];
+            const bill = new T.Group();
+            const skera = (p: [number, number][], br: number, e: Three) => {
+              const f = new T.Shape();
+              p.forEach(([u, v], k) => (k ? f.lineTo((0.5 - u) * t.lengd, v * t.haed) : f.moveTo((0.5 - u) * t.lengd, v * t.haed)));
+              const g = new T.ExtrudeGeometry(f, { depth: br, bevelEnabled: false });
+              losa.push(g);
+              const o = new T.Mesh(g, e);
+              o.position.z = -br / 2;
+              bill.add(o);
+            };
+            skera(sn.hus, t.breidd * 0.96, lakk[i % lakk.length]);
+            skera(sn.rudur, t.breidd * 0.97, ruda);
+            const hg = new T.CylinderGeometry(sn.radius, sn.radius, 0.28, 20);
+            losa.push(hg);
+            for (const u of sn.hjol) for (const hl of [-1, 1]) {
+              const o = new T.Mesh(hg, dekk);
+              o.rotation.x = Math.PI / 2;
+              o.position.set((0.5 - u) * t.lengd, sn.radius, hl * (t.breidd / 2 - 0.14));
+              bill.add(o);
+            }
+            const hornin = hornABordi(b);
+            bill.position.set(((hornin[0] + hornin[4]) / 2 - m.x) / ppm, 0.05, ((hornin[1] + hornin[5]) / 2 - m.y) / ppm);
+            bill.rotation.y = -((b.husgerd.stefna + (b.rotation || 0)) * Math.PI) / 180;
+            svid.add(bill);
+          });
         }
         if (h.holf) {
           const c = rymstiStadur(hornABordi(h.holf));
@@ -461,7 +496,7 @@ export default function HusgerdThrividd({ objects, pixelsPerMeter, titill, onClo
         canvas.addEventListener("contextmenu", samhengi);
         const ro = new ResizeObserver(staerd);
         ro.observe(el);
-        el.dataset.husgerd3d = JSON.stringify({ veggir: h.veggir.length, loft: h.loft.length, op: h.op.length, bitar: thak ? b3.bitar.length : 0, midar: midar.length, golf: !!golf, eftir });
+        el.dataset.husgerd3d = JSON.stringify({ veggir: h.veggir.length, loft: h.loft.length, op: h.op.length, bilar: eftir ? h.bilar.length : 0, bitar: thak ? b3.bitar.length : 0, midar: midar.length, golf: !!golf, eftir });
         setHledst(false);
         hreinsa = () => {
           if (raf) cancelAnimationFrame(raf);

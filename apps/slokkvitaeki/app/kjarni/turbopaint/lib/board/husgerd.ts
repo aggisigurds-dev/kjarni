@@ -44,6 +44,15 @@ export interface VeggReitur {
 export interface OpReitur {
   gerd: "op";
   haed: number;
+  /** Vantar = er fyrir. */
+  stada?: Stada;
+}
+export type BilTegund = "folksbill" | "jeppi" | "breyttur" | "sendibill";
+/** Bíll í réttri stærð: kassi á borðinu. `stefna` = hvert framendinn snýr, gráður réttsælis frá „til hægri". */
+export interface BillReitur {
+  gerd: "bill";
+  tegund: BilTegund;
+  stefna: 0 | 90 | 180 | 270;
 }
 export interface LoftReitur {
   gerd: "loft";
@@ -59,7 +68,7 @@ export interface HolfReitur {
   gerd: "holf";
   alag: Alag;
 }
-export type HusHlutur = HusReitur | VeggReitur | OpReitur | LoftReitur | HolfReitur;
+export type HusHlutur = HusReitur | VeggReitur | OpReitur | LoftReitur | HolfReitur | BillReitur;
 export type HusGerd = "hus" | "holf" | "milliloft" | "haed" | "veggur" | "op";
 
 /* ── Reglur (byggingarreglugerð 112/2012, lesin 25.12.2026) ────────────────────────────────────────────────────── */
@@ -76,6 +85,18 @@ export const ALAG_REGLUR: Record<Alag, { heiti: string; stutt: string; ei: EiFlo
   medal: { heiti: "800–1.600 MJ/m²", stutt: "800–1.600", ei: 90, r: 90, hamark: 1000 },
   hatt: { heiti: "yfir 1.600 MJ/m²", stutt: "yfir 1.600", ei: 120, r: 120, hamark: 1000 },
 };
+
+/** Dæmigerð mál í metrum án spegla, námunduð upp. Breyttur jeppi er á 38–44 tommu dekkjum. */
+export const BILAR: Record<BilTegund, { heiti: string; lengd: number; breidd: number; haed: number }> = {
+  folksbill: { heiti: "Fólksbíll", lengd: 4.6, breidd: 1.85, haed: 1.5 },
+  jeppi: { heiti: "Jeppi", lengd: 5, breidd: 2, haed: 2 },
+  breyttur: { heiti: "Breyttur jeppi", lengd: 5.3, breidd: 2.4, haed: 2.4 },
+  sendibill: { heiti: "Sendibíll", lengd: 6, breidd: 2.05, haed: 2.75 },
+};
+/** Ný innkeyrsluhurð: jeppi á stórum dekkjum og hár sendibíll komast inn. */
+export const INNKEYRSLA = { breidd: 4, haed: 3.5 };
+/** Vinnuviðmið hamsins (ekki reglugerð): rými beggja vegna bíls í hurð, yfir honum, og á milli bíla sem unnið er við. */
+export const BIL_I_HURD = 0.3, BIL_YFIR = 0.2, VINNUBIL = 1;
 
 /** Sömu litir og í brunaveggjablaðinu sem Agnar vinnur með: EI 60 appelsínugult, EI 90 rautt. */
 export const EI_LITIR: Record<EiFlokkur, string> = { 0: "#78716c", 30: "#eab308", 60: "#ea7d00", 90: "#cc1420", 120: "#6b0f1a" };
@@ -101,6 +122,7 @@ export type HolfObj = Med<RectObject, HolfReitur>;
 export type LoftObj = Med<RectObject, LoftReitur>;
 export type VeggObj = Med<LineObject, VeggReitur>;
 export type OpObj = Med<LineObject, OpReitur>;
+export type BillObj = Med<RectObject, BillReitur>;
 
 export interface Husid {
   hus: HusObj | null;
@@ -108,11 +130,12 @@ export interface Husid {
   loft: LoftObj[];
   veggir: VeggObj[];
   op: OpObj[];
+  bilar: BillObj[];
 }
 
 /** Hlutir hamsins á borðinu. Faldir hlutir teljast ekki. Séu tveir kassar merktir „hús" ræður sá fyrsti. */
 export function lesaHusid(objects: BoardObject[]): Husid {
-  const ut: Husid = { hus: null, holf: null, loft: [], veggir: [], op: [] };
+  const ut: Husid = { hus: null, holf: null, loft: [], veggir: [], op: [], bilar: [] };
   for (const o of objects) {
     const g = o.husgerd;
     if (!g || o.hidden) continue;
@@ -120,6 +143,7 @@ export function lesaHusid(objects: BoardObject[]): Husid {
       if (g.gerd === "hus") ut.hus ??= o as HusObj;
       else if (g.gerd === "holf") ut.holf ??= o as HolfObj;
       else if (g.gerd === "loft") ut.loft.push(o as LoftObj);
+      else if (g.gerd === "bill") ut.bilar.push(o as BillObj);
     } else if (o.type === "line" || o.type === "polyline") {
       if (g.gerd === "veggur") ut.veggir.push(o as VeggObj);
       else if (g.gerd === "op") ut.op.push(o as OpObj);
@@ -198,9 +222,11 @@ export function friHaed(hus: HusObj, svaedi: Kassi, ppm: number, golf = 0): FriH
 
 /* ── Fletir ────────────────────────────────────────────────────────────────────────────────────────────────────── */
 
-/** Horn hlutar í borðhnitum. */
-export function hornABordi(o: Pick<RectObject, "x" | "y" | "width" | "height" | "horn">): number[] {
-  return localCorners(o).map((v, i) => v + (i % 2 ? o.y : o.x));
+/** Horn hlutar í borðhnitum (snúningur um efra vinstra hornið, eins og Konva). */
+export function hornABordi(o: Pick<RectObject, "x" | "y" | "width" | "height" | "horn"> & { rotation?: number }): number[] {
+  const a = ((o.rotation || 0) * Math.PI) / 180, c = Math.cos(a), s = Math.sin(a);
+  const l = localCorners(o);
+  return l.map((v, i) => (i % 2 ? o.y + s * l[i - 1] + c * v : o.x + c * v - s * l[i + 1]));
 }
 
 /** Flatarmál (borðdílar²) þess hluta marghyrningsins sem er innan kassans (Sutherland–Hodgman). */
@@ -427,6 +453,201 @@ export function holfMal(h: Husid, ppm: number): HolfMal | null {
   return { golf, loft, samtals, hamark, eftir: hamark - samtals, haedYfir, loftErHaed: staersta > PALLUR_ER_HAED_M2 || loft > golf / 2 };
 }
 
+/* ── Innkeyrsluhurðir og bílar (Agnar 25.12.2026: „nokkrar fleiri innkeyrsluhurðir, sem bíll og jeppi kemst inn og getur
+ * verið pláss fyrir nokkra bíla inni") ─────────────────────────────────────────────────────────────────────────── */
+
+interface Hlid {
+  /** Byrjun hliðarinnar, stefnan eftir henni og stefnan inn í húsið (borðhnit, einingarvigrar). */
+  x: number;
+  y: number;
+  ex: number;
+  ey: number;
+  nx: number;
+  ny: number;
+  lengd: number;
+  langveggur: boolean;
+}
+function hlidarHuss(h: Kassi): Hlid[] {
+  const l = h.width >= h.height;
+  return [
+    { x: h.x, y: h.y + h.height, ex: 1, ey: 0, nx: 0, ny: -1, lengd: h.width, langveggur: l },
+    { x: h.x, y: h.y, ex: 1, ey: 0, nx: 0, ny: 1, lengd: h.width, langveggur: l },
+    { x: h.x, y: h.y, ex: 0, ey: 1, nx: 1, ny: 0, lengd: h.height, langveggur: !l },
+    { x: h.x + h.width, y: h.y, ex: 0, ey: 1, nx: -1, ny: 0, lengd: h.height, langveggur: !l },
+  ];
+}
+const eftirHlid = (s: Hlid, x: number, y: number) => (x - s.x) * s.ex + (y - s.y) * s.ey;
+const inn = (s: Hlid, x: number, y: number) => (x - s.x) * s.nx + (y - s.y) * s.ny;
+
+export interface Innkeyrsla {
+  op: OpObj;
+  breidd: number;
+  haed: number;
+  stada: Stada;
+  /** Frí hæð í hurðinni og fyrstu 3 m innan við hana: pallur yfir innkeyrslunni lækkar hana. */
+  friHaed: number;
+  /** Loftið sem lækkar hana, sé það til. */
+  undir: LoftObj | null;
+  hlid: Hlid;
+  /** Miðja opsins eftir hliðinni (borðdílar). */
+  midja: number;
+}
+
+/** Hurðir á útvegg sem bíll kemst um: 2,2 m eða breiðari. `eftir` = staðan eftir breytingu. */
+export function innkeyrslur(h: Husid, ppm: number, eftir = true): Innkeyrsla[] {
+  if (!h.hus) return [];
+  const ut: Innkeyrsla[] = [];
+  for (const op of h.op) {
+    const stada = op.husgerd.stada ?? "til";
+    const b = butarLinu(op)[0];
+    if (!b || stada === (eftir ? "burt" : "nytt")) continue;
+    const breidd = Math.hypot(b.bx - b.ax, b.by - b.ay) / ppm;
+    if (breidd < 2.2) continue;
+    const mx = (b.ax + b.bx) / 2, my = (b.ay + b.by) / 2;
+    const hlid = hlidarHuss(h.hus).find((s) => {
+      const e = eftirHlid(s, mx, my), samsida = Math.abs((b.bx - b.ax) * s.nx + (b.by - b.ay) * s.ny) < 0.2 * breidd * ppm;
+      return samsida && Math.abs(inn(s, mx, my)) < 0.6 * ppm && e > 0 && e < s.lengd;
+    });
+    if (!hlid) continue;
+    const midja = eftirHlid(hlid, mx, my);
+    const braut = hornStadar(hlid, midja, breidd * ppm, 0, 3 * ppm);
+    let friH = op.husgerd.haed, undir: LoftObj | null = null;
+    for (const l of h.loft) {
+      if (l.husgerd.stada === (eftir ? "burt" : "nytt") || skorunVidKassa(braut, l) < 0.2 * ppm * ppm) continue;
+      const u = l.husgerd.golf - l.husgerd.thykkt;
+      if (u < friH) {
+        friH = u;
+        undir = l;
+      }
+    }
+    ut.push({ op, breidd, haed: op.husgerd.haed, stada, friHaed: friH, undir, hlid, midja });
+  }
+  return ut;
+}
+
+/** Rétthyrningur innan við hliðina: miðja eftir henni, breidd meðfram, og dýpt frá d0 til d1 inn í húsið. */
+function hornStadar(s: Hlid, midja: number, breidd: number, d0: number, d1: number): number[] {
+  const p = (e: number, d: number) => [s.x + s.ex * e + s.nx * d, s.y + s.ey * e + s.ny * d];
+  const a = midja - breidd / 2, b = midja + breidd / 2;
+  return [...p(a, d0), ...p(b, d0), ...p(b, d1), ...p(a, d1)];
+}
+
+export function bilKemstInn(t: BilTegund, i: Innkeyrsla): boolean {
+  const m = BILAR[t];
+  return i.breidd >= m.breidd + 2 * BIL_I_HURD - 0.005 && i.friHaed >= m.haed + BIL_YFIR - 0.005;
+}
+
+/** Næsti lausi staður fyrir nýja innkeyrsluhurð á útvegg rýmisins: mitt í bili á milli burðarsúlna þar sem ekkert op er
+ * fyrir (án `bitabil`: mitt í lausum veggbút). Langveggur á undan gafli. null = hvergi pláss. */
+export function stadurInnkeyrslu(h: Husid, ppm: number, breidd = INNKEYRSLA.breidd): [number, number, number, number] | null {
+  const hus = h.hus;
+  if (!hus) return null;
+  const horn = hornABordi(h.holf ?? hus), n = horn.length / 2;
+  const laust: { s: Hlid; a: number; b: number }[] = [];
+  for (const s of [...hlidarHuss(hus)].sort((p, q) => Number(q.langveggur) - Number(p.langveggur))) {
+    const op = h.op.flatMap(butarLinu)
+      .filter((b) => Math.abs(inn(s, (b.ax + b.bx) / 2, (b.ay + b.by) / 2)) < 0.6 * ppm)
+      .map((b) => [eftirHlid(s, b.ax, b.ay), eftirHlid(s, b.bx, b.by)].sort((x, y) => x - y));
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n, p = [horn[2 * i], horn[2 * i + 1]], q = [horn[2 * j], horn[2 * j + 1]];
+      if (Math.abs(inn(s, p[0], p[1])) > 0.6 * ppm || Math.abs(inn(s, q[0], q[1])) > 0.6 * ppm) continue;
+      const [a, b] = [eftirHlid(s, p[0], p[1]), eftirHlid(s, q[0], q[1])].sort((x, y) => x - y);
+      const bil = hus.husgerd.bitabil;
+      if (s.langveggur && bil && bil > 1) {
+        const fj = Math.max(1, Math.round(s.lengd / ppm / bil)), sk = s.lengd / fj;
+        for (let k = 0; k < fj; k++) {
+          const x0 = k * sk, x1 = x0 + sk;
+          if (x0 > a - 0.4 * ppm && x1 < b + 0.4 * ppm && !op.some(([o0, o1]) => o1 > x0 && o0 < x1)) laust.push({ s, a: x0, b: x1 });
+        }
+      } else {
+        let fra = a;
+        for (const [o0, o1] of [...op.filter(([o0, o1]) => o1 > a && o0 < b).sort((x, y) => x[0] - y[0]), [b, b]]) {
+          if (o0 > fra) laust.push({ s, a: fra, b: o0 });
+          fra = Math.max(fra, o1);
+        }
+      }
+    }
+  }
+  const nog = laust.find((l) => l.b - l.a >= (breidd + 0.8) * ppm);
+  if (!nog) return null;
+  const m = (nog.a + nog.b) / 2, [x0, y0, x1, y1] = hornStadar(nog.s, m, breidd * ppm, 0, 0);
+  return [x0, y0, x1, y1];
+}
+
+/** Minnsta bil milli tveggja marghyrninga (borðdílar); 0 = þeir skarast. */
+export function bilMilli(a: number[], b: number[]): number {
+  const brunir = (p: number[]): Butur[] => Array.from({ length: p.length / 2 }, (_, i) => ({ ax: p[2 * i], ay: p[2 * i + 1], bx: p[(2 * i + 2) % p.length], by: p[(2 * i + 3) % p.length] }));
+  if (innan(a, { x: b[0], y: b[1] }) || innan(b, { x: a[0], y: a[1] })) return 0;
+  let d = Infinity;
+  const kross = (p: Butur, x: number, y: number) => (p.bx - p.ax) * (y - p.ay) - (p.by - p.ay) * (x - p.ax);
+  for (const p of brunir(a)) for (const q of brunir(b)) {
+    if (kross(p, q.ax, q.ay) * kross(p, q.bx, q.by) < 0 && kross(q, p.ax, p.ay) * kross(q, p.bx, p.by) < 0) return 0;
+    d = Math.min(d, fjarlaegd(p.ax, p.ay, q), fjarlaegd(q.ax, q.ay, p));
+  }
+  return d;
+}
+
+export interface BilMal {
+  id: string;
+  heiti: string;
+  /** Allur bíllinn er innan rýmisins. */
+  inni: boolean;
+  /** Lægsta fría hæð yfir honum. */
+  friHaed: number;
+  haedNaegir: boolean;
+  /** Bil í næsta bíl í metrum; null = enginn annar. */
+  naesti: number | null;
+  /** Fjöldi innkeyrsluhurða sem hann kemst um. */
+  hurdir: number;
+}
+
+function haedYfir(h: Husid, horn: number[], ppm: number): number {
+  const xs = horn.filter((_, i) => i % 2 === 0), ys = horn.filter((_, i) => i % 2 === 1);
+  const k = { x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) };
+  const f = h.hus ? friHaed(h.hus, k, ppm) : null;
+  const loft = h.loft.filter((l) => l.husgerd.stada !== "burt" && skorunVidKassa(horn, l) > 0.05 * ppm * ppm).map((l) => l.husgerd.golf - l.husgerd.thykkt);
+  return Math.min(f ? (f.undirBitum ?? f.milliBita).min : Infinity, ...loft);
+}
+
+const oll = (horn: number[], p: number[]) => p.every((_, i) => i % 2 === 1 || innan(horn, { x: p[i], y: p[i + 1] }));
+
+export function bilMal(o: BillObj, h: Husid, ppm: number, inn = innkeyrslur(h, ppm)): BilMal {
+  const horn = hornABordi(o), t = BILAR[o.husgerd.tegund];
+  const adrir = h.bilar.filter((b) => b.id !== o.id).map((b) => bilMilli(horn, hornABordi(b)) / ppm);
+  const fri = haedYfir(h, horn, ppm);
+  const rymi = h.holf ?? h.hus;
+  return {
+    id: o.id,
+    heiti: o.name,
+    inni: !rymi || oll(hornABordi(rymi), horn),
+    friHaed: fri,
+    haedNaegir: fri >= t.haed + BIL_YFIR - 0.005,
+    naesti: adrir.length ? Math.min(...adrir) : null,
+    hurdir: inn.filter((i) => bilKemstInn(o.husgerd.tegund, i)).length,
+  };
+}
+
+/** Næsti lausi staður fyrir bíl: beint inn af innkeyrsluhurð sem hann kemst um (1,2 m frá vegg), svo í röðinni innan við.
+ * null = hvergi pláss með vinnubili í næsta bíl. */
+export function stadurBils(h: Husid, ppm: number, tegund: BilTegund): { x: number; y: number; width: number; height: number; stefna: BillReitur["stefna"] } | null {
+  const t = BILAR[tegund], rymi = h.holf ?? h.hus;
+  if (!rymi) return null;
+  const mork = hornABordi(rymi), adrir = h.bilar.map(hornABordi);
+  const inni = innkeyrslur(h, ppm).filter((i) => bilKemstInn(tegund, i)).sort((a, b) => a.midja - b.midja);
+  for (const rod of [0, 1]) {
+    for (const i of inni) {
+      const d0 = (1.2 + rod * (t.lengd + VINNUBIL)) * ppm;
+      const p = hornStadar(i.hlid, i.midja, t.breidd * ppm, d0, d0 + t.lengd * ppm);
+      if (!oll(mork, p) || haedYfir(h, p, ppm) < t.haed + BIL_YFIR || adrir.some((a) => bilMilli(a, p) < (VINNUBIL - 0.01) * ppm)) continue;
+      const xs = p.filter((_, k) => k % 2 === 0), ys = p.filter((_, k) => k % 2 === 1);
+      const x = Math.min(...xs), y = Math.min(...ys);
+      const { nx, ny } = i.hlid;
+      return { x, y, width: Math.max(...xs) - x, height: Math.max(...ys) - y, stefna: nx > 0 ? 0 : ny > 0 ? 90 : nx < 0 ? 180 : 270 };
+    }
+  }
+  return null;
+}
+
 /* ── Tölur á íslensku ──────────────────────────────────────────────────────────────────────────────────────────── */
 
 /** „5,35" — aukastafir fastir. */
@@ -539,10 +760,11 @@ export function merkiHlutar(o: BoardObject, hus: HusObj | null, ppm: number | nu
     const stada = g.stada === "burt" ? " · fer" : g.stada === "nytt" ? " · nýtt" : "";
     return `${o.name}${stada}\n${tala(m.m2, 0)} m² · undir ${tala(m.undir)} m${yfir}`;
   }
+  if (g.gerd === "bill") return o.name.replace(" ", "\n");
   if (g.gerd === "holf" && o.type === "rect") return `${o.name}\n${tala(flotur(o, ppm), 0)} m²`;
   if (g.gerd === "op" && (o.type === "line" || o.type === "polyline")) {
     const b = butarLinu(o)[0];
-    return b ? `${tala(Math.hypot(b.bx - b.ax, b.by - b.ay) / ppm, 1)} × ${tala(g.haed)} m` : "";
+    return b ? `${g.stada === "burt" ? "lokast " : ""}${tala(Math.hypot(b.bx - b.ax, b.by - b.ay) / ppm, 1)} × ${tala(g.haed)} m` : "";
   }
   if (g.gerd === "veggur" && (g.nu || g.verdur)) return g.nu === g.verdur ? eiHeiti(g.nu) : `${eiHeiti(g.nu)} → ${g.verdur || "enginn"}`;
   return "";

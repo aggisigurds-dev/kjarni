@@ -2,17 +2,24 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   ALAG_REGLUR,
+  bilKemstInn,
+  bilMal,
+  bilMilli,
   bilTexti,
   eiSamantekt,
   friHaed,
   haedarmal,
   holfMal,
+  hornABordi,
+  innkeyrslur,
   lesaHusid,
   lesaTolu,
   loftMal,
   merkiHlutar,
   rymstiStadur,
   skorunVidKassa,
+  stadurBils,
+  stadurInnkeyrslu,
   tala,
   veggMal,
   type HusHlutur,
@@ -128,7 +135,8 @@ test("„Vista í úttekt“ snertir ekki hluti hamsins", () => {
   const haedir = (): UttektHaed[] => [{ id: "h1", nafn: "1. hæð", frum: { b: 5000, h: 2500 }, markers: [] }];
   const an = utbuaVistun([mynd], haedir(), "2026-12-25 10:00");
   const med = utbuaVistun(
-    [mynd, hus(), lina("Brunaveggur", [0, 10, 40, 10], { gerd: "veggur", nu: 60, verdur: 90 }), kassi("Milliloft", 0, 0, 10, 10, { gerd: "loft", hlutverk: "milliloft", golf: 3, thykkt: 0.3, stada: "nytt" })],
+    [mynd, hus(), lina("Brunaveggur", [0, 10, 40, 10], { gerd: "veggur", nu: 60, verdur: 90 }), kassi("Milliloft", 0, 0, 10, 10, { gerd: "loft", hlutverk: "milliloft", golf: 3, thykkt: 0.3, stada: "nytt" }),
+      lina("Innkeyrsluhurð", [10, 38, 14, 38], { gerd: "op", haed: 3.5, stada: "nytt" }), kassi("Jeppi", 11, 31, 2, 5, { gerd: "bill", tegund: "jeppi", stefna: 270 })],
     haedir(),
     "2026-12-25 10:00"
   );
@@ -165,4 +173,83 @@ test("nafn rýmis og hæðarmál standa inni í því, fjarri hurðum", () => {
   assert.ok(haedarmal(lesaHusid([hus(), yfir]), PPM).every((q) => q.y < 50 + 25 * PPM));
   // Ekkert hólf: allt húsið, mænirinn aðeins einu sinni
   assert.equal(haedarmal(lesaHusid([hus()]), PPM).length, 5);
+});
+
+/** Rými við suðurvegg skemmunnar: 60 m langt og 12 m djúpt, burðarsúlur á 7,5 m bili. */
+const medInnkeyrslu = (...auka: BoardObject[]) => {
+  const r = kassi("Húsið", 0, 0, 90, 38, { ...HUS, bitabil: 7.5 } as HusReitur);
+  return [r, kassi("Rými", 0, 26, 60, 12, { gerd: "holf", alag: "medal" }), ...auka];
+};
+const hurd = (x: number, br = 4, haed = 3.5, stada?: "til" | "nytt" | "burt") => lina("Hurð", [x, 38, x + br, 38], { gerd: "op", haed, ...(stada ? { stada } : {}) });
+
+test("ný innkeyrsluhurð fer mitt í næsta bil milli súlna þar sem engin hurð er, og aldrei út fyrir rýmið", () => {
+  const til = [hurd(1.75), hurd(17)];
+  const stadir: number[] = [];
+  const hlutir = medInnkeyrslu(...til);
+  for (let i = 0; i < 6; i++) {
+    const p = stadurInnkeyrslu(lesaHusid(hlutir), PPM)!;
+    naer(p[1], 50 + 380);
+    naer(Math.abs(p[2] - p[0]) / PPM, 4);
+    stadir.push((Math.min(p[0], p[2]) - 100) / PPM);
+    hlutir.push(hurd(stadir.at(-1)!, 4, 3.5, "nytt"));
+  }
+  // Átta bil á 60 m; hurðir í bili 1 og 3 eru fyrir
+  assert.deepEqual(stadir.map((x) => Math.round(x * 100) / 100), [9.25, 24.25, 31.75, 39.25, 46.75, 54.25]);
+  // Langveggurinn er fullur: næsta hurð fer á gaflinn, og svo er hvergi pláss
+  const gafl = stadurInnkeyrslu(lesaHusid(hlutir), PPM)!;
+  naer(gafl[0], 100);
+  naer(gafl[2], 100);
+  naer((gafl[1] + gafl[3]) / 2, 50 + 320);
+  hlutir.push(lina("Hurð", [0, 30, 0, 34], { gerd: "op", haed: 3.5 }));
+  assert.equal(stadurInnkeyrslu(lesaHusid(hlutir), PPM), null);
+});
+
+test("innkeyrslur: aðeins útveggur og 2,2 m eða breiðari, og pallur yfir hurðinni lækkar hana", () => {
+  const pallur = kassi("Pallur", 15, 34, 7, 4, { gerd: "loft", hlutverk: "milliloft", golf: 2.2, thykkt: 0.2, stada: "til" });
+  const h = lesaHusid(medInnkeyrslu(hurd(1.75), hurd(17), hurd(30, 1), lina("Inni", [40, 26, 44, 26], { gerd: "op", haed: 3 }), hurd(50, 4, 3.5, "nytt"), pallur));
+  const e = innkeyrslur(h, PPM);
+  assert.equal(e.length, 3);
+  assert.equal(innkeyrslur(h, PPM, false).length, 2);
+  naer(e[0].friHaed, 3.5);
+  naer(e[1].friHaed, 2);
+  assert.equal(e[1].undir?.name, "Pallur");
+  assert.equal(bilKemstInn("folksbill", e[1]), true);
+  assert.equal(bilKemstInn("jeppi", e[1]), false);
+  assert.equal(bilKemstInn("sendibill", e[0]), true);
+  // Fari pallurinn er hurðin í fullri hæð
+  const an = lesaHusid(medInnkeyrslu(hurd(17), { ...pallur, husgerd: { ...pallur.husgerd!, stada: "burt" } } as BoardObject));
+  naer(innkeyrslur(an, PPM)[0].friHaed, 3.5);
+});
+
+test("bílar raðast inn af hurðum í réttri stærð, svo í næstu röð, og hætta þegar plássið er búið", () => {
+  const hlutir = medInnkeyrslu(hurd(1.75), hurd(9.25));
+  const y: number[] = [];
+  for (let i = 0; i < 6; i++) {
+    const p = stadurBils(lesaHusid(hlutir), PPM, "jeppi");
+    if (!p) break;
+    naer(p.width / PPM, 2);
+    naer(p.height / PPM, 5);
+    assert.equal(p.stefna, 270); // inn af suðurvegg: framendinn snýr upp á blaðinu
+    y.push((430 - p.y - p.height) / PPM);
+    hlutir.push(kassi("Jeppi", (p.x - 100) / PPM, (p.y - 50) / PPM, 2, 5, { gerd: "bill", tegund: "jeppi", stefna: p.stefna }));
+  }
+  // 12 m djúpt rými: 1,2 + 5 + 1 + 5 = 12,2 m, svo seinni röðin kemst ekki
+  assert.deepEqual(y.map((v) => Math.round(v * 10) / 10), [1.2, 1.2]);
+  const h = lesaHusid(hlutir);
+  const m = h.bilar.map((b) => bilMal(b, h, PPM));
+  assert.ok(m.every((b) => b.inni && b.haedNaegir && b.hurdir === 2));
+  naer(m[0].naesti!, 5.5);
+});
+
+test("bíll sem stendur út úr rýminu, of nálægt eða undir of lágum palli er talinn upp", () => {
+  const b = (x: number, y: number) => kassi("Jeppi", x, y, 2, 5, { gerd: "bill", tegund: "jeppi", stefna: 270 });
+  const pallur = kassi("Pallur", 30, 26, 8, 12, { gerd: "loft", hlutverk: "milliloft", golf: 2.3, thykkt: 0.2, stada: "nytt" });
+  const h = lesaHusid(medInnkeyrslu(hurd(1.75), pallur, b(2, 30), b(4.5, 30), b(10, 24), b(32, 30)));
+  const m = h.bilar.map((x) => bilMal(x, h, PPM));
+  naer(m[0].naesti!, 0.5);
+  assert.deepEqual(m.map((x) => x.inni), [true, true, false, true]);
+  assert.deepEqual(m.map((x) => x.haedNaegir), [true, true, true, false]);
+  // Skakkur bíll mælist eftir hornunum sínum, ekki kassanum
+  const skakkur = { ...b(50, 30), rotation: 45 } as BoardObject;
+  assert.equal(bilMilli(hornABordi(b(50, 30) as never), hornABordi(skakkur as never)), 0);
 });

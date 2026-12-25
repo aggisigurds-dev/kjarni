@@ -1,7 +1,7 @@
 // Rúmfræði þrívíddar hamsins „Hús og breytingar" — hrein föll, engin three.js, svo þau prófist í node. Einingin er METRI:
 // x eftir borðinu til hægri, z niður eftir borðinu, y upp; núllið er miðja hússins á gólfi.
 
-import { brotVeggjar, butarLinu, toppurVeggjar, undirBita, undirThaki, type Butur, type EiFlokkur, type HusObj, type VeggObj } from "./husgerd";
+import { brotVeggjar, butarLinu, toppurVeggjar, undirBita, undirThaki, type BilTegund, type Butur, type EiFlokkur, type HusObj, type VeggObj } from "./husgerd";
 
 export interface Midja {
   x: number;
@@ -91,6 +91,14 @@ export function thak3D(hus: HusObj, ppm: number): { fletir: Float32Array; linur:
   const linur = [A, C, D, E, M0, M1, A, M0, M0, E, C, M1, M1, D, A, nidur(A), C, nidur(C), D, nidur(D), E, nidur(E)].flat();
   return { fletir: new Float32Array(fletir), linur: new Float32Array(linur) };
 }
+
+/** Hliðarsvipur bíls: [hlutfall af lengd frá framenda, hlutfall af hæð] fyrir yfirbyggingu og rúður, og hjólin. */
+export const BIL_SNID: Record<BilTegund, { hus: [number, number][]; rudur: [number, number][]; hjol: [number, number]; radius: number }> = {
+  folksbill: { hus: [[0, 0.24], [0, 0.52], [0.05, 0.6], [0.27, 0.66], [0.41, 1], [0.72, 1], [0.92, 0.68], [1, 0.62], [1, 0.24]], rudur: [[0.31, 0.68], [0.425, 0.94], [0.7, 0.94], [0.85, 0.7]], hjol: [0.18, 0.8], radius: 0.33 },
+  jeppi: { hus: [[0, 0.25], [0, 0.56], [0.03, 0.6], [0.27, 0.64], [0.35, 1], [0.95, 1], [1, 0.6], [1, 0.25]], rudur: [[0.305, 0.66], [0.37, 0.94], [0.92, 0.94], [0.955, 0.66]], hjol: [0.19, 0.8], radius: 0.4 },
+  breyttur: { hus: [[0, 0.36], [0, 0.6], [0.03, 0.64], [0.27, 0.68], [0.35, 1], [0.95, 1], [1, 0.64], [1, 0.36]], rudur: [[0.305, 0.7], [0.37, 0.95], [0.92, 0.95], [0.955, 0.7]], hjol: [0.19, 0.8], radius: 0.53 },
+  sendibill: { hus: [[0, 0.14], [0, 0.4], [0.11, 0.47], [0.22, 0.95], [0.27, 1], [1, 1], [1, 0.14]], rudur: [[0.14, 0.5], [0.23, 0.88], [0.37, 0.88], [0.37, 0.5]], hjol: [0.16, 0.78], radius: 0.35 },
+};
 
 /** Bitar þvert á húsið með `bitabil` á milli, og súlur undir þeim þar sem innri súluröð er skráð. */
 export function bitar3D(hus: HusObj, ppm: number): { bitar: Float32Array[]; sulur: { x: number; z: number; haed: number }[] } {
