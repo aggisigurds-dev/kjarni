@@ -245,7 +245,7 @@ import { Viewport, type MotionDrive, type ViewportCallout, type ViewportPart, ty
 import { SeamBrushBar, type SeamStrength, type SeamTool } from './seam-brush-bar';
 import { RevivePanel } from './revive';
 import { DEFAULT_DOCK_FOLDS, ManipBar, type DockFolds, type MoveAxis, type RotateAxis } from './manip-bar';
-import { alignDelta, fitNote as tubeFitNote, type AlignHow } from '@/lib/3dwork/align';
+import { alignDelta, fitNote as tubeFitNote, tubeOf, type AlignHow } from '@/lib/3dwork/align';
 import { useBackClose } from '@/lib/3dwork/back-close';
 import { useSwipe } from '@/lib/3dwork/swipe';
 import { PaintBar } from './paint-bar';
@@ -7569,13 +7569,10 @@ export function Workbench({
               .sort((a, b) => a.d - b.d);
             const targetId = others.some((entry) => entry.id === alignTargetId) ? alignTargetId : (others[0]?.id ?? null);
             // How two pipes / rods fit: the moving one in the target's bore, or the other way round.
-            const targetHw = project.parts.find((part) => part.id === targetId)?.hardware;
-            const tube = (hw: typeof targetHw) =>
-              hw && (hw.kind === 'pipe' || hw.kind === 'rod')
-                ? { outer: hw.diameter, bore: hw.kind === 'pipe' ? hw.diameter - 2 * (hw.wall ?? 2) : 0 }
-                : null;
-            const mine = tube(mp?.hardware);
-            const theirs = tube(targetHw);
+            // Sized numbers, not the spec: Size scales a pipe's section (local Y/Z).
+            const targetPart = project.parts.find((part) => part.id === targetId);
+            const mine = tubeOf(mp?.hardware, mp?.transform.scale);
+            const theirs = tubeOf(targetPart?.hardware, targetPart?.transform.scale);
             const fitNote = mine && theirs ? tubeFitNote(mine, theirs) : null;
             return (
             <ManipBar

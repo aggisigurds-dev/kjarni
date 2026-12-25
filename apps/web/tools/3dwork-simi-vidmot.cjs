@@ -13,6 +13,7 @@
  * pointercancel og prófar ekkert. Next-dev-merkið (nextjs-portal) er falið; það er ekki appið.
  *
  * Niðurstaða 25.12.2026 við c740537: 32/32 PASS, 0 pageerror, 15 skrif gripin.
+ * Bætt við 25.12.2026 (Vercel-yfirferð #389): skipti Inspector → Parts + Back, dauðar færslur, fit-lína eftir Size.
  */
 const { chromium } = require('playwright');
 const BASE = process.argv[2] || 'http://localhost:3100';
@@ -114,6 +115,29 @@ const box = async (page, sel) => { const l = page.locator(sel).first(); return (
   const benchTop = await canvasTop();
   ok('Stækka fyllir bekkinn (efst á bekknum)', Math.abs(tall - benchTop) <= 10, `spjald y=${tall}, bekkur byrjar y=${benchTop}`);
   await page.getByRole('button', { name: 'Minnka' }).click();
+  // Skipt beint Inspector → Parts (Inspector lokast og Parts opnast í SAMA tifi), svo Back:
+  // Parts verður að lokast og engin dauð færsla má sitja eftir (Vercel-yfirferð #389).
+  const wbState = () => page.evaluate(() => (history.state && history.state.wbBack) || null);
+  const lenBefore = await page.evaluate(() => history.length);
+  await page.locator('button[title="Show parts gallery"]').click();
+  await page.getByText('Parts', { exact: true }).first().waitFor({ timeout: 5000 });
+  await page.waitForTimeout(150);
+  ok('Skipti Inspector → Parts endurnýtir færsluna', (await page.evaluate(() => history.length)) === lenBefore, `history ${lenBefore} → ${await page.evaluate(() => history.length)}`);
+  await page.evaluate(() => history.back());
+  await page.waitForFunction(() => ![...document.querySelectorAll('span')].some((s) => s.textContent === 'Parts' && s.closest('div.absolute')), null, { timeout: 5000 })
+    .then(() => ok('Back eftir skipti lokar Parts', new URL(page.url()).pathname === '/3dwork'))
+    .catch(() => ok('Back eftir skipti lokar Parts', false));
+  await page.waitForTimeout(300);
+  ok('Engin dauð færsla eftir', (await wbState()) === null, `history.state.wbBack = ${await wbState()}`);
+  // og spjald lokað með Close (ekki Back) tekur sína færslu af
+  await page.locator('button[title="Show inspector"]').click();
+  await page.getByText('Inspector', { exact: true }).first().waitFor();
+  await page.waitForTimeout(150);
+  await page.getByRole('button', { name: 'Close', exact: true }).first().click();
+  await page.waitForTimeout(400);
+  ok('Close tekur færslu spjaldsins af', (await wbState()) === null, `history.state.wbBack = ${await wbState()}`);
+  await page.locator('button[title="Show inspector"]').click();
+  await page.getByText('Inspector', { exact: true }).first().waitFor();
   await page.evaluate(() => history.back());
   await page.waitForFunction(() => ![...document.querySelectorAll('span')].some((s) => s.textContent === 'Inspector'), null, { timeout: 5000 }).then(() => ok('Back lokar Inspector, síðan helst', new URL(page.url()).pathname === '/3dwork', new URL(page.url()).pathname)).catch(() => ok('Back lokar Inspector', false));
 
@@ -155,6 +179,28 @@ const box = async (page, sel) => { const l = page.locator(sel).first(); return (
   await page.getByRole('button', { name: 'End to end' }).click();
   pos = await waitPos(page, (p) => p.p20.x === p.p28.x + 300);
   ok('End to end: enda við enda', pos.p20.x === pos.p28.x + 300, JSON.stringify(pos.p20));
+
+  // fit-línan fylgir Size: ⌀20 stækkuð 1,5× (keep proportions) er ⌀30 og passar ekki lengur
+  await page.getByRole('button', { name: /^size and pipe/i }).click();
+  const keep = page.getByLabel('keep proportions');
+  if (!(await keep.isChecked())) await keep.check();
+  const ySize = page.getByTitle('Y size (mm)');
+  await ySize.fill('30');
+  await ySize.press('Enter');
+  const fitAfter = await page.waitForFunction(() => {
+    const t = document.querySelector('[data-manip-dock] [role="status"]')?.textContent || '';
+    return /does not fit/.test(t) ? t : null;
+  }, null, { timeout: 5000 }).then((h) => h.jsonValue()).catch(() => null);
+  ok('Fit-lína fylgir Size (1,5× → passar ekki)', !!fitAfter && /⌀28 does not fit the ⌀24 bore/.test(fitAfter), fitAfter || '(óbreytt)');
+  await page.screenshot({ path: `${OUT}/simi_2b_size_fit.png` });
+  await ySize.fill('20'); // aftur í rétta stærð fyrir næstu athuganir
+  await ySize.press('Enter');
+  const fitBack = await page.waitForFunction(() => {
+    const t = document.querySelector('[data-manip-dock] [role="status"]')?.textContent || '';
+    return /⌀20 fits the ⌀25 bore/.test(t) ? t : null;
+  }, null, { timeout: 5000 }).then((h) => h.jsonValue()).catch(() => null);
+  ok('Fit-lína aftur eftir að stærðin er sett til baka', !!fitBack, fitBack || '(óbreytt)');
+  await page.getByRole('button', { name: /^size and pipe/i }).click();
 
   // hlutar fellanlegir
   const dockTop = () => page.evaluate(() => Math.round(document.querySelector('[data-manip-dock]').getBoundingClientRect().top));

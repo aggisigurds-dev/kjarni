@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 
-import { alignDelta, fitNote, longestAxis } from './align';
+import { alignDelta, fitNote, longestAxis, tubeOf } from './align';
 
 // Two 300 mm pipes along X, like Insert → Pipe ⌀28 and Pipe ⌀20 lay them out.
 const big = { min: [-150, -14, -14], max: [150, 14, 14] }; // ⌀28, centred on the origin
@@ -53,5 +53,22 @@ describe('fitNote', () => {
 
   test('nothing to say when the bigger one is a solid rod', () => {
     expect(fitNote({ outer: 10, bore: 0 }, { outer: 28, bore: 0 })).toBeNull();
+  });
+});
+
+describe('tubeOf', () => {
+  test('uses the sized section, not the spec it was made from', () => {
+    expect(tubeOf({ kind: 'pipe', diameter: 20, wall: 2 })).toEqual({ outer: 20, bore: 16 });
+    // Unsized, the ⌀20 fits the ⌀28 pipe's ⌀25 bore; Size made it 1.5× — a ⌀30 now, so
+    // the line must stop saying it fits (the ⌀28 is now the thinner one, and not the ⌀24 bore).
+    const big = tubeOf({ kind: 'pipe', diameter: 20, wall: 2 }, { y: 1.5, z: 1.5 })!;
+    expect(big).toEqual({ outer: 30, bore: 24 });
+    expect(fitNote(big, { outer: 28, bore: 25 })).toEqual({ text: '⌀28 does not fit the ⌀24 bore', fits: false });
+    expect(tubeOf({ kind: 'rod', diameter: 10 }, { y: 2, z: 2 })).toEqual({ outer: 20, bore: 0 });
+  });
+  test('an oval section or a part that is not stock has no tube', () => {
+    expect(tubeOf({ kind: 'pipe', diameter: 20, wall: 2 }, { y: 1, z: 1.2 })).toBeNull();
+    expect(tubeOf({ kind: 'bolt', diameter: 8 })).toBeNull();
+    expect(tubeOf(undefined)).toBeNull();
   });
 });
