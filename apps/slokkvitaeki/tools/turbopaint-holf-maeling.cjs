@@ -13,7 +13,7 @@ const REITUR = 0.05; // m
 const LAGMARK = 2; // m²
 
 function maela(d, framlenging) {
-  const dpm = d.dpm;
+  const dpm = d.dpmMaelt || d.dpm; // dpmMaelt = mælt á máli sem stendur á teikningunni (dpm er ágiskun um A1 í 1:100)
   const linur = d.linur.filter((l) => l.tegund !== "stigi");
   const strik = [];
   for (const l of linur) {

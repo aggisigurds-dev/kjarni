@@ -9,7 +9,7 @@
 //             framvinduspjaldinu.
 //   Stök tól — hvert tól opnast sér með skýringu á því hvað það gerir og hvaða vél vinnur.
 
-import { Box, ChevronDown, DoorOpen, Flame, ScanSearch, ScanText, Wand2, BrickWall, Search, X } from "lucide-react";
+import { Box, ChevronDown, DoorOpen, Flame, ScanSearch, ScanText, Wand2, BrickWall, Search, SquareDashedMousePointer, X } from "lucide-react";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useHamur, type HamAdgerd } from "../../lib/board/hamir";
@@ -87,6 +87,7 @@ export function GreiningTolSpjald({
     { id: "veggir", heiti: "Greina veggi", skyring: "Opnar greiningargluggann: vigur-PDF lesið beint, skönnun greind af veggjavélinni eða í vafranum. Þú sérð niðurstöðuna áður en hún fer á borðið.", takn: <BrickWall className="size-4" />, keyra: () => onAdgerd("veggir") },
     { id: "finna-veggi", heiti: "Finna veggi", skyring: "Veggjavélin stingur upp á veggjum sem punktalínum. Smellur samþykkir, Shift+smellur hafnar.", takn: <ScanSearch className="size-4 text-teal-300" />, keyra: finnaVeggiTillogur },
     { id: "finna-hurdir", heiti: "Finna hurðir", skyring: "Hurðabogar og op í veggjum verða rauðar tillögur. Samþykkt hurð klippir vegginn undir sér.", takn: <DoorOpen className="size-4 text-[#ef5350]" />, keyra: () => void finnaHurdirTillogur() },
+    { id: "finna-rymi", heiti: "Finna rými", skyring: "Lokuðu hólfin milli veggjanna verða rými með m² í Magntöflu. Þú sérð tillöguna og samþykkir fyrst.", takn: <SquareDashedMousePointer className="size-4 text-teal-300" />, keyra: () => onAdgerd("finna-rymi") },
     { id: "ei", heiti: "Lesa EI", skyring: "Les EI-merkingar teikningarinnar með OCR og litar eldveggina rauða.", takn: <Flame className="size-4 text-[#FE653F]" />, keyra: () => onAdgerd("ei") },
     { id: "slt-brsl", heiti: "Búnaður af teikningu", skyring: "Les SLT, BRSL, reykskynjara og skilti af teikningunni og setur tækin á táknin.", takn: <ScanText className="size-4" />, keyra: () => onAdgerd("slt-brsl") },
     { id: "gegnumtok", heiti: "Gegnumtök", skyring: "Merkir þar sem lagnir krossa veggi, sterkast á EI-veggjum.", takn: <Search className="size-4" />, keyra: () => onAdgerd("gegnumtok") },

@@ -29,6 +29,43 @@ export function localCorners(obj: { width: number; height: number; horn?: number
   return horn.map((v, i) => v * (i % 2 === 0 ? obj.width : obj.height));
 }
 
+/** Breidd og lengd rýmisins: minnsti rétthyrningurinn utan um hornin, lagður að hliðunum svo skakkt hús mælist rétt.
+ * `hornrett` = rýmið fyllir rétthyrninginn (≥ 97 %); annars eru tölurnar MESTA breidd og lengd (L-laga rými). */
+export function rymisMal(points: number[]): { breidd: number; lengd: number; hornrett: boolean } | null {
+  const n = points.length / 2;
+  const flotur = shoelaceArea(points);
+  if (n < 3 || flotur <= 0) return null;
+  let best: { breidd: number; lengd: number } | null = null;
+  for (let i = 0; i < n; i += 1) {
+    const a = hornNr(points, i);
+    const b = hornNr(points, (i + 1) % n);
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    if (len < 1e-9) continue;
+    const [c, s] = [(b.x - a.x) / len, (b.y - a.y) / len];
+    let [u0, u1, v0, v1] = [Infinity, -Infinity, Infinity, -Infinity];
+    for (let j = 0; j < n; j += 1) {
+      const p = hornNr(points, j);
+      const u = c * p.x + s * p.y;
+      const v = c * p.y - s * p.x;
+      u0 = Math.min(u0, u);
+      u1 = Math.max(u1, u);
+      v0 = Math.min(v0, v);
+      v1 = Math.max(v1, v);
+    }
+    const [h1, h2] = [u1 - u0, v1 - v0];
+    if (!best || h1 * h2 < best.breidd * best.lengd) best = { breidd: Math.min(h1, h2), lengd: Math.max(h1, h2) };
+  }
+  return best ? { ...best, hornrett: flotur >= 0.97 * best.breidd * best.lengd } : null;
+}
+
+/** „3,20 × 4,45 m" — námundað að 5 cm, sem er upplausn hólfavélarinnar. L-laga rými: „mest 3,20 × 4,45 m". */
+export function rymisMalTexti(points: number[], dilarAMetra: number): string {
+  const m = dilarAMetra > 0 ? rymisMal(points) : null;
+  if (!m) return "";
+  const tala = (d: number) => (Math.round((d / dilarAMetra) * 20) / 20).toFixed(2).replace(".", ",");
+  return `${m.hornrett ? "" : "mest "}${tala(m.breidd)} × ${tala(m.lengd)} m`;
+}
+
 /** Umgjörð hornanna + hlutföllin innan hennar. null = ekki nothæft rými (færri en 3 horn eða ekkert flatarmál). */
 export function polygonBox(points: number[]) {
   if (points.length < 6) return null;
@@ -118,7 +155,8 @@ export function addCorner(
   return { kind: "added", points: [...points, p.x, p.y] };
 }
 
-function innan(points: number[], p: Punktur) {
+/** Er punkturinn inni í fjölhyrningnum? */
+export function innan(points: number[], p: Punktur): boolean {
   const n = points.length / 2;
   let inni = false;
   for (let i = 0, j = n - 1; i < n; j = i, i += 1) {

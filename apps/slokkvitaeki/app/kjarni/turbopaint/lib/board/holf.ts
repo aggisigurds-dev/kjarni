@@ -2,7 +2,10 @@
 // Hrein föll (engin DOM-, store- eða netköll) svo þau keyri í Worker. Aðferðin: docs/turbopaint-rymi-v3.md.
 //
 //  1. Veggir, gler, hurðir og svalir eru hindranir með sinni þykkt; stigar ekki.
-//  2. LAUS veggendi (snertir engan annan vegg) framlengist um 0,4 m, en aldrei í gegnum vegginn sem hann rekst á.
+//  2. LAUS veggendi (snertir engan annan vegg) leitar beint áfram að næsta vegg innan 1,4 m (dyr eða mjótt op sem
+//     engin hurðarlína er í) og lokar þangað. Finnist enginn framlengist hann aðeins um 0,4 m. 1,4 m er MÆLT á fjórum
+//     teikningum þar sem herbergin voru talin í höndunum (25.12.2026): flest þeirra urðu eitt hólf hvert við 1,4 m,
+//     færri bæði við 1,2 m (dyr standa opnar) og 1,7 m (hólf klofna).
 //  3. Rastað á 5 cm net og flóðfyllt utan frá; hvert svæði sem eftir stendur og er ≥ 2 m² er hólf.
 //  4. Reitirnir undir framlengingunum fara aftur til næsta hólfs, svo framlenging sem lokaði engu skilji ekki eftir
 //     fleyg inn í herbergið.
@@ -23,6 +26,8 @@ export type HolfStillingar = {
   /** Einingar punktanna á hvern metra (kvarðinn). */
   dpm: number;
   framlengingM?: number;
+  /** Lengsta op (m) sem laus veggendi lokar ef veggur er beint á móti honum. 0 = aðeins `framlengingM`. */
+  opM?: number;
   lagmarkM2?: number;
   reiturM?: number;
   einfoldunM?: number;
@@ -35,7 +40,7 @@ export type Holf = {
   m2: number;
 };
 
-export const HOLF_SJALFGEFID = { framlengingM: 0.4, lagmarkM2: 2, reiturM: 0.05, einfoldunM: 0.1 } as const;
+export const HOLF_SJALFGEFID = { framlengingM: 0.4, opM: 1.4, lagmarkM2: 2, reiturM: 0.05, einfoldunM: 0.1 } as const;
 /** Fleiri reitir en þetta (≈ 300 × 330 m) er nær örugglega rangur kvarði. */
 const HAMARK_REITIR = 40_000_000;
 
@@ -49,7 +54,7 @@ function fjarlaegd(px: number, py: number, s: Butur): number {
 }
 
 /** Veggbútarnir í metrum og framlengingarnar sem lokuðu lausu endarnir fá (hver sem sinn stutti bútur). */
-function hindranir(veggir: HolfVeggur[], dpm: number, framl: number, reitur: number): { butar: Butur[]; lengingar: Butur[] } {
+function hindranir(veggir: HolfVeggur[], dpm: number, framl: number, op: number, reitur: number): { butar: Butur[]; lengingar: Butur[] } {
   const butar: Butur[] = [];
   const lengingar: Butur[] = [];
   const endar: { i: number; a: boolean }[] = [];
@@ -65,7 +70,8 @@ function hindranir(veggir: HolfVeggur[], dpm: number, framl: number, reitur: num
     if (butar.length > fyrsti) endar.push({ i: fyrsti, a: true }, { i: butar.length - 1, a: false });
     nr += 1;
   }
-  if (framl <= 0) return { butar, lengingar };
+  const hamark = Math.max(framl, op);
+  if (hamark <= 0) return { butar, lengingar };
 
   // Lausleikinn er metinn á ÓFRAMLENGDU veggjunum, svo röð þeirra skipti ekki máli.
   for (const { i, a } of endar) {
@@ -78,16 +84,17 @@ function hindranir(veggir: HolfVeggur[], dpm: number, framl: number, reitur: num
     const naerri = butar.filter((o, j) => {
       if (j === i) return false;
       if (o.veggur === s.veggur && Math.abs(j - i) === 1) return false;
-      return fjarlaegd(x, y, o) <= framl + o.r;
+      return fjarlaegd(x, y, o) <= hamark + o.r;
     });
     if (naerri.some((o) => fjarlaegd(x, y, o) <= o.r + 0.01)) continue;
     let lengd = framl;
-    for (let t = 0.02; t < framl; t += 0.02) {
+    for (let t = 0.02; t < hamark; t += 0.02) {
       if (naerri.some((o) => fjarlaegd(x + dx * t, y + dy * t, o) <= o.r)) {
         lengd = t;
         break;
       }
     }
+    if (lengd <= 0) continue;
     lengingar.push({ ax: x, ay: y, bx: x + dx * lengd, by: y + dy * lengd, r: s.r, veggur: s.veggur });
   }
   return { butar, lengingar };
@@ -173,11 +180,11 @@ function skeraUr(ytri: number[], gat: number[]): number[] {
   return [...ytri.slice(0, bi + 2), ...gat.slice(bj), ...gat.slice(0, bj + 2), ...ytri.slice(bi)];
 }
 
-/** Lokuðu hólfin milli veggjanna, raðað ofan frá og niður, vinstri til hægri. */
-export function finnaHolf(veggir: HolfVeggur[], st: HolfStillingar): Holf[] {
-  const { framlengingM, lagmarkM2, reiturM, einfoldunM } = { ...HOLF_SJALFGEFID, ...st };
+/** Lokuðu hólfin milli veggjanna, raðað ofan frá og niður, vinstri til hægri. `framvinda` fær hlutfallið 0–1 jafnóðum. */
+export function finnaHolf(veggir: HolfVeggur[], st: HolfStillingar, framvinda?: (hlutfall: number) => void): Holf[] {
+  const { framlengingM, opM, lagmarkM2, reiturM, einfoldunM } = { ...HOLF_SJALFGEFID, ...st };
   if (!(st.dpm > 0)) return [];
-  const { butar, lengingar } = hindranir(veggir, st.dpm, framlengingM, reiturM);
+  const { butar, lengingar } = hindranir(veggir, st.dpm, framlengingM, opM, reiturM);
   if (!butar.length) return [];
 
   let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
@@ -206,8 +213,10 @@ export function finnaHolf(veggir: HolfVeggur[], st: HolfStillingar): Holf[] {
       }
     }
   };
+  framvinda?.(0.1);
   for (const s of butar) rasta(s, 1);
   for (const s of lengingar) rasta(s, 2);
+  framvinda?.(0.35);
 
   // Jaðarreitirnir eru alltaf auðir og utan hússins, svo nágrannar hólfareits eru ávallt innan netsins.
   const merki = new Int32Array(W * H); // 0 ómerkt · 1 utan hússins · 2… hólf
@@ -234,6 +243,8 @@ export function finnaHolf(veggir: HolfVeggur[], st: HolfStillingar): Holf[] {
   fylla(0); // utan hússins
   for (let i = 0; i < W * H; i += 1) if (merki[i] === 0 && net[i] === 0) fylla(i);
 
+  framvinda?.(0.6);
+
   // Framlengingarreitirnir fara til næsta svæðis; öll svæði vaxa samtímis, svo dyragat skiptist milli herbergjanna.
   const staerd = svaedi.map((r) => r.length);
   let jadar: number[] = [];
@@ -256,6 +267,7 @@ export function finnaHolf(veggir: HolfVeggur[], st: HolfStillingar): Holf[] {
   const eps = einfoldunM / reiturM;
   const nidur: (Holf & { y: number; x: number })[] = [];
   for (let k = 2; k < svaedi.length; k += 1) {
+    framvinda?.(0.7 + (0.3 * (k - 1)) / svaedi.length);
     if (staerd[k]! * flatarReits < lagmarkM2) continue;
     const allar = lykkjur(merki, W, k, svaedi[k]!).sort((a, b) => shoelaceArea(b) - shoelaceArea(a));
     let utlina = einfalda(allar[0]!, eps);

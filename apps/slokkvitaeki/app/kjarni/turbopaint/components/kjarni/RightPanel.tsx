@@ -155,7 +155,7 @@ export function RightPanel({
       </div>
       ) : null}
       <div className="flex-1 overflow-y-auto px-4 py-3">
-        {hamur === "rymi" ? <RoomList onFocusObject={onFocusObject} /> : null}
+        {hamur === "rymi" ? <RoomList onFocusObject={onFocusObject} onFinnaRymi={onHamAdgerd ? () => onHamAdgerd("finna-rymi") : undefined} /> : null}
         {primary ? (
           <div className="space-y-4">
             {tengdTakn.length ? (

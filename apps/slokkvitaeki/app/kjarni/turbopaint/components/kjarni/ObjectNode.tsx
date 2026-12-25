@@ -21,7 +21,7 @@ import {
   roomKeyOf,
   roomAreaPx,
 } from "../../lib/board/rooms";
-import { labelPoint, localCorners, rectAreaPx } from "../../lib/board/room-polygon";
+import { labelPoint, localCorners, rectAreaPx, rymisMalTexti } from "../../lib/board/room-polygon";
 import { snapPoint, useBoardStore } from "../../lib/board/store";
 import { checkboxBadge, checkboxPaint, isCheckbox, tickPoints } from "../../lib/board/checkbox";
 import type { BoardObject } from "../../lib/board/types";
@@ -307,9 +307,17 @@ function ObjectNodeImpl({
       showDims && pixelsPerMeter
         ? (room ? roomAreaPx(objects, room.ids) : rectAreaPx(obj)) / (pixelsPerMeter * pixelsPerMeter)
         : 0;
+    // Fjölhyrningsrými koma tugum saman úr veggjunum: letrið minnkar með litlum rýmum svo tölurnar renni ekki saman, og
+    // breidd × lengd (eftir hliðunum sjálfum) stendur þar sem hún rúmast.
+    const hornrymi = Boolean(obj.isRoom && obj.horn);
+    const letur = hornrymi ? Math.max(7, Math.min(15, obj.width / 8, obj.height / 5)) : 15;
+    const radius = (12 * letur) / 15;
+    const merkibreidd = hornrymi ? 220 : 160;
+    const mal = showDims && hornrymi && room?.ids.length === 1 && pixelsPerMeter ? rymisMalTexti(localCorners(obj), pixelsPerMeter) : "";
     const labelLines = [
       roomName,
       showDims && !obj.horn && !(room && room.ids.length > 1) ? `${formatMm(wM)} × ${formatMm(hM)} mm` : "",
+      mal.length * letur * 0.55 < obj.width ? mal : "",
       showDims
         ? `${negative ? "−" : ""}${formatM2(areaM2)}${obj.roomExcluded ? " (frátalið)" : ""}`
         : "",
@@ -317,8 +325,8 @@ function ObjectNodeImpl({
     // Fjölhyrningsrými (verk ce22c08f): merkingin stendur inni í rýminu, ekki á miðri umgjörðinni (L-laga).
     const horn = obj.horn ? localCorners(obj) : null;
     const merki = horn ? labelPoint(horn) : null;
-    const merkiY = merki ? merki.y - labelLines.length * 9 : 0;
-    const teljari = merki ? { x: merki.x - 12, y: merkiY - 28 } : { x: 8, y: 8 };
+    const merkiY = merki ? merki.y - labelLines.length * letur * 0.6 : 0;
+    const teljari = merki ? { x: merki.x - radius, y: merkiY - radius * 2 - 4 } : { x: 8, y: 8 };
     return (
       <Group {...common}>
         {horn ? (
@@ -345,18 +353,18 @@ function ObjectNodeImpl({
             <Rect perfectDrawEnabled={false}
               x={teljari.x}
               y={teljari.y}
-              width={24}
-              height={24}
-              cornerRadius={12}
+              width={radius * 2}
+              height={radius * 2}
+              cornerRadius={radius}
               fill={obj.stroke || "#FE653F"}
               listening={false}
             />
             <KonvaText perfectDrawEnabled={false}
               x={teljari.x}
-              y={teljari.y + 4}
-              width={24}
+              y={teljari.y + radius / 3}
+              width={radius * 2}
               text={String(counter)}
-              fontSize={13}
+              fontSize={(radius * 13) / 12}
               fontStyle="bold"
               align="center"
               fill="#ffffff"
@@ -367,11 +375,11 @@ function ObjectNodeImpl({
         ) : null}
         {labelLines.length ? (
           <KonvaText perfectDrawEnabled={false}
-            width={merki ? 160 : Math.max(80, obj.width)}
-            x={merki ? merki.x - 80 : obj.width < 80 ? (obj.width - 80) / 2 : 0}
+            width={merki ? merkibreidd : Math.max(80, obj.width)}
+            x={merki ? merki.x - merkibreidd / 2 : obj.width < 80 ? (obj.width - 80) / 2 : 0}
             y={merki ? merkiY : Math.max(counter != null ? 36 : 4, obj.height / 2 - labelLines.length * 9)}
             text={labelLines.join("\n")}
-            fontSize={15}
+            fontSize={letur}
             fontStyle="bold"
             align="center"
             fill={negative ? "#dc2626" : obj.roomExcluded ? "#78716c" : obj.stroke}

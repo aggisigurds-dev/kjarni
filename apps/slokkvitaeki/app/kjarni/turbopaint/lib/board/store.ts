@@ -137,6 +137,8 @@ interface BoardStore {
     activeLayerId?: string;
   }) => void;
   addObjects: (objects: BoardObject[], select?: boolean) => void;
+  /** „Finna rými“: setur rýmin inn og tekur út eldri rými úr veggjum sem þau koma í staðinn fyrir, í EINU sögu-skrefi. */
+  skiptaRymum: (burt: string[], inn: BoardObject[]) => void;
   updateObjects: (
     ids: string[],
     updater: (obj: BoardObject) => BoardObject,
@@ -464,6 +466,15 @@ export const useBoardStore = create<BoardStore>((set, get) => ({
     set({
       objects: next,
       selectedIds: select ? incoming.map((o) => o.id) : [],
+    });
+  },
+  skiptaRymum: (burt, inn) => {
+    pushHistory(set, get);
+    const ut = new Set(burt);
+    const { objects, activeLayerId } = get();
+    set({
+      objects: [...objects.filter((o) => !ut.has(o.id)), ...inn.map((o) => stampLayerId(o, activeLayerId))],
+      selectedIds: [],
     });
   },
   updateObjects: (ids, updater, recordHistory = true) => {
