@@ -198,6 +198,12 @@ export function erNyttLykill(unitId: unknown): boolean {
   return typeof unitId === "string" && unitId.startsWith("n:");
 }
 
+/** Tillaga Arnolds úr búnaðargreiningunni (`n:<lykill>:gt…`, appið 478): „hér ætti að vera tæki“. Ekki tæki, telst sér, og
+ * verður aldrei sjálfkrafa að skráðu tæki við vistun; hana samþykkir eigandinn í Teikning-glugganum. */
+export function erTillagaArnolds(unitId: unknown): boolean {
+  return typeof unitId === "string" && /^n:[a-z0-9]+:gt/.test(unitId);
+}
+
 export function erNyttMerki(m: { nytt?: unknown; unitId?: unknown } | null | undefined): boolean {
   if (!m) return false;
   return m.nytt === true || erNyttLykill(m.unitId);

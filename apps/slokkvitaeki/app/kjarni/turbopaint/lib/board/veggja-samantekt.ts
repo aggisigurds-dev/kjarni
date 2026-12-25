@@ -6,7 +6,7 @@ import { erVeggur, veggTegundAf, bordDilarAMetra } from "./veggja-leidretting";
 import { rectAreaPx } from "./room-polygon";
 import { giskDilarAMetra, pdfDilarAMetra } from "./hus3d";
 import { veggLengd } from "./veggja-ritill";
-import { lykillTakns } from "./merkjasafn";
+import { erTillagaArnolds, lykillTakns } from "./merkjasafn";
 import type { VeggTegund } from "./teikning-veggir";
 import type { BoardObject, ImageObject } from "./types";
 
@@ -73,7 +73,7 @@ export function veggjaSamantekt(objects: BoardObject[], pixelsPerMeter: number |
       if (!o.roomExcluded) rymiPx2 += rectAreaPx(o);
     } else if (o.type === "symbol") {
       const l = lykillTakns(o.symbolId) ?? "";
-      if (/^n:[a-z0-9]+:gt/.test(String(o.uttektUnitId ?? ""))) tillogur++;
+      if (erTillagaArnolds(o.uttektUnitId)) tillogur++;
       else if (o.symbolId.startsWith("extinguisher") || SLOKKVITAEKI.has(l)) taeki.slokkvitaeki++;
       else if (o.symbolId === "hose" || l === "slanga" || l === "hose") taeki.slanga++;
       else if (o.symbolId === "exit" || UTMERKI.has(l)) taeki.ut++;

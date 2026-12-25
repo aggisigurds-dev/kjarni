@@ -29,6 +29,7 @@ import { BRU_VANTAR, leitaIAppi, saekjaStadUrAppi } from "./app-bru";
 import { getSupabase } from "./supabase";
 import {
   erNyttLykill,
+  erTillagaArnolds,
   erNyttMerki,
   erStimpilMerki,
   faerslaLykils,
@@ -779,7 +780,7 @@ export function byggjaStodurMargar(
       const unitId = kodaUnitId(s.uttektUnitId);
       const key = merkiLykill(unitId);
       if (!aBordi.has(key)) {
-        if (sjalf && erNyttLykill(key) && !s.hidden && inni) {
+        if (sjalf && erNyttLykill(key) && !erTillagaArnolds(key) && !s.hidden && inni) {
           // Nýtt-tákn: tengist skráðu tæki ef það er komið (sjálftenging), annars helst það Nýtt
           kostir.push({ s, i, p, nyttKey: key, flokkur: "tegund", tegund: tegundTakns(s.symbolId) ?? nyttTegundUrLykli(key) });
           continue;
