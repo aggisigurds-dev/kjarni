@@ -1,10 +1,13 @@
 // Mælistikurnar inni í rýmunum: sjást þær (stilling á tækinu, ekki á borðinu) og hvaða stiku er verið að leiðrétta.
 
 import { create } from "zustand";
+import type { StikaIBordi } from "./veggur-ad-mali";
 
 const LYKILL = "turbopaint:maelistikur";
 
-export type StikuLeidretting = {
+export type StikuLeidretting = StikaIBordi & {
+  /** Rýmið sem stikan er í. */
+  rymiId: string;
   /** Lengd stikunnar í borðdílum. */
   px: number;
   /** Talan sem stendur á stikunni núna, í metrum („3,20"). */

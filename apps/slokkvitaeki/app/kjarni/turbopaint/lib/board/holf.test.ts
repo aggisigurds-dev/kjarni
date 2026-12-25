@@ -165,3 +165,16 @@ for (const [id, lagm, hám, m2Lagm, m2Hám] of [
     assert.ok(tvisvar <= inni * 0.002, `${tvisvar} af ${inni} punktum í tveimur hólfum`);
   });
 }
+
+test("málin eru nákvæm milli veggflata, óháð því hvar netið lendir og líka í skökku húsi", () => {
+  for (const horn of [0, 0.15]) {
+    for (let i = 0; i < 12; i += 1) {
+      const [b, h] = [3 + ((i * 0.137) % 0.5), 4 + ((i * 0.031) % 0.09)];
+      const [c, s] = [Math.cos(horn), Math.sin(horn)];
+      const sn = (x: number, y: number) => [(c * x - s * y + 10 + i * 0.013) * 100, (s * x + c * y + 5) * 100];
+      const veggir = [[0, 0, b, 0], [b, 0, b, h], [b, h, 0, h], [0, h, 0, 0]].map((p) => ({ p: [...sn(p[0]!, p[1]!), ...sn(p[2]!, p[3]!)], t: 20 }));
+      const [herbergi] = finnaHolf(veggir, { dpm: 100 });
+      assert.ok(Math.abs(herbergi!.m2 - (b - 0.2) * (h - 0.2)) < 0.005, `${horn} ${i}: ${herbergi!.m2} / ${(b - 0.2) * (h - 0.2)}`);
+    }
+  }
+});

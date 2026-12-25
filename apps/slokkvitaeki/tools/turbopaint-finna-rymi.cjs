@@ -1,5 +1,5 @@
 /* „Finna rými" í alvöru vafra (Rými V3, verk 7cb59dcb): takkinn → tillaga á teikningunni → Samþykkja → Magntafla →
- * EITT Afturkalla → mælistikur og leiðrétting tölu → veggur færður og rýmin fylgja. Líka: ekkert kvarðamál → engin tala, rými notandans ósnert, Hætta við skilar ósnertu borði.
+ * EITT Afturkalla → mælistikur og mál leiðrétt → veggur færður og rýmin fylgja. Líka: ekkert kvarðamál → engin tala, rými notandans ósnert, Hætta við skilar ósnertu borði.
  *
  *   NODE_PATH=<mappa með playwright> node tools/turbopaint-finna-rymi.cjs [http://localhost:4188] [úttaksmappa] [tolva|simi390|simi980]
  *
@@ -327,7 +327,7 @@ async function draga(page, simi, a, b) {
         check("Esc lokar tillögunni og leiðrétta rýmið er ósnert", !(await page.locator("[data-rymi-tillaga]").count()) && nu === faert.json, nu);
       }
 
-      // 7) Mælistikur í rýmunum: talan er hliðin í kvarðanum, smellur á hana leiðréttir kvarðann og það má afturkalla.
+      // 7) Mælistikur í rýmunum: smellur á tölu, rétt mál slegið inn og veggurinn færist; afturkallanlegt.
       await page.evaluate(() => window.__tpStore.getState().setSelected([]));
       await page.waitForTimeout(400);
       const stikur = () => page.evaluate(() => {
@@ -345,30 +345,46 @@ async function draga(page, simi, a, b) {
       for (const q of st1) if (await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.tagName === "CANVAS", [q.x, q.y])) laus.push(q);
       const q0 = laus.sort((a, c) => c.letur - a.letur)[0];
       check("Einhver stika er laus undir fingri", Boolean(q0), st1.length);
-      const kv = (await stada(page)).kvardi;
-      await smella([q0.x, q0.y]);
-      const gluggi = page.getByRole("dialog", { name: "Rétt lengd" });
-      await gluggi.waitFor({ timeout: 5000 });
+      const undanS = await stada(page);
+      const smellaTolu = async () => {
+        await smella([q0.x, q0.y]);
+        await page.getByRole("dialog", { name: "Rétt mál" }).waitFor({ timeout: 5000 });
+      };
+      await smellaTolu();
+      const gluggi = page.getByRole("dialog", { name: "Rétt mál" });
       const reitur = gluggi.locator("[data-stika-lengd]");
+      const vistar = gluggi.locator("[data-stika-vista]");
       const stod = q0.t.replace(" m", "");
-      check("Glugginn sýnir töluna sem stóð og Vista er óvirkur", (await reitur.inputValue()) === stod && (await gluggi.locator("[data-stika-vista]").isDisabled()), await reitur.inputValue());
-      const rett = Number(stod.replace(",", ".")) * 1.1;
-      await reitur.fill(rett.toFixed(3).replace(".", ","));
+      check("Glugginn sýnir töluna sem stóð og enginn takki færir neitt", (await reitur.inputValue()) === stod && (await vistar.count()) === 2 && (await vistar.first().isDisabled()), await reitur.inputValue());
+      const nu = Number(stod.replace(",", "."));
+      const hundr = (v) => v.toFixed(2).replace(".", ",");
+      await reitur.fill(hundr(nu * 1.3 + 0.6));
+      check("Mikill munur: bent á kvarðann og enginn veggur í boði", (await gluggi.locator("[data-stika-kvardi]").count()) === 1 && !(await vistar.count()) && /rangur kvarði/.test(await gluggi.innerText()), await gluggi.innerText());
+      const rett = Math.round((nu + 0.2) * 20) / 20;
+      await reitur.fill(hundr(rett));
       const ahrif = await gluggi.locator("[data-stika-ahrif]").innerText();
-      check("Sagt er hvað breytist mikið", /stækka um (9,9|10|10,1) %|stækka um (9|10),\d %/.test(ahrif), ahrif);
-      const gl = await gluggi.evaluate((d) => { const r = d.getBoundingClientRect(); return { inni: r.left >= 0 && r.right <= innerWidth + 0.5 && r.top >= 0 && r.bottom <= innerHeight + 0.5, h: [...d.querySelectorAll("form button, form input")].map((x) => Math.round(x.getBoundingClientRect().height)) }; });
-      check("Glugginn innan skjás, takkar og reitur ≥ 44 px", gl.inni && gl.h.every((h) => h >= 44), JSON.stringify(gl));
+      check("Sagt er hvað veggurinn færist mikið", /færist út um (1[7-9]|2[0-3]) cm/.test(ahrif), ahrif);
       await page.waitForTimeout(350);
-      check("Vista er virkur og sést vel", (await gluggi.locator("[data-stika-vista]").evaluate((x) => getComputedStyle(x).opacity)) === "1", "");
+      const gl = await gluggi.evaluate((d) => { const r = d.getBoundingClientRect(); return { inni: r.left >= 0 && r.right <= innerWidth + 0.5 && r.top >= 0 && r.bottom <= innerHeight + 0.5, h: [...d.querySelectorAll("[data-slot=dialog-footer] button, input")].map((x) => Math.round(x.getBoundingClientRect().height)), skyr: [...d.querySelectorAll("[data-stika-vista]")].every((x) => getComputedStyle(x).opacity === "1") }; });
+      check("Glugginn innan skjás, takkar og reitur ≥ 44 px og takkarnir virkir", gl.inni && gl.h.length === 4 && gl.h.every((h) => h >= 44) && gl.skyr, JSON.stringify(gl));
       await mynd("12-leidretta");
-      await gluggi.locator("[data-stika-vista]").click();
-      await page.waitForTimeout(500);
-      const kv2 = (await stada(page)).kvardi;
-      check("Kvarðinn leiðréttur svo stikan sýnir rétta málið", (await stikur()).some((q) => q.t === `${(Math.round(rett * 20) / 20).toFixed(2).replace(".", ",")} m`) && Math.abs(kv / kv2 - 1.1) < 0.02, `${kv} → ${kv2}`);
-      const til = page.locator("[data-sonner-toast]", { hasText: "Kvarðinn leiðréttur" }).locator("[data-action]");
+      const takkar = await vistar.allInnerTexts();
+      check("Takkarnir nefna vegginn eða hliðina sem færist", takkar.every((t) => /^Færa (vinstri|hægri|efri|neðri) (vegg|hlið)$/.test(t)), takkar.join(" / "));
+      // Gangi annar veggurinn ekki upp segir glugginn það, stendur opinn og ekkert breytist; þá er hinn reyndur.
+      await vistar.last().click();
+      await page.waitForTimeout(1500);
+      if (await gluggi.count()) {
+        check("Veggur sem gengur ekki upp: sagt frá því og borðið óbreytt", /Ekki tókst að færa/.test(await gluggi.innerText()) && (await stada(page)).json === undanS.json, await gluggi.innerText());
+        await vistar.first().click();
+      }
+      await page.waitForTimeout(2500);
+      const eftirS = await stada(page);
+      check("Málið er orðið rétt á teikningunni og kvarðinn óbreyttur", (await stikur()).some((q) => q.t === `${hundr(rett)} m`) && eftirS.kvardi === undanS.kvardi && eftirS.past === undanS.past + 1, `${(await stikur()).map((q) => q.t).join(" ")} · vildi ${hundr(rett)}`);
+      await mynd("12b-leidrett");
+      const til = page.locator("[data-sonner-toast]", { hasText: /fær(ður|ð) út um/ }).locator("[data-action]");
       if (simi) await til.tap(); else await til.click();
-      await page.waitForTimeout(300);
-      check("Afturkalla skilar kvarðanum", (await stada(page)).kvardi === kv, (await stada(page)).kvardi);
+      await page.waitForTimeout(1500);
+      check("Afturkalla skilar vegg og rými", (await stikur()).some((q) => q.t === q0.t) && (await stada(page)).past === undanS.past, "");
 
       // 8) Veggur færður: rýmin sem liggja að honum fylgja, hin ekki. Eitt Afturkalla tekur vegg og rými til baka.
       const undanV = await stada(page);

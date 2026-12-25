@@ -78,8 +78,8 @@ export function hlutiInni(a: number[], b: number[]): number {
   return alls ? inni / alls : 0;
 }
 
-/** Hólfin borin saman við rýmin sem eru þegar á borðinu (falin rými teljast með). */
-export function flokkaHolf(holf: Holf[], objects: BoardObject[], dilarAMetra: number): Flokkun {
+/** Hólfin borin saman við rýmin sem eru þegar á borðinu (falin rými teljast með). `obreytt` = skörunin sem telst sama rýmið. */
+export function flokkaHolf(holf: Holf[], objects: BoardObject[], dilarAMetra: number, obreytt = OBREYTT): Flokkun {
   const hlutar = objects.filter(erRymi).map((o) => ({ lykill: roomKeyOf(o), ur: o.ur === "veggir", horn: rymisHornIBordi(o) }));
   // Rými í mörgum hlutum er notandans ef EINN hluti þess er það.
   const eigin = new Set(hlutar.filter((r) => !r.ur).map((r) => r.lykill));
@@ -94,7 +94,7 @@ export function flokkaHolf(holf: Holf[], objects: BoardObject[], dilarAMetra: nu
     }
     const sama = [...skorun].filter(([, s]) => s.afHolfi >= HLUTI_HOLFS || s.afRymi >= HLUTI_RYMIS);
     if (sama.some(([k]) => eigin.has(k))) nidur.sleppt += 1;
-    else if (sama.some(([, s]) => s.afHolfi >= OBREYTT && s.afRymi >= OBREYTT)) nidur.thegar += 1;
+    else if (sama.some(([, s]) => s.afHolfi >= obreytt && s.afRymi >= obreytt)) nidur.thegar += 1;
     else {
       nidur.holf.push({
         ...h,

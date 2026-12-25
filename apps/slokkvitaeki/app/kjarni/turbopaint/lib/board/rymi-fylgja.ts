@@ -5,8 +5,12 @@
 //  · Aðeins rými merkt `ur: "veggir"` og aðeins þau sem liggja að breyttum vegg. Rými notandans eru aldrei snert.
 //  · Rými hverfur aldrei af því að hólfið lokast ekki lengur: það stendur óbreytt. Ný hólf þar sem ekkert rými var koma
 //    ekki af sjálfu sér, þau koma með „Finna rými".
+//  · Rými sem notandinn færir til eða stækkar stendur þannig þar til veggur við það breytist.
 //  · Rými sem klofnar verður tvö (stærra heldur nafninu), tvö sem renna saman verða eitt.
 //  · Engin ný saga: Afturkalla tekur veggfærsluna til baka og rýmin fylgja aftur.
+//
+// Rými er úrelt ef veggirnir við það eru aðrir en þegar útlína þess var reiknuð (`mork`), ekki ef eitthvað breyttist
+// síðan síðast: sögumynd getur geymt nýjan vegg og eldri rými, og þá verður Afturkalla að laga þau líka.
 
 import { veggirTeikningar } from "./greining-teikning";
 import { rymiUrHolfum, veggirTilHolfa, type Holf } from "./holf";
@@ -52,22 +56,12 @@ export function veggjastada(objects: BoardObject[]): Veggjastada {
   return m;
 }
 
-/** Rammar þeirra veggja sem breyttust, bæði þar sem þeir voru og þar sem þeir eru. */
-export function breyttirVeggir(adur: Veggjastada, nu: Veggjastada): { fjoldi: number; rammar: Ramma[] } {
-  const rammar: Ramma[] = [];
+/** Hve margir veggir eru ólíkir milli tveggja staða (færðir, nýir eða horfnir). */
+export function fjoldiBreyttra(adur: Veggjastada, nu: Veggjastada): number {
   let fjoldi = 0;
-  for (const [id, v] of nu) {
-    const g = adur.get(id);
-    if (g?.lykill === v.lykill) continue;
-    fjoldi += 1;
-    rammar.push(v.ramma, ...(g ? [g.ramma] : []));
-  }
-  for (const [id, g] of adur) {
-    if (nu.has(id)) continue;
-    fjoldi += 1;
-    rammar.push(g.ramma);
-  }
-  return { fjoldi, rammar };
+  for (const [id, v] of nu) if (adur.get(id)?.lykill !== v.lykill) fjoldi += 1;
+  for (const id of adur.keys()) if (!nu.has(id)) fjoldi += 1;
+  return fjoldi;
 }
 
 const erVeggjarymi = (o: BoardObject): o is RectObject => o.type === "rect" && Boolean(o.isRoom) && o.ur === "veggir";
@@ -78,15 +72,13 @@ const aTeikningu = (r: RectObject, plan: ImageObject): boolean => {
   return cx >= plan.x && cy >= plan.y && cx <= plan.x + plan.width && cy <= plan.y + plan.height;
 };
 
-/** Lyklar rýmanna sem liggja að breyttum vegg. */
-export function rymiVidVeggi(objects: BoardObject[], rammar: Ramma[], dilarAMetra: number): Set<string> {
-  const vid = new Set<string>();
-  for (const o of objects) {
-    if (!erVeggjarymi(o)) continue;
-    const r = ramma(rymisHornIBordi(o), NANDIN * dilarAMetra);
-    if (rammar.some((v) => skarast(r, v))) vid.add(roomKeyOf(o));
-  }
-  return vid;
+/** Útlína rýmis og veggirnir við hana, sem lykill → gildi: sama útlína við sömu veggi er þegar reiknuð. */
+function mork(o: RectObject, veggir: Veggjastada, dilarAMetra: number): [string, string] {
+  const horn = rymisHornIBordi(o);
+  const r = ramma(horn, NANDIN * dilarAMetra);
+  const vid: string[] = [];
+  for (const [id, v] of veggir) if (skarast(r, v.ramma)) vid.push(`${id}:${v.lykill}`);
+  return [`${o.id}|${horn.map(n1).join()}`, vid.sort().join("|")];
 }
 
 /** Hlutir borðsins með rýmin löguð að hólfunum, eða null ef ekkert breytist. `vid` = rýmin sem mega breytast. */
@@ -97,7 +89,8 @@ export function lagaRymi(objects: BoardObject[], holf: Holf[], vid: Set<string>,
     const k = roomKeyOf(o);
     m2.set(k, (m2.get(k) ?? 0) + shoelaceArea(rymisHornIBordi(o)) / (dilarAMetra * dilarAMetra));
   }
-  const ny = flokkaHolf(holf, objects, dilarAMetra)
+  // Hér telst ekkert „nógu líkt": 10 cm í 10 m sal eru 1 % af honum en samt rangt mál.
+  const ny = flokkaHolf(holf, objects, dilarAMetra, Infinity)
     .holf.filter((h) => h.iStad.length > 0 && h.iStad.every((k) => vid.has(k)))
     .filter((h) => h.m2 <= HAMARK_STAEKKUN * h.iStad.reduce((s, k) => s + (m2.get(k) ?? 0), 0))
     .sort((a, b) => b.m2 - a.m2);
@@ -117,7 +110,9 @@ export function lagaRymi(objects: BoardObject[], holf: Holf[], vid: Set<string>,
     if (arfur) {
       // Sama rými, ný útlína: auðkennið helst svo val, nafn, litur og gata haldist líka.
       erft.add(arfur);
-      nyLogun.set(fyrsti.id, { ...fyrsti, ...kassi, rotation: 0 });
+      const gomul = rymisHornIBordi(fyrsti);
+      const eins = hlutar.length === 1 && gomul.length === h.punktar.length && gomul.every((v, i) => Math.abs(v - h.punktar[i]!) < 0.002 * dilarAMetra);
+      if (!eins) nyLogun.set(fyrsti.id, { ...fyrsti, ...kassi, rotation: 0 });
       for (const o of hlutar.slice(1)) burt.add(o.id);
       for (const k of h.iStad) {
         if (k === arfur || erft.has(k)) continue;
@@ -139,7 +134,8 @@ export function lagaRymi(objects: BoardObject[], holf: Holf[], vid: Set<string>,
 
 /** Vaktar veggina og lætur rýmin fylgja. Skilar falli sem hættir. `reikna` er skipt út í prófum. */
 export function rymiFylgiVeggjum(reikna: typeof keyraHolf = keyraHolf, bid = BID_MS): () => void {
-  let sidast = veggjastada(useBoardStore.getState().objects);
+  let sidast: Veggjastada = new Map();
+  const reiknad = new Map<string, string>();
   let klukka: ReturnType<typeof setTimeout> | null = null;
   let keyrsla: HolfKeyrsla | null = null;
 
@@ -147,25 +143,54 @@ export function rymiFylgiVeggjum(reikna: typeof keyraHolf = keyraHolf, bid = BID
     keyrsla?.haetta();
     keyrsla = null;
   };
+  const afpanta = () => {
+    if (klukka) clearTimeout(klukka);
+    klukka = null;
+  };
+  /** Rýmin (öll, eða þau með þessa lykla) standa eins og þau eru við þessa veggi. */
+  const skra = (veggir: Veggjastada, adeins?: Set<string>) => {
+    const st = useBoardStore.getState();
+    const dpm = stilltKvardi(st.pixelsPerMeter);
+    if (!dpm) return;
+    for (const o of st.objects) {
+      if (!erVeggjarymi(o) || (adeins && !adeins.has(roomKeyOf(o)))) continue;
+      reiknad.set(...mork(o, veggir, dpm));
+    }
+  };
+  /** Nýtt borð: það sem er á því stendur. */
+  const byrja = () => {
+    afpanta();
+    stodva();
+    reiknad.clear();
+    sidast = veggjastada(useBoardStore.getState().objects);
+    skra(sidast);
+  };
 
   const athuga = async () => {
     klukka = null;
+    // Tillaga „Finna rými" er opin: hún segir sjálf að hún sé úrelt. Rýmin eru skoðuð þegar henni er lokað.
+    if (useRymiTillaga.getState().stig !== "lokad") return;
     const st = useBoardStore.getState();
-    const nu = veggjastada(st.objects);
-    const { fjoldi, rammar } = breyttirVeggir(sidast, nu);
-    if (!fjoldi) return;
-    // Tillaga „Finna rými" er opin: hún segir sjálf að hún sé úrelt og notandinn reiknar aftur.
-    if (useRymiTillaga.getState().stig !== "lokad" || fjoldi > HAMARK_VEGGIR) return void (sidast = nu);
     const dpm = stilltKvardi(st.pixelsPerMeter);
-    const vid = dpm ? rymiVidVeggi(st.objects, rammar, dpm) : new Set<string>();
-    if (!dpm || !vid.size) return void (sidast = nu);
-    // Aðeins teikningarnar sem rýmin liggja á: hinar eru ósnertar.
-    const planar = st.objects.filter(
-      (o): o is ImageObject => o.type === "image" && st.objects.some((r) => erVeggjarymi(r) && vid.has(roomKeyOf(r)) && aTeikningu(r, o))
-    );
+    if (!dpm) return;
+    const nu = veggjastada(st.objects);
+    if (fjoldiBreyttra(sidast, nu) > HAMARK_VEGGIR) {
+      sidast = nu;
+      return skra(nu);
+    }
+    const urelt = st.objects.filter(erVeggjarymi).filter((o) => {
+      const [lykill, vid] = mork(o, nu, dpm);
+      const adur = reiknad.get(lykill);
+      // Útlína sem er ekki héðan: nýsamþykkt tillaga, eða notandinn færði rýmið sjálfur. Hún stendur þar til veggur breytist.
+      if (adur === undefined) reiknad.set(lykill, vid);
+      return adur !== undefined && adur !== vid;
+    });
+    if (!urelt.length) return void (sidast = nu);
     stodva();
-    for (const plan of planar) {
-      const veggir = veggirTeikningar(useBoardStore.getState().objects, plan);
+    // Aðeins teikningarnar sem rýmin liggja á: hinar eru ósnertar.
+    for (const plan of st.objects.filter((o): o is ImageObject => o.type === "image")) {
+      const vid = new Set(urelt.filter((o) => aTeikningu(o, plan)).map(roomKeyOf));
+      const veggir = vid.size ? veggirTeikningar(st.objects, plan) : [];
       if (!veggir.length) continue;
       const thessi = reikna(veggirTilHolfa(veggir), dpm, () => {});
       keyrsla = thessi;
@@ -174,36 +199,39 @@ export function rymiFylgiVeggjum(reikna: typeof keyraHolf = keyraHolf, bid = BID
         svar = await thessi.svar;
       } catch {
         // Rýmin standa óbreytt; „Finna rými" segir frá villunni ef hún er viðvarandi.
-        keyrsla = null;
-        return void (sidast = nu);
+        if (keyrsla === thessi) keyrsla = null;
+        return;
       }
-      // Ný breyting kom á meðan (keyrslan var stöðvuð): hún reiknar sjálf, og mælir frá sama upphafi.
+      // Ný breyting kom á meðan: rýmin eru enn úrelt og næsta umferð tekur þau.
       if (keyrsla !== thessi || !svar) return;
       keyrsla = null;
       const nuna = useBoardStore.getState();
-      if (breyttirVeggir(nu, veggjastada(nuna.objects)).fjoldi) return;
+      if (fjoldiBreyttra(nu, veggjastada(nuna.objects)) || stilltKvardi(nuna.pixelsPerMeter) !== dpm) return;
+      const ids = new Set(nuna.objects.map((o) => o.id));
       const naest = lagaRymi(nuna.objects, svar.holf, vid, dpm, newId);
       if (naest) useBoardStore.setState({ objects: naest });
+      for (const o of (naest ?? []).filter(erVeggjarymi)) if (!ids.has(o.id)) vid.add(roomKeyOf(o));
+      skra(nu, vid);
     }
     sidast = nu;
   };
 
-  const haetta = useBoardStore.subscribe((st, adur) => {
-    if (st.objects === adur.objects) return;
-    // Borð opnað eða sótt: það sem er á því stendur.
-    if (st.bordNr !== adur.bordNr) {
-      stodva();
-      if (klukka) clearTimeout(klukka);
-      klukka = null;
-      sidast = veggjastada(st.objects);
-      return;
-    }
-    if (klukka) clearTimeout(klukka);
+  const seinna = () => {
+    afpanta();
     klukka = setTimeout(() => void athuga(), bid);
+  };
+  byrja();
+  const haettaBord = useBoardStore.subscribe((st, adur) => {
+    if (st.bordNr !== adur.bordNr) byrja();
+    else if (st.objects !== adur.objects) seinna();
+  });
+  const haettaTillogu = useRymiTillaga.subscribe((st, adur) => {
+    if (st.stig === "lokad" && adur.stig !== "lokad") seinna();
   });
   return () => {
-    haetta();
+    haettaBord();
+    haettaTillogu();
+    afpanta();
     stodva();
-    if (klukka) clearTimeout(klukka);
   };
 }

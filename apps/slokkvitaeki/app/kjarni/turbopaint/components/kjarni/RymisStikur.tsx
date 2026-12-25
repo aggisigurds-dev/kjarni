@@ -26,7 +26,7 @@ const bendill = (e: Konva.KonvaEventObject<MouseEvent>, c: string) => {
   if (d) d.style.cursor = c;
 };
 
-export function RymisStikur({ stikur, dilarAMetra, letur }: { stikur: Maelistika[]; dilarAMetra: number; letur: number }) {
+export function RymisStikur({ stikur, dilarAMetra, letur, rymiId, horn }: { stikur: Maelistika[]; dilarAMetra: number; letur: number; rymiId: string; horn: number[] }) {
   const leidretta = (s: Maelistika) => (e: Konva.KonvaEventObject<MouseEvent | TouchEvent>) => {
     // Smellur á töluna leiðréttir hana, annars staðar velur hann rýmið eins og áður.
     e.cancelBubble = true;
@@ -36,6 +36,10 @@ export function RymisStikur({ stikur, dilarAMetra, letur }: { stikur: Maelistika
     const ibord = (x: number, y: number) => svid.point(m.point({ x, y }));
     const [a, b] = [ibord(s.ax, s.ay), ibord(s.bx, s.by)];
     useMaelistikur.getState().leidretta({
+      rymiId,
+      a: [a.x, a.y],
+      b: [b.x, b.y],
+      horn: Array.from({ length: horn.length / 2 }, (_, i) => ibord(horn[2 * i]!, horn[2 * i + 1]!)).flatMap((p) => [p.x, p.y]),
       px: Math.hypot(b.x - a.x, b.y - a.y),
       nu: stikuTexti(s.lengd, dilarAMetra).replace(" m", ""),
     });

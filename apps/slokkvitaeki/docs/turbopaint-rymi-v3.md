@@ -37,7 +37,8 @@ með röngum kvarða, sjá neðst. Tólið notar nú `dpmMaelt`.)
 2. Laus veggendi leitar beint áfram að vegg innan 1,4 m (dyr án hurðarlínu) og lokar þangað; finnist enginn lengist hann
    aðeins um 0,4 m. Endi sem þegar snertir vegg lengist ekki.
 3. Flóðfylling utan frá; hvert svæði sem eftir stendur og er ≥ 2 m² er hólf.
-4. Útlína svæðisins rakin, einfölduð (Douglas–Peucker, ~10 cm) og skrifuð sem rými með `horn`.
+4. Útlína svæðisins rakin, einfölduð (Douglas–Peucker, ~10 cm), hliðarnar lagðar að veggflötunum og skrifuð sem rými
+   með `horn`.
 
 Ástæðan: flöturinn verður innanmál (milli veggflata), ekki miðlína í miðlínu sem ofmetur um hálfa veggþykkt á hverja
 hlið; T- og X-samskeyti og skakkir veggir þurfa enga sérmeðferð. 100 × 60 m hæð er 2,4 M reitir — undir sekúndu.
@@ -98,11 +99,24 @@ Próf: `rymi-tillaga.test.ts`, `holf.test.ts` og `tools/turbopaint-finna-rymi.cj
 
 - Aðeins rými merkt `ur: "veggir"`. Rými sem notandinn teiknaði eða færði er aldrei snert.
 - Rými hverfur ekki þótt veggur opnist, og hólf án eldra rýmis verður ekki að rými: hvort tveggja er „Finna rými".
-- Engin ný saga. Afturkalla tekur veggfærsluna og rýmin fylgja.
+- Engin ný saga. Afturkalla tekur veggfærsluna og rýmin fylgja. Hvert rými man við hvaða veggi það var reiknað, svo það
+  lagast líka þegar afturkallað er í sögumynd sem geymir nýjan vegg en eldra rými.
 - Fleiri en 12 veggir í einu er ný greining, ekki leiðrétting, og þá er ekkert reiknað.
 
-**Tala leiðrétt:** smellur á tölu á stiku opnar „Rétt lengd". Rétt mál stillir kvarðann, svo allar tölur fylgja, og
-glugginn segir hve mikið þær breytast. Upphaflega tillagan var að færa vegginn, en af tölunni einni sést ekki HVOR
-veggurinn er rangur; sé aðeins einn á röngum stað dregur notandinn hann og talan fylgir. Það stendur í glugganum.
+**Mál leiðrétt** (`veggur-ad-mali.ts`, `StikuLeidrettingGluggi.tsx`): smellur á tölu á stiku opnar „Rétt mál". Notandinn
+slær inn málið sem stendur á teikningunni og velur hvor veggurinn færist. Veggurinn færist allur meðfram herberginu
+(líka hurðir og bútar í sömu línu), endar veggja sem hanga á honum fylgja, og rýmin reiknast aftur. Kvarðinn breytist
+ekki: hann er tekinn á langri línu og er nákvæmari en eitt herbergismál. Muni meira en 15 % (og yfir 0,5 m) er það hins
+vegar líklega kvarðinn sem er rangur, og þá býður glugginn aðeins „Stilla kvarða". Í rými sem notandinn teiknaði færist
+hlið rýmisins sjálfs.
 
-Próf: `rymi-fylgja.test.ts` og liðir 7–8 í `tools/turbopaint-finna-rymi.cjs`.
+Útkoman er reiknuð í vinnuþræðinum ÁÐUR en nokkuð er fært (`malStemmir`): verði herbergið ekki rétt segir glugginn það og
+borðið stendur óbreytt. Á sex teikningum (238 mál, báðir endar, ±10 cm) gengu 94 % upp; hin eru oftast veggur sem er
+teiknaður í fleiri línum en einni.
+
+**Nákvæmni:** 5 cm netið skeikaði áður um allt að 2,5 cm á hvert mál. Hliðar sem fylgja vegg eru nú lagðar nákvæmlega að
+veggfletinum (`holf.ts leggjaAdVeggjum`), svo það sem eftir stendur er staða veggjanna sjálfra. Á teikningu með
+prentuðum málum varð 12,14 × 27,32 m að 12,12 × 27,31 og 2,68 × 4,40 að 2,68 × 4,40; flest mál þar eru innan 5 cm.
+Á sex teikningum fóru herbergi innan 3 % af prentuðum fermetrum úr 33 í 37 af 79, og innan 10 % úr 63 í 65.
+
+Próf: `rymi-fylgja.test.ts`, `veggur-ad-mali.test.ts` og liðir 7–8 í `tools/turbopaint-finna-rymi.cjs`.

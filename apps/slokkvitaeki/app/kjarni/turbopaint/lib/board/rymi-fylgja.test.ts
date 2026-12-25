@@ -5,7 +5,7 @@ import type { HolfKeyrsla } from "./holf-keyrsla";
 import { maelistikur, shoelaceArea, stikuTexti } from "./room-polygon";
 import { listRooms, roomAreaPx } from "./rooms";
 import { HAMARK_VEGGIR, rymiFylgiVeggjum } from "./rymi-fylgja";
-import { finnaRymi, samthykkjaRymi } from "./rymi-tillaga-stada";
+import { finnaRymi, haettaVidRymi, samthykkjaRymi, useRymiTillaga } from "./rymi-tillaga-stada";
 import { useBoardStore } from "./store";
 import type { BoardObject, LineObject, RectObject } from "./types";
 
@@ -61,6 +61,39 @@ test("afturkalla er EITT skref: veggurinn og rýmin fara saman til baka", async 
   bord().redo();
   await bida();
   assert.deepEqual(m2(), [14.4, 14.4]);
+});
+
+test("örlítil veggfærsla skilar sér líka: 4 cm eru undir 2 % af herberginu", async () => {
+  const breiddir = () => rymi().map((r) => Math.round(r.width)).sort((a, b) => a - b);
+  assert.deepEqual(breiddir(), [280, 480]);
+  faera("m", 0.04);
+  await bida();
+  assert.deepEqual(breiddir(), [284, 476]);
+});
+
+test("rými sem notandinn færir eða stækkar í höndunum stekkur ekki til baka", async () => {
+  const litid = rymi().sort((a, b) => a.width - b.width)[0]!;
+  bord().patchObject(litid.id, { width: litid.width + 40 } as Partial<BoardObject>);
+  await bida();
+  assert.equal(rymi().find((r) => r.id === litid.id)!.width, litid.width + 40);
+  // … en fylgir veggnum þegar hann er næst færður
+  faera("m", 0.1);
+  await bida();
+  assert.equal(Math.round(rymi().find((r) => r.id === litid.id)!.width), 290);
+});
+
+test("tvær breytingar í röð og aðeins sú seinni afturkölluð: rýmin passa samt við veggina", async () => {
+  // Sögumynd seinni breytingarinnar er tekin áður en rýmin hafa fylgt þeirri fyrri.
+  faera("m", 1);
+  bord().patchObject("plan", { name: "Annað nafn" } as Partial<BoardObject>);
+  await bida();
+  assert.deepEqual(m2(), [14.4, 14.4]);
+  bord().undo();
+  await bida();
+  assert.deepEqual(m2(), [14.4, 14.4], "fyrri veggfærslan stendur enn og rýmin eiga að fylgja henni");
+  bord().undo();
+  await bida();
+  assert.deepEqual(m2(), [10.6, 18.2]);
 });
 
 test("milliveggur tekinn burt: herbergin verða eitt með nafni þess stærra", async () => {
@@ -168,4 +201,14 @@ test("stikurnar víkja fyrir merkingunni og hvor annarri; rúmist þær ekki kem
 test("engin stika án flatarmáls eða kvarða", () => {
   assert.deepEqual(maelistikur([0, 0, 10, 0, 20, 0]), []);
   assert.equal(stikuTexti(300, 0), "");
+});
+
+test("veggur færður meðan tillaga er opin: rýmin fylgja þegar henni er lokað", async () => {
+  useRymiTillaga.setState({ stig: "tillaga" });
+  faera("m", 1);
+  await bida();
+  assert.deepEqual(m2(), [10.6, 18.2]);
+  haettaVidRymi();
+  await bida();
+  assert.deepEqual(m2(), [14.4, 14.4]);
 });

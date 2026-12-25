@@ -474,7 +474,9 @@ function ObjectNodeImpl({
             listening={false}
           />
         ) : null}
-        {stikur.length && pixelsPerMeter ? <RymisStikur stikur={stikur} dilarAMetra={pixelsPerMeter} letur={stikuletur} /> : null}
+        {stikur.length && horn && pixelsPerMeter ? (
+          <RymisStikur stikur={stikur} dilarAMetra={pixelsPerMeter} letur={stikuletur} rymiId={obj.id} horn={horn} />
+        ) : null}
         {obj.husgerd ? <HusgerdMerki obj={obj} pixelsPerMeter={pixelsPerMeter} /> : null}
       </Group>
     );
