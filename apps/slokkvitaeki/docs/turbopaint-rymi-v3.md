@@ -46,9 +46,11 @@ Kvarði er skilyrði (sama áminning og í dag: „kvarðaðu fyrst (K)").
 **Nöfn lifa endurreikning:** nýtt hólf erfir nafn, lit, „frátalið" og gata af því eldra rými úr veggjum sem það skarast
 mest við (`rymi-tillaga.ts`). Rými teiknuð eða færð í höndunum (án merkisins `ur: "veggir"`) eru aldrei snert.
 
-**Mælistikur** — geisli lárétt og lóðrétt (leiðrétt um skekkju blaðsins) frá `labelPoint` að hólfsmörkunum: tvær
-`measure`-línur á hólf, merktar rýminu svo þær skiptist út með því. L-laga rými fá eina stiku enn á breiðari arminum.
-Hólf undir 4 m² fá aðeins m² (annars verður teikningin ólæsileg), og stikurnar fara á eigið lag sem má fela.
+**Mælistikur** — strik milli gagnstæðra veggja í hvora átt hússins, reiknuð af hornum rýmisins við hverja teikningu
+(`room-polygon.ts maelistikur`) og aldrei geymd: þær geta því ekki orðið eftir þegar rýmið breytist, og talan, m² og
+„breidd × lengd" koma úr sömu hornunum. Strikið liggur þar sem rýmið er breiðast og víkur fyrir merkingunni. Rými undir
+4 m², eða þar sem strikin rúmast ekki, fá engar stikur; breidd × lengd stendur þá í merkingunni eins og áður.
+Sýnileikinn er stilling á tækinu („Sýna breidd og lengd inni í rýmum" í rýmalistanum).
 
 **Leiðrétting** — notandinn vinnur í veggjaritlinum; 400 ms eftir síðustu breytingu eru hólfin reiknuð aftur í Worker.
 ⌘Z tekur vegginn og hólfin fylgja. HÆTTA-takki og framvinda eins og í greiningunni.
@@ -57,8 +59,8 @@ Hólf undir 4 m² fá aðeins m² (annars verður teikningin ólæsileg), og sti
 
 1. **Hólf → rými** (takkinn „Finna rými"): KOMIÐ sem tillaga, sjá neðst. Mörkin sem hér voru sett (≥ 80 % af handtöldum
    herbergjum á R2 og R4, flatarmál stofu innan 3 %) nást EKKI enn, þótt litlu muni á fjöldanum.
-2. **Uppfærsla við breytingar**: hólfin fylgja veggjunum sjálfkrafa (erfð nafna er komin, en ýta þarf á takkann aftur).
-3. **Mælistikur** á eigin lagi.
+2. **Uppfærsla við breytingar**: KOMIÐ (`rymi-fylgja.ts`). Sjá neðst.
+3. **Mælistikur**: KOMIÐ (`RymisStikur.tsx`).
 4. **Keyrt sjálfkrafa** á eftir „Greina veggi".
 
 ## Staða áfanga 1 (25.12.2026): takkinn er kominn og leggur fram tillögu
@@ -89,7 +91,18 @@ fyrr en óleiðréttu veggirnir batna. Leiðréttir veggir ráða mestu um útko
 
 Próf: `rymi-tillaga.test.ts`, `holf.test.ts` og `tools/turbopaint-finna-rymi.cjs` (vafri: tölva, 390 px og 980 px).
 
-## Ákvörðun sem má bíða þar til í áfanga 3
+## Áfangar 2 og 3 (25.12.2026): rýmin fylgja veggjunum og bera mælistikur
 
-Þegar tala á mælistiku er leiðrétt: á veggurinn að færast eða kvarðinn að breytast? Tillaga: veggurinn færist
-(kvarðinn er sameiginlegur öllu blaðinu og er stilltur með K).
+400 ms eftir að vegg er breytt eru hólfin reiknuð aftur í vinnuþræðinum og rýmin sem liggja að honum (innan 0,6 m) fá nýja
+útlínu. Reglurnar standa efst í `rymi-fylgja.ts`; þær helstu:
+
+- Aðeins rými merkt `ur: "veggir"`. Rými sem notandinn teiknaði eða færði er aldrei snert.
+- Rými hverfur ekki þótt veggur opnist, og hólf án eldra rýmis verður ekki að rými: hvort tveggja er „Finna rými".
+- Engin ný saga. Afturkalla tekur veggfærsluna og rýmin fylgja.
+- Fleiri en 12 veggir í einu er ný greining, ekki leiðrétting, og þá er ekkert reiknað.
+
+**Tala leiðrétt:** smellur á tölu á stiku opnar „Rétt lengd". Rétt mál stillir kvarðann, svo allar tölur fylgja, og
+glugginn segir hve mikið þær breytast. Upphaflega tillagan var að færa vegginn, en af tölunni einni sést ekki HVOR
+veggurinn er rangur; sé aðeins einn á röngum stað dregur notandinn hann og talan fylgir. Það stendur í glugganum.
+
+Próf: `rymi-fylgja.test.ts` og liðir 7–8 í `tools/turbopaint-finna-rymi.cjs`.

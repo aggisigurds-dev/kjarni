@@ -126,6 +126,8 @@ interface BoardStore {
   toggleSoloLayer: (id: string) => void;
   startFirewall: () => void;
   setSelected: (ids: string[]) => void;
+  /** Hækkar í hvert sinn sem annað borð er opnað eða sótt: skilur hleðslu frá breytingu notandans. */
+  bordNr: number;
   replaceBoard: (data: {
     name: string;
     objects: BoardObject[];
@@ -182,6 +184,7 @@ export const SYMBOL_OPACITY_KEY = "turbopaint:symbol-opacity";
 
 export const useBoardStore = create<BoardStore>((set, get) => ({
   hydrated: false,
+  bordNr: 0,
   name: "TurboPaint",
   objects: [],
   selectedIds: [],
@@ -448,6 +451,7 @@ export const useBoardStore = create<BoardStore>((set, get) => ({
       activeLayerId,
       objects,
       selectedIds: [],
+      bordNr: get().bordNr + 1,
       past: [],
       future: [],
       roomDraftGroupId: null,

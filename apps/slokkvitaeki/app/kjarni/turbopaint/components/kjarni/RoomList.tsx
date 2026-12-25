@@ -8,6 +8,7 @@ import {
   roomOfSelection,
 } from "../../lib/board/rooms";
 import { useBoardStore } from "../../lib/board/store";
+import { useMaelistikur } from "../../lib/board/maelistikur-stada";
 import { CustomColorSwatch } from "./ColorPicker";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -21,6 +22,7 @@ export function RoomList({ onFocusObject, onFinnaRymi }: { onFocusObject?: (id: 
   const draftId = useBoardStore((s) => s.roomDraftGroupId);
   const roomStyle = useBoardStore((s) => s.roomStyle);
   const rooms = listRooms(objects);
+  const stikur = useMaelistikur((s) => s.synilegar);
   const drafting = tool === "room" || Boolean(draftId);
   const draftBoxes = draftId ? (rooms.find((r) => r.key === draftId)?.ids.length ?? 0) : 0;
   const selectedRoom = roomOfSelection(objects, selectedIds);
@@ -179,6 +181,17 @@ export function RoomList({ onFocusObject, onFinnaRymi }: { onFocusObject?: (id: 
             </span>
           </label>
         </div>
+      ) : null}
+      {objects.some((o) => o.type === "rect" && o.isRoom && o.horn) ? (
+        <label className="mb-1 flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-1 text-[12px] text-stone-200 hover:bg-white/5">
+          <input
+            type="checkbox"
+            data-maelistikur
+            checked={stikur}
+            onChange={(e) => useMaelistikur.getState().setjaSynilegar(e.target.checked)}
+          />
+          Sýna breidd og lengd inni í rýmum
+        </label>
       ) : null}
       <div className="space-y-0.5">
         {rooms.map((room) => {
