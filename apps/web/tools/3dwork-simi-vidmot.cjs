@@ -257,4 +257,6 @@ const box = async (page, sel) => { const l = page.locator(sel).first(); return (
   console.log('skrif (hefðu farið út):', JSON.stringify(byKind));
   if (errors.length) console.log('villur:', JSON.stringify(errors));
   require('fs').writeFileSync(`${OUT}/nidurstada.json`, JSON.stringify({ results, skrif: byKind, errors }, null, 1));
+  // Lokakóði fyrir sjálfvirka keyrslu: fallin athugun eða síðuvilla er ekki „staðist".
+  if (pass !== results.length || errors.length) process.exitCode = 1;
 })().catch((e) => { console.log('HRUN:', String(e).slice(0, 400)); process.exit(1); });
