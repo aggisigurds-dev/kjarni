@@ -22,6 +22,7 @@ import {
   roomAreaPx,
 } from "../../lib/board/rooms";
 import { labelPoint, localCorners, rectAreaPx, rymisMalTexti } from "../../lib/board/room-polygon";
+import { useMaelistikur } from "../../lib/board/maelistikur-stada";
 import { snapPoint, useBoardStore } from "../../lib/board/store";
 import { checkboxBadge, checkboxPaint, isCheckbox, tickPoints } from "../../lib/board/checkbox";
 import type { BoardObject } from "../../lib/board/types";
@@ -32,6 +33,7 @@ import { liturMerkimida } from "../../lib/board/sjalftenging";
 import { erVeggur } from "../../lib/board/veggja-leidretting";
 import { merkiHlutar, rymstiStadur, type HusObj } from "../../lib/board/husgerd";
 import { dempadOgagnsaei, erAthugasemd, synilegurVegglitur, useVeggjaSyn } from "../../lib/board/veggja-syn";
+import { RymisStikur, stikurRymis } from "./RymisStikur";
 import { SkarptPdfLag } from "./SkarptPdfLag";
 import { SymbolNode } from "./SymbolNode";
 
@@ -223,6 +225,7 @@ function ObjectNodeImpl({
   const litaVeggi = useVeggjaSyn((s) => s.lita);
   // Veggir-hamur: allt nema veggir dempað (aðeins sýn)
   const dempa = useVeggjaSyn((s) => s.dempa) && !erVeggur(obj) && !erAthugasemd(obj);
+  const synaStikur = useMaelistikur((s) => s.synilegar) && obj.type === "rect" && Boolean(obj.isRoom && obj.horn);
   const selGlow = isSelected
     ? { shadowColor: "#FE653F", shadowBlur: 22, shadowOpacity: 0.85, shadowEnabled: true }
     : { shadowEnabled: false };
@@ -375,20 +378,39 @@ function ObjectNodeImpl({
     const radius = (12 * letur) / 15;
     const merkibreidd = hornrymi ? 220 : 160;
     const mal = showDims && hornrymi && room?.ids.length === 1 && pixelsPerMeter ? rymisMalTexti(localCorners(obj), pixelsPerMeter) : "";
+    const m2Texti = showDims ? `${negative ? "−" : ""}${formatM2(areaM2)}${obj.roomExcluded ? " (frátalið)" : ""}` : "";
+    // Fjölhyrningsrými (verk ce22c08f): merkingin stendur inni í rýminu, ekki á miðri umgjörðinni (L-laga).
+    const horn = obj.horn ? localCorners(obj) : null;
+    const merki = horn ? labelPoint(horn) : null;
+    const efstMerki = (linur: number) => (merki ? merki.y - linur * letur * 0.6 : 0);
+    // Rými í einum hluta fær mælistikur milli veggjanna; rúmist þær ekki stendur breidd × lengd í merkingunni.
+    // Númerið stendur þá vinstra megin við merkinguna svo hún taki sem minnsta hæð.
+    const stikuletur = letur * 0.85;
+    const stuttar = [roomName, m2Texti].filter(Boolean);
+    const merkistexti = Math.max(0, ...stuttar.map((l) => l.length)) * letur * 0.58;
+    const numer = counter != null ? radius * 2 + letur * 0.4 : 0;
+    const stikur =
+      synaStikur && showDims && merki && horn && pixelsPerMeter && room?.ids.length === 1
+        ? stikurRymis(horn, areaM2, pixelsPerMeter, stikuletur, {
+            x: merki.x - merkistexti / 2 - numer,
+            y: efstMerki(stuttar.length) - letur * 0.3,
+            b: merkistexti + numer,
+            h: stuttar.length * letur + letur * 0.6,
+          })
+        : [];
     // Hlutir hamsins „Hús og breytingar" bera sitt eigið merki (HusgerdMerki), ekki mál kassans.
     const labelLines = obj.husgerd ? [] : [
       roomName,
       showDims && !obj.horn && !(room && room.ids.length > 1) ? `${formatMm(wM)} × ${formatMm(hM)} mm` : "",
-      mal.length * letur * 0.55 < obj.width ? mal : "",
-      showDims
-        ? `${negative ? "−" : ""}${formatM2(areaM2)}${obj.roomExcluded ? " (frátalið)" : ""}`
-        : "",
+      !stikur.length && mal.length * letur * 0.55 < obj.width ? mal : "",
+      m2Texti,
     ].filter(Boolean);
-    // Fjölhyrningsrými (verk ce22c08f): merkingin stendur inni í rýminu, ekki á miðri umgjörðinni (L-laga).
-    const horn = obj.horn ? localCorners(obj) : null;
-    const merki = horn ? labelPoint(horn) : null;
-    const merkiY = merki ? merki.y - labelLines.length * letur * 0.6 : 0;
-    const teljari = merki ? { x: merki.x - radius, y: merkiY - radius * 2 - 4 } : { x: 8, y: 8 };
+    const merkiY = efstMerki(labelLines.length);
+    const teljari = !merki
+      ? { x: 8, y: 8 }
+      : stikur.length
+        ? { x: merki.x - merkistexti / 2 - numer, y: merkiY + letur / 2 - radius }
+        : { x: merki.x - radius, y: merkiY - radius * 2 - 4 };
     return (
       <Group {...common}>
         {horn ? (
@@ -451,6 +473,9 @@ function ObjectNodeImpl({
             fontFamily="Inter, sans-serif"
             listening={false}
           />
+        ) : null}
+        {stikur.length && horn && pixelsPerMeter ? (
+          <RymisStikur stikur={stikur} dilarAMetra={pixelsPerMeter} letur={stikuletur} rymiId={obj.id} horn={horn} />
         ) : null}
         {obj.husgerd ? <HusgerdMerki obj={obj} pixelsPerMeter={pixelsPerMeter} /> : null}
       </Group>

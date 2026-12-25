@@ -45,6 +45,9 @@ import { beitaEi, veggirTeikningar } from "../../lib/board/ei-beiting";
 import { sjalfvirkirVeggir } from "../../lib/board/ei-greining";
 import { replaceCrossingMarks } from "../../lib/board/crossings";
 import { ritillDilarAMetra } from "../../lib/board/veggja-ritill-adgerdir";
+import { rymiFylgiVeggjum } from "../../lib/board/rymi-fylgja";
+import { lesaMetra, useMaelistikur } from "../../lib/board/maelistikur-stada";
+import { StikuLeidrettingGluggi } from "./StikuLeidrettingGluggi";
 import { nyGreiningarLota } from "../../lib/board/veggja-ritill";
 import { drawingScaleFromWords, pixelsPerMeterFromScale } from "../../lib/board/mvs165";
 import type { FirewallHit, OcrWord } from "../../lib/board/firewall-rating";
@@ -423,6 +426,13 @@ export function WhiteboardApp() {
     // borðið á hægu neti) gerðust fyrir áskriftina — grípum þær núna.
     schedulePersist();
     return unsub;
+  }, [hydrated]);
+
+  // Rými úr veggjum fylgja veggjunum, og sýnileiki mælistikanna er munaður í tækinu.
+  useEffect(() => {
+    if (!hydrated) return;
+    useMaelistikur.getState().lesa();
+    return rymiFylgiVeggjum();
   }, [hydrated]);
 
   useEffect(() => {
@@ -2624,6 +2634,7 @@ export function WhiteboardApp() {
         }}
       />
       <HelpDialog open={helpOpen} onOpenChange={setHelpOpen} />
+      <StikuLeidrettingGluggi />
       <Dialog open={calibrateDraft !== null} onOpenChange={(o) => !o && setCalibrateDraft(null)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
@@ -2645,10 +2656,9 @@ export function WhiteboardApp() {
             </Button>
             <Button
               onClick={() => {
-                const raw = Number(calibrateMeters.replace(",", "."));
-                if (!calibrateDraft || !raw) return;
-                // 100+ án kommu = innslegið í millimetrum (byggingavenja)
-                const meters = raw >= 100 ? raw / 1000 : raw;
+                if (!calibrateDraft) return;
+                const meters = lesaMetra(calibrateMeters);
+                if (!meters) return;
                 useBoardStore.getState().setPixelsPerMeter(calibrateDraft.px / meters);
                 // Innslegna mælingin HELST á teikningunni — merkt raun-lengdinni
                 useBoardStore.getState().addObjects(

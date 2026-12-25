@@ -1,5 +1,5 @@
 /* „Finna rými" í alvöru vafra (Rými V3, verk 7cb59dcb): takkinn → tillaga á teikningunni → Samþykkja → Magntafla →
- * EITT Afturkalla. Líka: ekkert kvarðamál → engin tala, rými notandans ósnert, Hætta við skilar ósnertu borði.
+ * EITT Afturkalla → mælistikur og mál leiðrétt → veggur færður og rýmin fylgja. Líka: ekkert kvarðamál → engin tala, rými notandans ósnert, Hætta við skilar ósnertu borði.
  *
  *   NODE_PATH=<mappa með playwright> node tools/turbopaint-finna-rymi.cjs [http://localhost:4188] [úttaksmappa] [tolva|simi390|simi980]
  *
@@ -326,6 +326,93 @@ async function draga(page, simi, a, b) {
         const nu = await page.evaluate((id) => JSON.stringify(window.__tpStore.getState().objects.find((x) => x.id === id)), r.id);
         check("Esc lokar tillögunni og leiðrétta rýmið er ósnert", !(await page.locator("[data-rymi-tillaga]").count()) && nu === faert.json, nu);
       }
+
+      // 7) Mælistikur í rýmunum: smellur á tölu, rétt mál slegið inn og veggurinn færist; afturkallanlegt.
+      await page.evaluate(() => window.__tpStore.getState().setSelected([]));
+      await page.waitForTimeout(400);
+      const stikur = () => page.evaluate(() => {
+        const stage = window.__tpKit.getRegisteredStage();
+        const r = stage.container().getBoundingClientRect();
+        return stage.find(".rymis-stika").map((t) => {
+          const k = t.getClientRect({ skipStroke: true });
+          return { t: t.text(), x: r.left + k.x + k.width / 2, y: r.top + k.y + k.height / 2, letur: t.fontSize() * stage.scaleX() };
+        });
+      });
+      const st1 = await stikur();
+      check("Mælistikur í rýmunum, tvær í hverju", st1.length > 0 && st1.length % 2 === 0 && st1.every((q) => /^\d+,\d\d m$/.test(q.t)), JSON.stringify(st1.slice(0, 4)));
+      await mynd("11-stikur");
+      const laus = [];
+      for (const q of st1) if (await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.tagName === "CANVAS", [q.x, q.y])) laus.push(q);
+      const q0 = laus.sort((a, c) => c.letur - a.letur)[0];
+      check("Einhver stika er laus undir fingri", Boolean(q0), st1.length);
+      const undanS = await stada(page);
+      const smellaTolu = async () => {
+        await smella([q0.x, q0.y]);
+        await page.getByRole("dialog", { name: "Rétt mál" }).waitFor({ timeout: 5000 });
+      };
+      await smellaTolu();
+      const gluggi = page.getByRole("dialog", { name: "Rétt mál" });
+      const reitur = gluggi.locator("[data-stika-lengd]");
+      const vistar = gluggi.locator("[data-stika-vista]");
+      const stod = q0.t.replace(" m", "");
+      check("Glugginn sýnir töluna sem stóð og enginn takki færir neitt", (await reitur.inputValue()) === stod && (await vistar.count()) === 2 && (await vistar.first().isDisabled()), await reitur.inputValue());
+      const nu = Number(stod.replace(",", "."));
+      const hundr = (v) => v.toFixed(2).replace(".", ",");
+      await reitur.fill(hundr(nu * 1.3 + 0.6));
+      check("Mikill munur: bent á kvarðann og enginn veggur í boði", (await gluggi.locator("[data-stika-kvardi]").count()) === 1 && !(await vistar.count()) && /rangur kvarði/.test(await gluggi.innerText()), await gluggi.innerText());
+      const rett = Math.round((nu + 0.2) * 20) / 20;
+      await reitur.fill(hundr(rett));
+      const ahrif = await gluggi.locator("[data-stika-ahrif]").innerText();
+      check("Sagt er hvað veggurinn færist mikið", /færist út um (1[7-9]|2[0-3]) cm/.test(ahrif), ahrif);
+      await page.waitForTimeout(350);
+      const gl = await gluggi.evaluate((d) => { const r = d.getBoundingClientRect(); return { inni: r.left >= 0 && r.right <= innerWidth + 0.5 && r.top >= 0 && r.bottom <= innerHeight + 0.5, h: [...d.querySelectorAll("[data-slot=dialog-footer] button, input")].map((x) => Math.round(x.getBoundingClientRect().height)), skyr: [...d.querySelectorAll("[data-stika-vista]")].every((x) => getComputedStyle(x).opacity === "1") }; });
+      check("Glugginn innan skjás, takkar og reitur ≥ 44 px og takkarnir virkir", gl.inni && gl.h.length === 4 && gl.h.every((h) => h >= 44) && gl.skyr, JSON.stringify(gl));
+      await mynd("12-leidretta");
+      const takkar = await vistar.allInnerTexts();
+      check("Takkarnir nefna vegginn eða hliðina sem færist", takkar.every((t) => /^Færa (vinstri|hægri|efri|neðri) (vegg|hlið)$/.test(t)), takkar.join(" / "));
+      // Gangi annar veggurinn ekki upp segir glugginn það, stendur opinn og ekkert breytist; þá er hinn reyndur.
+      await vistar.last().click();
+      await page.waitForTimeout(1500);
+      if (await gluggi.count()) {
+        check("Veggur sem gengur ekki upp: sagt frá því og borðið óbreytt", /Ekki tókst að færa/.test(await gluggi.innerText()) && (await stada(page)).json === undanS.json, await gluggi.innerText());
+        await vistar.first().click();
+      }
+      await page.waitForTimeout(2500);
+      const eftirS = await stada(page);
+      check("Málið er orðið rétt á teikningunni og kvarðinn óbreyttur", (await stikur()).some((q) => q.t === `${hundr(rett)} m`) && eftirS.kvardi === undanS.kvardi && eftirS.past === undanS.past + 1, `${(await stikur()).map((q) => q.t).join(" ")} · vildi ${hundr(rett)}`);
+      await mynd("12b-leidrett");
+      const til = page.locator("[data-sonner-toast]", { hasText: /fær(ður|ð) út um/ }).locator("[data-action]");
+      if (simi) await til.tap(); else await til.click();
+      await page.waitForTimeout(1500);
+      check("Afturkalla skilar vegg og rými", (await stikur()).some((q) => q.t === q0.t) && (await stada(page)).past === undanS.past, "");
+
+      // 8) Veggur færður: rýmin sem liggja að honum fylgja, hin ekki. Eitt Afturkalla tekur vegg og rými til baka.
+      const undanV = await stada(page);
+      const faersla = await page.evaluate(() => {
+        const st = window.__tpStore.getState();
+        const [m, rymi] = [st.pixelsPerMeter, st.objects.filter((o) => o.isRoom && o.ur === "veggir")];
+        // Lengsti lóðrétti veggur sem á herbergi að minnsta kosti öðrum megin.
+        const v = st.objects.filter((o) => o.veggur && o.veggTegund !== "hurd" && Math.abs(o.points[0] - o.points[2]) < 0.05 * m)
+          .filter((o) => rymi.some((r) => Math.min(Math.abs(o.x + o.points[0] - r.x), Math.abs(o.x + o.points[0] - r.x - r.width)) < 0.4 * m && o.y + Math.min(o.points[1], o.points[3]) < r.y + r.height * 0.5 && o.y + Math.max(o.points[1], o.points[3]) > r.y + r.height * 0.5))
+          .sort((a, c) => Math.abs(c.points[3] - c.points[1]) - Math.abs(a.points[3] - a.points[1]))[0];
+        if (!v) return null;
+        st.updateObjects([v.id], (o) => ({ ...o, x: o.x + 0.15 * m }));
+        return { id: v.id, n: rymi.length };
+      });
+      if (faersla) {
+        await page.waitForTimeout(2500);
+        const eftirV = await stada(page);
+        const lesa = (j) => new Map(JSON.parse(j).filter((o) => o.isRoom).map((o) => [o.id, JSON.stringify(o)]));
+        const [a1, a2] = [lesa(undanV.json), lesa(eftirV.json)];
+        const breytt = [...a1].filter(([id, j]) => a2.get(id) !== j).length;
+        check("Veggur færður: rýmin við hann fylgja, hin standa", breytt > 0 && breytt < a1.size && a2.get("mitt") === a1.get("mitt"), `${breytt} af ${a1.size}`);
+        await mynd("13-veggur-faerdur");
+        await page.evaluate(() => window.__tpStore.getState().undo());
+        await page.waitForTimeout(1500);
+        const aftur2 = await stada(page);
+        const [b1, b2] = [lesa(undanV.json), lesa(aftur2.json)];
+        check("Eitt Afturkalla: veggur og rými eins og áður", aftur2.past === undanV.past && b1.size === b2.size && [...b1].every(([id]) => b2.has(id)), `${aftur2.past}/${undanV.past}, ${b2.size}/${b1.size}`);
+      } else bad("Enginn veggur með herbergi við hlið fannst");
       console.log(`     gripin skrif: ${gripid.length ? [...new Set(gripid)].join(", ") : "engin"}`);
     } catch (e) {
       check(`${taeki}: keyrslan kláraðist`, false, e.message.split("\n")[0]);

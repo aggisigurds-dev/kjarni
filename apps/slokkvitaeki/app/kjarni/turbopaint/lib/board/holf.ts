@@ -10,6 +10,7 @@
 //  4. Reitirnir undir framlengingunum fara aftur til næsta hólfs, svo framlenging sem lokaði engu skilji ekki eftir
 //     fleyg inn í herbergið.
 //  5. Útlínan rakin eftir reitajöðrunum og einfölduð (Douglas–Peucker, 10 cm). Flöturinn er því innanmál.
+//  6. Hliðar sem fylgja vegg eru lagðar nákvæmlega að veggfletinum: netið eitt skeikar um allt að 2,5 cm á hvert mál.
 
 import { rdp } from "./geometry";
 import { polygonBox, shoelaceArea } from "./room-polygon";
@@ -270,9 +271,11 @@ export function finnaHolf(veggir: HolfVeggur[], st: HolfStillingar, framvinda?: 
     framvinda?.(0.7 + (0.3 * (k - 1)) / svaedi.length);
     if (staerd[k]! * flatarReits < lagmarkM2) continue;
     const allar = lykkjur(merki, W, k, svaedi[k]!).sort((a, b) => shoelaceArea(b) - shoelaceArea(a));
-    let utlina = einfalda(allar[0]!, eps);
+    const adVegg = (reitir: number[], inn: 1 | -1) =>
+      leggjaAdVeggjum(reitir.map((v, n) => (n % 2 === 0 ? minX : minY) + v * reiturM), butar, inn).map((v, n) => (v - (n % 2 === 0 ? minX : minY)) / reiturM);
+    let utlina = adVegg(einfalda(allar[0]!, eps), 1);
     for (const eyja of allar.slice(1)) {
-      if (shoelaceArea(eyja) * flatarReits >= lagmarkM2) utlina = skeraUr(utlina, einfalda(eyja, eps));
+      if (shoelaceArea(eyja) * flatarReits >= lagmarkM2) utlina = skeraUr(utlina, adVegg(einfalda(eyja, eps), -1));
     }
     if (utlina.length < 6) continue;
     const punktar = utlina.map((v, n) => ((n % 2 === 0 ? minX : minY) + v * reiturM) * st.dpm);
@@ -281,6 +284,62 @@ export function finnaHolf(veggir: HolfVeggur[], st: HolfStillingar, framvinda?: 
     nidur.push({ punktar, m2: shoelaceArea(utlina) * flatarReits, x: Math.min(...xs), y: Math.min(...ys) });
   }
   return nidur.sort((a, b) => a.y - b.y || a.x - b.x).map(({ punktar, m2 }) => ({ punktar, m2 }));
+}
+
+/** Hliðar útlínunnar lagðar að veggflötunum sem þær fylgja (metrar). `inn` = 1 ef rýmið er innan útlínunnar, −1 ef hún er
+ * eyja. Horn færist aldrei meira en 15 cm; hlið án veggjar (op) heldur línunni sinni. */
+function leggjaAdVeggjum(p: number[], butar: Butur[], inn: 1 | -1): number[] {
+  const n = p.length / 2;
+  let tvofalt = 0;
+  for (let i = 0; i < n; i += 1) {
+    const j = (i + 1) % n;
+    tvofalt += p[2 * i]! * p[2 * j + 1]! - p[2 * j]! * p[2 * i + 1]!;
+  }
+  const snuningur = (tvofalt > 0 ? 1 : -1) * inn;
+  type Lina = { x: number; y: number; dx: number; dy: number; fest: boolean };
+  const linur: Lina[] = [];
+  for (let i = 0; i < n; i += 1) {
+    const [ax, ay, bx, by] = [p[2 * i]!, p[2 * i + 1]!, p[2 * ((i + 1) % n)]!, p[2 * ((i + 1) % n) + 1]!];
+    const l = Math.hypot(bx - ax, by - ay) || 1e-9;
+    const [dx, dy] = [(bx - ax) / l, (by - ay) / l];
+    let lina: Lina = { x: ax, y: ay, dx, dy, fest: false };
+    let mest = Math.min(0.2, l * 0.5);
+    if (l >= 0.2) {
+      for (const s of butar) {
+        const sl = Math.hypot(s.bx - s.ax, s.by - s.ay);
+        if (sl < 0.1) continue;
+        const [ex, ey] = [(s.bx - s.ax) / sl, (s.by - s.ay) / sl];
+        if (Math.abs(dx * ey - dy * ex) > 0.1) continue;
+        // Veggflöturinn sem snýr að rýminu
+        const att = Math.sign(-ey * -dy * snuningur + ex * dx * snuningur) || 1;
+        const [nx, ny] = [-ey * att, ex * att];
+        const fra = (x: number, y: number) => (x - s.ax) * nx + (y - s.ay) * ny - s.r;
+        if (Math.abs(fra(ax, ay)) > 0.08 || Math.abs(fra(bx, by)) > 0.08) continue;
+        const [u, v] = [(ax - s.ax) * ex + (ay - s.ay) * ey, (bx - s.ax) * ex + (by - s.ay) * ey];
+        const sameiginlegt = Math.min(sl, Math.max(u, v)) - Math.max(0, Math.min(u, v));
+        if (sameiginlegt <= mest) continue;
+        mest = sameiginlegt;
+        lina = { x: s.ax + nx * s.r, y: s.ay + ny * s.r, dx: ex, dy: ey, fest: true };
+      }
+    }
+    linur.push(lina);
+  }
+  return Array.from({ length: n }, (_, i) => {
+    const [x, y] = [p[2 * i]!, p[2 * i + 1]!];
+    const [a, b] = [linur[(i + n - 1) % n]!, linur[i]!];
+    if (!a.fest && !b.fest) return [x, y];
+    const kross = a.dx * b.dy - a.dy * b.dx;
+    let nytt: [number, number];
+    if (Math.abs(kross) > 0.3) {
+      const t = ((b.x - a.x) * b.dy - (b.y - a.y) * b.dx) / kross;
+      nytt = [a.x + a.dx * t, a.y + a.dy * t];
+    } else {
+      const l = b.fest ? b : a;
+      const t = (x - l.x) * l.dx + (y - l.y) * l.dy;
+      nytt = [l.x + l.dx * t, l.y + l.dy * t];
+    }
+    return Math.hypot(nytt[0] - x, nytt[1] - y) <= 0.15 ? nytt : [x, y];
+  }).flat();
 }
 
 /** Sýnilegu veggirnir á borðinu sem hindranir (borðhnit). */
