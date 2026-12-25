@@ -11,7 +11,7 @@
  * and tapping the open tab folds its tools away so the bench gets the room.
  */
 
-import { useState, type ElementType, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ElementType, type ReactNode } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 
 export interface RibbonButton {
@@ -50,6 +50,7 @@ export function Ribbon({
   onActive,
   right,
   compact = false,
+  autoFold = false,
 }: {
   tabs: RibbonTabDef[];
   active: string;
@@ -58,9 +59,23 @@ export function Ribbon({
   right?: ReactNode;
   /** Phone: no captions, scrolling tabs, tap the open tab to fold the tools away. */
   compact?: boolean;
+  /** Fold the tools away while this is on (e.g. moving a part on a phone), and put them back after. */
+  autoFold?: boolean;
 }) {
   const current = tabs.find((tab) => tab.id === active) ?? tabs[0];
   const [folded, setFolded] = useState(false);
+  const foldedBefore = useRef(false);
+  useEffect(() => {
+    if (!compact) return;
+    if (autoFold) {
+      foldedBefore.current = folded;
+      setFolded(true);
+    } else {
+      setFolded(foldedBefore.current);
+    }
+    // Only when autoFold flips — not every time the user folds by hand.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoFold, compact]);
   const toolsShown = !compact || !folded;
   return (
     <div className="bench-chrome flex flex-col border-t border-[var(--wb-panel-border)]">

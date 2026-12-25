@@ -2532,8 +2532,12 @@ export function Workbench({
       const delta = alignDelta(box, target, how);
       const ids = movingWith(movingId).filter((id) => id !== targetId);
       nudgeParts(ids.length > 0 ? ids : [movingId], delta);
+      // Say what happened — inside two overlapping pipes look like nothing moved.
+      const nameOf = (id: string) => project.parts.find((part) => part.id === id)?.name ?? 'part';
+      const done = { coaxial: 'lined up with', inside: 'centred inside', end: 'butted onto the end of' }[how];
+      toast.success(`${nameOf(movingId)} ${done} ${nameOf(targetId)}.`);
     },
-    [snapNeighbors, movingWith, nudgeParts]
+    [snapNeighbors, movingWith, nudgeParts, project.parts]
   );
 
   // Resize a part so one axis measures `mm`, keeping its proportions (uniform
@@ -6938,7 +6942,7 @@ export function Workbench({
         </div>
 
         {workspace === 'bench' && (
-          <Ribbon tabs={ribbonTabs} active={ribbonTab} onActive={setRibbonTab} compact={isMobile} />
+          <Ribbon tabs={ribbonTabs} active={ribbonTab} onActive={setRibbonTab} compact={isMobile} autoFold={isMobile && Boolean(moveModeId)} />
         )}
 
         {false && (
@@ -7544,7 +7548,11 @@ export function Workbench({
             return (
             <ManipBar
               touch={isMobile}
-              alignTargets={others.map(({ id, name }) => ({ id, name }))}
+              alignTargets={others.map(({ id, name }) => {
+                // Two parts called the same (two Pipe ⌀20s) get a number, so the pick is never a guess.
+                const same = others.filter((entry) => entry.name === name);
+                return { id, name: same.length > 1 ? `${name} (${same.findIndex((entry) => entry.id === id) + 1})` : name };
+              })}
               alignTargetId={targetId}
               onAlignTarget={setAlignTargetId}
               onAlign={(how) => targetId && alignPartTo(moveModeId, targetId, how)}

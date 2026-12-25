@@ -168,7 +168,7 @@ export function ManipBar({
         <span className="text-[0.6rem] font-extrabold uppercase tracking-wide text-slate-400">Size</span>
         {(['x', 'y', 'z'] as const).map((axis) => (
           <label key={axis} className="flex items-center gap-0.5">
-            <span className={`font-bold text-slate-500 ${big ? 'text-[0.75rem]' : 'text-[0.64rem]'}`}>{axis.toUpperCase()}</span>
+            <span className={`font-bold text-slate-500 ${big ? 'text-[0.72rem]' : 'text-[0.64rem]'}`}>{axis.toUpperCase()}</span>
             <MiniNum big={big} value={size[axis]} onCommit={(n) => onResize(axis, n, keepProp)} title={`${axis.toUpperCase()} size (mm)`} />
           </label>
         ))}
@@ -202,15 +202,15 @@ export function ManipBar({
         {tube.isPipe && (
           <>
             <label className="flex items-center gap-0.5" title="Outside diameter (mm)">
-              <span className={`font-bold text-slate-500 ${big ? 'text-[0.75rem]' : 'text-[0.64rem]'}`}>⌀</span>
+              <span className={`font-bold text-slate-500 ${big ? 'text-[0.72rem]' : 'text-[0.64rem]'}`}>⌀</span>
               <MiniNum big={big} value={tube.outer} onCommit={(n) => onTube({ diameter: Math.max(0.5, n) })} />
             </label>
             <label className="flex items-center gap-0.5" title="Wall thickness (mm)">
-              <span className={`font-bold text-slate-500 ${big ? 'text-[0.75rem]' : 'text-[0.64rem]'}`}>wall</span>
+              <span className={`font-bold text-slate-500 ${big ? 'text-[0.72rem]' : 'text-[0.64rem]'}`}>wall</span>
               <MiniNum big={big} value={tube.wall} onCommit={(n) => onTube({ wall: Math.max(0.05, n) })} />
             </label>
             <label className="flex items-center gap-0.5" title="Inside diameter (mm) — changes the wall, the outside stays">
-              <span className={`font-bold text-slate-500 ${big ? 'text-[0.75rem]' : 'text-[0.64rem]'}`}>inner ⌀</span>
+              <span className={`font-bold text-slate-500 ${big ? 'text-[0.72rem]' : 'text-[0.64rem]'}`}>inner ⌀</span>
               <MiniNum
                 big={big}
                 value={inner}
@@ -276,7 +276,7 @@ export function ManipBar({
                   key={action.how}
                   type="button"
                   title={action.title}
-                  className={`${tb} h-11 border-emerald-500 bg-white text-[0.78rem] text-emerald-800 active:bg-emerald-100`}
+                  className={`${tb} h-11 border-emerald-500 bg-white text-[0.8rem] text-emerald-800 active:bg-emerald-100`}
                   onClick={() => onAlign?.(action.how)}
                 >
                   {action.label}
@@ -311,7 +311,7 @@ export function ManipBar({
             <button
               key={option}
               type="button"
-              className={`${tb} h-9 min-w-[3.25rem] shrink-0 px-2 font-mono text-[0.74rem] ${
+              className={`${tb} h-9 min-w-[3.25rem] shrink-0 px-2 font-mono text-[0.8rem] ${
                 step === option ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-300 bg-white text-slate-600'
               }`}
               onClick={() => (mode === 'move' ? onMoveStep(option) : onRotateStep(option))}
@@ -369,7 +369,7 @@ export function ManipBar({
         )}
         </>
         )}
-        {snapHint ? <div className="mt-1 text-center text-[0.68rem] font-semibold text-emerald-600">snap {snapHint}</div> : null}
+        {snapHint ? <div className="mt-1 text-center text-[0.72rem] font-semibold text-emerald-600">snap {snapHint}</div> : null}
       </div>
     );
   }
