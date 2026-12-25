@@ -15,7 +15,7 @@
 
 import { useState } from 'react';
 import { ChevronDown, ChevronUp, RotateCcw, RotateCw } from 'lucide-react';
-import type { AlignHow } from '@/lib/3dwork/align';
+import type { AlignHow, FitNote } from '@/lib/3dwork/align';
 import {
   DEFAULT_MOVE_STEP,
   DEFAULT_ROTATE_STEP,
@@ -64,7 +64,7 @@ interface ManipBarProps {
   /** coaxial = onto the target's centre-line, inside = also centred along it, end = butted end to end. */
   onAlign?: (how: AlignHow) => void;
   /** One line on whether the two pipes fit inside each other, or null. */
-  fitNote?: string | null;
+  fitNote?: FitNote | null;
 }
 
 const ALIGN_ACTIONS: { how: AlignHow; label: string; title: string }[] = [
@@ -105,8 +105,10 @@ function MiniNum({
         const n = parseFloat(event.target.value);
         if (Number.isFinite(n)) onCommit(n);
       }}
-      className={`rounded border border-slate-300 px-1 text-center font-mono text-slate-700 focus:border-emerald-500 focus:outline-none ${
-        big ? 'h-10 w-16 text-sm' : 'h-7 w-14 text-[0.68rem]'
+      className={`border px-1 text-center font-mono focus:outline-none ${
+        big
+          ? 'h-10 w-16 rounded-[10px] border-[var(--wb-tool-border)] bg-[var(--wb-field-bg)] text-base text-[var(--wb-ink)] focus:border-[var(--wb-focus)]'
+          : 'h-7 w-14 rounded border-slate-300 text-[0.68rem] text-slate-700 focus:border-emerald-500'
       }`}
     />
   );
@@ -180,7 +182,7 @@ export function ManipBar({
             type="checkbox"
             checked={keepProp}
             onChange={(event) => setKeepProp(event.target.checked)}
-            className={`${big ? 'h-5 w-5' : 'h-3.5 w-3.5'} accent-emerald-600`}
+            className={big ? 'h-5 w-5 accent-[#b49250]' : 'h-3.5 w-3.5 accent-emerald-600'}
           />
           keep proportions
         </label>
@@ -195,7 +197,7 @@ export function ManipBar({
             type="checkbox"
             checked={tube.isPipe}
             onChange={(event) => onTube({ toPipe: event.target.checked })}
-            className={`${big ? 'h-5 w-5' : 'h-3.5 w-3.5'} accent-emerald-600`}
+            className={big ? 'h-5 w-5 accent-[#b49250]' : 'h-3.5 w-3.5 accent-emerald-600'}
           />
           <span className="text-[0.6rem] font-extrabold uppercase tracking-wide text-slate-500">Pipe</span>
         </label>
@@ -223,37 +225,39 @@ export function ManipBar({
     );
 
   if (touch) {
-    const tb = 'rounded-lg border font-bold';
     return (
       <div
         data-manip-dock
-        className="absolute inset-x-0 bottom-0 z-10 max-h-[62%] overflow-y-auto rounded-t-2xl border-t border-slate-300 bg-white/97 px-2.5 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2 text-slate-700 shadow-[0_-8px_24px_rgba(15,23,42,0.18)] backdrop-blur-sm"
+        className="wb-dock absolute inset-x-0 bottom-0 z-10 max-h-[62%] overflow-y-auto rounded-t-2xl px-3 pb-[max(0.5rem,env(safe-area-inset-bottom))] pt-2.5 text-[var(--wb-ink)] motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-4 motion-safe:duration-200"
       >
         {/* header: mode · name · done */}
         <div className="flex items-center gap-2">
-          <div className="flex overflow-hidden rounded-lg border border-slate-300">
+          <div className="flex overflow-hidden rounded-[10px] border border-[var(--wb-tool-border)]">
             {(['move', 'rotate'] as const).map((m) => (
               <button
                 key={m}
                 type="button"
-                className={`h-10 px-3 text-[0.8rem] font-bold ${mode === m ? 'bg-slate-800 text-white' : 'bg-white text-slate-600'}`}
+                aria-pressed={mode === m}
+                className={`h-10 px-3.5 text-[0.8rem] font-bold ${
+                  mode === m ? 'bg-[#202123] text-[#f4f1eb]' : 'bg-[var(--wb-field-bg)] text-[var(--wb-tool-ink)]'
+                }`}
                 onClick={() => onMode(m)}
               >
                 {m === 'move' ? 'Move' : 'Rotate'}
               </button>
             ))}
           </div>
-          <span className="min-w-0 flex-1 truncate text-[0.72rem] font-semibold text-slate-500">{name}</span>
+          <span className="min-w-0 flex-1 truncate text-[0.72rem] font-semibold text-[var(--wb-ink-mute)]">{name}</span>
           <button
             type="button"
-            className={`${tb} flex h-10 w-10 shrink-0 items-center justify-center border-slate-300 text-slate-600`}
+            className="wb-key flex h-10 w-10 shrink-0 items-center justify-center text-[var(--wb-tool-ink)]"
             onClick={() => setDocked((d) => !d)}
             aria-label={docked ? 'Show move controls' : 'Hide move controls'}
             aria-expanded={!docked}
           >
             {docked ? <ChevronUp className="h-5 w-5" /> : <ChevronDown className="h-5 w-5" />}
           </button>
-          <button type="button" className={`${tb} h-10 shrink-0 border-slate-300 px-3 text-[0.8rem] text-slate-700`} onClick={onDone}>
+          <button type="button" className="wb-key h-10 shrink-0 px-3.5 text-[0.8rem] font-bold" onClick={onDone}>
             Done
           </button>
         </div>
@@ -263,12 +267,13 @@ export function ManipBar({
 
         {/* line it up against another part — the one-tap way to get a pipe into a pipe */}
         {canAlign && (
-          <div className="mt-2 rounded-xl border border-emerald-200 bg-emerald-50/60 p-2">
+          <div className="wb-well mt-2.5 p-2">
             <div className="flex items-center gap-2">
-              <span className="shrink-0 text-[0.62rem] font-extrabold uppercase tracking-wide text-emerald-800">Align to</span>
-              {alignSelect(
-                'h-10 min-w-0 flex-1 rounded-lg border border-emerald-300 bg-white px-2 text-[0.8rem] text-slate-700'
-              )}
+              <span className="shrink-0 text-[0.62rem] font-extrabold uppercase tracking-[0.09em] text-[var(--wb-label)]">Align to</span>
+              <div className="relative min-w-0 flex-1">
+                {alignSelect('wb-key h-10 w-full appearance-none truncate pl-2 pr-8 text-base')}
+                <ChevronDown className="pointer-events-none absolute right-2 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--wb-label)]" aria-hidden />
+              </div>
             </div>
             <div className="mt-2 grid grid-cols-3 gap-1.5">
               {ALIGN_ACTIONS.map((action) => (
@@ -276,14 +281,23 @@ export function ManipBar({
                   key={action.how}
                   type="button"
                   title={action.title}
-                  className={`${tb} h-11 border-emerald-500 bg-white text-[0.8rem] text-emerald-800 active:bg-emerald-100`}
+                  // Inside is the move this exists for (a pipe in a pipe): the one bronze key.
+                  className={`h-11 text-[0.8rem] font-bold ${action.how === 'inside' ? 'wb-bronze-btn' : 'wb-key-gold'}`}
                   onClick={() => onAlign?.(action.how)}
                 >
                   {action.label}
                 </button>
               ))}
             </div>
-            {fitNote && <div className="mt-1.5 text-center text-[0.72rem] font-semibold text-emerald-900">{fitNote}</div>}
+            {fitNote && (
+              <div
+                role="status"
+                className={`mt-1.5 text-center text-[0.72rem] font-semibold ${fitNote.fits ? 'text-[var(--wb-label)]' : 'text-[#a3341f]'}`}
+              >
+                {fitNote.fits ? '' : '⚠ '}
+                {fitNote.text}
+              </div>
+            )}
           </div>
         )}
 
@@ -294,9 +308,8 @@ export function ManipBar({
               <button
                 key={axis}
                 type="button"
-                className={`${tb} h-10 font-mono text-[0.8rem] uppercase ${
-                  rotateAxis === axis ? 'border-emerald-500 bg-emerald-50 text-emerald-700' : 'border-slate-300 bg-white text-slate-600'
-                }`}
+                aria-pressed={rotateAxis === axis}
+                className={`h-10 font-mono text-[0.8rem] font-bold uppercase ${rotateAxis === axis ? 'wb-key-gold bg-[var(--wb-tool-hover)]' : 'wb-key'}`}
                 onClick={() => onRotateAxis(axis)}
               >
                 <span className={axis === 'free' ? '' : AXIS_TEXT[axis]}>{axis}</span>
@@ -311,8 +324,9 @@ export function ManipBar({
             <button
               key={option}
               type="button"
-              className={`${tb} h-9 min-w-[3.25rem] shrink-0 px-2 font-mono text-[0.8rem] ${
-                step === option ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-slate-300 bg-white text-slate-600'
+              aria-pressed={step === option}
+              className={`h-9 min-w-[3.25rem] shrink-0 px-2 font-mono text-[0.8rem] ${
+                step === option ? 'wb-bronze-btn font-bold' : 'wb-key text-[var(--wb-tool-ink)]'
               }`}
               onClick={() => (mode === 'move' ? onMoveStep(option) : onRotateStep(option))}
             >
@@ -325,10 +339,10 @@ export function ManipBar({
         {/* nudge — finger-sized */}
         <div className="mt-2 grid grid-cols-3 gap-1.5">
           {(['x', 'y', 'z'] as const).map((axis) => (
-            <div key={axis} className="flex items-center justify-between gap-1 rounded-xl border border-slate-200 p-1">
+            <div key={axis} className="wb-well flex items-center justify-between gap-1 p-1">
               <button
                 type="button"
-                className={`${tb} flex h-11 w-11 items-center justify-center border-slate-300 bg-white text-xl leading-none text-slate-700 active:bg-slate-100`}
+                className="wb-key flex h-11 w-11 items-center justify-center text-xl leading-none"
                 onClick={() => onNudge(axis, -1)}
                 aria-label={`${axis.toUpperCase()} minus ${step} ${unit}`}
               >
@@ -337,7 +351,7 @@ export function ManipBar({
               <span className={`text-[0.8rem] font-extrabold ${AXIS_TEXT[axis]}`}>{axis.toUpperCase()}</span>
               <button
                 type="button"
-                className={`${tb} flex h-11 w-11 items-center justify-center border-slate-300 bg-white text-xl leading-none text-slate-700 active:bg-slate-100`}
+                className="wb-key flex h-11 w-11 items-center justify-center text-xl leading-none"
                 onClick={() => onNudge(axis, 1)}
                 aria-label={`${axis.toUpperCase()} plus ${step} ${unit}`}
               >
@@ -352,7 +366,7 @@ export function ManipBar({
           <>
             <button
               type="button"
-              className="mt-2 flex h-9 w-full items-center justify-center gap-1 rounded-lg text-[0.72rem] font-bold text-slate-500 active:bg-slate-100"
+              className="mt-2 flex h-9 w-full items-center justify-center gap-1 rounded-[10px] text-[0.72rem] font-bold text-[var(--wb-ink-mute)] active:bg-[var(--wb-tool-hover)]"
               onClick={() => setShowSize((open) => !open)}
               aria-expanded={showSize}
             >
@@ -369,7 +383,7 @@ export function ManipBar({
         )}
         </>
         )}
-        {snapHint ? <div className="mt-1 text-center text-[0.72rem] font-semibold text-emerald-600">snap {snapHint}</div> : null}
+        {snapHint ? <div className="mt-1 text-center text-[0.72rem] font-semibold text-[var(--wb-label)]">snap {snapHint}</div> : null}
       </div>
     );
   }
@@ -481,13 +495,18 @@ export function ManipBar({
               key={action.how}
               type="button"
               title={action.title}
-              className="h-7 rounded border border-emerald-500 px-1.5 text-[0.64rem] font-bold text-emerald-700 hover:bg-emerald-50"
+              className="h-7 rounded border border-[#a88547] px-1.5 text-[0.64rem] font-bold text-[var(--wb-label)] hover:bg-[var(--wb-tool-hover)]"
               onClick={() => onAlign?.(action.how)}
             >
               {action.label}
             </button>
           ))}
-          {fitNote && <span className="w-full text-center text-[0.62rem] font-semibold text-emerald-700">{fitNote}</span>}
+          {fitNote && (
+            <span role="status" className={`w-full text-center text-[0.62rem] font-semibold ${fitNote.fits ? 'text-[var(--wb-label)]' : 'text-[#a3341f]'}`}>
+              {fitNote.fits ? '' : '⚠ '}
+              {fitNote.text}
+            </span>
+          )}
         </div>
       )}
 

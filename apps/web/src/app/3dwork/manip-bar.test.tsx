@@ -27,7 +27,7 @@ function renderBar(overrides: Partial<Parameters<typeof ManipBar>[0]> = {}) {
     alignTargetId: 'p28',
     onAlignTarget: vi.fn(),
     onAlign: vi.fn(),
-    fitNote: '⌀20 fits the ⌀25 bore · 2.5 mm gap each side',
+    fitNote: { text: '⌀20 fits the ⌀25 bore · 2.5 mm gap each side', fits: true },
     ...overrides,
   };
   render(<ManipBar {...props} />);
@@ -78,4 +78,19 @@ test('phone: the dock folds down to its header and back', () => {
   expect(screen.getByRole('button', { name: 'Done' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Show move controls' }));
   expect(screen.getByRole('button', { name: 'Inside' })).toBeTruthy();
+});
+
+test('phone: a pipe that does not fit is shown as a warning, and Inside is the one bronze key', () => {
+  renderBar({ touch: true, fitNote: { text: '⌀26 does not fit the ⌀25 bore', fits: false } });
+  const note = screen.getByRole('status');
+  expect(note.textContent).toContain('⌀26 does not fit the ⌀25 bore');
+  expect(note.className).toContain('text-[#a3341f]');
+  expect(screen.getByRole('button', { name: 'Inside' }).className).toContain('wb-bronze-btn');
+  expect(screen.getByRole('button', { name: 'Coaxial' }).className).not.toContain('wb-bronze-btn');
+});
+
+test('phone: typed numbers are 16 px so a phone does not zoom in on them', () => {
+  renderBar({ touch: true });
+  fireEvent.click(screen.getByRole('button', { name: /size and pipe/i }));
+  expect(screen.getByTitle('X size (mm)').className).toContain('text-base');
 });

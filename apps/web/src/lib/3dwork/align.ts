@@ -45,15 +45,21 @@ export interface TubeSpec {
   bore: number;
 }
 
+export interface FitNote {
+  text: string;
+  /** false = the thinner one does not go into the bore — shown as a warning. */
+  fits: boolean;
+}
+
 /**
  * One line on whether the thinner of two tubes fits the bore of the thicker,
  * or null when neither has a bore to go into.
  */
-export function fitNote(a: TubeSpec, b: TubeSpec): string | null {
+export function fitNote(a: TubeSpec, b: TubeSpec): FitNote | null {
   const [small, big] = a.outer <= b.outer ? [a, b] : [b, a];
   if (big.bore <= 0) return null;
   const mm = (n: number) => `${Math.round(n * 10) / 10}`;
   return small.outer <= big.bore
-    ? `⌀${mm(small.outer)} fits the ⌀${mm(big.bore)} bore · ${mm((big.bore - small.outer) / 2)} mm gap each side`
-    : `⌀${mm(small.outer)} does not fit the ⌀${mm(big.bore)} bore`;
+    ? { text: `⌀${mm(small.outer)} fits the ⌀${mm(big.bore)} bore · ${mm((big.bore - small.outer) / 2)} mm gap each side`, fits: true }
+    : { text: `⌀${mm(small.outer)} does not fit the ⌀${mm(big.bore)} bore`, fits: false };
 }

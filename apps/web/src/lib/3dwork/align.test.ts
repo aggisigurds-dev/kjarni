@@ -35,19 +35,20 @@ describe('alignDelta', () => {
 
 describe('fitNote', () => {
   test('⌀20 in a ⌀28 × 1.5 pipe (⌀25 bore)', () => {
-    expect(fitNote({ outer: 20, bore: 16 }, { outer: 28, bore: 25 })).toBe(
-      '⌀20 fits the ⌀25 bore · 2.5 mm gap each side'
-    );
+    expect(fitNote({ outer: 20, bore: 16 }, { outer: 28, bore: 25 })).toEqual({
+      text: '⌀20 fits the ⌀25 bore · 2.5 mm gap each side',
+      fits: true,
+    });
   });
 
   test('the order of the two does not matter', () => {
-    expect(fitNote({ outer: 28, bore: 25 }, { outer: 20, bore: 16 })).toBe(
+    expect(fitNote({ outer: 28, bore: 25 }, { outer: 20, bore: 16 })?.text).toBe(
       '⌀20 fits the ⌀25 bore · 2.5 mm gap each side'
     );
   });
 
   test('says so when it does not fit', () => {
-    expect(fitNote({ outer: 26, bore: 22 }, { outer: 28, bore: 25 })).toBe('⌀26 does not fit the ⌀25 bore');
+    expect(fitNote({ outer: 26, bore: 22 }, { outer: 28, bore: 25 })).toEqual({ text: '⌀26 does not fit the ⌀25 bore', fits: false });
   });
 
   test('nothing to say when the bigger one is a solid rod', () => {
