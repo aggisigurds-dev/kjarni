@@ -57,6 +57,9 @@ interface BaseObject {
   groupId?: string;
   /** Named drawing / piping layer (`teikning`, `almennt`, `kalt`, …). */
   layerId?: string;
+  /** Hamurinn „Hús og breytingar" (lib/board/husgerd.ts): hluturinn er hús, brunahólf, milliloft, brunaveggur eða
+   * hurðarop með hæðum í metrum. Lifir aðeins á borðinu; „Vista í úttekt" skrifar hann aldrei. */
+  husgerd?: import("./husgerd").HusHlutur;
 }
 
 export interface ImageObject extends BaseObject {

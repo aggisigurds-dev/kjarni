@@ -516,6 +516,22 @@ async function openBoardId(id: string, fallbackDoc?: BoardDocument) {
   await rememberBoard({ id, name: state.name, updatedAt: lastUpdatedAt }, true);
 }
 
+/** Djúptengill á borð (`?bord=<id>`): borðið verður „síðast opnað" ÁÐUR en loadBoard keyrir, svo aðeins það er sótt.
+ * false = borðið er hvorki í tækinu né skýinu; ekkert breytist þá og loadBoard opnar síðasta borð eins og venjulega. */
+export async function veljaBordVidRaesingu(id: string): Promise<boolean> {
+  if (!(await get(boardKey(id)))) {
+    const sb = getSupabase();
+    if (!sb) return false;
+    const q = sb.from("turbopaint_boards").select("id, deleted").eq("id", id);
+    const sig = timeoutSignal(6000);
+    const { data, error } = await (sig ? q.abortSignal(sig) : q).maybeSingle();
+    // Hægt eða ekkert net er ekki „borðið er ekki til": loadBoard reynir þá sjálft og kallarinn sér hvort það tókst.
+    if (!error && (!data || data.deleted)) return false;
+  }
+  await writeIndex({ ...(await readIndex()), currentId: id });
+  return true;
+}
+
 export async function loadBoard() {
   // Skoðun opnar ekkert borð — síðasta borðið (og borðalistinn) er látið ósnert.
   if (erSkodun()) return;

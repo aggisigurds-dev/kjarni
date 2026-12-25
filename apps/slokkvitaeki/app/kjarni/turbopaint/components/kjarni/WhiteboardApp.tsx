@@ -55,6 +55,7 @@ import {
   haettaBidOgHlada,
   listBoards,
   loadBoard,
+  veljaBordVidRaesingu,
   migrateBoardObjects,
   opnaSkodun,
   persistBoard,
@@ -150,6 +151,8 @@ import { UiScale, lesaUiScale, vistaUiScale } from "./UiScale";
 import { Verkefni } from "./Verkefni";
 import { VeggjaYfirlit } from "./VeggjaYfirlit";
 import Hus3D from "./Hus3D";
+import HusgerdThrividd from "./HusgerdThrividd";
+import { LEIDBEINING, haettaTeikningu, useHusgerd } from "../../lib/board/husgerd-stada";
 import { finnaLinu } from "../../lib/board/pdf-linur";
 import { getHamur, HAMIR, useHamur, type HamAdgerd, type HamurId } from "../../lib/board/hamir";
 import { GreiningTolSpjald } from "./GreiningTolSpjald";
@@ -261,6 +264,21 @@ export function WhiteboardApp() {
       }),
     []
   );
+  // „Hús og breytingar" í síma: spjaldið liggur yfir teikningunni, svo það víkur á meðan teiknað er og opnast aftur þegar
+  // hluturinn er kominn (þá á að skrá hæðirnar).
+  useEffect(
+    () =>
+      useHusgerd.subscribe((s, p) => {
+        if (s.bida && s.bida !== p.bida) {
+          setPanelOpen(false);
+          setMobileToolsOpen(false);
+          if (erSimi()) toast.message(LEIDBEINING[s.bida], { id: "husgerd", duration: 5000 });
+        }
+        if (!s.bida && p.bida) toast.dismiss("husgerd");
+        if (s.sidasti && s.sidasti !== p.sidasti && erSimi()) setPanelOpen(true);
+      }),
+    []
+  );
   const markBusyRef = useRef(false);
   const hydrated = useBoardStore((s) => s.hydrated);
   const importProgress = useBoardStore((s) => s.importProgress);
@@ -298,7 +316,14 @@ export function WhiteboardApp() {
   });
   // Forsíða (Verkefni, Agnar 2026-11-14): opnast sjálfkrafa á síma við venjulega ræsingu — EKKI þegar djúptengill
   // (?skoda=/?uttekt=) opnar tiltekna teikningu. Verkefni-hnappurinn opnar hana líka hvenær sem er.
-  const [heimaOpin, setHeimaOpin] = useState(() => !skodunBeidni && !uttektBeidni && erSimi());
+  // `?bord=<id>&ham=<hamur>` (Agnar 25.12.2026, „Hús og breytingar"): slóð sem opnar tiltekið borð beint í tilteknum ham.
+  const [bordBeidni] = useState(() => {
+    if (typeof window === "undefined") return null;
+    const q = new URLSearchParams(window.location.search);
+    const id = q.get("bord") || "";
+    return /^[\w-]{6,40}$/.test(id) ? { id, ham: q.get("ham") || "" } : null;
+  });
+  const [heimaOpin, setHeimaOpin] = useState(() => !skodunBeidni && !uttektBeidni && !bordBeidni && erSimi());
   const skodunVirk = useSkodun((s) => s.virk);
   // Úttektarhæð opnuð án borðs (skoðun með `uttekt`): viðmótið er eins og á venjulegu úttektarborði — „Vista í úttekt“ sést
   // og skoðunarborðinn („Vista sem borð“) ekki. Borðið verður til við fyrstu breytingu eða vistun.
@@ -312,7 +337,19 @@ export function WhiteboardApp() {
     // aðalþræðinum + niðurhal mynda borðs sem er svo hent). Biðstaða í minni; opnunarleiðin hér að neðan skiptir yfir á borð
     // hæðarinnar (switchBoard) eða opnar hana í skoðun — og hleður síðasta borðinu aðeins ef opnunin bregst.
     else if (uttektBeidni) opnaSkodun("Opna teikningu…", "");
-    else void loadBoard();
+    else if (bordBeidni) {
+      void (async () => {
+        const til = await veljaBordVidRaesingu(bordBeidni.id).catch(() => true);
+        if (til && HAMIR.some((x) => x.id === bordBeidni.ham)) useHamur.getState().setHamur(bordBeidni.ham as HamurId);
+        const hrein = new URL(window.location.href);
+        ["bord", "ham"].forEach((k) => hrein.searchParams.delete(k));
+        window.history.replaceState({}, "", hrein.pathname + hrein.search);
+        await loadBoard();
+        if (getCurrentBoardId() !== bordBeidni.id || !useBoardStore.getState().objects.length) {
+          toast.error(til ? "Náði ekki í borðið. Athugaðu netið og opnaðu slóðina aftur." : "Borðið fannst ekki. Síðasta borð er opið í staðinn.");
+        }
+      })();
+    } else void loadBoard();
     // Prófunar-krókur: reykprófin (tools/turbopaint-smoke.cjs) lesa raun-stöðu
     // borðsins gegnum window.__tpStore í stað þess að giska út frá DOM.
     // Táknin fylgja með svo hægt sé að sanna litina, stimpilstærðina og
@@ -720,6 +757,8 @@ export function WhiteboardApp() {
 
   const [stripPlanId, setStripPlanId] = useState<string | null>(null);
   const [thrividd, setThrividd] = useState(false);
+  const husThrividd = useHusgerd((s) => s.thrividd);
+  const bordNafn = useBoardStore((s) => s.name);
 
   const resolvePlan = useCallback(() => {
     const state = useBoardStore.getState();
@@ -1421,7 +1460,10 @@ export function WhiteboardApp() {
   const mobileWallMode = hamur === "veggir" || hamur === "brunathettingar";
   const equipmentMode = hamur === "slokkvitaeki" || hamur === "brunakerfi";
   const magntaflaSyn = equipmentMode || hamur === "rymi";
-  useEffect(() => setMobileToolsOpen(false), [hamur]);
+  useEffect(() => {
+    setMobileToolsOpen(false);
+    if (hamur !== "husgerd") haettaTeikningu();
+  }, [hamur]);
   // Í skoðun er „Vista í úttekt" falið — skoðun skrifar hvergi (aðeins „Vista sem borð").
   const vistaSyn = (!skodunVirk || skodunUttekt) && (!!tengdMynd?.uttekt || hlutarABordi > 0);
   // „Staður og hæð" (Agnar 17.11.2026): borðinn býður hann fram — áberandi þegar eitthvað er ótengt.
@@ -2289,6 +2331,9 @@ export function WhiteboardApp() {
       ) : null}
       {thrividd ? (
         <Hus3D objects={objects} pixelsPerMeter={pixelsPerMeter} onClose={() => setThrividd(false)} />
+      ) : null}
+      {husThrividd ? (
+        <HusgerdThrividd objects={objects} pixelsPerMeter={pixelsPerMeter} titill={bordNafn} onClose={() => useHusgerd.getState().setThrividd(false)} />
       ) : null}
       <StadurOgHaed />
       <div className="flex min-h-0 flex-1 overflow-hidden">

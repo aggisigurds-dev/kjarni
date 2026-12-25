@@ -5,7 +5,7 @@
 
 import { create } from "zustand";
 
-export type HamurId = "teikning" | "slokkvitaeki" | "brunathettingar" | "brunakerfi" | "rymi" | "veggir" | "lagnir";
+export type HamurId = "teikning" | "slokkvitaeki" | "brunathettingar" | "brunakerfi" | "rymi" | "veggir" | "lagnir" | "husgerd";
 
 /** Aðgerðir sem hamstikan getur sýnt; WhiteboardApp tengir hverja við sína virkni. */
 export type HamAdgerd =
@@ -144,6 +144,17 @@ export const HAMIR: Hamur[] = [
     heiti: "Lagnir og gegnumtök",
     stutt: "Lagnir",
     lysing: "Brunayfirlit + lagnablöð (loftræsing, vatn, rafmagn): hvar lögn sker brunavegg, talið eftir stærð.",
+    adgerdir: [],
+    takn: null,
+  },
+  {
+    // Agnar 25.12.2026: „vantar þar líka helst lofthæðina og svona hálfgert 3d af húsinu … smíða milliloft og breyta
+    // brunaveggjum í ei90" · „frekar bara sér ham í turboprint". Tólin búa í hægra spjaldinu (HusgerdHamSpjald); hlutirnir
+    // lifa á borðinu og fara aldrei í úttektarteikninguna.
+    id: "husgerd",
+    heiti: "Hús og breytingar",
+    stutt: "Hús",
+    lysing: "Lofthæð, milliloft, brunaveggir sem hækka um flokk og stærð brunahólfsins, með þrívíddarmynd af húsinu í dag og eftir breytingu.",
     adgerdir: [],
     takn: null,
   },
