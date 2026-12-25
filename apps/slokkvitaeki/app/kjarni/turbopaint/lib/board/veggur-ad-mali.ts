@@ -115,7 +115,7 @@ const inniI = (p: number[], x: number, y: number): boolean => {
   return inni;
 };
 
-/** Varð herbergið rétt eftir færsluna? `holf` = hólfin reiknuð af nýju veggjunum. Á sex teikningum stemmdu 94 % málanna
+/** Varð herbergið rétt eftir færsluna? `holf` = hólfin reiknuð af nýju veggjunum. Á sex teikningum gengu 438 af 484 upp
  * (25.12.2026); hin eru oftast veggur sem er teiknaður í fleiri línum, og þá á ekkert að færast. */
 export function malStemmir(holf: Holf[], stika: StikaIBordi, nyLengd: number, dilarAMetra: number): boolean {
   const [x, y] = [(stika.a[0] + stika.b[0]) / 2, (stika.a[1] + stika.b[1]) / 2];

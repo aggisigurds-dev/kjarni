@@ -97,11 +97,13 @@ Próf: `rymi-tillaga.test.ts`, `holf.test.ts` og `tools/turbopaint-finna-rymi.cj
 400 ms eftir að vegg er breytt eru hólfin reiknuð aftur í vinnuþræðinum og rýmin sem liggja að honum (innan 0,6 m) fá nýja
 útlínu. Reglurnar standa efst í `rymi-fylgja.ts`; þær helstu:
 
-- Aðeins rými merkt `ur: "veggir"`. Rými sem notandinn teiknaði eða færði er aldrei snert.
+- Aðeins rými merkt `ur: "veggir"`. Rými sem notandinn teiknaði er aldrei snert.
 - Rými hverfur ekki þótt veggur opnist, og hólf án eldra rýmis verður ekki að rými: hvort tveggja er „Finna rými".
 - Engin ný saga. Afturkalla tekur veggfærsluna og rýmin fylgja. Hvert rými man við hvaða veggi það var reiknað, svo það
   lagast líka þegar afturkallað er í sögumynd sem geymir nýjan vegg en eldra rými.
-- Fleiri en 12 veggir í einu er ný greining, ekki leiðrétting, og þá er ekkert reiknað.
+- Fleiri en 12 nýir eða horfnir veggir í einu er ný greining, ekki leiðrétting, og þá er ekkert reiknað. Færðir veggir
+  teljast ekki með: eitt mál leiðrétt getur fært 26 búta.
+- Rými sem notandinn færir til eða stækkar stendur þannig þar til veggur við það breytist.
 
 **Mál leiðrétt** (`veggur-ad-mali.ts`, `StikuLeidrettingGluggi.tsx`): smellur á tölu á stiku opnar „Rétt mál". Notandinn
 slær inn málið sem stendur á teikningunni og velur hvor veggurinn færist. Veggurinn færist allur meðfram herberginu
@@ -111,12 +113,14 @@ vegar líklega kvarðinn sem er rangur, og þá býður glugginn aðeins „Stil
 hlið rýmisins sjálfs.
 
 Útkoman er reiknuð í vinnuþræðinum ÁÐUR en nokkuð er fært (`malStemmir`): verði herbergið ekki rétt segir glugginn það og
-borðið stendur óbreytt. Á sex teikningum (238 mál, báðir endar, ±10 cm) gengu 94 % upp; hin eru oftast veggur sem er
-teiknaður í fleiri línum en einni.
+borðið stendur óbreytt. Mælt um alla
+leiðina á sex teikningum (484 leiðréttingar um 10 cm): 438 framkvæmdar, allar réttar á borðinu og allar afturkallaðar
+nákvæmlega; 46 hafnað, oftast af því að veggurinn er teiknaður í fleiri línum en einni.
 
 **Nákvæmni:** 5 cm netið skeikaði áður um allt að 2,5 cm á hvert mál. Hliðar sem fylgja vegg eru nú lagðar nákvæmlega að
 veggfletinum (`holf.ts leggjaAdVeggjum`), svo það sem eftir stendur er staða veggjanna sjálfra. Á teikningu með
-prentuðum málum varð 12,14 × 27,32 m að 12,12 × 27,31 og 2,68 × 4,40 að 2,68 × 4,40; flest mál þar eru innan 5 cm.
+prentuðum málum varð 12,14 × 27,32 m að 12,12 × 27,31 og 2,68 × 4,40 að 2,68 × 4,40; 21 af 23 málum þar
+eru innan 5 cm og mesta frávikið 7 cm.
 Á sex teikningum fóru herbergi innan 3 % af prentuðum fermetrum úr 33 í 37 af 79, og innan 10 % úr 63 í 65.
 
 Próf: `rymi-fylgja.test.ts`, `veggur-ad-mali.test.ts` og liðir 7–8 í `tools/turbopaint-finna-rymi.cjs`.

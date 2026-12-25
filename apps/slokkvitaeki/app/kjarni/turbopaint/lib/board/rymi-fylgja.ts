@@ -25,7 +25,8 @@ import type { BoardObject, ImageObject, LineObject, RectObject } from "./types";
 import { erVeggur } from "./veggja-leidretting";
 import { heimsPunktar } from "./veggja-ritill";
 
-/** Fleiri veggir í einu en þetta er ný greining eða önnur teikning, ekki leiðrétting í höndunum. */
+/** Fleiri NÝIR eða HORFNIR veggir í einu en þetta er ný greining eða önnur teikning, ekki leiðrétting í höndunum. Færðir
+ * veggir teljast ekki með: eitt mál leiðrétt getur fært 26 búta í einu (mælt á sex teikningum 25.12.2026). */
 export const HAMARK_VEGGIR = 12;
 /** Rýmið má ekki stækka meira en þetta: þá lak það út í opið svæði (veggur opnaðist) og gamla rýmið stendur. */
 const HAMARK_STAEKKUN = 3;
@@ -63,6 +64,9 @@ export function fjoldiBreyttra(adur: Veggjastada, nu: Veggjastada): number {
   for (const id of adur.keys()) if (!nu.has(id)) fjoldi += 1;
   return fjoldi;
 }
+
+const nyirOgHorfnir = (adur: Veggjastada, nu: Veggjastada): number =>
+  [...nu.keys()].filter((id) => !adur.has(id)).length + [...adur.keys()].filter((id) => !nu.has(id)).length;
 
 const erVeggjarymi = (o: BoardObject): o is RectObject => o.type === "rect" && Boolean(o.isRoom) && o.ur === "veggir";
 
@@ -174,7 +178,7 @@ export function rymiFylgiVeggjum(reikna: typeof keyraHolf = keyraHolf, bid = BID
     const dpm = stilltKvardi(st.pixelsPerMeter);
     if (!dpm) return;
     const nu = veggjastada(st.objects);
-    if (fjoldiBreyttra(sidast, nu) > HAMARK_VEGGIR) {
+    if (nyirOgHorfnir(sidast, nu) > HAMARK_VEGGIR) {
       sidast = nu;
       return skra(nu);
     }

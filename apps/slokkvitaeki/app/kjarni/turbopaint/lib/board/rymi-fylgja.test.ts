@@ -71,6 +71,19 @@ test("örlítil veggfærsla skilar sér líka: 4 cm eru undir 2 % af herberginu"
   assert.deepEqual(breiddir(), [284, 476]);
 });
 
+test("veggur í mörgum bútum færist allur í einu: rýmin fylgja þótt bútarnir séu fleiri en í nýrri greiningu", async () => {
+  const n = HAMARK_VEGGIR + 4;
+  const butar = Array.from({ length: n }, (_, i) => veggur(`b${i}`, 3, (4 * i) / n, 3, (4 * (i + 1)) / n));
+  bord().replaceBoard({ name: "p", objects: [mynd, ...HUS().filter((v) => v.id !== "m"), ...butar], camera: { x: 0, y: 0, scale: 1 }, pixelsPerMeter: DPM, grid: false, snap: false });
+  await finnaRymi("plan");
+  samthykkjaRymi();
+  await bida();
+  assert.deepEqual(m2(), [10.6, 18.2]);
+  bord().updateObjects(butar.map((v) => v.id), (o) => ({ ...o, x: o.x + DPM }));
+  await bida();
+  assert.deepEqual(m2(), [14.4, 14.4]);
+});
+
 test("rými sem notandinn færir eða stækkar í höndunum stekkur ekki til baka", async () => {
   const litid = rymi().sort((a, b) => a.width - b.width)[0]!;
   bord().patchObject(litid.id, { width: litid.width + 40 } as Partial<BoardObject>);
