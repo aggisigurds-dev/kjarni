@@ -22,6 +22,9 @@ test("íslenskar tölur lesnar og skrifaðar", () => {
   assert.equal(lesaTolu("0,45"), 0.45);
   assert.equal(lesaTolu("1.5"), 1.5);
   assert.equal(lesaTolu("1234"), 1234);
+  assert.equal(lesaTolu("0.125"), 0.125);
+  assert.equal(lesaTolu("0.350"), 0.35);
+  assert.equal(lesaTolu("12.500"), 12500);
   assert.equal(lesaTolu("1.234.567"), 1234567);
   assert.equal(lesaTolu(""), null);
   assert.equal(lesaTolu("abc"), null);

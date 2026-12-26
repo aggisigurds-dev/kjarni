@@ -2,13 +2,12 @@
 
 import { ExternalLink, Plus, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { Kafli, Reitur, TalaReitur } from "./hlutar";
+import { Kafli, Reitur, TalaReitur, Texti } from "./hlutar";
 import type { VerdRod } from "./lib/gagnalag";
 import type { Birgir, Efni, Eining, Uppruni } from "./lib/gerdir";
 import { dagur, EININGAR, kr, krEin, krUm, lesaTolu, magnTexti, pakkaTexti, tala } from "./lib/tolur";
 import { rada, serverdUtrunnid } from "./lib/verd";
 import { useApexc } from "./samhengi";
-import { Texti } from "./Verklidir";
 import s from "./apexc.module.css";
 
 const UPPRUNI: Record<Uppruni, string> = { vefverd: "vefverð", reikningur: "af reikningi", tilbod: "tilboð", handvirkt: "slegið inn" };
@@ -52,7 +51,7 @@ function BirgirSpjald({ b }: { b: Birgir }) {
     <div className={s.birgir}>
       <div className={s.rod}><h3>{b.heiti}</h3>{b.vefur ? <a className={`${s.enda} ${s.smatt} ${s.snertlina}`} href={b.vefur} target="_blank" rel="noreferrer">Vefur</a> : null}</div>
       <p className={`${s.mjukt} ${s.smatt}`}>Verð í {med} af {n.efni.length} efnum{keypt ? `, valinn fyrir ${krUm(keypt)}` : ""}</p>
-      <div className={s.rod}><span>Afsláttur af listaverði</span><TalaReitur merki={`Afsláttur hjá ${b.heiti}`} gildi={b.afslattur} eining="%" mjor vista={(t) => breyta("birgjar", b.id, { afslattur: Math.min(100, t ?? 0) })} /></div>
+      <div className={s.rod}><span>Afsláttur af listaverði</span><TalaReitur merki={`Afsláttur hjá ${b.heiti}`} gildi={b.afslattur} eining="%" mest={100} mjor vista={(t) => breyta("birgjar", b.id, { afslattur: t ?? 0 })} /></div>
       <details>
         <summary>Tengiliður og nánar</summary>
         <div className={s.kortEfni} style={{ padding: "8px 0 0" }}>
@@ -107,7 +106,7 @@ function EfniVerd({ e, magn, synt }: { e: Efni; magn: number; synt: boolean }) {
 function VerdForm({ e, v, buid }: { e: Efni; v?: VerdRod; buid: () => void }) {
   const { allt, baeta, breyta, idag, segja } = useApexc();
   const t0 = (n: number | null | undefined) => (n == null ? "" : tala(n, 2));
-  const [f, setF] = useState({ birgir: v?.birgir_id ?? allt.birgjar[0]?.id ?? "", heiti: v?.heiti ?? e.heiti, vnr: v?.vnr ?? "", pakkning: t0(v?.pakkning ?? 1), pakkaheiti: v?.pakkning_heiti ?? "stk", lista: t0(v?.listaverd), ser: t0(v?.serverd), til: v?.serverd_til ?? "", vsk: t0(v?.vsk ?? 24), url: v?.url ?? "", ath: v?.ath ?? "" });
+  const [f, setF] = useState({ birgir: v?.birgir_id ?? allt.birgjar[0]?.id ?? "", heiti: v?.heiti ?? e.heiti, vnr: v?.vnr ?? "", pakkning: tala(v?.pakkning ?? 1, 4), pakkaheiti: v?.pakkning_heiti ?? "stk", lista: t0(v?.listaverd), ser: t0(v?.serverd), til: v?.serverd_til ?? "", vsk: t0(v?.vsk ?? 24), url: v?.url ?? "", ath: v?.ath ?? "" });
   const [medVsk, setMedVsk] = useState(false), [vinnur, setVinnur] = useState(false), [villa, setVilla] = useState("");
   const set = (k: keyof typeof f) => (x: { target: { value: string } }) => setF({ ...f, [k]: x.target.value });
   const skipta = (med: boolean) => {
@@ -116,12 +115,14 @@ function VerdForm({ e, v, buid }: { e: Efni; v?: VerdRod; buid: () => void }) {
     setMedVsk(med);
   };
   const vista = async () => {
-    const vsk = lesaTolu(f.vsk), pakkning = lesaTolu(f.pakkning), lista = lesaTolu(f.lista), ser = lesaTolu(f.ser);
+    // Pakkning sem var ekki breytt er send óbreytt: birta talan er námunduð og má ekki rata í reikninginn.
+    const vsk = lesaTolu(f.vsk), pakkning = v && f.pakkning === tala(v.pakkning, 4) ? v.pakkning : lesaTolu(f.pakkning), lista = lesaTolu(f.lista), ser = lesaTolu(f.ser);
     if (!f.birgir) return setVilla("Veldu birgi");
     if (!pakkning || pakkning <= 0) return setVilla(`Hve margir ${EININGAR[e.eining]} eru í einni pakkningu?`);
     if (vsk == null || vsk < 0 || vsk > 100) return setVilla("VSK-þrepið er ekki rétt");
     if ((f.lista.trim() && !lista) || (f.ser.trim() && !ser)) return setVilla("Verðið er ekki tala");
     const an = (n: number | null) => (n == null ? null : Math.round((medVsk ? n / (1 + vsk / 100) : n) * 100) / 100);
+    if (ser && f.til && f.til < idag && (an(ser) !== (v?.serverd ?? null) || f.til !== (v?.serverd_til ?? ""))) return setVilla(`Sérverðið rann út ${dagur(f.til)}. Veldu nýja dagsetningu eða hafðu hana auða.`);
     const url = f.url.trim();
     if (url && !/^https?:\/\//.test(url)) return setVilla("Hlekkurinn þarf að byrja á https://");
     const nytt = { listaverd: an(lista), serverd: an(ser) };
@@ -178,10 +179,10 @@ function NyrBirgir({ buid }: { buid: () => void }) {
   const { baeta } = useApexc();
   const [heiti, setHeiti] = useState(""), [afsl, setAfsl] = useState<number | null>(null), [simi, setSimi] = useState("");
   return (
-    <form className={s.form} onSubmit={async (e) => { e.preventDefault(); if (await baeta("birgjar", { heiti: heiti.trim(), afslattur: Math.min(100, afsl ?? 0), simi: simi.trim() || null })) buid(); }}>
+    <form className={s.form} onSubmit={async (e) => { e.preventDefault(); if (await baeta("birgjar", { heiti: heiti.trim(), afslattur: afsl ?? 0, simi: simi.trim() || null })) buid(); }}>
       <div className={s.reitir}>
         <Reitur heiti="Heiti birgja">{(id) => <input id={id} required maxLength={200} value={heiti} onChange={(e) => setHeiti(e.target.value)} />}</Reitur>
-        <Reitur heiti="Afsláttur af listaverði">{(id) => <TalaReitur id={id} merki="Afsláttur" gildi={afsl} eining="%" vista={setAfsl} />}</Reitur>
+        <Reitur heiti="Afsláttur af listaverði">{(id) => <TalaReitur id={id} merki="Afsláttur" gildi={afsl} eining="%" mest={100} vista={setAfsl} />}</Reitur>
         <Reitur heiti="Sími">{(id) => <input id={id} inputMode="tel" value={simi} onChange={(e) => setSimi(e.target.value)} />}</Reitur>
       </div>
       <div className={s.rod}><button type="submit" className={`${s.takki} ${s.blar}`} disabled={!heiti.trim()}>Bæta við birgi</button><button type="button" className={`${s.takki} ${s.ber}`} onClick={buid}>Hætta við</button></div>

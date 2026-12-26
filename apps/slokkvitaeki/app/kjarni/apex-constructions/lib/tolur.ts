@@ -1,10 +1,10 @@
 // Tölur á íslensku: inn, út og dagsetningar.
-/** „7.989" → 7989 · „7.989,50" → 7989,5 · „0,45" → 0,45 · „1.5" → 1,5. null = ekki tala. */
+/** „7.989" → 7989 · „7.989,50" → 7989,5 · „0,45" → 0,45 · „1.5" → 1,5 · „0.125" → 0,125. null = ekki tala. */
 export function lesaTolu(s: string): number | null {
   let t = s.replace(/\s|kr\.?|%/gi, "");
   if (!t) return null;
   if (t.includes(",")) t = t.replace(/\./g, "").replace(",", ".");
-  else if (/^-?\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, "");
+  else if (/^-?[1-9]\d{0,2}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, "");
   if (!/^-?\d*\.?\d+$|^-?\d+\.$/.test(t)) return null;
   const n = Number(t);
   return Number.isFinite(n) ? n : null;

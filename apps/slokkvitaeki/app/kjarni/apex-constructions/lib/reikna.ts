@@ -184,6 +184,25 @@ export function reikna(g: Gogn, idag: string): Nidurstada {
   };
 }
 
+/** Það sem heildin nær ekki yfir, eitt atriði á línu. Yfirlitið telur og nefnir þennan lista og ekkert annað. */
+export type Ovist =
+  | { gerd: "efni"; efni: Efni; hlutar: string[] }
+  | { gerd: "lidur"; lidur: Lidur; hvad: string }
+  | { gerd: "taxti"; klst: number; hlutar: string[] };
+export function ekkiITolu(n: Nidurstada): Ovist[] {
+  const ut: Ovist[] = n.efni.filter((e) => e.alls == null).map((e) => ({ gerd: "efni", efni: e.efni, hlutar: [...new Set(e.notkun.map((x) => x.lidur.hluti))] }));
+  const antaxta = n.lidir.filter((l) => l.vantar.includes("taxta"));
+  if (antaxta.length) ut.push({ gerd: "taxti", klst: antaxta.reduce((s, l) => s + (l.klst ?? 0), 0), hlutar: [...new Set(antaxta.map((l) => l.lidur.hluti))] });
+  for (const l of n.lidir) {
+    if (l.lidur.stada === "bidur") ut.push({ gerd: "lidur", lidur: l.lidur, hvad: l.lidur.ath || "bíður" });
+    else {
+      const v = ["magn", "verð"].filter((x) => l.vantar.includes(x));
+      if (v.length) ut.push({ gerd: "lidur", lidur: l.lidur, hvad: `vantar ${v.join(" og ")}` });
+    }
+  }
+  return ut;
+}
+
 /** Hvað kostar liðurinn með hverjum valkosti (parket eða flísar)? Allt verkið er reiknað upp á nýtt svo pakkningar séu réttar. */
 export function beraSamanValkosti(g: Gogn, lidurId: string, idag: string): { uppskrift: Uppskrift; ut: LidurUt }[] {
   const l = g.lidir.find((x) => x.id === lidurId);

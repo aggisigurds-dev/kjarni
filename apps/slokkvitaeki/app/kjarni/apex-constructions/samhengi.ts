@@ -20,13 +20,14 @@ export interface Samhengi {
   lidir: LidurRod[];
   gogn: Gogn;
   n: Nidurstada;
-  /** Breytir strax á skjánum og vistar; bilar vistunin fer gamla talan aftur inn. */
+  /** Breytir strax á skjánum og vistar. Bregðist vistunin fer gamla gildið aftur í þann reit, boð koma upp og svarið er false. */
   breyta: <T extends Tafla>(t: T, id: string, b: Partial<Toflur[T]> & { eytt?: boolean }) => Promise<boolean>;
   baeta: <T extends Tafla>(t: T, rod: Partial<Toflur[T]>) => Promise<Toflur[T] | null>;
   fara: (f: Flipi, hluti?: string) => void;
   /** Kaflinn sem opnast fyrst í Verkliðum. */
   hluti: string | null;
-  segja: (s: string) => void;
+  /** Stutt boð neðst á skjánum. Með `villa` standa þau þar til þeim er lokað. */
+  segja: (s: string, villa?: boolean) => void;
 }
 export const ApexcSamhengi = createContext<Samhengi | null>(null);
 export function useApexc(): Samhengi {

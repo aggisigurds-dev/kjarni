@@ -2,8 +2,8 @@
 
 import { ChevronDown, Plus, RefreshCw, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
-import { Kafli, Reitur, TalaReitur } from "./hlutar";
-import { lesaBord, munurTeikningar, type Munur } from "./lib/gagnalag";
+import { Kafli, Reitur, TalaReitur, Texti } from "./hlutar";
+import { lesaBord, munurTeikningar, nyttATeikningu, teknirUt, type Munur, type NyLina } from "./lib/gagnalag";
 import type { Eining, LidStada, Uppskrift, UppskriftLina } from "./lib/gerdir";
 import { beraSamanValkosti, type LidurUt } from "./lib/reikna";
 import { EININGAR, kr, krUm, magnTexti, tala } from "./lib/tolur";
@@ -11,32 +11,40 @@ import { useApexc } from "./samhengi";
 import s from "./apexc.module.css";
 
 export default function Verklidir() {
-  const { n, verk, lidir, breyta, segja, hluti } = useApexc();
+  const { n, verk, lidir, breyta, baeta, segja, hluti, lykill } = useApexc();
   const hlutar = useMemo(() => [...new Set(n.lidir.map((l) => l.lidur.hluti))], [n.lidir]);
   const [opnir, setOpnir] = useState<Set<string>>(() => new Set([hluti && hlutar.includes(hluti) ? hluti : hlutar[0]]));
   const [opinn, setOpinn] = useState<string | null>(null);
-  const [munur, setMunur] = useState<Munur[] | null>(null);
+  const [munur, setMunur] = useState<{ breytt: Munur[]; nytt: { lina: NyLina; velt: boolean; adur: boolean }[] } | null>(null);
   const [vinnur, setVinnur] = useState(false);
   const [nyr, setNyr] = useState(false);
 
   const saekja = async () => {
     setVinnur(true);
     try {
-      const m = munurTeikningar(lidir, (await lesaBord(verk.bord_id!)).maelingar);
-      setMunur(m.length ? m : null);
-      if (!m.length) segja("Magnið er eins og á teikningunni");
+      const [{ maelingar }, ut] = await Promise.all([lesaBord(verk.bord_id!), teknirUt(lykill, verk.id)]);
+      const breytt = munurTeikningar(lidir, maelingar);
+      const nytt = nyttATeikningu(verk.id, maelingar, new Set(lidir.flatMap((l) => (l.lykill ? [l.lykill] : [])))).map((lina) => {
+        const adur = !!lina.lykill && ut.has(lina.lykill);
+        return { lina, velt: !adur, adur };
+      });
+      setMunur(breytt.length || nytt.length ? { breytt, nytt } : null);
+      if (!breytt.length && !nytt.length) segja(maelingar.length ? "Magnið er eins og á teikningunni" : "Teikningin gefur ekkert magn. Er hún í hamnum „Hús og breytingar“?", !maelingar.length);
     } catch (e) {
-      segja((e as Error).message);
+      segja((e as Error).message, true);
     }
     setVinnur(false);
   };
   const uppfaera = async () => {
     setVinnur(true);
-    let ok = 0;
-    for (const m of munur!) if (await breyta("lidir", m.lidur.id, { magn_teikning: m.nu })) ok++;
+    const fell: string[] = [], nyir = munur!.nytt.filter((x) => x.velt), alls = munur!.breytt.length + nyir.length;
+    for (const m of munur!.breytt) if (!(await breyta("lidir", m.lidur.id, { magn_teikning: m.nu }))) fell.push(m.lidur.heiti);
+    for (const { lina } of nyir) if (!(await baeta("lidir", lina))) fell.push(lina.heiti);
     setVinnur(false);
     setMunur(null);
-    segja(`${ok} ${ok === 1 ? "liður uppfærður" : "liðir uppfærðir"} úr teikningunni`);
+    setOpnir((o) => new Set([...o, ...nyir.map((x) => x.lina.hluti)]));
+    if (fell.length) segja(`${alls - fell.length} af ${alls} liðum uppfærðir. Þetta vistaðist ekki: ${fell.join(", ")}. Reyndu „Uppfæra úr teikningu“ aftur.`, true);
+    else segja(`${alls} ${alls === 1 ? "liður uppfærður" : "liðir uppfærðir"} úr teikningunni`);
   };
 
   return (
@@ -50,17 +58,27 @@ export default function Verklidir() {
       {munur ? (
         <Kafli titill="Teikningin hefur breyst">
           <ul className={s.listi}>
-            {munur.map((m) => (
+            {munur.breytt.map((m) => (
               <li key={m.lidur.id}>
                 <span className={s.sterkt}>{m.lidur.hluti}: {m.lidur.heiti}</span>
                 <span>{m.adur == null ? "ekkert" : magnTexti(m.adur, m.lidur.eining)} → {magnTexti(m.nu, m.lidur.eining)}</span>
                 {m.lidur.magn_hand != null ? <span className={s.merkimidi}>þín tala ræður áfram</span> : null}
               </li>
             ))}
+            {munur.nytt.map((x, i) => (
+              <li key={`n${i}`}>
+                <label className={s.hak} style={{ flex: "1 1 220px" }}>
+                  <input type="checkbox" checked={x.velt} onChange={(e) => setMunur({ ...munur, nytt: munur.nytt.map((y, j) => (j === i ? { ...y, velt: e.target.checked } : y)) })} />
+                  <span className={s.sterkt}>{x.lina.hluti}: {x.lina.heiti}</span>
+                </label>
+                <span>{x.lina.magn_teikning != null ? magnTexti(x.lina.magn_teikning, x.lina.eining) : ""}</span>
+                <span className={`${s.merkimidi} ${x.adur ? "" : s.mGraent}`}>{x.adur ? "þú tókst þetta út" : "nýtt á teikningunni"}</span>
+              </li>
+            ))}
           </ul>
           <div className={`${s.kortEfni} ${s.rod}`}>
-            <button type="button" className={`${s.takki} ${s.blar}`} disabled={vinnur} onClick={uppfaera}>Taka nýju tölurnar</button>
-            <button type="button" className={s.takki} onClick={() => setMunur(null)}>Halda þeim gömlu</button>
+            <button type="button" className={`${s.takki} ${s.blar}`} disabled={vinnur || !(munur.breytt.length + munur.nytt.filter((x) => x.velt).length)} onClick={uppfaera}>{vinnur ? "Vista …" : "Taka þetta inn"}</button>
+            <button type="button" className={s.takki} onClick={() => setMunur(null)}>Hætta við</button>
           </div>
         </Kafli>
       ) : null}
@@ -183,16 +201,17 @@ function LidurOpinn({ l }: { l: LidurUt }) {
 }
 
 function UppskriftKafli({ u }: { u: Uppskrift }) {
-  const { breyta, allt, lidir } = useApexc();
+  const { breyta, allt, verk, segja } = useApexc();
   const [nytt, setNytt] = useState("");
-  const annars = lidir.filter((l) => l.uppskrift_id === u.id).length - 1;
+  // Uppskriftin er sameiginleg öllum verkum í skúffunni, ekki aðeins þessu
+  const nota = allt.lidir.filter((l) => l.uppskrift_id === u.id && allt.verk.some((v) => v.id === l.verk_id)), annars = nota.length - 1, onnur = new Set(nota.filter((l) => l.verk_id !== verk.id).map((l) => l.verk_id)).size;
   const linur = (f: (x: UppskriftLina[]) => UppskriftLina[]) => breyta("uppskriftir", u.id, { linur: f(u.linur) });
   const heiti = (id: string) => allt.efni.find((e) => e.id === id);
   return (
     <details className={s.uppskrift}>
       <summary>Vinnustundir og efni á {EININGAR[u.eining]}</summary>
       <div className={s.kortEfni}>
-        {annars > 0 ? <p className={s.mjukt}>Breyting hér nær líka til {annars === 1 ? "eins annars liðar" : `${annars} annarra liða`} sem {annars === 1 ? "notar" : "nota"} sömu útfærslu.</p> : null}
+        {annars > 0 ? <p className={s.mjukt}>Breyting hér nær líka til {annars === 1 ? "eins annars liðar" : `${annars} annarra liða`} sem {annars === 1 ? "notar" : "nota"} sömu útfærslu{onnur ? `, þar af í ${onnur === 1 ? "öðru verki" : `${onnur} öðrum verkum`}` : ""}.</p> : null}
         <div className={s.rod}>
           <span className={s.sterkt}>Vinna</span>
           <TalaReitur merki={`Vinnustundir á ${EININGAR[u.eining]}`} gildi={u.klst} autt="ekki með" eining={`klst/${EININGAR[u.eining]}`} vista={(t) => breyta("uppskriftir", u.id, { klst: t, klst_heimild: t == null ? "Tillaga, óstaðfest" : "Slegið inn" })} mjor />
@@ -206,7 +225,10 @@ function UppskriftKafli({ u }: { u: Uppskrift }) {
               return (
                 <tr key={r.efni_id + i}>
                   <td>{e?.heiti ?? r.efni_id}</td>
-                  <td><TalaReitur merki={`Magn af ${e?.heiti} á einingu`} gildi={r.magn} aukastafir={3} eining={EININGAR[e?.eining ?? ""]} mjor vista={(t) => t && linur((x) => x.map((y, j) => (j === i ? { ...y, magn: t } : y)))} /></td>
+                  <td><TalaReitur merki={`Magn af ${e?.heiti} á einingu`} gildi={r.magn} aukastafir={3} eining={EININGAR[e?.eining ?? ""]} mjor vista={(t) => {
+                    if (!t) { segja("Magnið þarf að vera stærra en 0. Ýttu á tunnuna til að taka efnið út.", true); return false; }
+                    return linur((x) => x.map((y, j) => (j === i ? { ...y, magn: t } : y)));
+                  }} /></td>
                   <td><TalaReitur merki={`Rýrnun á ${e?.heiti}`} gildi={r.rymun} eining="%" mjor vista={(t) => linur((x) => x.map((y, j) => (j === i ? { ...y, rymun: t ?? 0 } : y)))} /></td>
                   <td><button type="button" className={`${s.takki} ${s.litill} ${s.ber}`} aria-label={`Taka ${e?.heiti} úr útfærslunni`} onClick={() => linur((x) => x.filter((_, j) => j !== i))}><Trash2 size={16} aria-hidden="true" /></button></td>
                 </tr>
@@ -225,12 +247,6 @@ function UppskriftKafli({ u }: { u: Uppskrift }) {
       </div>
     </details>
   );
-}
-
-export function Texti({ id, gildi, vista, merki }: { id?: string; gildi: string; vista: (t: string) => void; merki?: string }) {
-  const [t, setT] = useState(gildi), [fyrra, setFyrra] = useState(gildi);
-  if (gildi !== fyrra) { setFyrra(gildi); setT(gildi); }
-  return <input id={id} aria-label={merki} value={t} onChange={(e) => setT(e.target.value)} onBlur={() => { if (t.trim() !== gildi) vista(t.trim()); }} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />;
 }
 
 function NyrLidur({ hlutar, buid, haetta }: { hlutar: string[]; buid: (id: string, hluti: string) => void; haetta: () => void }) {

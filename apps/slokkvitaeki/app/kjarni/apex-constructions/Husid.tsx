@@ -2,7 +2,7 @@
 
 import { ExternalLink, FileText, Plus, Trash2, Upload } from "lucide-react";
 import { useRef, useState } from "react";
-import { Kafli, Reitur } from "./hlutar";
+import { Kafli, Reitur, Texti } from "./hlutar";
 import { bordId, hladaUpp, LEYFD_SKJOL } from "./lib/gagnalag";
 import type { Skjal } from "./lib/gerdir";
 import { useSlodir } from "./slodir";
@@ -23,17 +23,20 @@ export default function Husid() {
     if (!skrar?.length) return;
     setHledur(true);
     let ok = 0;
+    const fell: string[] = [];
     for (const x of Array.from(skrar)) {
       try {
         const slod = await hladaUpp(lykill, verk.id, x);
         if (await baeta("skjol", { verk_id: verk.id, tegund: x.type.startsWith("image/") ? "mynd" : "skjal", heiti: x.name.replace(/\.[a-z0-9]+$/i, "").slice(0, 200), slod, mime: x.type, radnr: 1000 + skjol.length + ok })) ok++;
+        else fell.push(x.name);
       } catch (e) {
-        segja(`${x.name}: ${(e as Error).message}`);
+        fell.push(`${x.name} (${(e as Error).message})`);
       }
     }
     setHledur(false);
     if (skra.current) skra.current.value = "";
-    if (ok) segja(ok === 1 ? "Skjalið er komið inn" : `${ok} skjöl komin inn`);
+    if (fell.length) segja(`${ok} af ${ok + fell.length} skjölum komin inn. Þetta fór ekki inn: ${fell.join(", ")}`, true);
+    else segja(ok === 1 ? "Skjalið er komið inn" : `${ok} skjöl komin inn`);
   };
 
   return (
@@ -83,10 +86,20 @@ export default function Husid() {
 
       <Kafli titill="Tenglar">
         {tenglar.length ? <ul className={s.listi}>{tenglar.map((t) => <li key={t.slod}><a className={s.snertlina} href={t.slod} target="_blank" rel="noreferrer">{t.heiti} <ExternalLink size={13} aria-hidden="true" /></a></li>)}</ul> : null}
-        <form className={`${s.kortEfni} ${s.linuform}`} onSubmit={async (e) => { e.preventDefault(); const id = bordId(bord); if (!id) return segja("Þetta er ekki hlekkur á TurboPaint-borð"); if (await breyta("verk", verk.id, { bord_id: id })) { setBord(""); segja("Teikningin er tengd. Magnið breytist fyrst þegar þú uppfærir það í Verkliðum."); } }}>
+        <form className={`${s.kortEfni} ${s.linuform}`} onSubmit={async (e) => { e.preventDefault(); const id = bordId(bord); if (!id) return segja("Þetta er ekki hlekkur á TurboPaint-borð", true); if (await breyta("verk", verk.id, { bord_id: id })) { setBord(""); segja("Teikningin er tengd. Ýttu á „Uppfæra úr teikningu“ í Verkliðum til að sækja magnið."); } }}>
           <input aria-label="Hlekkur á TurboPaint-borð" placeholder={verk.bord_id ? "Skipta um teikningu: hlekkur á TurboPaint-borð" : "Hlekkur á TurboPaint-borð"} value={bord} onChange={(e) => setBord(e.target.value)} />
           <button type="submit" className={s.takki} disabled={!bord.trim()}>Tengja</button>
         </form>
+      </Kafli>
+
+      <Kafli titill="Um verkið">
+        <div className={`${s.kortEfni} ${s.reitir}`}>
+          <Reitur heiti="Heiti verks">{(id) => <Texti id={id} gildi={verk.heiti} vista={(t) => (t ? breyta("verk", verk.id, { heiti: t.slice(0, 200) }) : false)} />}</Reitur>
+          <Reitur heiti="Staður">{(id) => <Texti id={id} gildi={verk.stadur} vista={(t) => breyta("verk", verk.id, { stadur: t })} />}</Reitur>
+        </div>
+        <div className={`${s.kortEfni} ${s.rod}`}>
+          <button type="button" className={`${s.takki} ${s.litill}`} onClick={() => { if (window.confirm(`Taka verkið „${verk.heiti}“ af listanum? Birgjar og verð haldast.`)) void breyta("verk", verk.id, { eytt: true }); }}><Trash2 size={16} aria-hidden="true" />Taka verkið af listanum</button>
+        </div>
       </Kafli>
     </>
   );

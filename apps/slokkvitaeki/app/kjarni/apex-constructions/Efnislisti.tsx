@@ -16,7 +16,6 @@ function linur(efni: EfnisThorf[]) {
 export default function Efnislisti() {
   const { n, verk, segja, fara, idag } = useApexc();
   const [opid, setOpid] = useState<string | null>(null);
-  const [anVerda, setAnVerda] = useState(false);
   const flokkar = [...new Set(n.efni.map((e) => e.efni.flokkur))];
   const perBirgi = new Map<string, number>();
   for (const e of n.efni) if (e.valid?.birgir && e.alls != null) perBirgi.set(e.valid.birgir.heiti, (perBirgi.get(e.valid.birgir.heiti) ?? 0) + e.alls);
@@ -24,7 +23,7 @@ export default function Efnislisti() {
   const afrita = async () => {
     const l = linur(n.efni);
     const texti = [`Efnislisti: ${verk.heiti}`, dagur(idag), ...flokkar.flatMap((f) => ["", f, ...l.filter((x) => x.flokkur === f).map((x) => `- ${x.heiti}${x.ath ? ` (${x.ath})` : ""}: ${x.magn}${x.pakkar ? `, ${x.pakkar}` : ""}`)]), "", "Óska eftir verði í hvern lið, án VSK, og upplýsingum um afhendingu."].join("\n");
-    try { await navigator.clipboard.writeText(texti); segja("Listinn er afritaður, án verða og birgja"); } catch { segja("Tókst ekki að afrita"); }
+    try { await navigator.clipboard.writeText(texti); segja("Listinn er afritaður, án verða og birgja"); } catch { segja("Tókst ekki að afrita listann", true); }
   };
   const saekja = () => {
     const q = (t: string) => `"${t.replace(/"/g, '""')}"`;
@@ -35,21 +34,17 @@ export default function Efnislisti() {
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   };
-  const prenta = () => {
-    setAnVerda(true);
-    setTimeout(() => { window.print(); setAnVerda(false); }, 80);
-  };
 
   if (!n.efni.length) return <p className={`${s.kort} ${s.tomt}`}>Enginn verkliður er með efni enn. Veldu útfærslu á liðunum í Verkliðum.</p>;
   return (
-    <div className={`${s.stafli} ${anVerda ? s.anVerda : ""}`}>
+    <div className={s.stafli}>
       <section className={`${s.kort} ${s.kortEfni} ${s.ekkiPrenta}`}>
         <h3>Biðja um tilboð</h3>
         <p className={s.mjukt}>Listinn fer út án verða og án þess að nefna aðra birgja. Þú sendir hann sjálfur.</p>
         <div className={s.rod}>
           <button type="button" className={`${s.takki} ${s.blar}`} onClick={afrita}><Copy size={17} aria-hidden="true" />Afrita lista</button>
           <button type="button" className={s.takki} onClick={saekja}><Download size={17} aria-hidden="true" />Excel</button>
-          <button type="button" className={s.takki} onClick={prenta}><Printer size={17} aria-hidden="true" />Prenta eða PDF</button>
+          <button type="button" className={s.takki} onClick={() => window.print()}><Printer size={17} aria-hidden="true" />Prenta eða PDF</button>
         </div>
       </section>
       <Kafli titill="Efni sem þarf að kaupa" hnappur={<span className={`${s.sterkt} ${s.verdid}`}>{krUm(n.efniskostnadur)} án VSK</span>}>

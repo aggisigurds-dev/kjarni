@@ -1,32 +1,56 @@
 "use client";
 
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { lesaTolu, tala } from "./lib/tolur";
 import s from "./apexc.module.css";
 
-/** Talnareitur: tekur íslenskar tölur og vistar þegar farið er úr honum. Autt = null. */
-export function TalaReitur({ gildi, vista, merki, eining, aukastafir = 2, autt = "", mjor, id }: { gildi: number | null; vista: (n: number | null) => void; merki: string; eining?: string; aukastafir?: number; autt?: string; mjor?: boolean; id?: string }) {
+/** Vistar það sem stendur óvistað í reit sem hverfur af skjánum, t.d. þegar ýtt er á bakka með bendilinn í honum. */
+function useVistaVidBrottfor(vista: () => void) {
+  const f = useRef(vista);
+  useEffect(() => { f.current = vista; });
+  useEffect(() => () => f.current(), []);
+}
+
+/** Talnareitur: tekur íslenskar tölur og vistar þegar farið er úr honum. Autt = null. Skili `vista` false fer gamla talan aftur í reitinn. */
+export function TalaReitur({ gildi, vista, merki, eining, aukastafir = 2, autt = "", mest, mjor, id }: { gildi: number | null; vista: (n: number | null) => unknown; merki: string; eining?: string; aukastafir?: number; autt?: string; mest?: number; mjor?: boolean; id?: string }) {
   const syna = gildi == null ? "" : tala(gildi, aukastafir).replace("−", "-");
   const [t, setT] = useState(syna), [villa, setVilla] = useState(false);
-  useEffect(() => { setT(syna); setVilla(false); }, [syna]);
+  const ovistad = useRef<string | null>(null);
+  const skrifa = (x: string, notandi = false) => { ovistad.current = notandi ? x : null; setT(x); };
+  useEffect(() => { ovistad.current = null; setT(syna); setVilla(false); }, [syna]);
   const ljuka = () => {
-    if (t.trim() === syna) return setVilla(false);
-    const n = t.trim() ? lesaTolu(t) : null;
-    if (t.trim() && (n == null || n < 0)) return setVilla(true);
+    const x = ovistad.current?.trim();
+    ovistad.current = null;
+    if (x == null || x === syna) return setVilla(false);
+    const lesid = x ? lesaTolu(x) : null, n = lesid != null && mest != null ? Math.min(mest, lesid) : lesid;
+    if (x && (n == null || n < 0)) { ovistad.current = x; return setVilla(true); }
     setVilla(false);
-    vista(n);
-    setT(n == null ? "" : tala(n, aukastafir));
+    setT(vista(n) === false ? syna : n == null ? "" : tala(n, aukastafir));
   };
+  useVistaVidBrottfor(ljuka);
   return (
     <span className={`${s.tala} ${villa ? s.rangt : ""} ${mjor ? s.mjor : ""}`}>
-      <input id={id} inputMode="decimal" aria-label={merki} aria-invalid={villa} placeholder={autt} value={t} onChange={(e) => setT(e.target.value)} onBlur={ljuka} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") { setT(syna); setVilla(false); } }} />
+      <input id={id} inputMode="decimal" aria-label={merki} aria-invalid={villa} placeholder={autt} value={t} onChange={(e) => skrifa(e.target.value, true)} onBlur={ljuka} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") { skrifa(syna); setVilla(false); } }} />
       {eining ? <i>{eining}</i> : null}
     </span>
   );
 }
 
-export function Reitur({ heiti, children }: { heiti: string; children: (id: string) => ReactNode }) {
-  const id = useId();
+export function Texti({ id, gildi, vista, merki }: { id?: string; gildi: string; vista: (t: string) => unknown; merki?: string }) {
+  const [t, setT] = useState(gildi);
+  const ovistad = useRef<string | null>(null);
+  useEffect(() => { ovistad.current = null; setT(gildi); }, [gildi]);
+  const ljuka = () => {
+    const x = ovistad.current?.trim();
+    ovistad.current = null;
+    if (x != null && x !== gildi && vista(x) === false) setT(gildi);
+  };
+  useVistaVidBrottfor(ljuka);
+  return <input id={id} aria-label={merki} value={t} onChange={(e) => { ovistad.current = e.target.value; setT(e.target.value); }} onBlur={ljuka} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") { ovistad.current = null; setT(gildi); } }} />;
+}
+
+export function Reitur({ heiti, id: fast, children }: { heiti: string; id?: string; children: (id: string) => ReactNode }) {
+  const sjalf = useId(), id = fast ?? sjalf;
   return (
     <div className={s.reitur}>
       <label htmlFor={id}>{heiti}</label>

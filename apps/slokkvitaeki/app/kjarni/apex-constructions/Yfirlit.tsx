@@ -3,6 +3,7 @@
 import { ChevronRight, Plus, X } from "lucide-react";
 import { useState } from "react";
 import { Kafli, Reitur, TalaReitur } from "./hlutar";
+import { ekkiITolu } from "./lib/reikna";
 import { kr, krUm, tala } from "./lib/tolur";
 import { Landslag } from "./skraut";
 import { useSlodir } from "./slodir";
@@ -16,8 +17,9 @@ export default function Yfirlit() {
   const mynd = allt.skjol.filter((x) => x.verk_id === verk.id && x.mime.startsWith("image/") && x.tegund === "mynd").sort((a, b) => a.radnr - b.radnr)[0];
   const slodir = useSlodir(mynd ? [mynd.slod] : []);
   const mest = Math.max(1, ...n.hlutar.map((h) => h.alls));
-  const verdlaust = n.efni.filter((e) => e.alls == null), opnar = verk.hindranir.filter((h) => !h.lokid), bidur = n.lidir.filter((l) => l.lidur.stada === "bidur");
-  const vantarAlls = verdlaust.length + bidur.length;
+  const opnar = verk.hindranir.filter((h) => !h.lokid), ovist = ekkiITolu(n), vantarAlls = ovist.length, heil = !vantarAlls && n.tillaga.klst <= 0;
+  const opnirHlutar = new Set(ovist.flatMap((x) => (x.gerd === "lidur" ? [x.lidur.hluti] : x.hlutar)));
+  const ekkert = n.alls <= 0;
   const stadur = n.haerra > n.laegra ? ((n.alls - n.laegra) / (n.haerra - n.laegra)) * 100 : 50;
 
   const notaTillogur = async () => {
@@ -28,7 +30,9 @@ export default function Yfirlit() {
       if (u?.klst_tillaga != null && (await breyta("uppskriftir", id, { klst: u.klst_tillaga, klst_heimild: "Tillaga, samþykkt" }))) ok++;
     }
     setVinnur(false);
-    if (ok) segja(`Vinnustundir teknar inn í töluna (${ok} uppskriftir)`);
+    const alls = n.tillaga.uppskriftir.length;
+    if (ok < alls) segja(`Vinnustundir vistuðust á ${ok} af ${alls} útfærslum. Ýttu aftur á „Nota tillöguna“ til að klára.`, true);
+    else segja(verk.taxti == null ? "Vinnustundirnar eru komnar inn. Settu taxtann neðst á síðunni svo vinnan reiknist." : "Vinnustundir teknar inn í töluna");
   };
 
   return (
@@ -36,10 +40,10 @@ export default function Yfirlit() {
       <section className={s.hetja}>
         <Landslag />
         <div className={s.heild}>
-          <p className={s.sterkt}>{vantarAlls || n.tillaga.klst > 0 ? "Komið með verð, án VSK" : "Líklegur kostnaður án VSK"}</p>
+          <p className={s.sterkt}>{heil && !ekkert ? "Líklegur kostnaður án VSK" : "Komið með verð, án VSK"}</p>
           <b>{krUm(n.alls)}</b>
           <p className={s.mjukt}>{krUm(n.medVsk)} með VSK</p>
-          {vantarAlls || n.tillaga.klst > 0 ? <p className={`${s.gult} ${s.sterkt}`}>Ekki heildin enn: {[vantarAlls ? `${vantarAlls} atriði vantar verð` : "", n.tillaga.klst > 0 ? "vinnan er óstaðfest" : ""].filter(Boolean).join(" og ")}</p> : null}
+          {!heil ? <p className={`${s.gult} ${s.sterkt}`}>Ekki heildin enn: {[vantarAlls ? `${vantarAlls} atriði ${vantarAlls % 10 === 1 && vantarAlls % 100 !== 11 ? "vantar eða bíður" : "vantar eða bíða"}` : "", n.tillaga.klst > 0 ? "vinnan er óstaðfest" : ""].filter(Boolean).join(" og ")}</p> : null}
           <div className={s.bil}>
             <div className={s.kvardi}><i style={{ left: `calc(${stadur}% - 2px)` }} /></div>
             <div><span>Lægra {krUm(n.laegra)}</span><span>Hærra {krUm(n.haerra)}</span></div>
@@ -55,7 +59,7 @@ export default function Yfirlit() {
 
       <div className={`${s.kort} ${s.tolur}`}>
         <button type="button" className={s.tolu} onClick={() => fara("efni")}><b>{krUm(n.efniskostnadur)}</b><span>Efni</span></button>
-        <button type="button" className={s.tolu} onClick={() => fara("lidir")}><b>{krUm(n.vinna)}</b><span>Vinna, {tala(n.klst)} klst</span></button>
+        <button type="button" className={s.tolu} onClick={() => fara("lidir")}>{n.klst > 0 && verk.taxti == null ? <b className={s.gult}>vantar taxta</b> : <b>{krUm(n.vinna)}</b>}<span>Vinna, {tala(n.klst)} klst</span></button>
         <div><b>{krUm(n.fost)}</b><span>Föst verð og tilboð</span></div>
         <button type="button" className={s.tolu} onClick={() => document.getElementById("vantar")?.scrollIntoView({ behavior: "smooth" })}><b className={vantarAlls ? s.gult : s.graent}>{vantarAlls}</b><span>Vantar verð eða bíður</span></button>
       </div>
@@ -83,6 +87,7 @@ export default function Yfirlit() {
               </span>
               <span className={s.haegri}>
                 {h.alls > 0 ? krUm(h.alls) : <span className={s.gult}>vantar verð</span>}
+                {h.alls > 0 && opnirHlutar.has(h.hluti) ? <><br /><span className={`${s.gult} ${s.smatt}`}>ekki allt með</span></> : null}
               </span>
             </button>
           ))}
@@ -92,16 +97,28 @@ export default function Yfirlit() {
 
       <Kafli titill="Ekki í tölunni" id="vantar">
         <ul className={s.listi}>
-          {verdlaust.map((e) => (
-            <li key={e.efni.id}>
-              <span className={s.sterkt}>{e.efni.heiti}</span>
-              <span className={`${s.merkimidi} ${s.mGult}`}>vantar verð</span>
-              <button type="button" className={`${s.takki} ${s.litill} ${s.enda}`} onClick={() => fara("birgjar", e.efni.id)}>Setja verð<ChevronRight size={16} aria-hidden="true" /></button>
-            </li>
-          ))}
-          {bidur.map((l) => (
-            <li key={l.lidur.id}><span className={s.sterkt}>{l.lidur.hluti}: {l.lidur.heiti}</span><span className={s.mjukt}>{l.lidur.ath || "bíður"}</span></li>
-          ))}
+          {ovist.map((x) =>
+            x.gerd === "efni" ? (
+              <li key={x.efni.id}>
+                <span className={s.sterkt}>{x.efni.heiti}</span>
+                <span className={`${s.merkimidi} ${s.mGult}`}>vantar verð</span>
+                <button type="button" className={`${s.takki} ${s.litill} ${s.enda}`} onClick={() => fara("birgjar", x.efni.id)}>Setja verð<ChevronRight size={16} aria-hidden="true" /></button>
+              </li>
+            ) : x.gerd === "taxti" ? (
+              <li key="taxti">
+                <span className={s.sterkt}>Vinna, {tala(x.klst)} klst</span>
+                <span className={`${s.merkimidi} ${s.mGult}`}>vantar taxta</span>
+                <button type="button" className={`${s.takki} ${s.litill} ${s.enda}`} onClick={() => document.getElementById("taxti")?.focus()}>Setja taxta<ChevronRight size={16} aria-hidden="true" /></button>
+              </li>
+            ) : (
+              <li key={x.lidur.id}>
+                <span className={s.sterkt}>{x.lidur.hluti}: {x.lidur.heiti}</span>
+                {x.lidur.stada === "bidur" ? <span className={s.mjukt}>{x.hvad}</span> : <>
+                  <span className={`${s.merkimidi} ${s.mGult}`}>{x.hvad}</span>
+                  <button type="button" className={`${s.takki} ${s.litill} ${s.enda}`} onClick={() => fara("lidir", x.lidur.hluti)}>Opna<ChevronRight size={16} aria-hidden="true" /></button>
+                </>}
+              </li>
+            ))}
           {verk.ekki_i_tolu.map((t, i) => (
             <li key={t + i}>
               <span style={{ flex: "1 1 0", minWidth: 0 }}>{t}</span>
@@ -109,7 +126,7 @@ export default function Yfirlit() {
             </li>
           ))}
         </ul>
-        <form className={`${s.kortEfni} ${s.linuform}`} onSubmit={(e) => { e.preventDefault(); if (!nytt.trim()) return; void breyta("verk", verk.id, { ekki_i_tolu: [...verk.ekki_i_tolu, nytt.trim()] }); setNytt(""); }}>
+        <form className={`${s.kortEfni} ${s.linuform}`} onSubmit={(e) => { e.preventDefault(); if (!nytt.trim()) return; const x = nytt.trim(); setNytt(""); void breyta("verk", verk.id, { ekki_i_tolu: [...verk.ekki_i_tolu, x] }).then((ok) => { if (!ok) setNytt(x); }); }}>
           <input aria-label="Annað sem er ekki í tölunni" placeholder="Bæta við, t.d. rafmagn" value={nytt} onChange={(e) => setNytt(e.target.value)} />
           <button type="submit" className={s.takki} disabled={!nytt.trim()}><Plus size={17} aria-hidden="true" />Bæta við</button>
         </form>
@@ -125,9 +142,9 @@ export default function Yfirlit() {
 
       <Kafli titill="Forsendur">
         <div className={`${s.kortEfni} ${s.reitir}`}>
-          <Reitur heiti="Taxti á vinnu">{(id) => <TalaReitur id={id} merki="Taxti á vinnu, án VSK" gildi={verk.taxti} eining="kr/klst" vista={(t) => breyta("verk", verk.id, { taxti: t })} />}</Reitur>
-          <Reitur heiti="Gæti orðið lægra um">{(id) => <TalaReitur id={id} merki="Lægra um prósent" gildi={verk.oviss_nidur} eining="%" vista={(t) => breyta("verk", verk.id, { oviss_nidur: Math.min(100, t ?? 0) })} />}</Reitur>
-          <Reitur heiti="Gæti orðið hærra um">{(id) => <TalaReitur id={id} merki="Hærra um prósent" gildi={verk.oviss_upp} eining="%" vista={(t) => breyta("verk", verk.id, { oviss_upp: Math.min(500, t ?? 0) })} />}</Reitur>
+          <Reitur heiti="Taxti á vinnu" id="taxti">{(id) => <TalaReitur id={id} merki="Taxti á vinnu, án VSK" gildi={verk.taxti} eining="kr/klst" vista={(t) => breyta("verk", verk.id, { taxti: t })} />}</Reitur>
+          <Reitur heiti="Gæti orðið lægra um">{(id) => <TalaReitur id={id} merki="Lægra um prósent" gildi={verk.oviss_nidur} eining="%" mest={100} vista={(t) => breyta("verk", verk.id, { oviss_nidur: t ?? 0 })} />}</Reitur>
+          <Reitur heiti="Gæti orðið hærra um">{(id) => <TalaReitur id={id} merki="Hærra um prósent" gildi={verk.oviss_upp} eining="%" mest={500} vista={(t) => breyta("verk", verk.id, { oviss_upp: t ?? 0 })} />}</Reitur>
         </div>
         <p className={`${s.mjukt} ${s.smatt} ${s.undirtexti}`}>Taxtinn er án VSK. Settu lægri tölu ef þú vilt sjá eigin kostnað í stað útselds taxta. Efnið er nú {kr(Math.round(n.efniskostnadur))} án VSK, keypt í heilum pakkningum.</p>
       </Kafli>

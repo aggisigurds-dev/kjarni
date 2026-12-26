@@ -1,10 +1,11 @@
 "use client";
 
-import { ArrowLeft, Building2, LayoutDashboard, Link2, ListChecks, Plus, ShoppingCart, Tags, Unplug } from "lucide-react";
+import { ArrowLeft, Building2, LayoutDashboard, Link2, ListChecks, Plus, ShoppingCart, Tags, Unplug, X } from "lucide-react";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Merki } from "./hlutar";
-import { baeta as baetaRod, breyta as breytaRod, bordId, LYKILL_MYNSTUR, lesaBord, saekjaAllt, stofnaVerk, type Allt, type Tafla, type Toflur } from "./lib/gagnalag";
+import { baeta as baetaRod, breyta as breytaRod, bordId, LYKILL_MYNSTUR, lesaBord, saekjaAllt, stofnaVerk, type Tafla, type Toflur } from "./lib/gagnalag";
+import { Geymir } from "./lib/geymir";
 import { reikna, type Gogn } from "./lib/reikna";
 import { idag as iDag } from "./lib/tolur";
 import { ApexcSamhengi, FLIPAR, type Flipi, type Samhengi } from "./samhengi";
@@ -15,7 +16,7 @@ import Husid from "./Husid";
 import Verklidir from "./Verklidir";
 import Yfirlit from "./Yfirlit";
 
-const GEYMSLA = "apexc-lykill";
+const GEYMSLA = "apexc-lykill", LYKILL_I_SLOD = /[#&]k=([A-Za-z0-9_-]{32,128})/;
 const TAKN = { yfirlit: LayoutDashboard, lidir: ListChecks, efni: ShoppingCart, birgjar: Tags, husid: Building2 } as const;
 const SKJAR = { yfirlit: Yfirlit, lidir: Verklidir, efni: Efnislisti, birgjar: Birgjar, husid: Husid } as const;
 
@@ -38,50 +39,67 @@ function lesaSlod(): { flipi: Flipi; verk: string | null } {
 
 export default function ApexcClient() {
   const [lykill, setLykill] = useState<string | null | undefined>(undefined);
-  const [allt, setAllt] = useState<Allt | null>(null);
-  const [villa, setVilla] = useState<string | null>(null);
   const [slod, setSlod] = useState<{ flipi: Flipi; verk: string | null }>({ flipi: "yfirlit", verk: null });
   const [hluti, setHluti] = useState<string | null>(null);
   const [nytt, setNytt] = useState(false);
-  const [bod, setBod] = useState("");
+  const [bod, setBod] = useState(""), [villubod, setVillubod] = useState("");
   const [dagur, setDagur] = useState(iDag);
-  const bida = useRef(0), sott = useRef(0), bodTimi = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const bodTimi = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const geymir = useMemo(() => new Geymir({
+    saekja: () => saekjaAllt(lykill!),
+    breyta: (t, id, b) => breytaRod(lykill!, t, id, b),
+    baeta: async (t, rod) => (await baetaRod(lykill!, t, [rod]))[0],
+  }), [lykill]);
+  const { allt, vistar, villa, sott, sambandslaust } = useSyncExternalStore(geymir.hlusta, geymir.lesa, geymir.lesa);
 
-  const segja = useCallback((t: string) => {
+  const segja = useCallback((t: string, erVilla = false) => {
+    if (erVilla) return setVillubod(t);
     setBod(t);
     clearTimeout(bodTimi.current);
     bodTimi.current = setTimeout(() => setBod(""), 4500);
+  }, []);
+  const tengjast = useCallback((k: string) => {
+    try { localStorage.setItem(GEYMSLA, k); } catch { /* lokuð geymsla */ }
+    setLykill(k);
   }, []);
 
   useEffect(() => {
     setLykill(lesaLykil());
     setSlod(lesaSlod());
     const til = () => setSlod(lesaSlod());
+    // Hlekkur límdur í flipa sem er þegar opinn: síðan hleðst ekki aftur, svo lykillinn er tekinn úr slóðinni hér.
+    const nyrHlekkur = () => {
+      const k = location.hash.match(LYKILL_I_SLOD)?.[1];
+      if (!k) return;
+      history.replaceState(null, "", location.pathname + location.search);
+      tengjast(k);
+    };
     window.addEventListener("popstate", til);
-    return () => window.removeEventListener("popstate", til);
-  }, []);
+    window.addEventListener("hashchange", nyrHlekkur);
+    return () => { window.removeEventListener("popstate", til); window.removeEventListener("hashchange", nyrHlekkur); };
+  }, [tengjast]);
 
-  const saekja = useCallback(async (k: string) => {
-    try {
-      const a = await saekjaAllt(k);
-      if (bida.current) return; // vistun í gangi: skjárinn er nýrri en svarið
-      sott.current = Date.now();
-      setAllt(a);
-      setVilla(null);
-      setDagur(iDag());
-    } catch (e) {
-      setVilla((e as Error).message);
-    }
-  }, []);
   useEffect(() => {
     if (!lykill) return;
-    void saekja(lykill);
+    void geymir.saekja();
     // Annað tæki gæti hafa breytt tölunum: sótt aftur þegar síðan kemur í forgrunn.
-    const fram = () => { if (!document.hidden && !bida.current && Date.now() - sott.current > 15000) void saekja(lykill); };
+    const fram = () => {
+      setDagur(iDag());
+      if (!document.hidden && !geymir.stada.vistar && Date.now() - geymir.stada.sott > 15000) void geymir.saekja();
+    };
+    const naSambandi = () => void geymir.saekja();
+    const loka = (e: BeforeUnloadEvent) => { if (geymir.stada.vistar) e.preventDefault(); };
     document.addEventListener("visibilitychange", fram);
     window.addEventListener("focus", fram);
-    return () => { document.removeEventListener("visibilitychange", fram); window.removeEventListener("focus", fram); };
-  }, [lykill, saekja]);
+    window.addEventListener("online", naSambandi);
+    window.addEventListener("beforeunload", loka);
+    return () => {
+      document.removeEventListener("visibilitychange", fram);
+      window.removeEventListener("focus", fram);
+      window.removeEventListener("online", naSambandi);
+      window.removeEventListener("beforeunload", loka);
+    };
+  }, [lykill, geymir]);
 
   const verk = allt?.verk.find((v) => v.id === slod.verk) ?? allt?.verk[0] ?? null;
 
@@ -100,39 +118,15 @@ export default function ApexcClient() {
   };
 
   const breyta = useCallback(async <T extends Tafla>(t: T, id: string, b: Partial<Toflur[T]> & { eytt?: boolean }): Promise<boolean> => {
-    let fyrri: Toflur[T] | undefined;
-    setAllt((a) => {
-      if (!a) return a;
-      fyrri = a[t].find((r) => r.id === id);
-      const rodir = b.eytt ? a[t].filter((r) => r.id !== id) : a[t].map((r) => (r.id === id ? { ...r, ...b } : r));
-      return { ...a, [t]: rodir } as Allt;
-    });
-    bida.current++;
-    try {
-      await breytaRod(lykill!, t, id, b);
-      return true;
-    } catch (e) {
-      const gamalt = fyrri;
-      if (gamalt) setAllt((a) => (a ? ({ ...a, [t]: a[t].some((r) => r.id === id) ? a[t].map((r) => (r.id === id ? gamalt : r)) : [...a[t], gamalt] } as Allt) : a));
-      segja((e as Error).message);
-      return false;
-    } finally {
-      bida.current--;
-    }
-  }, [lykill, segja]);
+    const v = await geymir.breyta(t, id, b);
+    if (v) segja(`${v}. Gamla gildið stendur, reyndu aftur.`, true);
+    return !v;
+  }, [geymir, segja]);
   const baeta = useCallback(async <T extends Tafla>(t: T, rod: Partial<Toflur[T]>): Promise<Toflur[T] | null> => {
-    bida.current++;
-    try {
-      const [r] = await baetaRod(lykill!, t, [rod]);
-      setAllt((a) => (a ? ({ ...a, [t]: [...a[t], r] } as Allt) : a));
-      return r;
-    } catch (e) {
-      segja((e as Error).message);
-      return null;
-    } finally {
-      bida.current--;
-    }
-  }, [lykill, segja]);
+    const { rod: r, villa: v } = await geymir.baeta(t, rod);
+    if (v) segja(v, true);
+    return r;
+  }, [geymir, segja]);
 
   const samhengi = useMemo((): Samhengi | null => {
     if (!lykill || !allt || !verk) return null;
@@ -147,14 +141,13 @@ export default function ApexcClient() {
       await navigator.clipboard.writeText(`${location.origin}${location.pathname}#k=${lykill}`);
       segja("Hlekkurinn er afritaður. Sá sem fær hann sér öll verðin.");
     } catch {
-      segja("Tókst ekki að afrita hlekkinn");
+      segja("Tókst ekki að afrita hlekkinn", true);
     }
   };
   const aftengja = () => {
     if (!window.confirm("Aftengja þetta tæki? Þú þarft hlekkinn til að opna aftur.")) return;
     try { localStorage.removeItem(GEYMSLA); } catch { /* lokuð geymsla */ }
     setLykill(null);
-    setAllt(null);
   };
 
   if (!samhengi || nytt) {
@@ -165,13 +158,13 @@ export default function ApexcClient() {
           <Merki staerd={64} />
           <h1>Apex Constructions</h1>
           {lykill === null ? (
-            <Tengja tengt={(k) => { try { localStorage.setItem(GEYMSLA, k); } catch { /* lokuð geymsla */ } setLykill(k); }} />
+            <Tengja tengt={tengjast} />
           ) : allt && lykill && (nytt || !verk) ? (
-            <NyttVerk lykill={lykill} fyrsta={!verk} haetta={() => setNytt(false)} stofnad={async (id) => { await saekja(lykill); setNytt(false); veljaVerk(id); }} />
+            <NyttVerk lykill={lykill} fyrsta={!verk} haetta={() => setNytt(false)} stofnad={async (id) => { await geymir.saekja(); setNytt(false); veljaVerk(id); }} />
           ) : villa ? (
             <>
               <p role="alert">{villa}</p>
-              <button type="button" className={s.takki} onClick={() => { setVilla(null); if (lykill) void saekja(lykill); }}>Reyna aftur</button>
+              <button type="button" className={s.takki} onClick={() => void geymir.saekja()}>Reyna aftur</button>
             </>
           ) : (
             <p className={s.mjukt} role="status">Sæki gögnin …</p>
@@ -218,6 +211,12 @@ export default function ApexcClient() {
             <button type="button" className={`${s.takki} ${s.litill}`} onClick={() => setNytt(true)}><Plus size={17} aria-hidden="true" />Nýtt verk</button>
           </header>
           <div className={s.fletta} />
+          {sambandslaust ? (
+            <div className={s.sambandslaust} role="alert">
+              <span>Ekkert samband. Tölurnar eru frá kl. {new Date(sott).toLocaleTimeString("is-IS", { hour: "2-digit", minute: "2-digit" })}.</span>
+              <button type="button" className={`${s.takki} ${s.litill}`} onClick={() => void geymir.saekja()}>Reyna aftur</button>
+            </div>
+          ) : null}
           <main className={s.innihald}>
             <Skjar key={verk!.id + slod.flipi} />
             <div className={`${s.rod} ${s.simafotur}`}>
@@ -236,7 +235,10 @@ export default function ApexcClient() {
             );
           })}
         </nav>
-        <div aria-live="polite">{bod ? <p className={s.tilkynning}>{bod}</p> : null}</div>
+        <div className={s.bodin}>
+          <div role="alert">{villubod ? <p className={`${s.tilkynning} ${s.villubod}`}>{villubod}<button type="button" aria-label="Loka" onClick={() => setVillubod("")}><X size={18} aria-hidden="true" /></button></p> : null}</div>
+          <div aria-live="polite">{bod ? <p className={s.tilkynning}>{bod}</p> : vistar ? <p className={`${s.tilkynning} ${s.vistar}`}>Vista …</p> : null}</div>
+        </div>
       </div>
     </ApexcSamhengi.Provider>
   );
@@ -250,7 +252,7 @@ function Tengja({ tengt }: { tengt: (k: string) => void }) {
       style={{ padding: 0, width: "100%" }}
       onSubmit={(e) => {
         e.preventDefault();
-        const k = t.match(/[#&]k=([A-Za-z0-9_-]{32,128})/)?.[1] ?? t.trim();
+        const k = t.match(LYKILL_I_SLOD)?.[1] ?? t.trim();
         if (LYKILL_MYNSTUR.test(k)) tengt(k); else setVilla(true);
       }}
     >

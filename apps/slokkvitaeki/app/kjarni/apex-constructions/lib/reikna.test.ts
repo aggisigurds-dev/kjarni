@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Birgir, Efni, Lidur, Uppskrift, Verd, Verk } from "./gerdir";
-import { beraSamanValkosti, reikna, type Gogn } from "./reikna";
+import { beraSamanValkosti, ekkiITolu, reikna, type Gogn } from "./reikna";
 import { fjoldiPakka, gildandiVerd, rada, serverdUtrunnid, valid } from "./verd";
 
 // Tilbúin verð og heiti: raunveruleg verð eiga ekki heima í opinberu repói.
@@ -136,4 +136,19 @@ test("valkostir: sami liður reiknaður með hverri uppskrift", () => {
   });
   const r = beraSamanValkosti(g, "G", IDAG);
   assert.deepEqual(r.map((x) => x.ut.alls), [50000, 360000]);
+});
+
+test("ekki í tölunni: liður án verðs, taxti sem vantar og liður sem bíður eru allir nefndir", () => {
+  const lidir = [
+    lidur("L1", { magn_teikning: 100, uppskrift_id: "U" }),
+    lidur("Raflagnir", { eining: "heild", magn_hand: 1 }),
+    lidur("Burður", { stada: "bidur", ath: "bíður hönnuðar" }),
+    lidur("Slökkt", { stada: "slokktur" }),
+    lidur("Tilboð", { fost_upphaed: 5000 }),
+  ];
+  const g = gogn({ lidir, verk: { ...VERK, taxti: null }, uppskriftir: [uppskrift("U", [{ efni_id: "gifs", magn: 2, rymun: 10 }], { klst: 0.5 })] });
+  const l = ekkiITolu(reikna(g, IDAG));
+  assert.deepEqual(l.map((x) => (x.gerd === "lidur" ? `${x.lidur.id}: ${x.hvad}` : x.gerd === "taxti" ? `taxti ${x.klst}` : x.efni.id)), ["taxti 50", "Raflagnir: vantar verð", "Burður: bíður hönnuðar"]);
+  assert.deepEqual(ekkiITolu(reikna({ ...g, verk: VERK, lidir: [lidir[0], lidir[4]] }, IDAG)), [], "heil tala: ekkert eftir");
+  assert.equal(ekkiITolu(reikna({ ...g, verk: VERK, lidir: [lidir[0]], verd: [] }, IDAG))[0].gerd, "efni");
 });

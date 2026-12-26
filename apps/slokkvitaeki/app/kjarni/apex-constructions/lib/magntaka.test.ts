@@ -3,6 +3,7 @@ import { test } from "node:test";
 import type { BoardObject } from "../../turbopaint/lib/board/types";
 import { lesaHusid } from "../../turbopaint/lib/board/husgerd";
 import { smidaSenu } from "../../turbopaint/lib/board/raunmynd-sena";
+import { munurTeikningar, nyttATeikningu, type LidurRod } from "./gagnalag";
 import { magntaka } from "./magntaka";
 
 // Tilbúið hús, 20 × 10 m með flötu þaki í 5,3 m (frí hæð 5 m). Ekkert raunverulegt hús á heima í þessari skrá.
@@ -71,3 +72,12 @@ test("glerið er sama stærð og á raunmyndinni", () => {
 });
 
 test("borð án húsgerðar skilar engu", () => assert.deepEqual(magntaka([], PPM), []));
+
+test("nýtt á teikningunni kemur fram þótt verkið eigi engan lið fyrir það", () => {
+  const m = [{ lykill: "milliloft.nytt.m2", heiti: "Milliloft", eining: "m2" as const, magn: 100, skyring: "" }, { lykill: "brunaveggir.nyir.m", heiti: "Veggir", eining: "m" as const, magn: 0, skyring: "" }, { lykill: "hlutir.lyfta", heiti: "Lyfta", eining: "stk" as const, magn: 2, skyring: "" }];
+  const ny = nyttATeikningu("v", m);
+  assert.deepEqual(ny.map((l) => [l.hluti, l.heiti, l.magn_teikning, l.stada]), [["Milliloft", "Gólf og klæðning", 100, "virkur"], ["Milliloft", "Burður: bitar og súlur", 100, "bidur"], ["Milliloft", "Stigi og handrið", null, "bidur"], ["Vélar og búnaður", "Lyfta", 2, "slokktur"]]);
+  const til = ny.map((l, i) => ({ ...l, id: String(i) })) as LidurRod[];
+  assert.deepEqual(nyttATeikningu("v", m, new Set(til.flatMap((l) => (l.lykill ? [l.lykill] : [])))), [], "ekkert nýtt þegar liðirnir eru til");
+  assert.deepEqual(munurTeikningar(til, m), []);
+});
