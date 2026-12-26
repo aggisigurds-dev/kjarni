@@ -19,15 +19,15 @@
   gap: 7px;
   min-height: 106px;
   padding: 8px;
-  border: 1px dashed #53678e;
+  border: 1px dashed #8a9bbd;
   border-radius: 12px;
   text-align: center;
-  background: #161d30;
-  color: #bad1ff;
+  background: #f1f5ff;
+  color: #1d4fb8;
 }
 
 .photo:focus-within {
-  outline: 2px solid #a8c7ff;
+  outline: 2px solid #1d4fb8;
 }
 
 .photo input {
@@ -51,7 +51,7 @@
 }
 
 .photo small {
-  color: #a8b4cc;
+  color: #4d5a73;
 }
 
 .check {
