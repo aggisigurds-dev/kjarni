@@ -254,7 +254,7 @@ export function SmartPanel({ busy, tool, onTool, maskPainted, onClearMask, size,
         <>
           <div className={styles.toggles}>{chip('Laga andlit líka', topazFace, () => setTopazFace(!topazFace))}</div>
           {run('Skerpa með Topaz', () => ({ tool: 'topaz', face: topazFace }))}
-          <button type="button" disabled={!!busy} onClick={() => onSaveTopaz(topazFace)}><Download size={16} aria-hidden="true" /> Vista beint í 2× upplausn</button>
+          <button type="button" disabled={!!busy} onClick={() => onSaveTopaz(topazFace)}><Download size={16} aria-hidden="true" /> Vista beint í 2× upplausn · {info.wait}</button>
         </>
       )}
 
