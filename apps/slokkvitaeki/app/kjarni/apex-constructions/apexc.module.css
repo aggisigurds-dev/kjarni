@@ -1,0 +1,159 @@
+/* Apex Constructions — léttur víkingastíll í ætt við Heimdall: ísblár grunnur, silfur og fléttubönd.
+   Gögnin sjálf eru alltaf á hvítu. */
+.sida{--blar:#0849b4;--blek:#0b2146;--lina:#cbd8ea;--mjukt:#4d637d;--graent:#06623d;--gult:#8a4b00;--rautt:#a3232b;--titill:var(--apexc-titill),Georgia,serif;
+ color:var(--blek);background:linear-gradient(128deg,#f9fbff,#e9f1fc);min-height:100dvh;font:15px/1.45 var(--font-sans),Inter,Arial,sans-serif;font-variant-numeric:tabular-nums}
+.sida *{box-sizing:border-box}.sida h1,.sida h2,.sida h3,.sida p{margin:0;letter-spacing:0}
+.sida h1,.sida h2{font-family:var(--titill);font-weight:600;color:#0c2856}.sida h2{font-size:21px;line-height:1.2}.sida h3{font-size:15px;font-weight:650;line-height:1.3}
+.sida button,.sida input,.sida select,.sida textarea{font:inherit;color:inherit}.sida button{cursor:pointer}
+.sida a:not(.takki){color:var(--blar);text-decoration:underline;text-underline-offset:2px}
+.sida :focus-visible{outline:3px solid #0b5fd8;outline-offset:2px}
+.sida .lidur:focus-visible,.sida .vara:focus-visible,.sida .kaflahaus:focus-visible,.sida .skipting:focus-visible,.sida .tolu:focus-visible,.sida .botn button:focus-visible,.sida summary:focus-visible{outline-offset:-3px}
+.sida .blar:focus-visible{outline-color:#0b2146}
+.mjukt{color:var(--mjukt)}.smatt{font-size:13px}.haegri{text-align:right}.sterkt{font-weight:650}.graent{color:var(--graent)}.gult{color:var(--gult)}.rautt{color:var(--rautt)}.fela{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+
+/* Fléttuband: tveir silfurþræðir sem ganga yfir og undir hvor annan */
+.fletta{height:16px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='16' viewBox='0 0 48 16'%3E%3Cg fill='none' stroke-linecap='butt'%3E%3Cg id='a'%3E%3Cpath d='M-12 8C-4-1 4-1 12 8S28 17 36 8 52-1 60 8' stroke='%235f7da6' stroke-width='5.5'/%3E%3Cpath d='M-12 8C-4-1 4-1 12 8S28 17 36 8 52-1 60 8' stroke='%23e9f1fb' stroke-width='3.2'/%3E%3C/g%3E%3Cpath d='M-12 8C-4 17 4 17 12 8S28-1 36 8 52 17 60 8' stroke='%235f7da6' stroke-width='5.5'/%3E%3Cpath d='M-12 8C-4 17 4 17 12 8S28-1 36 8 52 17 60 8' stroke='%23f7fbff' stroke-width='3.2'/%3E%3Cpath d='M30.5 12.600C32.5 11.5 34.300 9.900 36 8S39.600 4.400 41.600 3.300' stroke='%235f7da6' stroke-width='5.5'/%3E%3Cpath d='M30 12.900C32.2 11.700 34.2 10 36 8S39.900 4.2 42 3.100' stroke='%23e9f1fb' stroke-width='3.2'/%3E%3C/g%3E%3C/svg%3E") center/48px 16px repeat-x,linear-gradient(#dbe7f6,#f4f8fe);border-block:1px solid #b9cbe4}
+
+/* Rammi síðunnar */
+.hlid{position:fixed;inset:0 auto 0 0;width:236px;display:flex;flex-direction:column;background:radial-gradient(ellipse 170% 50% at -40% 104%,#cfe2fd,transparent 78%),linear-gradient(110deg,#fff,#f3f8ff);border-right:1px solid #b6c9e3;z-index:3}
+.vorumerki{display:flex;flex-direction:column;gap:8px;padding:20px 18px 14px}
+.vorumerki b{font:700 19px/1.1 var(--apexc-merki),Georgia,serif;letter-spacing:.07em;color:#162f53;text-shadow:0 1px 1px #b6c9e6}
+.vorumerki b span{display:block;font-size:13.5px;letter-spacing:.075em;margin-top:3px}
+.hlid nav{padding:12px 0;display:grid}
+.flipi{display:flex;align-items:center;gap:12px;min-height:48px;padding:0 18px;border:0;border-left:4px solid transparent;background:none;text-align:left;width:100%}
+.flipi:hover{background:#eaf3ff}.sida .flipi[aria-current=page]{border-color:#0966e3;background:linear-gradient(110deg,#edf6ff,#c8e4ff);box-shadow:inset 0 1px #cbdeff,inset 0 -1px #c2dcf9;color:#063f9e;font-weight:680}
+.fotur{margin-top:auto;padding:14px 18px;border-top:1px solid var(--lina);display:grid;gap:4px;font-size:14px}
+.sida .fotur a,.sida .fotur button{display:flex;align-items:center;gap:8px;min-height:40px;background:none;border:0;padding:0;text-decoration:none!important;color:var(--blar)}
+.adal{margin-left:236px}
+.efst{display:flex;align-items:center;gap:10px;min-height:60px;padding:8px 22px;background:linear-gradient(#fff,#f6f9ff)}
+.efst h1{font-size:22px;line-height:1.15;margin-right:auto;min-width:0;overflow-wrap:anywhere}
+.efst .litMerki{display:none}
+.innihald{padding:18px 22px 60px;max-width:1240px;margin:auto;display:grid;gap:16px}
+.botn{display:none}
+
+/* Hnappar */
+.sida .takki{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:0 14px;border:1px solid #b0c8e7;border-radius:9px;color:#09459e;background:linear-gradient(#fff,#eef5ff);text-decoration:none;font-weight:550;white-space:nowrap}
+.takki:hover{border-color:#1460ca;filter:brightness(.98)}.takki:disabled{opacity:.55;cursor:default}
+.sida .blar{color:#fff;border-color:#0857cd;background:linear-gradient(#106bed,#0450c6 50%,#063c9f);box-shadow:0 2px 5px #0f377626,inset 0 1px #6db7ff;font-weight:650}
+.blar:hover{filter:brightness(1.08)}
+.sida .litill{min-height:36px;padding:0 10px;font-size:14px}.sida .ber{border-color:transparent;background:none}
+.rod{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.enda{margin-left:auto}
+
+/* Kort */
+.kort{background:#fff;border:1px solid #c3d2e7;border-radius:13px;box-shadow:0 3px 7px #1a438314,0 10px 18px #16417806;overflow:hidden;min-width:0}
+.kortHaus{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:13px 16px 11px;border-bottom:1px solid var(--lina);background:linear-gradient(#fff,#f7faff)}.kortHaus h2{margin-right:auto}
+.kortEfni{padding:14px 16px;display:grid;gap:12px}
+.tomt{padding:26px 16px;text-align:center;color:var(--mjukt)}
+
+/* Forsíða verksins */
+.hetja{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:18px;align-items:center;padding:22px 22px 24px;border-radius:14px;overflow:hidden;border:1px solid #b3c7e2;box-shadow:0 6px 18px #16417814;background:linear-gradient(100deg,#fff 18%,#ffffffd9 46%,#e2effd 100%);isolation:isolate}
+.hetja>svg{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.heild b{display:block;font:600 clamp(34px,5vw,54px)/1.05 var(--titill);color:#0a2450;letter-spacing:-.01em;margin:6px 0 4px;white-space:nowrap}
+.bil{display:grid;gap:5px;margin-top:14px;max-width:430px}
+.kvardi{height:10px;border-radius:5px;background:linear-gradient(90deg,#bcd7fa,#2f7fe6 50%,#bcd7fa);border:1px solid #9dbce4;position:relative}.kvardi i{position:absolute;top:-4px;bottom:-4px;width:4px;border-radius:2px;background:#0b2146}
+.bil div:last-child{display:flex;justify-content:space-between;gap:10px;font-size:14px}
+.rammi{position:relative;border-radius:10px;padding:7px;background:linear-gradient(135deg,#fdfeff,#b7c7dc 30%,#f4f8fd 50%,#9fb3ce 78%,#eef4fb);box-shadow:0 8px 22px #0b2c641f;margin:0}
+.rammi img{display:block;width:100%;aspect-ratio:16/8.5;object-fit:cover;border-radius:5px;border:1px solid #7f97b8}
+.rammi .fletta{margin-top:6px;border-radius:3px}
+
+/* Fjórar tölur */
+.tolur{display:grid;grid-template-columns:repeat(4,1fr);background:linear-gradient(#fff,#f7faff)}
+.tolur>*{padding:14px 16px;text-align:left;background:none;border:0;border-left:1px solid #d5e1f0;min-width:0}.tolur>*:first-child{border-left:0}
+.tolur b{display:block;font:600 25px/1.15 var(--titill);color:#0c2856}.tolur span{color:var(--mjukt);font-size:14px}
+button.tolu:hover{background:#edf5ff}
+
+/* Skipting á verkþætti */
+.skipting{display:grid;grid-template-columns:minmax(110px,1.1fr) minmax(0,2.6fr) 118px;gap:4px 14px;align-items:center;width:100%;min-height:52px;padding:7px 16px;background:none;border:0;border-top:1px solid #e3ebf6;text-align:left}
+.skipting:first-of-type{border-top:0}button.skipting:hover{background:#f2f8ff}
+.stika{display:flex;height:14px;border-radius:4px;overflow:hidden;background:#edf2f9}.stika i{display:block;min-width:0}
+.sEfni{background:#1767d2}.sVinna{background:#7db4f5}.sFost{background:#a3b2c7}
+.skyring{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:13px;color:var(--mjukt);padding:0 16px 12px}.skyring i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.listi{list-style:none;margin:0;padding:0}.listi>li{padding:10px 16px;border-top:1px solid #e3ebf6;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center}.listi>li:first-child{border-top:0}
+.merkimidi{display:inline-flex;align-items:center;gap:5px;font-size:13px;padding:3px 9px;border-radius:6px;background:#e6eef9;color:#304a6b;white-space:nowrap}
+.mGult{background:#fff0d1;color:#7a4300}.mGraent{background:#ddf6e7;color:#065636}.mRautt{background:#fde8e8;color:#8f1d25}.mBlatt{background:#dcebff;color:#063f9e}
+
+/* Verkliðir */
+.kaflahaus{display:flex;align-items:center;gap:10px;width:100%;min-height:54px;padding:10px 16px;background:linear-gradient(#fff,#f5f9ff);border:0;text-align:left}
+.kaflahaus h2{margin-right:auto}.kaflahaus svg{transition:transform .15s;flex:none}.kaflahaus[aria-expanded=true]{border-bottom:1px solid var(--lina)}.kaflahaus[aria-expanded=true]>svg,.lidur[aria-expanded=true]>svg{transform:rotate(180deg)}
+.lidur{display:grid;grid-template-columns:minmax(0,1fr) 112px 124px 20px;gap:2px 12px;align-items:center;width:100%;min-height:56px;padding:9px 16px;background:none;border:0;border-top:1px solid #e3ebf6;text-align:left}
+.kaflahaus+.lidur{border-top:0}.lidur:hover{background:#f4f9ff}.lidur[aria-expanded=true]{background:#eaf3ff}.lidur svg{transition:transform .15s;color:var(--mjukt)}
+.lidur .efnisrod{grid-column:1/-1;color:var(--mjukt);font-size:13.5px;line-height:1.45}
+.opid{padding:14px 16px 18px;background:#f7fbff;border-top:1px solid #d9e6f6;display:grid;gap:16px}
+.valkostir{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px}
+.valkostur{display:grid;gap:3px;text-align:left;padding:10px 12px;min-height:62px;border:1px solid #bccfe8;border-radius:10px;background:#fff}
+.valkostur[aria-pressed=true]{border:2px solid #0b5fd8;padding:9px 11px;background:#edf5ff}.valkostur b{font-size:17px}
+.reitir{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:12px}
+.reitur{display:grid;gap:4px;min-width:0;align-content:start}.reitur>label{font-size:13px;font-weight:600;color:#33486a}
+.sida input:not([type=checkbox],[type=file]),.sida select,.sida textarea{width:100%;min-height:44px;border:1px solid #a9bfdd;border-radius:8px;background:#fff;padding:8px 10px;min-width:0}
+.sida textarea{min-height:76px;resize:vertical}
+.tala{display:flex;align-items:center;gap:6px;min-width:0}.tala i{font-style:normal;color:var(--mjukt);font-size:14px;white-space:nowrap}.tala input{text-align:right}.mjor{max-width:128px}
+.rangt input{border-color:var(--rautt)!important;background:#fff3f3!important}
+
+/* Töflur */
+.tafla{width:100%;border-collapse:collapse}.tafla th{font-size:13px;font-weight:600;color:var(--mjukt);text-align:left;padding:8px 10px;border-bottom:1px solid var(--lina);background:#f7faff;white-space:nowrap}
+.tafla td{padding:8px 10px;border-top:1px solid #e6eef8;vertical-align:middle}.tafla th:first-child,.tafla td:first-child{padding-left:16px}.tafla th:last-child,.tafla td:last-child{padding-right:16px}
+.tafla .haegri{text-align:right;white-space:nowrap}.tafla tr.valin{background:#e9f3ff}.tafla tfoot td{font-weight:650;border-top:2px solid #b9cde8;background:#f7faff}
+.skrun{overflow-x:auto}
+
+/* Efnislisti */
+.vara{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1.25fr) 122px 20px;gap:2px 14px;align-items:center;width:100%;min-height:58px;padding:9px 16px;background:none;border:0;border-top:1px solid #e3ebf6;text-align:left}
+.vara:hover{background:#f4f9ff}.vara[aria-expanded=true]{background:#eaf3ff}.flokkur{padding:11px 16px 7px;font-size:13px;font-weight:650;color:#33557f;background:#eff5fd;border-top:1px solid var(--lina);display:flex;gap:12px}.flokkur>span{margin-left:auto;white-space:nowrap}.flokkur strong{font-size:15px;color:var(--blek)}.flokkur small{font-size:13px;font-weight:400}
+.kortHaus+.flokkur{border-top:0}
+
+/* Birgjar og verð */
+.birgjar{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;padding:14px 16px}
+.birgir{border:1px solid #c6d6ec;border-radius:11px;padding:12px;display:grid;gap:8px;background:linear-gradient(140deg,#fff,#f4f9ff)}
+.form{display:grid;gap:12px;padding:14px;border:1px solid #a9c6ec;border-radius:11px;background:#fff}
+
+/* Húsið */
+.stadreyndir{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:1px;background:#e0e9f5;margin:0}.stadreyndir>div{background:#fff;padding:11px 16px}.stadreyndir dt{font-size:13px;color:var(--mjukt)}.stadreyndir dd{margin:2px 0 0;font-weight:600}
+.myndir{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px;padding:14px 16px}
+.mynd{display:grid;gap:6px;text-align:left;border:0;background:none;padding:0;color:inherit;text-decoration:none!important;min-width:0}.mynd img,.mynd .skjalamynd{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:9px;border:1px solid #b9cbe2;background:#e8f0fa;display:grid;place-items:center;color:#46648c}
+.mynd:hover img{border-color:#1460ca}
+
+.bodin{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:9;width:max-content;max-width:92vw;display:grid;gap:8px;justify-items:center}
+.tilkynning{padding:12px 18px;border-radius:10px;background:#0b2f63;color:#fff;box-shadow:0 6px 22px #09285144}
+.sida .villubod{display:flex;align-items:center;gap:10px;background:#8f1d25;padding:6px 6px 6px 18px}.sida .villubod button{display:grid;place-items:center;flex:none;width:44px;height:44px;border:0;background:none;color:#fff}.sida .villubod button:focus-visible{outline-color:#fff;outline-offset:-4px}
+.vistar{padding:7px 14px;font-size:13px;animation:axBirta .2s .5s both}@keyframes axBirta{from{opacity:0}}
+.sambandslaust{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:8px 16px;background:#fff3d9;border-bottom:1px solid #e2bf77;color:#5c3400;font-weight:550}
+.inngangur{max-width:520px;margin:8vh auto;padding:24px;display:grid;gap:14px;justify-items:start}
+
+@media(max-width:900px){
+ .hlid{display:none}.adal{margin-left:0;padding-bottom:calc(72px + env(safe-area-inset-bottom))}
+ .efst{padding:8px 14px;min-height:56px}.efst .litMerki{display:flex}.efst h1{font-size:19px}
+ .innihald{padding:12px 11px 24px;gap:12px}
+ .botn{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;inset:auto 0 0;z-index:4;background:linear-gradient(#fff,#f3f8ff);border-top:1px solid #b9cbe4;box-shadow:0 -2px 10px #0b2c6412;padding-bottom:env(safe-area-inset-bottom)}
+ .sida .botn button{display:grid;justify-items:center;align-content:center;gap:3px;min-height:60px;border:0;border-top:3px solid transparent;background:none;font-size:12.5px;color:var(--mjukt);padding:0 2px}.sida .botn button[aria-current=page]{color:var(--blar);font-weight:700;border-color:#0966e3}
+ .hetja{grid-template-columns:1fr;padding:18px 16px;gap:16px}.rammi{order:-1}
+ .bodin{bottom:calc(74px + env(safe-area-inset-bottom))}
+}
+@media(max-width:640px){
+ .sida input:not([type=checkbox],[type=file]),.sida select,.sida textarea{font-size:16px}
+ .kortHaus,.kaflahaus,.kortEfni,.opid{padding-left:13px;padding-right:13px}
+ .hetja>svg{opacity:.5}
+ .tolur{grid-template-columns:1fr 1fr}.tolur>*{padding:12px 13px}.tolur>*:nth-child(odd){border-left:0}.tolur>*:nth-child(n+3){border-top:1px solid #d5e1f0}.tolur b{font-size:22px}
+ .skipting{grid-template-columns:minmax(0,1fr) auto;padding:9px 13px}.skipting .stika{grid-column:1/-1;order:3}
+ .lidur{grid-template-columns:minmax(0,1fr) auto 18px;padding:10px 13px}.lidur .magn{grid-column:1;grid-row:2;color:var(--mjukt);font-size:14px;text-align:left}.lidur .efnisrod{grid-row:3}.lidur>svg{grid-column:3;grid-row:1}
+ .vara{grid-template-columns:minmax(0,1fr) auto 18px;padding:10px 13px}.vara .birgirinn{grid-column:1/-1;grid-row:2}.vara>svg{grid-column:3;grid-row:1}
+ .flokkur,.listi>li,.skyring{padding-left:13px;padding-right:13px}.birgjar,.myndir{padding:12px 13px}.myndir{grid-template-columns:1fr 1fr;gap:10px}
+ .reitir{grid-template-columns:1fr 1fr;gap:10px}.valkostir{grid-template-columns:1fr}
+ /* Verðtöflur verða að spjöldum: hver röð ein vara */
+ .stafla thead{display:none}.stafla,.stafla tbody,.stafla tfoot{display:block}.stafla tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:10px 13px;border-top:1px solid #dfe9f6}.stafla td{display:block;border:0;padding:0!important}.stafla td:first-child{grid-column:1/-1}.stafla td[data-h]{text-align:left}.stafla td[data-h]::before{content:attr(data-h) " ";color:var(--mjukt);font-size:13px}.stafla td.breitt{grid-column:1/-1}
+}
+@media(prefers-reduced-motion:reduce){.sida *{transition:none!important}}
+@media print{
+ .hlid,.botn,.efst .takki,.ekkiPrenta{display:none!important}.adal{margin:0;padding:0}.innihald{max-width:none;padding:0}.sida{background:#fff;font-size:12px}.kort{box-shadow:none;border-radius:0;break-inside:auto}.vara,.skipting,.lidur{min-height:0;padding:5px 8px;break-inside:avoid}.vara>svg{display:none}
+ /* Blað fer oft til birgja: verð og nöfn annarra birgja prentast aldrei, sama hvernig prentað er */
+ .verdid,.bodin,.sambandslaust{display:none!important}
+}
+
+.verkval{max-width:240px}.simafotur{display:none}.undirtexti{padding:0 16px 14px}.linuform{grid-template-columns:minmax(0,1fr) auto;border-top:1px solid #e3ebf6}
+.abending{background:linear-gradient(100deg,#f3f9ff,#fff);border-color:#8fbcf3}.myndbid{aspect-ratio:16/8.5;border-radius:5px;background:#dfeaf7}
+@media(max-width:900px){.simafotur{display:flex;justify-content:center}}
+@media(max-width:640px){.undirtexti{padding:0 13px 13px}.sida .litill{min-height:44px;min-width:44px}.verkval{max-width:150px}}
+.stafli{display:grid;gap:16px}.hak{display:inline-flex;align-items:center;gap:9px;min-height:44px;cursor:pointer}.hak input{width:20px;height:20px;flex:none;accent-color:#0b5fd8}.hak input+span{padding-top:0}
+.uppskrift{border:1px solid #cbdaee;border-radius:10px;background:#fff}.uppskrift summary,.birgir summary{cursor:pointer;min-height:44px;display:flex;align-items:center;padding:0 14px;color:var(--blar);font-weight:550}.birgir summary{padding:0;font-weight:500}.uppskrift summary::before,.birgir summary::before{content:"+";width:18px;font-weight:700}.uppskrift[open] summary::before,.birgir details[open] summary::before{content:"–"}
+.synt{box-shadow:inset 4px 0 #0b5fd8;background:#fbfdff}.lokid{background:#f4f7fb}.lokid .sterkt{text-decoration:line-through;font-weight:500}.skjalid{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:2px}
+.thett{background:#fff;border:1px solid #d3e0f1;border-radius:10px;border-collapse:separate;border-spacing:0;overflow:hidden}.thett tbody tr:first-child td{border-top:0}
+@media(max-width:640px){.thett th,.thett td{padding:9px 6px}.thett th:first-child,.thett td:first-child{padding-left:11px}.thett th:last-child,.thett td:last-child{padding-right:11px}.stadreyndir>div{padding:10px 13px}}
+.litMerki{display:grid;place-items:center;min-width:44px;min-height:44px}.snertlina{display:inline-flex;align-items:center;gap:5px;min-height:44px;min-width:44px}

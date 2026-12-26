@@ -1200,6 +1200,28 @@
    "app": "slokkvitaeki"
   },
   {
+   "id": "slokkvitaeki:/kjarni/apex-constructions",
+   "titill": "Apex Constructions — Kjarni",
+   "tegund": "sida",
+   "leid": "/kjarni/apex-constructions",
+   "skilgreind": [
+    "apps/slokkvitaeki/app/kjarni/apex-constructions/page.tsx"
+   ],
+   "yfir": null,
+   "eigandi": "johnny",
+   "undiragentar": [
+    "arnold",
+    "hawkeye"
+   ],
+   "kveikjuord": [
+    "Apex Constructions",
+    "kostnaðaráætlun",
+    "efnislisti framkvæmda",
+    "smíðaframkvæmd"
+   ],
+   "app": "slokkvitaeki"
+  },
+  {
    "id": "slokkvitaeki:/kjarni/skraning",
    "titill": "Skráning — Kjarni",
    "tegund": "sida",
