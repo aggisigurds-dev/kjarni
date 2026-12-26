@@ -28,6 +28,7 @@ import {
   type WanResolution,
   type WanSettings,
 } from "../skyjahreyfi-v2/wan";
+import { LORA_PRESETS, loraPreset, type LoraPresetId } from "../skyjahreyfi-v2/lora";
 import Lysingar from "./Lysingar";
 import {
   butarEftir,
@@ -50,6 +51,10 @@ const KLIPP_KEY = "kjarni_private_skyjahreyfi_v3_klipp";
 const PHOTO_ACCEPT = "image/jpeg,image/png,image/webp";
 const FPS = 16;
 
+/** Tilbúnu pörin úr V2; sérsniðin slóð er aðeins í V2. */
+type V3Lora = Exclude<LoraPresetId, "custom">;
+const V3_LORA = LORA_PRESETS.filter((p) => p.id !== "custom");
+
 type V3Settings = {
   /** Lýsingareitirnir sex. */
   lysingar: string[];
@@ -61,6 +66,9 @@ type V3Settings = {
   resolution: WanResolution;
   aspectRatio: WanAspectRatio;
   disableSafetyChecker: boolean;
+  /** LoRA-par úr V2 (aðeins hraðlíkanið); sama par og styrkur á alla búta keðjunnar. */
+  loraPreset: V3Lora;
+  loraScale: number;
   /** Stöðva eftir hvern bút svo notandi velji rammann sem næsti bútur byrjar á. */
   velja: boolean;
 };
@@ -74,6 +82,8 @@ const DEFAULT_V3: V3Settings = {
   resolution: "720p",
   aspectRatio: "9:16",
   disableSafetyChecker: false,
+  loraPreset: "none",
+  loraScale: 1,
   velja: false,
 };
 
@@ -103,6 +113,11 @@ function readSettings(): V3Settings {
         ? (raw.aspectRatio as WanAspectRatio)
         : DEFAULT_V3.aspectRatio,
       disableSafetyChecker: raw.disableSafetyChecker === true,
+      loraPreset: V3_LORA.some((p) => p.id === (raw.loraPreset as unknown)) ? (raw.loraPreset as V3Lora) : "none",
+      loraScale:
+        typeof raw.loraScale === "number" && Number.isFinite(raw.loraScale)
+          ? Math.min(1.5, Math.max(0.2, raw.loraScale))
+          : 1,
       velja: raw.velja === true,
     };
   } catch {
@@ -126,6 +141,9 @@ function wanSettings(s: V3Settings, prompt: string): WanSettings {
     aspectRatio: s.aspectRatio,
     wanEngine: s.wanEngine,
     disableSafetyChecker: fast && s.disableSafetyChecker,
+    loraPreset: fast ? s.loraPreset : "none",
+    loraScale: s.loraScale,
+    loraScale2: s.loraScale,
     sampleShift: fast ? 12 : 5,
   };
 }
@@ -678,6 +696,43 @@ export default function SkyjahreyfiV3Client() {
                 </label>
               )}
             </div>
+            {fast && (
+              <label>
+                <span>Aukalíkan (LoRA)</span>
+                <select
+                  value={settings.loraPreset}
+                  disabled={busy}
+                  onChange={(e) => {
+                    const id = e.target.value as V3Lora;
+                    update({ loraPreset: id, loraScale: loraPreset(id).defaultScale });
+                  }}
+                >
+                  {V3_LORA.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.label}
+                    </option>
+                  ))}
+                </select>
+                <small className="ac-rec">
+                  {loraPreset(settings.loraPreset).hint}
+                  {settings.loraPreset !== "none" ? " Sama par er notað á alla búta." : ""}
+                </small>
+              </label>
+            )}
+            {fast && settings.loraPreset !== "none" && (
+              <label>
+                <span>Styrkur LoRA: {tala(settings.loraScale, 2)}</span>
+                <input
+                  type="range"
+                  min={0.2}
+                  max={1.5}
+                  step={0.05}
+                  value={settings.loraScale}
+                  disabled={busy}
+                  onChange={(e) => update({ loraScale: Number(e.target.value) })}
+                />
+              </label>
+            )}
             {fast && (
               <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 <input
