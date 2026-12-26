@@ -1240,3 +1240,25 @@
     color: #123a94;
   }
 }
+
+.prompt {
+  width: 100%;
+  min-height: 3.2rem;
+  padding: 8px 10px;
+  border: 1px solid #c3cbdb;
+  border-radius: 10px;
+  background: #fff;
+  color: #1b2740;
+  font: inherit;
+  font-size: 0.875rem;
+  resize: vertical;
+}
+
+/* Snjallt hefur tólf tól: þrír dálkar á tölvu svo heitin rúmist. */
+.editor .controls .tools:has(> :nth-child(9)) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.editor .controls .tools:has(> :nth-child(9)) > button {
+  min-height: 40px;
+}

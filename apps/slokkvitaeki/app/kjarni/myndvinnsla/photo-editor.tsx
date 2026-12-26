@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft, ArrowRightLeft, ImagePlus, ScanFace, PersonStanding, Pipette, Undo2, Download, ScanLine, Move, Minimize2, Maximize2, Eraser, SlidersHorizontal, Eye, Plus, Minus, RotateCcw, Send, ChevronDown, PanelRightClose, PanelRightOpen, Waves, Bandage, Stamp, Sun, Moon, Diamond, Contrast, History, Redo2, Crosshair, Brush as BrushIcon } from 'lucide-react';
+import { ArrowLeft, ArrowRightLeft, ImagePlus, ScanFace, PersonStanding, Pipette, Undo2, Download, ScanLine, Move, Minimize2, Maximize2, Eraser, SlidersHorizontal, Eye, Plus, Minus, RotateCcw, Send, ChevronDown, PanelRightClose, PanelRightOpen, Waves, Bandage, Stamp, Sun, Moon, Diamond, Contrast, History, Redo2, Crosshair, Sparkles, Brush as BrushIcon } from 'lucide-react';
 import { type ChangeEvent, type CSSProperties, type PointerEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { addToStaging } from '../artcraft/artcraftStaging';
 import { bodyDisplacementField, normalizeTune, tuneIsIdentity, type BodyFrame, type BodyTune, type BustStyle, type SilhouetteMask } from '../artcraft/likami/bodyWarp';
@@ -16,6 +16,10 @@ import { addWarp, applyBrush, type Brush, type Color, createRenderer, emptyWarp,
 import { eyeSpots, fixRedEyes } from './red-eye';
 import { createRetouchLayer, type Pixel, type RetouchLayer, type RetouchTool } from './retouch-layer';
 import { createSegmenter } from './segmenter';
+import { topazFullResolution } from '../artcraft/mota/ai';
+import { MASK_TOOLS, type AiToolId } from '../artcraft/mota/aiPresets';
+import { runSmart, smartErrorText, uploadCopy, type AiRequest } from './smart';
+import { MaskOverlay, SmartPanel, type MaskHandle } from './smart-panel';
 import { useZoom } from './use-zoom';
 import { MAX_ZOOM, MIN_ZOOM, fitInside } from './zoom';
 import styles from './photo-editor.module.css';
@@ -85,7 +89,7 @@ function bodyToolDisabled(id: BodyControl, frame: BodyFrame) {
 type FaceStatus = 'idle' | 'loading' | 'ready' | 'empty' | 'error';
 type BodyStatus = FaceStatus;
 type BodyPanel = 'sliders' | 'brush';
-type Mode = 'body' | 'face' | 'skin' | 'look' | 'retouch';
+type Mode = 'body' | 'face' | 'skin' | 'look' | 'retouch' | 'smart';
 
 const retouchIcons: Record<RetouchTool, typeof Waves> = { smooth: Waves, heal: Bandage, clone: Stamp, lighten: Sun, darken: Moon, sharpen: Diamond, contrast: Contrast, restore: History };
 const retouchTools = BRUSH_TABS.lagfaera as Array<{ id: RetouchTool; label: string; hint: string }>;
@@ -187,6 +191,16 @@ export function PhotoEditor() {
   const [retouchTool, setRetouchTool] = useState<RetouchTool>('smooth');
   const [pickingClone, setPickingClone] = useState(false);
   const [, setRetouchVersion] = useState(0);
+  /** Snjallt: gervigreindartólin. Hver útkoma kemur í stað myndarinnar; fyrri myndir geymast til afturköllunar. */
+  const [smartTool, setSmartTool] = useState<AiToolId>('vidgerd');
+  const [busy, setBusy] = useState<string | null>(null);
+  const [maskPainted, setMaskPainted] = useState(false);
+  const [smartUndo, setSmartUndo] = useState(0);
+  const smartRun = useRef(0);
+  const smartHistory = useRef<Blob[]>([]);
+  const smartAlpha = useRef(false);
+  const maskLayer = useRef<MaskHandle>(null);
+  const smartMasking = mode === 'smart' && MASK_TOOLS.has(smartTool) && !busy;
   const [skinSample, setSkinSample] = useState<Color | null>(null);
   const [skinSettings, setSkinSettings] = useState<SkinSettings>(initialSkin);
   const [pickingSkin, setPickingSkin] = useState(false);
@@ -197,7 +211,7 @@ export function PhotoEditor() {
   const faceSettings = faceEdits[person] ?? initialFace;
   const aspect = image ? image.naturalWidth / image.naturalHeight : 1;
   const skinReference = skinSample ?? autoSkin;
-  const painting = mode === 'retouch' || (mode === 'body' ? bodyPanel === 'brush' : (mode === 'skin' || mode === 'look') && maskTool !== null);
+  const painting = mode === 'retouch' || smartMasking || (mode === 'body' ? bodyPanel === 'brush' : (mode === 'skin' || mode === 'look') && maskTool !== null);
   /** Upprunalega myndin fyrir „Fyrir“ þegar dílunum sjálfum hefur verið breytt. */
   const pristine = beforeRedEye.current ?? (retouch.current?.canUndo ? image : null);
   const show: 0 | 1 | 2 = (showSelection || maskTool) && !before ? (mode === 'skin' ? 1 : mode === 'look' ? 2 : 0) : 0;
@@ -385,8 +399,15 @@ export function PhotoEditor() {
     if (file) void loadPhoto(file, file.name);
   }
 
-  async function loadPhoto(file: Blob, name: string) {
+  async function loadPhoto(file: Blob, name: string, keepSmart = false) {
     const request = ++selectionId.current;
+    if (!keepSmart) {
+      smartRun.current++;
+      smartHistory.current = [];
+      smartAlpha.current = false;
+      setSmartUndo(0);
+      setBusy(null);
+    }
     const objectUrl = URL.createObjectURL(file);
     const photo = new Image();
     setError('');
@@ -569,6 +590,18 @@ export function PhotoEditor() {
       refreshRetouch(layer.begin(retouchTool, at, Math.min(image.naturalWidth, image.naturalHeight) * size / 200, strength / 100));
       return;
     }
+    if (mode === 'smart') {
+      showBrush(event);
+      try {
+        event.currentTarget.setPointerCapture(event.pointerId);
+      } catch {
+        // Bendillinn er þegar farinn; strokið virkar samt.
+      }
+      const spot = pointerPoint(event);
+      activeStroke.current = { id: event.pointerId, point: spot, last: spot, started: false, time: performance.now() };
+      maskLayer.current?.paint(spot, spot, size / 200);
+      return;
+    }
     showBrush(event);
     const point = pointerPoint(event);
     try {
@@ -595,6 +628,11 @@ export function PhotoEditor() {
     const point = pointerPoint(event);
     if (mode === 'retouch') {
       refreshRetouch(retouch.current?.move(toPixel(point)));
+      stroke.point = point;
+      return;
+    }
+    if (mode === 'smart') {
+      maskLayer.current?.paint(stroke.point, point, size / 200);
       stroke.point = point;
       return;
     }
@@ -763,6 +801,64 @@ export function PhotoEditor() {
     return exportFullResolutionPng(image!, liveWarp(), getRegions(faces, faceEdits), skin, look, mask.current, retouch.current?.canvas);
   }
 
+  /** Keyrir gervigreindartól á myndinni eins og hún er núna (með öllum stillingum bökuðum inn). */
+  async function runSmartTool(build: (mask: () => Promise<Blob>) => Promise<AiRequest>, label: string) {
+    if (busy || !image) return;
+    const run = ++smartRun.current;
+    const stopped = () => smartRun.current !== run;
+    setBusy(`${label}…`);
+    setError('');
+    try {
+      const request = await build(() => {
+        if (!maskLayer.current) throw new Error('Málaðu fyrst yfir svæðið.');
+        return maskLayer.current.toBlob(image.naturalWidth, image.naturalHeight);
+      });
+      const baked = await renderPhoto();
+      const result = await runSmart(request, await uploadCopy(baked, smartAlpha.current), (text) => setBusy(text), stopped);
+      if (!result || stopped()) return;
+      smartHistory.current = [...smartHistory.current.slice(-4), baked];
+      if (result.alpha) smartAlpha.current = true;
+      await loadPhoto(result.blob, `${filename || 'mynd'}.png`, true);
+      setSmartUndo(smartHistory.current.length);
+    } catch (problem) {
+      if (!stopped()) setError(smartErrorText(problem, label));
+    } finally {
+      if (!stopped()) setBusy(null);
+    }
+  }
+
+  async function undoSmart() {
+    const previous = smartHistory.current.pop();
+    if (!previous) return;
+    setSmartUndo(smartHistory.current.length);
+    await loadPhoto(previous, `${filename || 'mynd'}.png`, true);
+  }
+
+  /** Topaz í fullri tvöfaldri upplausn, vistað beint án þess að myndin í ritlinum breytist. */
+  async function saveTopaz(face: boolean) {
+    if (busy || !image) return;
+    const run = ++smartRun.current;
+    const stopped = () => smartRun.current !== run;
+    setBusy('Topaz…');
+    setError('');
+    try {
+      const blob = await topazFullResolution(await uploadCopy(await renderPhoto(), smartAlpha.current), face, (text) => { if (!stopped()) setBusy(text); });
+      if (stopped()) return;
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${filename || 'mynd'}-topaz.jpg`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30_000);
+    } catch (problem) {
+      if (!stopped()) setError(smartErrorText(problem, 'Topaz'));
+    } finally {
+      if (!stopped()) setBusy(null);
+    }
+  }
+
   async function sendPhoto(path: string) {
     if (!image || !path) return;
     setSending(true);
@@ -834,6 +930,9 @@ export function PhotoEditor() {
                   {before && pristine && box.width > 0 && (
                     <OriginalOverlay image={pristine} box={box} />
                   )}
+                  {mode === 'smart' && MASK_TOOLS.has(smartTool) && !before && box.width > 0 && (
+                    <MaskOverlay ref={maskLayer} box={box} aspect={aspect} onPainted={setMaskPainted} />
+                  )}
                   {guidesVisible && guides && box.width > 0 && (
                     <GuideOverlay
                       guides={guides}
@@ -893,7 +992,7 @@ export function PhotoEditor() {
                 <button type="button" className={`${styles.iconButton} ${styles.panelToggle}`} aria-pressed={!panelHidden} aria-label={panelHidden ? 'Sýna stýringar' : 'Fela stýringar'} title={panelHidden ? 'Sýna stýringar' : 'Fela stýringar'} onClick={() => setPanelHidden(!panelHidden)}>
                   {panelHidden ? <PanelRightOpen size={18} aria-hidden="true" /> : <PanelRightClose size={18} aria-hidden="true" />}
                 </button>
-                <button type="button" className={styles.primary} disabled={saving || sending} onClick={savePhoto}>
+                <button type="button" className={styles.primary} disabled={saving || sending || !!busy} onClick={savePhoto}>
                   <Download size={16} aria-hidden="true" /> {saving ? 'Vista…' : 'Vista'}
                 </button>
               </div>
@@ -906,6 +1005,7 @@ export function PhotoEditor() {
                 <button type="button" aria-pressed={mode === 'skin'} onClick={() => changeMode('skin')}><Pipette size={18} aria-hidden="true" /> Húð</button>
                 <button type="button" aria-pressed={mode === 'look'} onClick={() => changeMode('look')}><SlidersHorizontal size={18} aria-hidden="true" /> Mynd</button>
                 <button type="button" aria-pressed={mode === 'retouch'} onClick={() => changeMode('retouch')}><BrushIcon size={18} aria-hidden="true" /> Lagfæra</button>
+                <button type="button" aria-pressed={mode === 'smart'} onClick={() => changeMode('smart')}><Sparkles size={18} aria-hidden="true" /> Snjallt</button>
               </div>
 
               <div key={mode} className={styles.panel}>
@@ -1042,6 +1142,21 @@ export function PhotoEditor() {
                     </>
                   )}
                 </>
+              ) : mode === 'smart' ? (
+                <SmartPanel
+                  busy={busy}
+                  tool={smartTool}
+                  onTool={(tool) => { setSmartTool(tool); setBefore(false); }}
+                  maskPainted={maskPainted}
+                  onClearMask={() => maskLayer.current?.clear()}
+                  size={size}
+                  onSize={updateBrushSize}
+                  onRun={(build, label) => void runSmartTool(build, label)}
+                  onStop={() => { smartRun.current++; setBusy(null); }}
+                  onSaveTopaz={(face) => void saveTopaz(face)}
+                  undoCount={smartUndo}
+                  onUndo={() => void undoSmart()}
+                />
               ) : mode === 'retouch' ? (
                 <>
                   <div className={`${styles.brushes} ${styles.tools}`}>
