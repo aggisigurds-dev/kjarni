@@ -126,3 +126,18 @@ test("gríma: húðlitur og handvirk leiðrétting", () => {
   assert.equal(blank.person, true);
   assert.ok(deriveBodyFrame([]) === null);
 });
+
+test("aðdráttur: punkturinn undir bendlinum helst kyrr og 1× er alltaf í miðju", async () => {
+  const { zoomAt, clampView, fitInside, HOME, MAX_ZOOM } = await import("./zoom.ts");
+  const near = zoomAt(HOME, 2, 100, -50, 800, 600);
+  assert.equal(near.z, 2);
+  // Punkturinn (100, -50) frá miðju var á efnishniti (100, -50); eftir stækkun er hann enn undir bendlinum.
+  assert.equal(near.x + 100 * 2, 100);
+  assert.equal(near.y + -50 * 2, -50);
+  const back = zoomAt(near, 0.25, 300, 200, 800, 600);
+  assert.deepEqual(back, { z: 1, x: 0, y: 0 });
+  assert.equal(zoomAt(HOME, 100, 0, 0, 800, 600).z, MAX_ZOOM);
+  assert.deepEqual(clampView({ z: 2, x: 9999, y: -9999 }, 800, 600), { z: 2, x: 400, y: -300 });
+  assert.deepEqual(fitInside(0.5, 800, 600), { width: 300, height: 600 });
+  assert.deepEqual(fitInside(2, 800, 600), { width: 800, height: 400 });
+});
