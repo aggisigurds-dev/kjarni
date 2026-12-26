@@ -279,6 +279,9 @@ export default function SkyjahreyfiV3Client() {
   const greinirRef = useRef<ReturnType<typeof createBodyDetector> | null>(null);
   /** Búkur manneskjunnar á upphafsmyndinni (hlutfall af rammanum): beinagrindin fylgir sömu innrömmun. */
   const festaRef = useRef<Festa | null>(null);
+  /** Lýkur þegar greining upphafsmyndarinnar er búin (tókst eða ekki): keyrsla bíður eftir henni
+   * áður en greitt er fyrir pósumynd, annars færi beinagrindin út án festu. */
+  const greiningLokidRef = useRef<Promise<void>>(Promise.resolve());
   /** Pósumyndir sem þegar er greitt fyrir: „Halda áfram“ eftir bilun borgar ekki aftur. */
   const [posuMyndir, setPosuMyndir] = useState<PosuMynd[]>([]);
   const posuMyndirRef = useRef<PosuMynd[]>([]);
@@ -340,6 +343,7 @@ export default function SkyjahreyfiV3Client() {
   useEffect(() => {
     if (!source) {
       festaRef.current = null;
+      greiningLokidRef.current = Promise.resolve();
       setGreining("engin");
       setNaelgd([]);
       return;
@@ -348,7 +352,7 @@ export default function SkyjahreyfiV3Client() {
     festaRef.current = null;
     setGreining("greini");
     setNaelgd([]);
-    void (async () => {
+    greiningLokidRef.current = (async () => {
       try {
         const img = new Image();
         img.src = source.url;
@@ -620,6 +624,9 @@ export default function SkyjahreyfiV3Client() {
           let mynd = posuMyndirRef.current.find((m) => m.lykill === lykill)?.blob;
           if (!mynd) {
             setStada({ butur: i + 1, alls, texti: `bý til pósumynd…${merki}` });
+            // Greiningin tekur fáeinar sekúndur; hangi hún er haldið áfram án festu eftir 20 sek.
+            await Promise.race([greiningLokidRef.current, new Promise<void>((r) => setTimeout(r, 20_000))]);
+            if (abort.signal.aborted) throw new DOMException("Hætt við", "AbortError");
             mynd = await buaTilPosumynd({
               upphaf: byrjun,
               upphafUrl: image,
