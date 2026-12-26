@@ -27,6 +27,19 @@ Agentinn **Johnny** (`.claude/agents/johnny.md`) á verkið og reglurnar. Lestu 
 - Ný almenn uppskrift fer í `lib/snidmat.ts` með prófi. Sérstök uppskrift fyrir eitt verk fer í töfluna.
 - Tveir kostir í sama lið (parket eða flísar) fara í `valkostir`; kerfið reiknar þá hlið við hlið.
 
+## Gifsveggir: það sem er skjalfest (lesið hjá framleiðendum 26.12.2026)
+| Hvorum megin | Grind | Flokkur | Hæð | Heimild |
+|---|---|---|---|---|
+| 2 × 13 mm venjulegt | einföld, 70–120 mm | EI 60 | 6 m | Gyproc ER, Norgips W112 |
+| 3 × 13 mm venjulegt | einföld | **F30** | 5 m | Knauf W113.de |
+| 3 × 13 mm venjulegt | **tvöföld**, með ull | EI 90 | 3,75–4 m | Gyproc ER, Norgips W115 |
+| 13 mm venjulegt + 15 mm eldvarnargifs | einföld, fyllt af ull | EI 90 | 5 m | Norgips W112 |
+| 2 × 12,5 mm eldvarnargifs | einföld, 100 mm eða breiðari | F90 | 7 m | Knauf W112.de |
+
+- F-flokkar eru þýskir og EI norrænir: hvorugt er íslenskt samþykki. Brunahönnuður staðfestir alltaf vegginn sem á að standa.
+- Tvöfalt venjulegt gifs er EI 60. Þriðja venjulega platan breytir því ekki skjalfest á einfaldri grind, eldvarnarplata utan á gerir það nærri því.
+- Ullin og hæðin ráða jafn miklu og plöturnar. Spurðu um hvort tveggja áður en þú berð saman verð.
+
 ## Gögnin beint
 Með Supabase-tólinu, alltaf bundið við skúffu verksins:
 `update apexc_verd set listaverd = …, dags = current_date where id = '…' and skuffa = (select skuffa from apexc_verk where id = '<verk>');`
