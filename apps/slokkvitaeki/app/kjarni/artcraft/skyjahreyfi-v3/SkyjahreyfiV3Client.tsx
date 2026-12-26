@@ -145,7 +145,10 @@ function lesaKlipp(): Array<number | null> {
 async function maelaLengd(list: readonly Clip[]): Promise<number> {
   if (list.length === 0) return 0;
   const lengdir = await Promise.all(
-    list.map(async (c) => Math.min(c.outT ?? Number.POSITIVE_INFINITY, (await loadVideoMeta(c.blob)).duration)),
+    // Klipptur bútur heldur rammanum sem klippt er á, svo hann nær einn ramma fram yfir outT.
+    list.map(async (c) =>
+      Math.min(c.outT != null ? c.outT + 1 / FPS : Number.POSITIVE_INFINITY, (await loadVideoMeta(c.blob)).duration),
+    ),
   );
   return kedjuLengd(lengdir);
 }
@@ -348,9 +351,11 @@ export default function SkyjahreyfiV3Client() {
           const fyrri = list[i - 1];
           const { duration } = await loadVideoMeta(fyrri.blob);
           // PNG: ramminn fer óþjappaður inn í næsta bút, annars safnast JPEG-suð upp í keðjunni.
+          // Valinn rammi er sóttur nákvæmlega; án vals er farið rétt inn fyrir endann svo
+          // síðasti ramminn náist örugglega.
           const rammi = await extractFrameAt(
             fyrri.blob,
-            Math.max(0, Math.min(fyrri.outT ?? duration, duration) - 0.01),
+            fyrri.outT != null ? Math.min(fyrri.outT, duration) : Math.max(0, duration - 0.01),
             "image/png",
           );
           image = await uploadForReplicate(rammi, "reference-images");
