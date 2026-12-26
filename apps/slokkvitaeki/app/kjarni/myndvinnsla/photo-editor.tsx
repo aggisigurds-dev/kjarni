@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowLeft, ArrowRightLeft, ImagePlus, ScanFace, PersonStanding, Pipette, Undo2, Download, ScanLine, Move, Minimize2, Maximize2, Eraser, SlidersHorizontal, Eye, Plus, Minus, RotateCcw, Send, ChevronDown } from 'lucide-react';
+import { ArrowLeft, ArrowRightLeft, ImagePlus, ScanFace, PersonStanding, Pipette, Undo2, Download, ScanLine, Move, Minimize2, Maximize2, Eraser, SlidersHorizontal, Eye, Plus, Minus, RotateCcw, Send, ChevronDown, PanelRightClose, PanelRightOpen } from 'lucide-react';
 import { type ChangeEvent, type CSSProperties, type PointerEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { addToStaging } from '../artcraft/artcraftStaging';
 import { bodyDisplacementField, normalizeTune, tuneIsIdentity, type BodyFrame, type BodyTune, type BustStyle, type SilhouetteMask } from '../artcraft/likami/bodyWarp';
@@ -14,6 +14,8 @@ import { exportFullResolutionPng } from './png-export';
 import { emptyMask, maskFromSilhouette, paintMask } from './regions';
 import { addWarp, applyBrush, type Brush, type Color, createRenderer, emptyWarp, faceControls, faceRegions, type FaceSettings, initialFace, initialLook, initialSkin, type Look, lookControls, type LookSettings, type Point, type RegionMask, skinControls, type SkinSettings, WARP_GRID } from './reshape';
 import { createSegmenter } from './segmenter';
+import { useZoom } from './use-zoom';
+import { MAX_ZOOM, MIN_ZOOM, fitInside } from './zoom';
 import styles from './photo-editor.module.css';
 
 const brushes: Record<Brush, string> = {
@@ -113,6 +115,8 @@ function cloneMask(mask: RegionMask): RegionMask {
 
 export function PhotoEditor() {
   const canvas = useRef<HTMLCanvasElement>(null);
+  const stage = useRef<HTMLDivElement>(null);
+  const viewport = useRef<HTMLDivElement>(null);
   const brushRing = useRef<HTMLSpanElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   const renderer = useRef<ReturnType<typeof createRenderer> | null>(null);
@@ -172,6 +176,7 @@ export function PhotoEditor() {
   const [pickingSkin, setPickingSkin] = useState(false);
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
+  const [panelHidden, setPanelHidden] = useState(false);
 
   const faceSettings = faceEdits[person] ?? initialFace;
   const aspect = image ? image.naturalWidth / image.naturalHeight : 1;
@@ -228,15 +233,20 @@ export function PhotoEditor() {
     scheduleDraw();
   }, [before, draggingGuide, faceEdits, faces, skinReference, skinSettings, look, show]);
 
-  // Punktalagið fylgir striganum sjálfum, því myndin fyllir ekki alltaf sviðið.
+  // Striginn fyllir sviðið í réttum hlutföllum og punktalagið fylgir honum.
   useEffect(() => {
     const target = canvas.current;
-    if (!image || !target) return;
-    const measure = () => setBox({ left: target.offsetLeft, top: target.offsetTop, width: target.clientWidth, height: target.clientHeight });
+    const area = viewport.current;
+    if (!image || !target || !area) return;
+    const measure = () => {
+      const fit = fitInside(image.naturalWidth / image.naturalHeight, area.clientWidth, area.clientHeight);
+      target.style.width = fit.width + 'px';
+      target.style.height = fit.height + 'px';
+      setBox({ left: target.offsetLeft, top: target.offsetTop, width: fit.width, height: fit.height });
+    };
     measure();
     const observer = new ResizeObserver(measure);
-    observer.observe(target);
-    if (target.parentElement) observer.observe(target.parentElement);
+    observer.observe(area);
     return () => observer.disconnect();
   }, [image]);
 
@@ -244,7 +254,9 @@ export function PhotoEditor() {
     if (!image || !canvas.current) return;
     try {
       const target = canvas.current;
-      const scale = Math.min(1, 1200 / Math.max(image.naturalWidth, image.naturalHeight));
+      // Á tölvu er forskoðunin skarpari svo aðdráttur sýni smáatriði; sími heldur léttari striga.
+      const longest = window.matchMedia('(pointer: fine)').matches ? 2000 : 1200;
+      const scale = Math.min(1, longest / Math.max(image.naturalWidth, image.naturalHeight));
       target.width = Math.max(1, Math.round(image.naturalWidth * scale));
       target.height = Math.max(1, Math.round(image.naturalHeight * scale));
       const preview = createRenderer(target, image);
@@ -437,11 +449,11 @@ export function PhotoEditor() {
     const ring = brushRing.current;
     if (!ring) return;
     const photo = event.currentTarget.getBoundingClientRect();
-    const stage = event.currentTarget.parentElement!.getBoundingClientRect();
+    const area = stage.current!.getBoundingClientRect();
     const diameter = Math.min(photo.width, photo.height) * size / 100;
     ring.style.width = ring.style.height = diameter + 'px';
-    ring.style.left = event.clientX - stage.left + 'px';
-    ring.style.top = event.clientY - stage.top + 'px';
+    ring.style.left = event.clientX - area.left + 'px';
+    ring.style.top = event.clientY - area.top + 'px';
     ring.hidden = false;
   }
 
@@ -449,12 +461,12 @@ export function PhotoEditor() {
     setSize(value);
     const ring = brushRing.current;
     const photo = canvas.current?.getBoundingClientRect();
-    const stage = canvas.current?.parentElement?.getBoundingClientRect();
-    if (!ring || !photo || !stage) return;
+    const area = stage.current?.getBoundingClientRect();
+    if (!ring || !photo || !area) return;
     const diameter = Math.min(photo.width, photo.height) * value / 100;
     ring.style.width = ring.style.height = diameter + 'px';
-    ring.style.left = photo.left - stage.left + photo.width / 2 + 'px';
-    ring.style.top = photo.top - stage.top + photo.height / 2 + 'px';
+    ring.style.left = Math.min(area.width, Math.max(0, photo.left - area.left + photo.width / 2)) + 'px';
+    ring.style.top = Math.min(area.height, Math.max(0, photo.top - area.top + photo.height / 2)) + 'px';
     ring.hidden = false;
   }
 
@@ -540,6 +552,24 @@ export function PhotoEditor() {
       hideBrush();
     }
   }
+
+  /** Annar fingur kom á skjáinn: strokið sem sá fyrri byrjaði á er tekið til baka. */
+  function abortStroke() {
+    const stroke = activeStroke.current;
+    if (!stroke) return;
+    activeStroke.current = null;
+    cancelAnimationFrame(strokeLoop.current);
+    hideBrush();
+    if (stroke.started && mode === 'body') undoBody();
+  }
+
+  const { zoom, zoomBy, reset: resetZoom } = useZoom(stage, viewport, {
+    active: !!image,
+    dragPans: () => !painting && !(mode === 'skin' && pickingSkin),
+    onGesture: abortStroke,
+  });
+
+  useEffect(() => { resetZoom(); }, [image, resetZoom]);
 
   function undoBody() {
     const snapshot = history.current.pop();
@@ -632,32 +662,41 @@ export function PhotoEditor() {
         ) : (
           <div className={styles.workspace}>
             <section className={styles.preview} aria-label="Forskoðun">
-              <div className={styles.stage}>
-                <canvas
-                  ref={canvas}
-                  className={((painting && !before) || (mode === 'skin' && pickingSkin)) ? styles.paint : undefined}
-                  aria-label="Forskoðun myndar"
-                  onPointerDown={startStroke}
-                  onPointerMove={moveStroke}
-                  onPointerLeave={hideBrush}
-                  onPointerUp={finishStroke}
-                  onPointerCancel={finishStroke}
-                  onLostPointerCapture={finishStroke}
-                />
-                {guidesVisible && guides && box.width > 0 && (
-                  <GuideOverlay
-                    guides={guides}
-                    box={box}
-                    onStart={() => setDraggingGuide(true)}
-                    onMove={(id, point) => setBodyFrame((frame) => frame && moveHandle(frame, id, point, aspect))}
-                    onEnd={() => setDraggingGuide(false)}
+              <div ref={stage} className={styles.stage} data-zoomed={zoom > 1 ? '' : undefined} data-pannable={zoom > 1 && !painting ? '' : undefined}>
+                <div ref={viewport} className={styles.viewport}>
+                  <canvas
+                    ref={canvas}
+                    className={((painting && !before) || (mode === 'skin' && pickingSkin)) ? styles.paint : undefined}
+                    aria-label="Forskoðun myndar"
+                    onPointerDown={startStroke}
+                    onPointerMove={moveStroke}
+                    onPointerLeave={hideBrush}
+                    onPointerUp={finishStroke}
+                    onPointerCancel={finishStroke}
+                    onLostPointerCapture={finishStroke}
                   />
-                )}
+                  {guidesVisible && guides && box.width > 0 && (
+                    <GuideOverlay
+                      guides={guides}
+                      box={box}
+                      zoom={zoom}
+                      onStart={() => setDraggingGuide(true)}
+                      onMove={(id, point) => setBodyFrame((frame) => frame && moveHandle(frame, id, point, aspect))}
+                      onEnd={() => setDraggingGuide(false)}
+                    />
+                  )}
+                </div>
                 <span ref={brushRing} className={styles.brushRing} aria-hidden="true" hidden />
                 {before && <span className={styles.previewLabel}>Upprunaleg mynd</span>}
                 {draggingGuide && <span className={styles.previewLabel}>Upprunaleg mynd — settu punktinn á réttan stað</span>}
                 {mode === 'skin' && pickingSkin && <span className={styles.previewLabel}>Snertu húð á myndinni</span>}
                 {show > 0 && !pickingSkin && <span className={styles.previewLabel}>Bleikt = {show === 1 ? 'húðin sem breytist' : 'manneskjan'}</span>}
+                <div className={styles.zoomBar} role="group" aria-label="Aðdráttur">
+                  <button type="button" aria-label="Minnka aðdrátt" disabled={zoom <= MIN_ZOOM} onClick={() => zoomBy(1 / 1.4)}><Minus size={16} aria-hidden="true" /></button>
+                  <button type="button" className={styles.zoomValue} title="Sýna alla myndina" aria-label={`Aðdráttur ${Math.round(zoom * 100)}%. Sýna alla myndina`} onClick={resetZoom}>{Math.round(zoom * 100)}%</button>
+                  <button type="button" aria-label="Auka aðdrátt" disabled={zoom >= MAX_ZOOM} onClick={() => zoomBy(1.4)}><Plus size={16} aria-hidden="true" /></button>
+                  <span className={styles.dimensions}>{image.naturalWidth} × {image.naturalHeight} px</span>
+                </div>
               </div>
               <div className={styles.actions}>
                 <button type="button" className={styles.iconButton} aria-label="Velja aðra mynd" onClick={() => picker.current?.click()}><ImagePlus size={18} /></button>
@@ -691,14 +730,16 @@ export function PhotoEditor() {
                     {destinations.map(([label, path]) => <option key={path} value={path}>{label}</option>)}
                   </select>
                 </label>
+                <button type="button" className={`${styles.iconButton} ${styles.panelToggle}`} aria-pressed={!panelHidden} aria-label={panelHidden ? 'Sýna stýringar' : 'Fela stýringar'} title={panelHidden ? 'Sýna stýringar' : 'Fela stýringar'} onClick={() => setPanelHidden(!panelHidden)}>
+                  {panelHidden ? <PanelRightOpen size={18} aria-hidden="true" /> : <PanelRightClose size={18} aria-hidden="true" />}
+                </button>
                 <button type="button" className={styles.primary} disabled={saving || sending} onClick={savePhoto}>
                   <Download size={16} aria-hidden="true" /> {saving ? 'Vista…' : 'Vista'}
                 </button>
               </div>
-              <p className={styles.dimensions}>{image.naturalWidth} × {image.naturalHeight} px</p>
             </section>
 
-            <section className={styles.controls} aria-label="Verkfæri">
+            <section className={styles.controls} aria-label="Verkfæri" data-hidden={panelHidden ? '' : undefined}>
               <div className={styles.switcher}>
                 <button type="button" aria-pressed={mode === 'body'} onClick={() => changeMode('body')}><PersonStanding size={18} aria-hidden="true" /> Líkami</button>
                 <button type="button" aria-pressed={mode === 'face'} onClick={() => changeMode('face')}><ScanFace size={18} aria-hidden="true" /> Andlit</button>

@@ -7,9 +7,11 @@ import styles from './photo-editor.module.css';
 
 /** Punktarnir ofan á myndinni. Hnit eru 0..1 af upprunamynd; `box` er staða
  *  striga innan sviðsins í skjápixlum, því myndin fyllir ekki alltaf sviðið. */
-export function GuideOverlay({ guides, box, onStart, onMove, onEnd }: {
+export function GuideOverlay({ guides, box, zoom = 1, onStart, onMove, onEnd }: {
   guides: Guides;
   box: { left: number; top: number; width: number; height: number };
+  /** Stækkun sviðsins: punktar og línur halda skjástærð sinni þótt myndin stækki. */
+  zoom?: number;
   onStart: () => void;
   onMove: (id: string, point: Point) => void;
   onEnd: () => void;
@@ -60,7 +62,8 @@ export function GuideOverlay({ guides, box, onStart, onMove, onEnd }: {
         <g
           key={handle.id}
           className={handle.kind === 'size' ? styles.sizeHandle : styles.moveHandle}
-          transform={`translate(${handle.x * width} ${handle.y * height})`}
+          data-handle=""
+          transform={`translate(${handle.x * width} ${handle.y * height}) scale(${1 / zoom})`}
           onPointerDown={(event) => start(event, handle.id, handle.x, handle.y)}
           onPointerMove={move}
           onPointerUp={end}

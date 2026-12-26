@@ -1003,3 +1003,161 @@
     padding: 4px 0;
   }
 }
+
+/* --- Sviðið: myndin fyllir það, og aðdráttur færir og stækkar innra lagið --- */
+.stage {
+  touch-action: none;
+  min-height: 320px;
+}
+
+.viewport {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  transform-origin: center;
+  will-change: transform;
+}
+
+.stage canvas {
+  max-width: none;
+  max-height: none;
+}
+
+.stage[data-pannable] canvas {
+  cursor: grab;
+}
+
+.stage[data-panning] canvas {
+  cursor: grabbing;
+}
+
+.guides line,
+.guides > circle {
+  vector-effect: non-scaling-stroke;
+}
+
+.zoomBar {
+  position: absolute;
+  inset: auto auto 10px 10px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid #ffffffb3;
+  border-radius: 12px;
+  background: #ffffffd9;
+  backdrop-filter: blur(12px) saturate(1.4);
+  box-shadow: 0 4px 14px #1b274026;
+}
+
+.editor .zoomBar button {
+  min-height: 32px;
+  min-width: 32px;
+  padding: 0 6px;
+  border-color: transparent;
+  border-radius: 9px;
+  background: transparent;
+  box-shadow: none;
+}
+
+.editor .zoomBar button.zoomValue {
+  min-width: 3.4rem;
+  font-variant-numeric: tabular-nums;
+  font-size: 0.8rem;
+}
+
+.zoomBar .dimensions {
+  margin: 0 8px 0 6px;
+  white-space: nowrap;
+}
+
+/* --- Tölva: myndin fær allan gluggann og stýringarnar fljóta yfir henni hægra megin --- */
+@media (min-width: 681px) {
+  .editor:has(.workspace) {
+    padding: 0;
+  }
+
+  .shell:has(.workspace) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 10px 12px;
+    width: 100%;
+    height: 100dvh;
+    padding: 10px 14px 14px;
+  }
+
+  .workspace,
+  .preview {
+    display: contents;
+  }
+
+  .shell:has(.workspace) .header {
+    grid-area: 1 / 1;
+    margin: 0;
+  }
+
+  .shell:has(.workspace) .notice {
+    grid-area: 2 / 1 / 3 / -1;
+    align-self: start;
+    justify-self: center;
+    z-index: 3;
+    margin: 10px;
+  }
+
+  .actions {
+    grid-area: 1 / 2;
+    justify-content: flex-end;
+    margin: 0;
+  }
+
+  .actions .primary {
+    margin-left: 0;
+  }
+
+  .send {
+    flex: 0 1 15rem;
+  }
+
+  .stage {
+    grid-area: 2 / 1 / 3 / -1;
+    min-height: 0;
+    border: 1px solid #d5dbe7;
+    border-radius: 16px;
+  }
+
+  .controls {
+    grid-area: 2 / 1 / 3 / -1;
+    align-self: start;
+    justify-self: end;
+    z-index: 2;
+    width: min(350px, calc(100% - 24px));
+    max-height: calc(100% - 24px);
+    margin: 12px;
+    overflow-y: auto;
+    border-color: #ffffffb3;
+    background: #ffffffd1;
+    backdrop-filter: blur(18px) saturate(1.5);
+    box-shadow: 0 12px 34px #1b274033, 0 1px 2px #1b27401f;
+  }
+
+  .controls[data-hidden] {
+    display: none;
+  }
+}
+
+@media (max-width: 680px) {
+  .editor button.panelToggle {
+    display: none;
+  }
+
+  .stage {
+    min-height: 0;
+  }
+
+  .zoomBar {
+    inset: auto auto 6px 6px;
+    background: #ffffffbf;
+  }
+}
