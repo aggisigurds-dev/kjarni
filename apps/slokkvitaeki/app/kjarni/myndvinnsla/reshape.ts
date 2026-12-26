@@ -166,7 +166,8 @@ export function shader(gl: WebGLRenderingContext, type: number, source: string) 
   return value;
 }
 
-export function createRenderer(canvas: HTMLCanvasElement, image: HTMLImageElement, tiled = false) {
+/** `pixels`: lagfærð útgáfa myndarinnar (jafnstór strigi) sem er teiknuð í stað `image`. */
+export function createRenderer(canvas: HTMLCanvasElement, image: HTMLImageElement, tiled = false, pixels?: HTMLCanvasElement) {
   const context = canvas.getContext('webgl', { preserveDrawingBuffer: true, premultipliedAlpha: false });
   if (!context) throw new Error('WebGL is unavailable');
   const gl: WebGLRenderingContext = context;
@@ -389,7 +390,7 @@ export function createRenderer(canvas: HTMLCanvasElement, image: HTMLImageElemen
     if (outputW > maxSize || outputH > maxSize) throw new Error('Image section exceeds the WebGL texture limit');
     source.width = outputW;
     source.height = outputH;
-    sourcePixels.drawImage(image, x, y, w, h, 0, 0, outputW, outputH);
+    sourcePixels.drawImage(pixels ?? image, x, y, w, h, 0, 0, outputW, outputH);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
     if (gl.getError() !== gl.NO_ERROR) throw new Error('Could not load image texture');
     gl.uniform4f(textureRect, x / width, y / height, w / width, h / height);
@@ -401,7 +402,8 @@ export function createRenderer(canvas: HTMLCanvasElement, image: HTMLImageElemen
     const scale = Math.min(1, maxSize / Math.max(width, height), canvas.width / width);
     loadTexture(0, 0, width, height, Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale)));
     gl.uniform4f(viewportRect, 0, 0, 1, 1);
-    source.width = source.height = 1;
+    // Með lagfæringarlagi er smækkaða afritið geymt, svo strok þurfi aðeins að uppfæra sitt svæði.
+    if (!pixels) source.width = source.height = 1;
   }
 
   /** `show`: 1 litar húðvalið, 2 litar manneskjuna (aðeins í forskoðun). */
@@ -495,6 +497,30 @@ export function createRenderer(canvas: HTMLCanvasElement, image: HTMLImageElemen
     if (gl.getError() !== gl.NO_ERROR) throw new Error('Could not render image section');
   }
 
+  /** Lagfæringarlagið breyttist: sæki dílana aftur (aðeins `area` ef það er gefið, í díluhnitum myndar). */
+  function reload(area?: { x: number; y: number; w: number; h: number }) {
+    if (tiled || !pixels) return;
+    const scale = Math.min(1, maxSize / Math.max(width, height), canvas.width / width);
+    const outputW = Math.max(1, Math.round(width * scale));
+    const outputH = Math.max(1, Math.round(height * scale));
+    if (source.width !== outputW || source.height !== outputH || !area) {
+      source.width = outputW;
+      source.height = outputH;
+      sourcePixels.drawImage(pixels, 0, 0, width, height, 0, 0, outputW, outputH);
+    } else {
+      const sx = outputW / width;
+      const sy = outputH / height;
+      const left = Math.max(0, Math.floor(area.x * sx) - 1);
+      const top = Math.max(0, Math.floor(area.y * sy) - 1);
+      const right = Math.min(outputW, Math.ceil((area.x + area.w) * sx) + 1);
+      const bottom = Math.min(outputH, Math.ceil((area.y + area.h) * sy) + 1);
+      if (right <= left || bottom <= top) return;
+      sourcePixels.drawImage(pixels, left / sx, top / sy, (right - left) / sx, (bottom - top) / sy, left, top, right - left, bottom - top);
+    }
+    gl.activeTexture(gl.TEXTURE0);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+  }
+
   function sampleColor(point: Point): Color | null {
     const x = Math.max(0, Math.min(canvas.width - 1, Math.floor(point.x * canvas.width)));
     const y = Math.max(0, Math.min(canvas.height - 1, Math.floor((1 - point.y) * canvas.height)));
@@ -524,5 +550,5 @@ export function createRenderer(canvas: HTMLCanvasElement, image: HTMLImageElemen
     source.width = source.height = 1;
   }
 
-  return { draw, prepare, readTile, sampleColor, setMask, destroy };
+  return { draw, prepare, readTile, reload, sampleColor, setMask, destroy };
 }

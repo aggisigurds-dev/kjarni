@@ -27,6 +27,7 @@ export async function exportFullResolutionPng(
   skin?: SkinEdit,
   look?: Look,
   mask?: RegionMask | null,
+  pixels?: HTMLCanvasElement,
 ) {
   const width = image.naturalWidth;
   const height = image.naturalHeight;
@@ -37,7 +38,7 @@ export async function exportFullResolutionPng(
   surface.height = stripeHeight;
   let renderer: ReturnType<typeof createRenderer> | undefined;
   try {
-    const active = createRenderer(surface, image, true);
+    const active = createRenderer(surface, image, true, pixels);
     renderer = active;
     active.setMask(mask ?? null);
     active.prepare(warp, regions, false, skin, look);

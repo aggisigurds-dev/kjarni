@@ -1200,3 +1200,43 @@
     width: min(max(350px, 22rem), calc(100% - 24px));
   }
 }
+
+/* Sími: tvær raðir sem skrunast til hliðar, verkfærin og fliparnir. */
+@media (max-width: 680px) {
+  .editor .controls .tabs,
+  .editor .controls .tools {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    scroll-snap-type: x proximity;
+  }
+
+  .editor .controls .tabs::-webkit-scrollbar,
+  .editor .controls .tools::-webkit-scrollbar {
+    display: none;
+  }
+
+  .editor .controls .tabs > button,
+  .editor .controls .tools > button {
+    flex: 0 0 auto;
+    min-width: 4.3rem;
+    scroll-snap-align: center;
+  }
+
+  .editor .controls .tools {
+    order: -1;
+    gap: 4px;
+  }
+
+  .editor .controls .tools > button {
+    min-height: 46px;
+    border-color: transparent;
+    background: transparent;
+  }
+
+  .editor .controls .tools > button[aria-pressed='true'] {
+    background: #e4ecff;
+    color: #123a94;
+  }
+}
