@@ -167,12 +167,17 @@ const flokkTegund = (h) => (/^(Stál|Plast|Loft|Gólf|Gat)/i.test(h) ? 'gat' : /
   const handv = new Map();
   for (let o = 0; ; o += 1000) { const d = await get(`skr_skraningar?verk_id=eq.${verk.id}&handvirkt=not.is.null&select=ajour_registration_id,handvirkt,flokkur_id,stada,lysing&order=id&limit=1000&offset=${o}`); for (const q of d) handv.set(q.ajour_registration_id, q); if (d.length < 1000) break; }
   console.log('  handbreyttar skráningar (breyttu sviðin halda sér):', handv.size);
+  // Upphafsdagur: Ajour er hætt að skila executionFrom í listanum (vantar á allar 11.733 skráningarnar, mælt 26.12.2026). Sá dagur sem er þegar í
+  // grunninum heldur sér; án þessa tæmdist framkvaemt_fra á öllum röðum við endurkeyrslu og mælaborðið (skr_maelabord) missti dagsetningarnar.
+  const upphaf = new Map();
+  for (let o = 0; ; o += 1000) { const d = await get(`skr_skraningar?verk_id=eq.${verk.id}&framkvaemt_fra=not.is.null&select=ajour_registration_id,framkvaemt_fra&order=id&limit=1000&offset=${o}`); for (const q of d) upphaf.set(q.ajour_registration_id, q.framkvaemt_fra); if (d.length < 1000) break; }
+  console.log('  án upphafsdags í Ajour:', skr.filter((r) => !r.executionFrom).length, '| dagur í grunni heldur sér:', skr.filter((r) => !r.executionFrom && upphaf.has(r.id)).length);
   let n = 0;
   for (let i = 0; i < skr.length; i += 500) {
     const radir = skr.slice(i, i + 500).map((r) => { const c = (r.registrationCoordinates || [])[0], g = G.get(r.id) || {};
       const rod = { verk_id: verk.id, radnr: radnr.get(r.id), teikning_id: c ? (teiknId.get(c.fileId) || null) : null, x_px: c ? c.x : null, y_px: c ? c.y : null,
         flokkur_id: flokkId(r.categoryGroupName), starfsmadur_id: mannId(starfsmNr(r)), tegund: 'qa', stada: r.status === 4 ? 'done' : r.status === 5 ? 'completed' : r.status === 6 ? 'rejected' : r.status === 7 ? 'not_approved' : 'created',
-        lysing: r.description || null, framkvaemt_fra: dmy(r.executionFrom), framkvaemt_til: dmy(r.executionTo),
+        lysing: r.description || null, framkvaemt_fra: dmy(r.executionFrom) || upphaf.get(r.id) || null, framkvaemt_til: dmy(r.executionTo),
         lokid_at: r.status === 4 && r.senderStatusUpdated && !r.senderStatusUpdated.startsWith('0001') ? r.senderStatusUpdated : null,
         abyrgd_id: brunaholf, ajour_registration_id: r.id, ajour_serial: Number(r.serialNumber), eytt: OFAN_FRA.has(Number(r.serialNumber)) || (!c && faldarAnT.has(r.id)), created_at: r.created || new Date().toISOString(),
         ajour_gogn: { ...g, upd: r.updated || null, myndir: (r.photos || []).map((x) => x.fileId), teikning: r.blueprintName || null } };
