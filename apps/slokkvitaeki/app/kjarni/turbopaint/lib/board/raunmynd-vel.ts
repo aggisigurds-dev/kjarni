@@ -710,7 +710,7 @@ function skiltamynd(k: Skilti, litur: string): HTMLCanvasElement {
     x.textBaseline = "middle";
     x.fillText(t, b / 2, y);
   };
-  const lit = k.gerd === "litur" ? "#ffffff" : k.gerd === "ljost" ? litur : "#23262a";
+  const lit = k.gerd === "litur" ? "#ffffff" : k.gerd === "ljost" ? litur : k.ljosir ? "#f4f3ef" : "#23262a";
   skrifa(k.texti, k.undir ? h * 0.4 : h * 0.53, k.undir ? h * 0.52 : h * (k.gerd === "litur" ? 0.6 : 0.86), lit);
   if (k.undir) skrifa(k.undir, h * 0.78, h * 0.2, lit);
   return c;

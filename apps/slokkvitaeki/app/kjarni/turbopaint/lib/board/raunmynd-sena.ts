@@ -62,6 +62,8 @@ export interface Skilti {
   sn: number;
   hluti: Hluti;
   veggur?: number;
+  /** Stafir á dökkri klæðningu: hvítir, annars sjást þeir ekki. */
+  ljosir?: boolean;
 }
 export type SjonarhornId = "yfirlit" | "framhlid" | "salur" | "afgreidsla";
 export interface Sjonarhorn {
@@ -329,6 +331,7 @@ export function smidaSenu(h: Husid, ppm: number): Sena | null {
   }
 
   // ── Veggirnir sjálfir ──
+  const ljosir = utlit.klaedning === "dokk" ? { ljosir: true } : {};
   const ytraEfni: Efni = utlit.klaedning === "hvit" ? "hvitt" : utlit.klaedning === "dokk" ? "dokkt" : "klaedning";
   butar.forEach((v, i) => {
     s.veggir.push({ nx: v.ut.x, nz: v.ut.z, x: (v.a.x + v.b.x) / 2, z: (v.a.z + v.b.z) / 2 });
@@ -409,7 +412,7 @@ export function smidaSenu(h: Husid, ppm: number): Sena | null {
           lod(dm + q * 0.25, "stal", 0.03, 0.9, 0.05, T / 2 + 0.03, 0.7, "hatt");
         }
         const yta = pt(m, T / 2 + 0.03);
-        s.skilti.push({ texti: "AFGREIÐSLA", gerd: "stafir", x: yta.x, y: Math.min(g.h + 0.55, r.vegghaed - 0.4), z: yta.z, b: Math.min(br * 0.8, 3.4), h: 0.42, sn: sn0, hluti: "hatt", veggur: i });
+        s.skilti.push({ texti: "AFGREIÐSLA", gerd: "stafir", x: yta.x, y: Math.min(g.h + 0.55, r.vegghaed - 0.4), z: yta.z, b: Math.min(br * 0.8, 3.4), h: 0.42, sn: sn0, hluti: "hatt", veggur: i, ...ljosir });
         const mt = pt(dm, 1);
         kassi("motta", mt.x, 0.002, mt.z, 1.7, 0.012, 1, sn);
       } else if (g.gerd === "bilar") {
@@ -436,7 +439,7 @@ export function smidaSenu(h: Husid, ppm: number): Sena | null {
           }
           if (g.nr) {
             const q = pt(m, T / 2 + 0.02);
-            s.skilti.push({ texti: String(g.nr), gerd: "numer", x: q.x, y: Math.min(g.h + 0.5, r.vegghaed - 0.35), z: q.z, b: 0.5, h: 0.5, sn: sn0, hluti: "hatt", veggur: i });
+            s.skilti.push({ texti: String(g.nr), gerd: "numer", x: q.x, y: Math.min(g.h + 0.5, r.vegghaed - 0.35), z: q.z, b: 0.5, h: 0.5, sn: sn0, hluti: "hatt", veggur: i, ...ljosir });
           }
         }
       } else {
@@ -467,8 +470,12 @@ export function smidaSenu(h: Husid, ppm: number): Sena | null {
         const p = pt(t, T / 2 + 0.05);
         kassi("litur", p.x, 0, p.z, b, hh, 0.12, sn, hluti, i);
       }
-      // Aðalskiltið á breiðasta lausa bútnum, fjærst afgreiðslunni
-      if (utlit.skilti) {
+      // Aðalskiltið: yfir innganginum þar sem veggurinn er nógu hár, annars á breiðasta lausa bútnum milli opa
+      const gler = opAVegg[i].find((g) => g.gerd === "gler"), yfirOpum = Math.max(0, ...opAVegg[i].map((g) => g.h));
+      if (utlit.skilti && gler && r.vegghaed - yfirOpum >= 2.8) {
+        const b = Math.min(7, gler.u1 - gler.u0), hh = Math.min(1.6, b * 0.3), q = pt((gler.u0 + gler.u1) / 2, T / 2 + 0.16);
+        s.skilti.push({ texti: utlit.skilti, undir: utlit.undirskilti, gerd: "litur", x: q.x, y: Math.min(r.vegghaed - 0.35 - hh / 2, gler.h + 1.25 + hh / 2), z: q.z, b, h: hh, sn: sn0Af(v.ut), hluti: "hatt", veggur: i });
+      } else if (utlit.skilti) {
         const laus = heilt(3).filter(([p, q]) => q - p > 1.6).map(([p, q]) => ({ p, q, k: q - p }));
         const val = laus.sort((p, q) => q.k - p.k)[0], bmax = val ? Math.min(5, val.k - 0.5) : Math.min(5, L * 0.3), t = val ? (val.p + val.q) / 2 : L / 2, q = pt(t, T / 2 + 0.16);
         const hh = Math.min(1.5, bmax * 0.34), y = val ? Math.min(r.vegghaed - 0.5 - hh / 2, 3.6) : r.vegghaed - 0.45 - hh / 2;

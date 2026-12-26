@@ -12,7 +12,7 @@ const hurd = (id: string, x0: number, y0: number, x1: number, y1: number, haed =
 const HUS = { gerd: "hus", vegghaed: 5, maenir: 6.4, thak: 0.3, bitar: null };
 const bord = (...o: object[]) => o as unknown as BoardObject[];
 
-/** Fjögur ólík hús: hurðir á langhlið, á gafli, L-laga rými með millilofti og hús með hurðum á efri langhlið. */
+/** Fimm ólík hús: hurðir á langhlið, á gafli, L-laga rými með millilofti, hurðir á efri langhlið og hátt hús með 2. hæð yfir hurðunum. */
 const HUSIN: Record<string, BoardObject[]> = {
   langhlid: bord(rect("hus", 0, 0, 30, 14, HUS), hurd("a", 3, 14, 7, 14), hurd("b", 8.5, 14, 12.5, 14), hurd("c", 14, 14, 18, 14)),
   gafl: bord(rect("hus", 0, 0, 34, 16, HUS), hurd("a", 0, 2, 0, 6), hurd("b", 0, 8, 0, 12)),
@@ -22,6 +22,12 @@ const HUSIN: Record<string, BoardObject[]> = {
     rect("holf", 0, 0, 40, 30, { gerd: "holf", alag: "medal" }, { horn: [0, 0.6, 0.8, 0.6, 0.8, 0, 1, 0, 1, 1, 0, 1] }),
     rect("loft", 32, 8, 8, 10, { gerd: "loft", hlutverk: "milliloft", golf: 2.8, thykkt: 0.3, stada: "nytt" }),
     hurd("a", 6, 30, 12, 30), hurd("b", 13, 30, 19, 30), hurd("c", 20, 30, 26, 30), hurd("inn", 35, 30, 36.8, 30, 2.2), hurd("bruna", 10, 18, 11, 18, 2.1),
+  ),
+  tvaerHaedir: bord(
+    rect("hus", 0, 0, 42, 32, { ...HUS, vegghaed: 7, maenir: 9.5, utlit: { skilti: "PRÓFVERK", klaedning: "dokk", litur: "#0f766e" } }),
+    rect("holf", 2, 0, 34, 12, { gerd: "holf", alag: "lagt" }),
+    rect("loft", 0, 0, 31, 8.6, { gerd: "loft", hlutverk: "haed", golf: 4, thykkt: 0.3, stada: "til" }),
+    ...[9.4, 13.8, 18.2, 22.6, 27, 31.4].map((x, i) => hurd(`h${i}`, x, 0, x + 3.6, 0, 3.2)), hurd("inn", 3, 0, 4, 0, 2.1),
   ),
 };
 function setja(o: BoardObject[], u: Uppstilling): Husid {
@@ -84,6 +90,17 @@ test("bílar sem standa á borðinu halda sér: lyftan fer undir þá og fær ek
   assert.equal(undir[0].husgerd.bill ?? null, null);
   const s = smidaSenu(h, PPM)!;
   assert.ok(s.likon.find((l) => l.nafn === "jeppi")!.y > 0.5, "bíllinn lyftist");
+});
+
+test("dökk klæðning fær ljósa stafi og hátt hús fær nafnið yfir innganginn", () => {
+  const o = HUSIN.tvaerHaedir, s = smidaSenu(setja(o, radaUpp(lesaHusid(o), PPM)!), PPM)!, uti = s.skilti.filter((k) => k.veggur !== undefined);
+  assert.ok(uti.filter((k) => k.gerd === "stafir" || k.gerd === "numer").length >= 7);
+  assert.ok(uti.every((k) => k.gerd === "litur" || k.ljosir), "dökkir stafir á dökkri klæðningu");
+  const nafn = uti.find((k) => k.gerd === "litur")!, afgr = uti.find((k) => k.gerd === "stafir")!;
+  assert.ok(Math.hypot(nafn.x - afgr.x, nafn.z - afgr.z) < 0.5, "nafnið er ekki yfir innganginum");
+  assert.ok(nafn.y - nafn.h / 2 > afgr.y + afgr.h / 2 && nafn.y + nafn.h / 2 < 7);
+  const ljost = smidaSenu(setja(HUSIN.langhlid, radaUpp(lesaHusid(HUSIN.langhlid), PPM)!), PPM)!;
+  assert.ok(ljost.skilti.every((k) => !k.ljosir));
 });
 
 test("án innkeyrsluhurðar er sagt frá því í stað þess að raða út í bláinn", () => {
