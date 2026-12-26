@@ -135,6 +135,13 @@ function tala(n: number, aukastafir: number): string {
   return n.toFixed(aukastafir).replace(".", ",");
 }
 
+/** Tímastimpill í skráarnöfn (ÁÁÁÁMMDD-KKMMSS), svo niðurhal úr tveimur keðjum skrifi ekki hvort yfir annað. */
+function nafnStimpill(ms: number): string {
+  const d = new Date(ms);
+  const tvo = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}${tvo(d.getMonth() + 1)}${tvo(d.getDate())}-${tvo(d.getHours())}${tvo(d.getMinutes())}${tvo(d.getSeconds())}`;
+}
+
 function downloadBlob(url: string, name: string) {
   const a = document.createElement("a");
   a.href = url;
@@ -283,7 +290,9 @@ export default function SkyjahreyfiV3Client() {
   });
 
   const aaetlun = kedjuAaetlun(settings.markSek, rammarFyrir(settings.wanEngine), FPS);
-  const baseName = source?.name?.replace(/\.[^.]+$/, "") || "myndband";
+  // Eftir endurhleðslu er upphafsmyndin ekki til og nafnið yrði alltaf „myndband“: stimpill
+  // síðustu vistunar gerir nafnið einkvæmt fyrir hverja keðju.
+  const baseName = `${source?.name?.replace(/\.[^.]+$/, "") || "myndband"}-${nafnStimpill(savedAt ?? Date.now())}`;
 
   async function sauma(list: Clip[]) {
     hreinsaSaum();
