@@ -138,7 +138,7 @@ button.tolu:hover{background:#edf5ff}
  .flokkur,.listi>li,.skyring{padding-left:13px;padding-right:13px}.birgjar,.myndir{padding:12px 13px}.myndir{grid-template-columns:1fr 1fr;gap:10px}
  .reitir{grid-template-columns:1fr 1fr;gap:10px}.valkostir{grid-template-columns:1fr}
  /* Verðtöflur verða að spjöldum: hver röð ein vara */
- .stafla thead{display:none}.stafla,.stafla tbody,.stafla tfoot{display:block}.stafla tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:10px 13px;border-top:1px solid #dfe9f6}.stafla td{display:block;border:0;padding:0!important}.stafla td:first-child{grid-column:1/-1}.stafla td[data-h]{text-align:left}.stafla td[data-h]::before{content:attr(data-h) " ";color:var(--mjukt);font-size:13px}.stafla td.breitt{grid-column:1/-1}
+ .stafla thead{display:none}.stafla,.stafla tbody,.stafla tfoot{display:block}.stafla tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:10px 13px;border-top:1px solid #dfe9f6}.stafla td{display:block;border:0;padding:0!important}.stafla td:first-child,.stafla td:last-child{grid-column:1/-1}.stafla td[data-h]{text-align:left}.stafla td[data-h]::before{content:attr(data-h) " ";color:var(--mjukt);font-size:13px}.stafla td.breitt{grid-column:1/-1}
 }
 @media(prefers-reduced-motion:reduce){.sida *{transition:none!important}}
 @media print{

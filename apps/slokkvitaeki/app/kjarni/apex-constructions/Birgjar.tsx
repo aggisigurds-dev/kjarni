@@ -1,6 +1,6 @@
 "use client";
 
-import { ExternalLink, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, ExternalLink, Plus, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Kafli, Reitur, TalaReitur, Texti } from "./hlutar";
 import type { VerdRod } from "./lib/gagnalag";
@@ -33,7 +33,7 @@ export default function Birgjar() {
             <input type="search" aria-label="Leita að efni" placeholder="Leita að efni eða vörunúmeri" value={leit} onChange={(e) => setLeit(e.target.value)} style={{ flex: "1 1 220px", width: "auto" }} />
             <label className={s.hak}><input type="checkbox" checked={oll} onChange={(e) => setOll(e.target.checked)} />Líka efni sem er ekki í verkinu</label>
           </div>
-          <p className={`${s.mjukt} ${s.smatt}`}>Öll verð eru sýnd án VSK. Ódýrasta verðið í allt magnið er efst.</p>
+          <p className={`${s.mjukt} ${s.smatt}`}>Öll verð eru sýnd án VSK. Ýttu á efni til að bera birgjana saman og breyta verði.</p>
           {nyttEfni ? <NyttEfni buid={() => { setNyttEfni(false); setOll(true); }} /> : null}
         </div>
         {synd.length ? synd.map((e) => <EfniVerd key={e.id} e={e} magn={thorf.get(e.id)?.magn ?? 0} synt={e.id === hluti} />) : <p className={s.tomt}>Ekkert efni fannst</p>}
@@ -66,21 +66,37 @@ function BirgirSpjald({ b }: { b: Birgir }) {
   );
 }
 
+/** Fjöldi verða sem sést áður en beðið er um öll. */
+const FYRST = 4;
+
 function EfniVerd({ e, magn, synt }: { e: Efni; magn: number; synt: boolean }) {
   const { allt, idag, n } = useApexc();
-  const [breyti, setBreyti] = useState<string | null>(null);
+  // Komið úr „Setja verð“ á efni án verðs: reiturinn er þá opinn strax
+  const [breyti, setBreyti] = useState<string | null>(() => {
+    if (!synt) return null;
+    const v = allt.verd.filter((x) => x.efni_id === e.id);
+    return !v.length ? "nytt" : v.length === 1 && v[0].listaverd == null && v[0].serverd == null ? v[0].id : null;
+  }), [opid, setOpid] = useState(synt), [oll, setOll] = useState(false);
   const birgjar = useMemo(() => new Map(allt.birgjar.map((b) => [b.id, b])), [allt.birgjar]);
   const tilbod = useMemo(() => rada(allt.verd.filter((v) => v.efni_id === e.id), birgjar, magn || 1e-9, idag), [allt.verd, birgjar, magn, idag, e.id]);
   const valid = n.efni.find((x) => x.efni.id === e.id)?.valid?.v.id;
+  const best = tilbod.find((t) => t.v.id === valid) ?? tilbod.find((t) => t.alls != null), medVerd = tilbod.filter((t) => t.alls != null).length;
+  const birt = oll || tilbod.length <= FYRST + 1 ? tilbod : tilbod.filter((t, i) => i < FYRST || t.v.id === valid);
   useEffect(() => { if (synt) document.getElementById(`efni-${e.id}`)?.scrollIntoView({ block: "center" }); }, [synt, e.id]);
   return (
     <div id={`efni-${e.id}`} className={synt ? s.synt : undefined}>
-      <div className={s.flokkur}><div><strong>{e.heiti}</strong>{e.ath ? <><br /><small>{e.ath}</small></> : null}</div><span>{magn ? `þarf ${magnTexti(magn, e.eining)}` : "ekki í verkinu"}</span></div>
+      <button type="button" className={s.vara} aria-expanded={opid} onClick={() => setOpid(!opid)}>
+        <span><span className={s.sterkt}>{e.heiti}</span><br /><span className={s.mjukt}>{magn ? `þarf ${magnTexti(magn, e.eining)}` : "ekki í verkinu"}{e.ath ? ` · ${e.ath}` : ""}</span></span>
+        <span className={s.birgirinn}>{best ? <>{best.birgir?.heiti}{medVerd > 1 ? <span className={s.mjukt}> · {medVerd} verð</span> : null}</> : null}</span>
+        <span className={`${s.haegri} ${s.sterkt}`}>{best?.einingarverd != null ? <>{krEin(best.einingarverd)}<span className={`${s.mjukt} ${s.smatt}`}>/{EININGAR[e.eining]}</span></> : <span className={s.gult}>vantar verð</span>}</span>
+        <ChevronDown size={18} aria-hidden="true" />
+      </button>
+      {!opid ? null : <>
       {tilbod.length ? (
         <table className={`${s.tafla} ${s.stafla}`}>
           <thead><tr><th scope="col">Birgir og vara</th><th scope="col" className={s.haegri}>Á {EININGAR[e.eining]}</th><th scope="col" className={s.haegri}>Pakkning</th><th scope="col">Uppruni</th><th scope="col"><span className={s.fela}>Aðgerð</span></th></tr></thead>
           <tbody>
-            {tilbod.map((t) => (
+            {birt.map((t) => (
               <tr key={t.v.id} className={t.v.id === valid ? s.valin : undefined}>
                 <td><span className={s.sterkt}>{t.birgir?.heiti}</span>{t.gildandi?.adferd === "serverd" ? <span className={`${s.merkimidi} ${s.mGraent}`} style={{ marginLeft: 8 }}>sérverð</span> : null}<br /><span className={`${s.mjukt} ${s.smatt}`}>{t.v.heiti}{t.v.vnr ? `, vnr. ${t.v.vnr}` : ""}</span></td>
                 <td className={`${s.haegri} ${s.sterkt}`} data-h={`Á ${EININGAR[e.eining]}`}>{t.einingarverd != null ? krEin(t.einingarverd) : <span className={s.gult}>vantar verð</span>}</td>
@@ -97,8 +113,9 @@ function EfniVerd({ e, magn, synt }: { e: Efni; magn: number; synt: boolean }) {
         </table>
       ) : null}
       <div className={s.kortEfni}>
-        {breyti ? <VerdForm key={breyti} e={e} v={allt.verd.find((v) => v.id === breyti)} buid={() => setBreyti(null)} /> : <div className={s.rod}><button type="button" className={`${s.takki} ${s.litill}`} onClick={() => setBreyti("nytt")}><Plus size={16} aria-hidden="true" />Bæta við verði</button></div>}
+        {breyti ? <VerdForm key={breyti} e={e} v={allt.verd.find((v) => v.id === breyti)} buid={() => setBreyti(null)} /> : <div className={s.rod}><button type="button" className={`${s.takki} ${s.litill}`} onClick={() => setBreyti("nytt")}><Plus size={16} aria-hidden="true" />Bæta við verði</button>{birt.length < tilbod.length ? <button type="button" className={`${s.takki} ${s.litill}`} onClick={() => setOll(true)}>Sýna öll {tilbod.length} verðin</button> : null}</div>}
       </div>
+      </>}
     </div>
   );
 }
