@@ -126,7 +126,7 @@ export function PhotoEditor() {
   const warp = useRef(originalWarp);
   const bodyField = useRef<Float32Array>(emptyWarp());
   const history = useRef<ReturnType<typeof emptyWarp>[]>([]);
-  const activeStroke = useRef<{ id: number; point: Point; last: Point; started: boolean; time: number } | null>(null);
+  const activeStroke = useRef<{ id: number; point: Point; last: Point; started: boolean; time: number; maskBefore?: { mask: RegionMask | null; edited: boolean } } | null>(null);
   const strokeLoop = useRef(0);
   const segmenter = useRef<ReturnType<typeof createSegmenter> | null>(null);
   const silhouette = useRef<SilhouetteMask | null>(null);
@@ -513,6 +513,8 @@ export function PhotoEditor() {
     }
     activeStroke.current = { id: event.pointerId, point, last: point, started: false, time: performance.now() };
     if (mode !== 'body') {
+      // Geymt svo klíp (annar fingur) geti tekið grímustrokið til baka; paintMask breytir grímunni á staðnum.
+      activeStroke.current.maskBefore = { mask: mask.current ? cloneMask(mask.current) : null, edited: maskState.edited };
       paintSelection(point, point);
     } else if (brush !== 'push') {
       remember();
@@ -561,6 +563,13 @@ export function PhotoEditor() {
     cancelAnimationFrame(strokeLoop.current);
     hideBrush();
     if (stroke.started && mode === 'body') undoBody();
+    if (stroke.maskBefore) {
+      const { mask: previous, edited } = stroke.maskBefore;
+      mask.current = previous;
+      renderer.current?.setMask(previous);
+      setMaskState({ person: !!previous?.person, skin: !!previous?.skin, edited });
+      scheduleDraw();
+    }
   }
 
   const { zoom, zoomBy, reset: resetZoom } = useZoom(stage, viewport, {
