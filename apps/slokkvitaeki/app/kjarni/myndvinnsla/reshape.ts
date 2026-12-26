@@ -34,12 +34,14 @@ export const lookControls = {
   contrast: 'Birtuskil',
   color: 'Litir',
   warmth: 'Hlýja',
+  highlights: 'Ljósir tónar',
+  shadows: 'Skuggar',
 } as const;
 
 export type LookSettings = Record<keyof typeof lookControls, number>;
 /** Sömu stillingar tvisvar: manneskjan og umhverfið í kring. */
 export type Look = { person: LookSettings; surround: LookSettings };
-export const initialLook: LookSettings = { sharp: 0, clarity: 0, light: 0, contrast: 0, color: 0, warmth: 0 };
+export const initialLook: LookSettings = { sharp: 0, clarity: 0, light: 0, contrast: 0, color: 0, warmth: 0, highlights: 0, shadows: 0 };
 
 /** Svæðagríma í upprunahnitum, 0..255: R = manneskja, G = húð úr greiningu (ef `skin`),
  *  B = húð máluð inn handvirkt, A = 0 þar sem húð var máluð burt. Sjá regions.ts. */
@@ -199,6 +201,7 @@ export function createRenderer(canvas: HTMLCanvasElement, image: HTMLImageElemen
     uniform vec4 lookPerson;
     uniform vec4 lookSurround;
     uniform vec4 lookTint;
+    uniform vec4 lookTone;
 
     const vec3 LUMA = vec3(0.299, 0.587, 0.114);
 
@@ -274,6 +277,10 @@ export function createRenderer(canvas: HTMLCanvasElement, image: HTMLImageElemen
       rgb += (base - soft) * look.y * (0.35 + 0.65 * mids);
       rgb += look.z * 0.22;
       rgb = (rgb - 0.5) * (1.0 + look.w * 0.6) + 0.5;
+      // Ljósir tónar og skuggar: hvor endi tónskalans fyrir sig, miðjan helst.
+      vec2 ends = mix(lookTone.zw, lookTone.xy, person);
+      float lit = clamp(dot(rgb, LUMA), 0.0, 1.0);
+      rgb += ends.x * 0.25 * smoothstep(0.4, 1.0, lit) + ends.y * 0.25 * (1.0 - smoothstep(0.0, 0.6, lit));
       rgb = mix(vec3(dot(rgb, LUMA)), rgb, 1.0 + tint.x);
       rgb += vec3(0.06, 0.012, -0.07) * tint.y;
 
@@ -345,6 +352,7 @@ export function createRenderer(canvas: HTMLCanvasElement, image: HTMLImageElemen
   const lookPerson = gl.getUniformLocation(program, 'lookPerson');
   const lookSurround = gl.getUniformLocation(program, 'lookSurround');
   const lookTint = gl.getUniformLocation(program, 'lookTint');
+  const lookTone = gl.getUniformLocation(program, 'lookTone');
   const effects = gl.getUniformLocation(program, 'effects');
   const reveal = gl.getUniformLocation(program, 'reveal');
   const maskMode = gl.getUniformLocation(program, 'maskMode');
@@ -419,6 +427,7 @@ export function createRenderer(canvas: HTMLCanvasElement, image: HTMLImageElemen
     gl.uniform4f(lookPerson, person.sharp / 100, person.clarity / 100, person.light / 100, person.contrast / 100);
     gl.uniform4f(lookSurround, surround.sharp / 100, surround.clarity / 100, surround.light / 100, surround.contrast / 100);
     gl.uniform4f(lookTint, person.color / 100, person.warmth / 100, surround.color / 100, surround.warmth / 100);
+    gl.uniform4f(lookTone, person.highlights / 100, person.shadows / 100, surround.highlights / 100, surround.shadows / 100);
 
     for (let i = 0; i < vertices.length / 4; i++) {
       const x = vertices[i * 4];

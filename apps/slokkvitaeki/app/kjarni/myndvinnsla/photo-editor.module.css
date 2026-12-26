@@ -1161,3 +1161,42 @@
     background: #ffffffbf;
   }
 }
+
+/* --- Stýriborðið heldur sig innan rammans ---
+   Dálkurinn má ekki vaxa með breiðasta barninu (flipar sem brotna ekki): þá
+   flæddi allt borðið út fyrir og lárétt skrun birtist við stærra letur. */
+.controls,
+.panel {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.controls {
+  overflow-x: hidden;
+}
+
+.editor .controls .switcher > button {
+  flex: 1 1 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Aðalflipar: tákn yfir heiti, svo fleiri flipar rúmist í sömu breidd. */
+.editor .controls .tabs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(2.9rem, 1fr));
+}
+
+.editor .controls .tabs > button {
+  flex-direction: column;
+  gap: 2px;
+  min-height: 50px;
+  padding: 5px 2px;
+  font-size: 0.72rem;
+  line-height: 1.1;
+}
+
+@media (min-width: 681px) {
+  .controls {
+    width: min(max(350px, 22rem), calc(100% - 24px));
+  }
+}

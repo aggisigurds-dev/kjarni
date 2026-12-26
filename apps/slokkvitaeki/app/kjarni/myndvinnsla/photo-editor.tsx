@@ -30,6 +30,7 @@ const brushIcons = { push: Move, pinch: Minimize2, expand: Maximize2, restore: E
 
 const bodyControls = {
   slim: 'Lögun',
+  auto: 'Sjálfvirkt',
   sculpt: 'Sníða',
   waist: 'Mitti',
   hips: 'Mjaðmir',
@@ -43,7 +44,7 @@ const bodyControls = {
 
 type BodyControl = keyof typeof bodyControls;
 const initialBody: Record<BodyControl, number> = {
-  slim: 0, sculpt: 0, waist: 0, hips: 0, bust: 0,
+  slim: 0, auto: 0, sculpt: 0, waist: 0, hips: 0, bust: 0,
   shoulders: 0, arms: 0, thighs: 0, legs: 0, head: 0,
 };
 
@@ -816,7 +817,7 @@ export function PhotoEditor() {
             </section>
 
             <section className={styles.controls} aria-label="Verkfæri" data-hidden={panelHidden ? '' : undefined}>
-              <div className={styles.switcher}>
+              <div className={`${styles.switcher} ${styles.tabs}`}>
                 <button type="button" aria-pressed={mode === 'body'} onClick={() => changeMode('body')}><PersonStanding size={18} aria-hidden="true" /> Líkami</button>
                 <button type="button" aria-pressed={mode === 'face'} onClick={() => changeMode('face')}><ScanFace size={18} aria-hidden="true" /> Andlit</button>
                 <button type="button" aria-pressed={mode === 'skin'} onClick={() => changeMode('skin')}><Pipette size={18} aria-hidden="true" /> Húð</button>
@@ -870,11 +871,12 @@ export function PhotoEditor() {
                           <Slider
                             bare
                             label={bodyControls[bodyControl]}
-                            min={bodyControl === 'legs' ? 0 : -100}
+                            min={bodyControl === 'legs' || bodyControl === 'auto' ? 0 : -100}
                             max={100}
                             value={bodyEdits[bodyControl]}
                             onChange={(value) => setBodyEdits((previous) => ({ ...previous, [bodyControl]: value }))}
                           />
+                          {bodyControl === 'auto' && <p className={styles.tip}>Grennir búk, mitti og mjaðmir og lengir fótleggi örlítið.</p>}
                           {bodyControl === 'bust' && (
                             <div className={styles.switcher} role="group" aria-label="Gerð brjóstamótunar">
                               {(Object.keys(bustStyles) as BustStyle[]).map((style) => (
@@ -1003,6 +1005,8 @@ export function PhotoEditor() {
                   <ControlChoices controls={lookControls} selected={lookControl} onSelect={setLookControl} edited={look[lookTarget === 'surround' ? 'surround' : 'person']} />
                   <Slider bare label={lookControls[lookControl]} min={-100} max={100} value={look[lookTarget === 'surround' ? 'surround' : 'person'][lookControl]} onChange={changeLook} />
                   {lookControl === 'sharp' && <p className={styles.tip}>Til hægri skerpir, til vinstri mýkir — t.d. umhverfið á bak við manneskjuna.</p>}
+                  {lookControl === 'highlights' && <p className={styles.tip}>Dragðu til vinstri til að ná aftur útbrenndum himni og húð.</p>}
+                  {lookControl === 'shadows' && <p className={styles.tip}>Dragðu til hægri til að sjá inn í skugga.</p>}
                   <Fold title="Val og núllstilling" mark={maskState.edited} forceOpen={maskTool !== null || showSelection}>
                   <SelectionTools
                     shown={showSelection}
