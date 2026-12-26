@@ -12,6 +12,7 @@ import VerkhringirHint from "../VerkhringirHint";
 import { uploadForReplicate } from "../uploadToStorage";
 import { clearResult, formatSavedTime, loadResult, saveResult } from "../savedResults";
 import { useStagedSource } from "../useStagedSource";
+import { FaceProtectCheck, useFaceProtect } from "../AndlitsvornRofi";
 import {
   DEFAULT_ENDURLJOS_SETTINGS,
   ENDURLJOS_OUTPUT_FORMATS,
@@ -53,6 +54,7 @@ export default function EndurljosClient() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [source, setSource] = useState<{ url: string; name: string; width: number; height: number } | null>(null);
+  const faceProtect = useFaceProtect("endurljos", false);
   const [results, setResults] = useState<string[]>([]);
   const [resultBlobs, setResultBlobs] = useState<Blob[]>([]);
   const [savedMeta, setSavedMeta] = useState<{ timestamp: number; prompt?: string } | null>(null);
@@ -145,7 +147,8 @@ export default function EndurljosClient() {
     setBusy(true);
     setError("");
     try {
-      const blobs = await relightImage(settings, sourceDataUrlRef.current, activePrompt);
+      const relit = await relightImage(settings, sourceDataUrlRef.current, activePrompt);
+      const blobs = await faceProtect.apply(source.url, relit);
       const urls = blobs.map((b) => URL.createObjectURL(b));
       resultUrlsRef.current.forEach((u) => URL.revokeObjectURL(u));
       resultUrlsRef.current = urls;
@@ -454,6 +457,7 @@ export default function EndurljosClient() {
               Slökkva á safety checker (ef módelið styður það)
             </label>
 
+            <FaceProtectCheck control={faceProtect} hint="Sjálfgefið af: nýja lýsingin nær þá ekki til andlitsins. Kveiktu ef líkanið breytir andlitsdráttum." />
             {error && <p className="ac-error">{error}</p>}
             <div className="ac-row">
               <button type="button" className="ac-btn" onClick={() => void run()} disabled={busy || !source}>
