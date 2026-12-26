@@ -67,8 +67,13 @@ export function ArtLinks({ catalog, groups = ONE_GROUP, pin = [] }: { catalog: S
     setAnnouncement(shortcuts.get(href)?.name + " bætt við");
   }
 
+  /** Röðun helst innan flokks: tákn í öðrum flokki er ekki gilt skotmark. */
+  function sameSection(a: string, b: string) {
+    return sections.some((section) => section.hrefs.includes(a) && section.hrefs.includes(b));
+  }
+
   function reorder(from: string, to: string) {
-    if (from === to) return;
+    if (from === to || !sameSection(from, to)) return;
     setLayout((current) => ({ ...current, order: moveShortcut(current.order, from, to) }));
     setAnnouncement(shortcuts.get(from)?.name + " fært");
   }
@@ -97,7 +102,7 @@ export function ArtLinks({ catalog, groups = ONE_GROUP, pin = [] }: { catalog: S
         scroller.scrollTop += delta;
         if (previous !== scroller.scrollTop) {
           const target = shortcutAt(current.x, current.y);
-          if (target) updateDrag({ ...current, target });
+          if (target && sameSection(current.href, target)) updateDrag({ ...current, target });
         }
       }
       animation.current = requestAnimationFrame(scrollNearEdge);
@@ -109,7 +114,8 @@ export function ArtLinks({ catalog, groups = ONE_GROUP, pin = [] }: { catalog: S
     const current = latestDrag.current;
     if (current?.pointer !== event.pointerId) return;
     const { clientX: x, clientY: y } = event;
-    updateDrag({ ...current, x, y, target: shortcutAt(x, y) ?? current.target });
+    const over = shortcutAt(x, y);
+    updateDrag({ ...current, x, y, target: over && sameSection(current.href, over) ? over : current.target });
   }
 
   function finishDrag(event: PointerEvent<HTMLButtonElement>, commit = false) {
