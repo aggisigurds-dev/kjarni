@@ -292,6 +292,14 @@ export function smidaSenu(h: Husid, ppm: number): Sena | null {
     const p = (lx: number, lz: number): Vigur => ({ x: cx + lx * Math.cos(sn) + lz * Math.sin(sn), z: cz - lx * Math.sin(sn) + lz * Math.cos(sn) });
     return { cx, cz, sn, b: snuid ? d : w, d: snuid ? w : d, p };
   };
+  /** Hvor hlið herbergis er heil (1 = hægri): sú sem er innan við metra frá vegg rýmisins, annars sú sem snýr frá lyftunum.
+   * Þar eru felgurnar; hin hliðin er gler svo viðskiptavinurinn sjái inn á verkstæðið. */
+  const heilHlid = (q: ReturnType<typeof rammi>): 1 | -1 => {
+    const [h1, v1] = [1, -1].map((e) => q.p(e * (q.b / 2 + 1), 0)).map((p) => !inniIRymi(p.x, p.z));
+    if (h1 !== v1) return h1 ? 1 : -1;
+    const lyftur = h.hlutir.filter((o) => HLUTIR[o.husgerd.tegund].fyrirBil).map(rammi);
+    return lyftur.reduce((n, l) => n + (l.cx - q.cx) * Math.cos(q.sn) - (l.cz - q.cz) * Math.sin(q.sn), 0) > 0 ? -1 : 1;
+  };
   // Glerveggur afgreiðslunnar að götu
   if (afgr) {
     const q = rammi(afgr), gler = Math.min(q.b - 0.3, Math.max(1.6, afgr.husgerd.gler ?? q.b - 0.9)), mid = q.p(0, q.d / 2);
@@ -740,10 +748,10 @@ export function smidaSenu(h: Husid, ppm: number): Sena | null {
       }
     };
     if (!bak) skil(0, -d + T / 2, q.b, false, !afg, afg ? 1 : 0);
-    if (!vinstri) skil(-w + T / 2, 0, q.d - T, true, true, !afg && haegri ? 1 : 0);
-    if (!haegri) skil(w - T / 2, 0, q.d - T, true, true, !afg && !haegri ? 1 : 0);
+    const V = heilHlid(q);
+    if (!vinstri) skil(-w + T / 2, 0, q.d - T, true, !(afg && V < 0), !afg && haegri ? 1 : 0);
+    if (!haegri) skil(w - T / 2, 0, q.d - T, true, !(afg && V > 0), !afg && !haegri ? 1 : 0);
     if (afg) {
-      const V = haegri && !vinstri ? 1 : -1; // hliðin með heilum vegg: þar eru felgurnar og sætin
       // Bakveggurinn í einkennislit með nafni
       const bz = -d + T + 0.03, bb = Math.min(3.4, q.b * 0.5), bx = bak ? 0 : -0.35;
       kas("litur", bx, 1.45, bz, bb, 0.95, 0.04);
@@ -873,11 +881,7 @@ export function smidaSenu(h: Husid, ppm: number): Sena | null {
     { id: "framhlid", heiti: "Framhlið", auga: V3(fP(am + hlid * (a1 - a0) * 0.5, Math.max(9, (a1 - a0) * 0.42)), 2), mark: V3(fP(am + hlid * (a1 - a0) * 0.06, 0), 2.5), fov: 50, lok: true, passa: [a0, a1].flatMap((a) => [V3(fP(a, 0), 0), V3(fP(a, 0), r.vegghaed)]), passaMjo: mjott.flatMap((a) => [V3(fP(a, 0), 0), V3(fP(a, 0), r.vegghaed)]) },
     { id: "salur", heiti: "Inni í sal", auga: V3(fP(salur.a, salur.d), 2.1), mark: V3(fP(aM + hlid * W * 0.12, -4.6), 1.35), fov: 58, lok: true },
   );
-  if (af) s.sjonarhorn.push({ id: "afgreidsla", heiti: "Afgreiðsla", auga: V3(af.p(hlidS(af) * (af.b / 2 - 0.6), af.d / 2 - 0.45), 1.7), mark: V3(af.p(-hlidS(af) * 0.6, -af.d / 2 + 1.2), 1.15), fov: 66, lok: true });
-  function hlidS(q: ReturnType<typeof rammi>) {
-    const p = q.p(q.b / 2 + 0.35, 0);
-    return inniIRymi(p.x, p.z) ? -1 : 1;
-  }
+  if (af) s.sjonarhorn.push({ id: "afgreidsla", heiti: "Afgreiðsla", auga: V3(af.p(heilHlid(af) * (af.b / 2 - 0.6), af.d / 2 - 0.45), 1.7), mark: V3(af.p(-heilHlid(af) * 0.6, -af.d / 2 + 1.2), 1.15), fov: 66, lok: true });
   s.mork = { x0: R.x0 - 6, x1: R.x1 + 6, z0: R.z0 - 6, z1: R.z1 + 6, haed: r.maenir };
   return s;
 }

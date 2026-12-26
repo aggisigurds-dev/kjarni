@@ -63,6 +63,12 @@ for (const [nafn, o] of Object.entries(HUSIN)) {
     assert.ok(tolur.every(Number.isFinite));
     assert.ok(s.kassar.every((k) => k.b > 0 && k.h > 0 && k.d > 0), "kassi án stærðar");
     assert.deepEqual(s.sjonarhorn.map((q) => q.id), ["yfirlit", "framhlid", "salur", "afgreidsla"]);
+    // Glerið í afgreiðslunni snýr að lyftunum og felguveggurinn frá þeim
+    const midja = (l: { x: number; y: number; width: number; height: number }[]) => l.reduce((n, q) => n + (q.x + q.width / 2 - h.hus!.x - h.hus!.width / 2) / PPM / l.length, 0);
+    const midjaY = (l: { x: number; y: number; width: number; height: number }[]) => l.reduce((n, q) => n + (q.y + q.height / 2 - h.hus!.y - h.hus!.height / 2) / PPM / l.length, 0);
+    const lyftur = h.hlutir.filter((q) => HLUTIR[q.husgerd.tegund].fyrirBil), af = h.herbergi.filter((q) => q.husgerd.hlutverk === "afgreidsla"), felgur = s.likon.filter((l) => l.nafn === "felga");
+    const fra = (x: number, z: number) => Math.hypot(x - midja(lyftur), z - midjaY(lyftur));
+    assert.ok(felgur.length > 0 && felgur.every((f) => fra(f.x, f.z) > fra(midja(af), midjaY(af)) - 1.2), "felguveggurinn er lyftumegin");
     const horn = hornABordi(h.holf ?? h.hus!), hus = h.hus!, m = { x: hus.x + hus.width / 2, y: hus.y + hus.height / 2 };
     for (const q of s.sjonarhorn) {
       const inni = skorunVidKassa(horn, { x: m.x + q.auga[0] * PPM - 1, y: m.y + q.auga[2] * PPM - 1, width: 2, height: 2 }) > 2;

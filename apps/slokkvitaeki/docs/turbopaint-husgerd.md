@@ -18,6 +18,14 @@ Með `&syn=3d` opnast þrívíddin strax; í síma er hún annars undir „Verkf
    lausu hurð sem hann kemst um. Hvort tveggja má draga til. Spjaldið varar við palli sem er of lágur yfir hurð, bíl sem
    rekst upp undir, stendur út úr rýminu, kemst ekki um neina hurð eða er nær næsta bíl en 1 m.
 6. „Sjá húsið í 3D": Í dag · Eftir breytingu · Þak · Vista mynd.
+7. **Innrétting:** „Raða upp verkstæði" setur lyftur, vélar, rekka, afgreiðslu, kaffistofu og slökkvitæki eftir hurðum og
+   lofthæð. Hlutina má færa, snúa og eyða á eftir. „Bæta við" setur einn hlut á næsta lausa stað.
+8. **Raunsæ mynd:** Yfirlit · Framhlið · Inni í sal · Afgreiðsla, snúa með fingri eða mús, „Vista mynd".
+
+## Leiðsögnin „Frá teikningu að mynd" (26.12.2026)
+
+Efst í spjaldinu: átta skref, takki fyrir það næsta. Staðan er lesin af borðinu (`leidsogn.ts`) og hvergi geymd.
+`?nytt=verkstaedi` opnar autt borð með leiðsögninni, `?bord=<id>&ham=husgerd&syn=mynd` opnar raunsæju myndina beint.
 
 ## Salarhæð er ekki lofthæð
 
@@ -46,5 +54,14 @@ Leiðbeinandi mat. Brunahönnuður staðfestir; yfir 800 MJ/m² er brunahönnun 
 - `HusgerdHamSpjald.tsx` spjaldið, `HusgerdThrividd.tsx` þrívíddin (three r128 af cdnjs, sama niðurhal og Hus3D).
 - Hlutirnir eru venjulegir hlutir á borðinu með reitinn `husgerd`. „Vista í úttekt" skrifar þá **aldrei** (próf): nöfnin
   mega því ekki byrja á „Vegg", „EI-veggur" eða „Eldveggur".
+
+### Innrétting og raunsæ mynd
+
+- `lib/board/innretting.ts` skrá yfir hlutina (`HLUTIR`), uppröðunin (`radaUpp`), árekstrar og hús án teikningar.
+- `lib/board/raunmynd-sena.ts` breytir borðinu í lista af kössum, þökum, hlutum, skiltum og ljósum. Hrein föll, engin three.js.
+  Blender-leið Arnolds (`sena.mjs` í slokkvitaeki) les **þessa skrá af `main`**: breytist snið `Sena` þarf hún að fylgja.
+- `lib/board/raunmynd-vel.ts` teiknar listann með three r128. Dekk og rekkar eru smíðuð í kóða, hitt eru GLB-skrár.
+- `public/turbopaint/3d/` hlutirnir (um 4 MB). Aðeins CC0 eða eigin smíði, uppruni hvers hlutar í `LEYFI.txt`.
+- `HusgerdLeidsogn.tsx`, `InnrettingSpjald.tsx` og `HusgerdRaunmynd.tsx` eru viðmótið. Próf í `innretting.test.ts`.
 
 Vafrapróf: `tools/turbopaint-husgerd.cjs` (tölva, 390 px og 980 px), engin skrif út.
