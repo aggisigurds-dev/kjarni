@@ -12,6 +12,7 @@ import "../artcraft.css";
 import { createRaster, fitSize, strokePoints, type Raster } from "../studio/adjust";
 import { compositeMaskOverlay, maskCoverage, paintCircle } from "../skyjastudio/maskPaint";
 import { upscaleMaskToBlob } from "../maskUpscale";
+import { FaceProtectCheck, useFaceProtect } from "../AndlitsvornRofi";
 import {
   DEFAULT_SKY_SETTINGS,
   SKY_PRESETS,
@@ -71,6 +72,7 @@ export default function HiminnClient() {
   const sourceRef = useRef<Raster | null>(null);
   const maskRef = useRef<Raster | null>(null);
   const originalFileRef = useRef<File | null>(null);
+  const faceProtect = useFaceProtect("himinn");
   const lastPointRef = useRef<{ x: number; y: number } | null>(null);
   const drawingRef = useRef(false);
   const brushSizeRef = useRef(60);
@@ -238,7 +240,7 @@ export default function HiminnClient() {
       const img = await loadImage(URL.createObjectURL(originalFile));
       const maskBlob = await upscaleMaskToBlob(mask, img.naturalWidth || img.width, img.naturalHeight || img.height);
       const results = await generateSky(settings, { image: originalFile, mask: maskBlob });
-      const blob = results[0];
+      const [blob] = await faceProtect.apply(img.src, [results[0]]);
       setResultBlob(blob);
       setResultUrl(URL.createObjectURL(blob));
     } catch (err) {
@@ -373,6 +375,7 @@ export default function HiminnClient() {
                 />
               </label>
 
+              <FaceProtectCheck control={faceProtect} />
               {error && <p className="ac-error">{error}</p>}
               <button type="button" className="ac-btn" onClick={() => void run()} disabled={busy || !maskPainted}>
                 {busy ? "Breyti himni…" : "Breyta himni"}

@@ -174,9 +174,32 @@ function canvasToBlob(canvas: HTMLCanvasElement, type: string, quality?: number)
 export type FaceProtectResult = {
   blob: Blob;
   faces: number;
-  skipped?: "video" | "no-face";
+  skipped?: "video" | "no-face" | "moved" | "reframed";
   error?: string;
 };
+
+/** Andlit upprunamyndar sem eru enn á sama stað og í sömu stærð í útkomunni.
+ *  Líkön sem endurteikna myndina geta fært höfuðið eða snúið því; þá má ekki líma
+ *  gamla andlitið yfir, því það lenti á röngum stað. */
+export function facesStillInPlace(
+  original: readonly FaceEllipse[],
+  result: readonly FaceEllipse[],
+): FaceEllipse[] {
+  return original.filter((face) =>
+    result.some((found) => {
+      const shift = Math.hypot((found.cx - face.cx) / face.rx, (found.cy - face.cy) / face.ry);
+      const grow = (found.rx * found.ry) / (face.rx * face.ry);
+      return shift < 0.35 && grow > 0.6 && grow < 1.65;
+    }),
+  );
+}
+
+/** Sama snið fyrir og eftir? Útvíkkun og skurður breyta rammanum og þá passa hnitin ekki. */
+export function sameFraming(a: { width: number; height: number }, b: { width: number; height: number }): boolean {
+  if (!(a.width > 0 && a.height > 0 && b.width > 0 && b.height > 0)) return false;
+  const ratio = (a.width / a.height) / (b.width / b.height);
+  return ratio > 0.98 && ratio < 1.02;
+}
 
 export function faceProtectNotice(result: FaceProtectResult): { status?: string; error?: string } {
   if (result.error) {
@@ -184,6 +207,8 @@ export function faceProtectNotice(result: FaceProtectResult): { status?: string;
   }
   if (result.faces > 0) return { status: `Klárað · ${result.faces} andlit óbreytt` };
   if (result.skipped === "no-face") return { status: "Klárað · ekkert andlit fannst til að verja" };
+  if (result.skipped === "moved") return { status: "Andlitið fannst ekki á sama stað í útkomunni og var því ekki límt yfir" };
+  if (result.skipped === "reframed") return { status: "Útkoman er í öðru sniði en upprunamyndin; andlit var ekki varið" };
   return {};
 }
 
@@ -194,6 +219,8 @@ export async function protectOriginalFaces(
   originalSrc: string,
   restored: Blob,
   onStatus?: (text: string) => void,
+  /** Fyrir líkön sem endurteikna myndina: límir aðeins andlit sem eru enn á sama stað. */
+  strict = false,
 ): Promise<FaceProtectResult> {
   if (!restored.type.startsWith("image/")) return { blob: restored, faces: 0, skipped: "video" };
   onStatus?.("Ver andlit…");
@@ -207,10 +234,17 @@ export async function protectOriginalFaces(
     const faces = detector.detect(orig);
     const ellipses = ellipsesFromFaces(faces, detector.oval);
     if (!ellipses.length) return { blob: restored, faces: 0, skipped: "no-face" };
-    const canvas = compositeOriginalFaces(orig, resultImg, ellipses);
+    let keep = ellipses;
+    if (strict) {
+      const size = (img: HTMLImageElement) => ({ width: img.naturalWidth || img.width, height: img.naturalHeight || img.height });
+      if (!sameFraming(size(orig), size(resultImg))) return { blob: restored, faces: 0, skipped: "reframed" };
+      keep = facesStillInPlace(ellipses, ellipsesFromFaces(detector.detect(resultImg), detector.oval));
+      if (!keep.length) return { blob: restored, faces: 0, skipped: "moved" };
+    }
+    const canvas = compositeOriginalFaces(orig, resultImg, keep);
     const out = blobOutputType(restored.type);
     const blob = await canvasToBlob(canvas, out.type, out.quality);
-    return { blob, faces: ellipses.length };
+    return { blob, faces: keep.length };
   } catch (err) {
     return {
       blob: restored,

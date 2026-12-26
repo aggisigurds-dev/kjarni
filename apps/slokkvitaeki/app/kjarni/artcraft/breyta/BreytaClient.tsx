@@ -21,6 +21,7 @@ import { uploadForReplicate } from "../uploadToStorage";
 import { formatMediaBytes } from "../video/bitrate";
 import { EDIT_ENGINE_LABELS, EDIT_ENGINES, type EditEngine } from "./editQuality";
 import { applyKeepForeground } from "./keepForeground";
+import { FaceProtectCheck, useFaceProtect } from "../AndlitsvornRofi";
 import {
   BREYTA_MODE_KEY,
   BREYTA_MODE_LABELS,
@@ -76,6 +77,7 @@ export default function BreytaClient() {
   const [lastRunPrunaPrompt, setLastRunPrunaPrompt] = useState<string>("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const faceProtect = useFaceProtect("breyta");
   const [source, setSource] = useState<{ url: string; name: string } | null>(null);
   const [results, setResults] = useState<string[]>([]);
   const resultUrlsRef = useRef<string[]>([]);
@@ -286,6 +288,8 @@ export default function BreytaClient() {
           );
         }
       }
+      // Portrett-hamur býr til nýja mynd; þar á gamla andlitið ekki heima.
+      if (mode !== "headshot" && source?.url) blobs = await faceProtect.apply(source.url, blobs);
       for (const old of resultUrlsRef.current) URL.revokeObjectURL(old);
       const urls = blobs.map((b) => URL.createObjectURL(b));
       resultUrlsRef.current = urls;
@@ -584,6 +588,7 @@ export default function BreytaClient() {
               </>
             )}
 
+            {mode !== "headshot" && <FaceProtectCheck control={faceProtect} />}
             {error && <p className="ac-error">{error}</p>}
             <button type="button" className="ac-btn" onClick={() => void run()} disabled={busy || !source}>
               {busy ? "Breyti…" : "Breyta mynd"}
