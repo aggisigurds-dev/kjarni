@@ -74,23 +74,23 @@ function BuildCard({
   const title = buildLabel(entry.name, entry.partNames);
   const date = Number.isFinite(entry.updatedAt) ? new Intl.DateTimeFormat('is-IS', { dateStyle: 'short' }).format(entry.updatedAt) : '';
   return (
-    <div className="relative flex min-w-0 flex-col rounded-2xl border border-[var(--wb-panel-border)] bg-[var(--wb-panel)] transition-colors hover:border-[#bfa16d]">
+    <div className="dw-project-card relative flex min-w-0 flex-col rounded-2xl border border-[var(--wb-panel-border)] bg-[var(--wb-panel)] transition-colors hover:border-[#bfa16d]">
       <button
         type="button"
         onClick={onOpen}
         title={names.join('\n')}
         className="flex min-w-0 flex-1 flex-col text-left"
       >
-        <span className={'dw-project-image rounded-t-2xl ' + (compact ? 'dw-project-image-compact' : '')}>
+        <span className={'dw-project-image rounded-t-2xl ' + (compact ? 'dw-project-image-compact ' : '') + (picture ? '' : 'dw-project-image-empty')}>
           {picture ? (
             // Existing project thumbnails are local data URLs.
             // eslint-disable-next-line @next/next/no-img-element
             <img src={picture} alt="" loading="lazy" />
           ) : (
-            <Boxes className="size-9 text-[#a28d6a]" aria-hidden />
+            <span className="dw-project-placeholder"><span className="dw-project-placeholder-icon"><Boxes className="size-6" aria-hidden /></span><span>Engin forskoðun</span></span>
           )}
         </span>
-        <span className="flex flex-1 flex-col gap-1 py-2.5 pl-3 pr-12">
+        <span className="dw-project-caption flex flex-1 flex-col gap-1.5 py-3 pl-3 pr-12">
           <span className="line-clamp-2 text-sm leading-snug font-semibold text-[var(--wb-ink)] [overflow-wrap:anywhere]">
             {title}
           </span>
