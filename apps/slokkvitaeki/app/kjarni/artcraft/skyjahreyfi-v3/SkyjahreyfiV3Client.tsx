@@ -410,7 +410,8 @@ export default function SkyjahreyfiV3Client() {
    * síðasta bút sem næsti bútur byrjar á, þegar notandi velur hann sjálfur. */
   async function run(halda: boolean, fra?: number, breytt?: { butur: number; outT: number; blob: Blob; adeinsEinn?: boolean }) {
     // Með „aðeins næsta bút“ haldast bútarnir þar á eftir og nýi búturinn er teiknaður að þeim.
-    const hali: Clip[] = breytt?.adeinsEinn ? clipsRef.current.slice(breytt.butur + 2) : [];
+    const hali: Clip[] =
+      breytt?.adeinsEinn && settings.wanEngine === "fast" ? clipsRef.current.slice(breytt.butur + 2) : [];
     let upphaf: Clip[] = halda
       ? clipsRef.current.map((c, i, all) => (fra != null && i === all.length - 1 ? { ...c, outT: fra } : c))
       : [];
@@ -914,7 +915,7 @@ export default function SkyjahreyfiV3Client() {
                   ? ` ${clips.length - breyttur.butur - 1 === 1 ? `Bútur ${breyttur.butur + 2} verður teiknaður` : `Bútar ${breyttur.butur + 2}–${clips.length} verða teiknaðir`} upp á nýtt og eldri útgáfu hent.`
                   : ""}{" "}
                 Skilin sjást í myndbandinu: ramminn á undan er ólagaður.
-                {clips.length > breyttur.butur + 2
+                {fast && clips.length > breyttur.butur + 2
                   ? ` „Endurgera aðeins bút ${breyttur.butur + 2}“ heldur bútunum þar á eftir og teiknar nýja bútinn að þeim; þeir eru ólagaðir, svo breyting á vexti gengur þá til baka í lok bútsins.`
                   : ""}
               </p>
@@ -922,7 +923,8 @@ export default function SkyjahreyfiV3Client() {
                 <button type="button" className="ac-btn" onClick={() => void run(true, undefined, breyttur)}>
                   Teikna áfram frá lagaða rammanum
                 </button>
-                {clips.length > breyttur.butur + 2 && (
+                {/* Aðeins hraðlíkanið tekur lokaramma; án hans næði nýi búturinn ekki að bútunum sem haldið er. */}
+                {fast && clips.length > breyttur.butur + 2 && (
                   <button
                     type="button"
                     className="ac-btn ghost"
