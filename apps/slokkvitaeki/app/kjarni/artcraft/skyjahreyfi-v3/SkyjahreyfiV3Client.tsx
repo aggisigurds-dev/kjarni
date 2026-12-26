@@ -69,6 +69,8 @@ type V3Settings = {
   /** LoRA-par úr V2 (aðeins hraðlíkanið); sama par og styrkur á alla búta keðjunnar. */
   loraPreset: V3Lora;
   loraScale: number;
+  /** Hámarkslengd búts í stað 5 sek: færri greidd köll, en hreyfingin snýr oftar til baka. */
+  langirButar: boolean;
   /** Stöðva eftir hvern bút svo notandi velji rammann sem næsti bútur byrjar á. */
   velja: boolean;
 };
@@ -84,6 +86,7 @@ const DEFAULT_V3: V3Settings = {
   disableSafetyChecker: false,
   loraPreset: "none",
   loraScale: 1,
+  langirButar: false,
   velja: false,
 };
 
@@ -118,6 +121,7 @@ function readSettings(): V3Settings {
         typeof raw.loraScale === "number" && Number.isFinite(raw.loraScale)
           ? Math.min(1.5, Math.max(0.2, raw.loraScale))
           : 1,
+      langirButar: raw.langirButar === true,
       velja: raw.velja === true,
     };
   } catch {
@@ -125,8 +129,13 @@ function readSettings(): V3Settings {
   }
 }
 
-function rammarFyrir(engine: WanEngine): number {
-  return engine === "a14b" ? WAN_A14B_MAX_FRAMES : WAN_MAX_FRAMES;
+/** Wan 2.2 er þjálfað á 81 ramma (um 5 sek). Lengri bútar hneigjast til að enda aftur í
+ * upphafsstöðunni („búmerang“), sem festir keðju í sama stað. */
+const RAMMAR_STUTT = 81;
+
+function rammarFyrir(s: Pick<V3Settings, "wanEngine" | "langirButar">): number {
+  if (!s.langirButar) return RAMMAR_STUTT;
+  return s.wanEngine === "a14b" ? WAN_A14B_MAX_FRAMES : WAN_MAX_FRAMES;
 }
 
 function wanSettings(s: V3Settings, prompt: string): WanSettings {
@@ -135,7 +144,7 @@ function wanSettings(s: V3Settings, prompt: string): WanSettings {
     ...DEFAULT_WAN_SETTINGS,
     prompt,
     negativePrompt: s.negativePrompt,
-    numFrames: rammarFyrir(s.wanEngine),
+    numFrames: rammarFyrir(s),
     framesPerSecond: FPS,
     resolution: s.resolution,
     aspectRatio: s.aspectRatio,
@@ -307,7 +316,7 @@ export default function SkyjahreyfiV3Client() {
     await addFile(new File([blob], item.name || `from-${item.sourceTool}.png`, { type: blob.type || "image/png" }));
   });
 
-  const aaetlun = kedjuAaetlun(settings.markSek, rammarFyrir(settings.wanEngine), FPS);
+  const aaetlun = kedjuAaetlun(settings.markSek, rammarFyrir(settings), FPS);
   // Eftir endurhleðslu er upphafsmyndin ekki til og nafnið yrði alltaf „myndband“: stimpill
   // síðustu vistunar gerir nafnið einkvæmt fyrir hverja keðju.
   const baseName = `${source?.name?.replace(/\.[^.]+$/, "") || "myndband"}-${nafnStimpill(savedAt ?? Date.now())}`;
@@ -370,7 +379,7 @@ export default function SkyjahreyfiV3Client() {
         settings.markSek,
         await maelaLengd(upphaf),
         upphaf.length,
-        rammarFyrir(settings.wanEngine),
+        rammarFyrir(settings),
         FPS,
       );
     } catch (err) {
@@ -382,7 +391,7 @@ export default function SkyjahreyfiV3Client() {
     // Lýsingunum er skipt eftir áætluninni sem lengdarsleðinn sýnir, ekki eftir mældri lengd:
     // klipping við valinn ramma styttir keðjuna og bætti annars við bút sem hliðraði skiptingunni.
     // Bútar umfram áætlun fá síðustu lýsinguna.
-    const aaetladir = kedjuAaetlun(settings.markSek, rammarFyrir(settings.wanEngine), FPS).butar;
+    const aaetladir = kedjuAaetlun(settings.markSek, rammarFyrir(settings), FPS).butar;
     const notadar: string[] = [];
     if (halda && vantar === 0) {
       sleppa("Keðjan er þegar orðin jafn löng og markið. Hækkaðu lengdina til að bæta við.");
@@ -503,7 +512,7 @@ export default function SkyjahreyfiV3Client() {
   const fast = settings.wanEngine === "fast";
   const vantarButa =
     clips.length > 0 && komidSek !== null
-      ? butarEftir(settings.markSek, komidSek, clips.length, rammarFyrir(settings.wanEngine), FPS)
+      ? butarEftir(settings.markSek, komidSek, clips.length, rammarFyrir(settings), FPS)
       : 0;
   const maHalda = vantarButa > 0;
   const rodGild = gildRod(settings.rod, settings.lysingar);
@@ -602,9 +611,9 @@ export default function SkyjahreyfiV3Client() {
                   type="button"
                   className="ac-btn ghost"
                   disabled={busy}
-                  onClick={() => update({ markSek: markFyrirButa(rodGild.length, rammarFyrir(settings.wanEngine), FPS) })}
+                  onClick={() => update({ markSek: markFyrirButa(rodGild.length, rammarFyrir(settings), FPS) })}
                 >
-                  Lengja í {markFyrirButa(rodGild.length, rammarFyrir(settings.wanEngine), FPS)} sek
+                  Lengja í {markFyrirButa(rodGild.length, rammarFyrir(settings), FPS)} sek
                 </button>
               </p>
             )}
@@ -661,8 +670,24 @@ export default function SkyjahreyfiV3Client() {
             </div>
             <p className="ac-hint">
               {fast
-                ? "Hraðlíkanið gerir 7,6 sek í einu og er eina vélin þar sem slökkva má á öryggissíunni."
-                : "A14B er fullt Wan 2.2: betri gæði, 6,3 sek í einu, hægara, og öryggissían er alltaf á."}
+                ? "Hraðlíkanið er eina vélin þar sem slökkva má á öryggissíunni."
+                : "A14B er fullt Wan 2.2: betri gæði, hægara, og öryggissían er alltaf á."}
+            </p>
+            <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <input
+                type="checkbox"
+                checked={settings.langirButar}
+                disabled={busy}
+                onChange={(e) => update({ langirButar: e.target.checked })}
+              />
+              <span>
+                Langir bútar ({tala((fast ? WAN_MAX_FRAMES : WAN_A14B_MAX_FRAMES) / FPS, 1)} sek í stað{" "}
+                {tala(RAMMAR_STUTT / FPS, 1)} sek)
+              </span>
+            </label>
+            <p className="ac-hint">
+              Mælt: af. Wan 2.2 er þjálfað á 5 sek bútum; í lengri bútum snýr hreyfingin oft aftur í
+              upphafsstöðuna, svo myndbandið kemst ekki áfram. Langir bútar eru færri greidd köll fyrir sömu lengd.
             </p>
             <div className="ac-settings">
               <label>
