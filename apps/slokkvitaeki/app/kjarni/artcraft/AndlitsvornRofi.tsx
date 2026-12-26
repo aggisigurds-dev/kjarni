@@ -36,14 +36,17 @@ export function useFaceProtect(tool: string, defaultOn = true) {
     setNote("");
     if (!on || !originalSrc) return blobs;
     const out: Blob[] = [];
+    // Viðvörun um eina mynd má ekki hverfa þótt vörnin takist á þeirri næstu.
+    const warnings: string[] = [];
     let message = "";
-    for (const blob of blobs) {
+    for (const [index, blob] of blobs.entries()) {
       const result = await protectOriginalFaces(originalSrc, blob, undefined, true);
       out.push(result.blob);
       const notice = faceProtectNotice(result);
-      message = notice.error ?? (result.faces > 0 ? `Andlitsvörn: ${result.faces} andlit óbreytt` : notice.status ?? "");
+      if (notice.error) warnings.push(blobs.length > 1 ? `Mynd ${index + 1}: ${notice.error}` : notice.error);
+      else message = result.faces > 0 ? `Andlitsvörn: ${result.faces} andlit óbreytt` : notice.status ?? "";
     }
-    setNote(message);
+    setNote(warnings.length ? warnings.join(" · ") : message);
     return out;
   }, [on]);
 
