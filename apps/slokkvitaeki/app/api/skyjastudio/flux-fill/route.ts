@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { replicateUtgafa } from "../../_lib/replicateUtgafa";
 import { isOwnStorageUrl } from "../../_lib/storageUrl";
 
 // Skýjastúdíó — inpaint-valkostur með black-forest-labs/flux-fill-dev á
@@ -12,7 +13,7 @@ import { isOwnStorageUrl } from "../../_lib/storageUrl";
 // Flæði og input/output-skema staðfest beint gegn Replicate's API
 // (GET /v1/models/black-forest-labs/flux-fill-dev — openapi_schema), ekki
 // giskað, sama mynstur og SDXL-leiðin:
-//   1) GET  /v1/models/black-forest-labs/flux-fill-dev → latest_version.id
+//   1) útgáfan úr vélaskránni (artcraft/velar.ts); ófest líkan → nýjasta útgáfa
 //   2) POST /v1/predictions (Prefer: wait)               → keyrir líkanið
 //   3) ef ekki búið innan "wait"-gluggans: póllum urls.get þangað til
 //   4) skilum úttaksslóðunum (replicate.delivery) BEINT til vafrans — sömu
@@ -37,17 +38,6 @@ type ReplicatePrediction = {
   error?: string | null;
   urls: { get: string };
 };
-
-async function resolveLatestVersion(token: string): Promise<string> {
-  const res = await fetch(`${REPLICATE_API}/models/${MODEL_OWNER}/${MODEL_NAME}`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  if (!res.ok) throw new Error(`Fann ekki Flux Fill á Replicate (${res.status})`);
-  const data = (await res.json()) as { latest_version?: { id?: string } };
-  const id = data.latest_version?.id;
-  if (!id) throw new Error("Replicate skilaði engri útgáfu af Flux Fill");
-  return id;
-}
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -124,7 +114,7 @@ export async function POST(req: NextRequest) {
   if (typeof body.seed === "number" && body.seed >= 0) input.seed = Math.trunc(body.seed);
 
   try {
-    const version = await resolveLatestVersion(token);
+    const version = await replicateUtgafa(token, MODEL_OWNER, MODEL_NAME);
     const createRes = await fetch(`${REPLICATE_API}/predictions`, {
       method: "POST",
       headers: {
