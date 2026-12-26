@@ -1,6 +1,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { butarEftir, clampKedjuLengd, kedjuAaetlun, kedjuLengd, KEDJA_MAX_BUTAR, saumaPunktar } from "./kedja.ts";
+import {
+  butarEftir,
+  clampKedjuLengd,
+  gildRod,
+  kedjuAaetlun,
+  kedjuLengd,
+  KEDJA_MAX_BUTAR,
+  lysingFyrirBut,
+  markFyrirButa,
+  saumaPunktar,
+} from "./kedja.ts";
 
 test("einn bútur dugar þegar markið er innan hans", () => {
   const a = kedjuAaetlun(5, 81, 16);
@@ -43,4 +53,35 @@ test("framhald miðar við mælda lengd bútanna, ekki valda vél", () => {
   assert.equal(butarEftir(15, 0, 0, 121, 16), kedjuAaetlun(15, 121, 16).butar);
   // Þakið telur þá sem þegar eru til.
   assert.equal(butarEftir(60, 5, 11, 81, 16), 1);
+});
+
+test("gild röð sleppir tómum reitum og ógildum númerum en heldur endurtekningum", () => {
+  const l = ["a", "", "c", "  ", "e", "f"];
+  assert.deepEqual(gildRod([0, 1, 2, 3, 4, 9, -1, 0], l), [0, 2, 4, 0]);
+  assert.deepEqual(gildRod([], l), []);
+});
+
+test("ein lýsing fer á alla búta", () => {
+  for (let i = 0; i < 5; i++) assert.equal(lysingFyrirBut([2], i, 5), 2);
+});
+
+test("lýsingum er skipt í jafna kafla yfir bútana", () => {
+  const rod = [0, 2, 4];
+  const fyrir = (alls: number) => Array.from({ length: alls }, (_, i) => lysingFyrirBut(rod, i, alls));
+  assert.deepEqual(fyrir(3), [0, 2, 4]);
+  assert.deepEqual(fyrir(6), [0, 0, 2, 2, 4, 4]);
+  assert.deepEqual(fyrir(4), [0, 0, 2, 4]);
+  // Færri bútar en lýsingar: þær fyrstu komast að.
+  assert.deepEqual(fyrir(2), [0, 2]);
+  // Bútur umfram áætlun fær síðustu lýsinguna.
+  assert.equal(lysingFyrirBut(rod, 7, 6), 4);
+  assert.equal(lysingFyrirBut([], 0, 3), -1);
+});
+
+test("markFyrirButa gefur nákvæmlega þann fjölda búta", () => {
+  for (const rammar of [81, 100, 121]) {
+    for (let n = 1; n <= 6; n++) {
+      assert.equal(kedjuAaetlun(markFyrirButa(n, rammar, 16), rammar, 16).butar, n, `${rammar} rammar, ${n} bútar`);
+    }
+  }
 });
