@@ -5,30 +5,53 @@ export type EyeSpot = { x: number; y: number; radius: number };
 
 /** Augnkrókar í MediaPipe-andlitsnetinu: [innri/ytri krókur] fyrir hvort auga. */
 const EYE_CORNERS: ReadonlyArray<readonly [number, number]> = [[33, 133], [362, 263]];
+/** Lithimnur í 478 punkta netinu: [miðja, fjórir punktar á brúninni]. */
+const IRISES: ReadonlyArray<readonly [number, readonly number[]]> = [[468, [469, 470, 471, 472]], [473, [474, 475, 476, 477]]];
 
-/** Augun í greindum andlitum sem hringir í mynddílum. Hringurinn nær yfir allt augað, svo
- * rauður bjarmi utan sjáaldursins næst líka; húð í kring sleppur vegna rauðleikamarksins. */
+/** Augun í greindum andlitum sem hringir í mynddílum. Hringurinn fylgir lithimnunni (þar
+ * sem rauði bjarminn er) svo augnlok og húð lenda sem minnst innan hans. Hafi netið ekki
+ * lithimnupunkta er miðjan milli augnkrókanna notuð. */
 export function eyeSpots(faces: Point[][], width: number, height: number): EyeSpot[] {
   const spots: EyeSpot[] = [];
+  const far = (p: Point, q: Point) => Math.hypot((q.x - p.x) * width, (q.y - p.y) * height);
   for (const face of faces) {
+    if (face.length >= 478) {
+      for (const [mid, ring] of IRISES) {
+        const center = face[mid];
+        const radius = ring.reduce((sum, i) => sum + far(center, face[i]), 0) / ring.length;
+        if (radius < 1.5) continue;
+        spots.push({ x: center.x * width, y: center.y * height, radius: radius * 1.15 });
+      }
+      continue;
+    }
     for (const [a, b] of EYE_CORNERS) {
       const p = face[a];
       const q = face[b];
       if (!p || !q) continue;
-      const span = Math.hypot((q.x - p.x) * width, (q.y - p.y) * height);
+      const span = far(p, q);
       if (span < 4) continue;
-      spots.push({ x: ((p.x + q.x) / 2) * width, y: ((p.y + q.y) / 2) * height, radius: span * 0.55 });
+      spots.push({ x: ((p.x + q.x) / 2) * width, y: ((p.y + q.y) / 2) * height, radius: span * 0.35 });
     }
   }
   return spots;
 }
 
-/** Hve rauður díllinn er: 0 = ekki rautt auga, 1 = greinilega rautt. Rauð augu eru
- * mettað rautt (rauða rásin nærri tvöföld á við hinar eða meira); húð og augnhvarmar ná því ekki. */
+const unit = (value: number) => Math.min(1, Math.max(0, value));
+
+/** Hve rauður díllinn er: 0 = ekki rautt auga, 1 = greinilega rautt. Þrennt þarf til:
+ * rautt langt yfir hinum rásunum, liturinn hreinn rauður (grænt ≈ blátt) og díllinn bjartur.
+ * Brúnt (húð, brún lithimna) er líka „rautt mest“ en þar er grænt langt yfir bláu, og
+ * því er sleppt. Dimm, rauðbrún augu eru frekar látin ósnert en að brún augu gráni. */
 export function redness(r: number, g: number, b: number): number {
-  if (r < 70) return 0;
-  const ratio = r / Math.max(1, (g + b) / 2);
-  return Math.min(1, Math.max(0, (ratio - 1.8) / 0.5));
+  const top = Math.max(g, b);
+  const low = Math.min(g, b);
+  if (r < 90 || r <= top) return 0;
+  const strong = unit((r / Math.max(1, top) - 1.6) / 0.3);
+  // 0 = hreint rautt, plús = í átt að appelsínugulu og brúnu, mínus = í átt að bleiku.
+  const hue = (g - b) / (r - low);
+  const pure = unit((0.3 - hue) / 0.15) * unit((hue + 0.5) / 0.2);
+  const bright = unit((r - 90) / 50);
+  return strong * pure * bright;
 }
 
 /** Tekur rauða litinn úr augunum í RGBA-gögnum (breytir `data`). Skilar fjölda breyttra díla.

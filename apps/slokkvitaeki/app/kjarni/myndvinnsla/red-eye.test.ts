@@ -16,6 +16,17 @@ test("rauðleiki: rautt auga já, húð, augnhvíta og glampi nei", () => {
   assert.equal(redness(40, 10, 10), 0); // dökkt sjáaldur
 });
 
+test("rauðleiki: brúnt er ekki rautt (dökk húð, sólbrún húð, brún lithimna)", () => {
+  assert.equal(redness(141, 85, 36), 0); // dökk húð
+  assert.equal(redness(198, 134, 66), 0); // sólbrún húð
+  assert.equal(redness(120, 72, 40), 0); // brún lithimna
+  assert.equal(redness(110, 55, 40) < 0.3, true); // rauðbrún lithimna: nánast ósnert
+});
+
+test("rauðleiki: dauft rautt auga næst að hluta", () => {
+  assert.ok(redness(240, 140, 130) > 0.2);
+});
+
 test("rautt sjáaldur verður dökkt og hlutlaust, húðin í kring óbreytt", () => {
   const w = 40;
   const data = mynd(w, w, [200, 150, 130]);
@@ -54,6 +65,22 @@ test("augnhringir úr andlitsneti: tvö augu á andlit, í dílum", () => {
   assert.equal(augu.length, 2);
   assert.equal(Math.round(augu[0].x), 350);
   assert.equal(Math.round(augu[0].y), 200);
-  assert.equal(Math.round(augu[0].radius), 55);
+  assert.equal(Math.round(augu[0].radius), 35);
   assert.equal(eyeSpots([[]], 1000, 500).length, 0);
+});
+
+test("augnhringir fylgja lithimnunni þegar netið hefur hana (478 punktar)", () => {
+  const andlit = Array.from({ length: 478 }, () => ({ x: 0.5, y: 0.5 }));
+  andlit[468] = { x: 0.32, y: 0.41 };
+  for (const [i, dx, dy] of [[469, 0.02, 0], [470, 0, 0.04], [471, -0.02, 0], [472, 0, -0.04]] as const) {
+    andlit[i] = { x: 0.32 + dx, y: 0.41 + dy };
+  }
+  andlit[473] = { x: 0.68, y: 0.41 };
+  for (const i of [474, 475, 476, 477]) andlit[i] = { x: 0.7, y: 0.41 };
+  const augu = eyeSpots([andlit], 1000, 500);
+  assert.equal(augu.length, 2);
+  assert.equal(Math.round(augu[0].x), 320);
+  assert.equal(Math.round(augu[0].y), 205);
+  // Lithimnan er 20 dílar í radíus (0,02 × 1000 og 0,04 × 500); hringurinn örlítið rýmri.
+  assert.equal(Math.round(augu[0].radius), 23);
 });
