@@ -25,7 +25,15 @@ import {
   type WanResolution,
   type WanSettings,
 } from "../skyjahreyfi-v2/wan";
-import { clampKedjuLengd, KEDJA_MAX_SEK, KEDJA_MIN_SEK, kedjuAaetlun, saumaPunktar } from "./kedja";
+import {
+  butarEftir,
+  clampKedjuLengd,
+  KEDJA_MAX_SEK,
+  KEDJA_MIN_SEK,
+  kedjuAaetlun,
+  kedjuLengd,
+  saumaPunktar,
+} from "./kedja";
 
 const SAVED_KEY = "skyjahreyfi-v3";
 const SETTINGS_KEY = "kjarni_private_skyjahreyfi_v3_settings";
@@ -105,6 +113,13 @@ function downloadBlob(url: string, name: string) {
 }
 
 type Clip = { url: string; blob: Blob };
+
+/** Raunlengd keðjunnar, mæld á bútunum sjálfum (þeir geta verið úr annarri vél en nú er valin). */
+async function maelaLengd(list: readonly Clip[]): Promise<number> {
+  if (list.length === 0) return 0;
+  const lengdir = await Promise.all(list.map(async (c) => (await loadVideoMeta(c.blob)).duration));
+  return kedjuLengd(lengdir, FPS);
+}
 type Stada = { butur: number; alls: number; texti: string };
 
 export default function SkyjahreyfiV3Client() {
@@ -118,6 +133,8 @@ export default function SkyjahreyfiV3Client() {
   const [stada, setStada] = useState<Stada | null>(null);
   const [error, setError] = useState("");
   const [drag, setDrag] = useState(false);
+  /** Mæld lengd bútanna sem til eru (sek); null á meðan hún er mæld. */
+  const [komidSek, setKomidSek] = useState<number | null>(null);
   const sourceUploadRef = useRef("");
   const clipsRef = useRef<Clip[]>([]);
   const mergedUrlRef = useRef("");
@@ -126,6 +143,14 @@ export default function SkyjahreyfiV3Client() {
 
   useEffect(() => {
     clipsRef.current = clips;
+    let virkt = true;
+    setKomidSek(null);
+    void maelaLengd(clips).then((sek) => {
+      if (virkt) setKomidSek(sek);
+    });
+    return () => {
+      virkt = false;
+    };
   }, [clips]);
 
   useEffect(() => {
@@ -212,8 +237,15 @@ export default function SkyjahreyfiV3Client() {
       setError("Skrifaðu lýsingu á hreyfingu fyrst.");
       return;
     }
-    const alls = Math.max(aaetlun.butar, upphaf.length);
-    if (halda && upphaf.length >= alls) {
+    const vantar = butarEftir(
+      settings.markSek,
+      await maelaLengd(upphaf),
+      upphaf.length,
+      rammarFyrir(settings.wanEngine),
+      FPS,
+    );
+    const alls = upphaf.length + vantar;
+    if (halda && vantar === 0) {
       setError("Keðjan er þegar orðin jafn löng og markið. Hækkaðu lengdina til að bæta við.");
       return;
     }
@@ -283,6 +315,21 @@ export default function SkyjahreyfiV3Client() {
     }
   }
 
+  /** Handvirkur saumur læsir síðunni eins og keðjan, svo hreinsun eða ný keðja keyri ekki samhliða. */
+  async function saumaHandvirkt() {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      await sauma(clipsRef.current);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Saumur mistókst.");
+    } finally {
+      setBusy(false);
+      setStada(null);
+    }
+  }
+
   async function hreinsa() {
     clipsRef.current.forEach((c) => URL.revokeObjectURL(c.url));
     setClips([]);
@@ -302,7 +349,11 @@ export default function SkyjahreyfiV3Client() {
   }
 
   const fast = settings.wanEngine === "fast";
-  const maHalda = clips.length > 0 && clips.length < aaetlun.butar;
+  const vantarButa =
+    clips.length > 0 && komidSek !== null
+      ? butarEftir(settings.markSek, komidSek, clips.length, rammarFyrir(settings.wanEngine), FPS)
+      : 0;
+  const maHalda = vantarButa > 0;
 
   return (
     <StationChrome tool="artcraft">
@@ -511,7 +562,7 @@ export default function SkyjahreyfiV3Client() {
               </button>
               {maHalda && !busy && (
                 <button type="button" className="ac-btn ghost" onClick={() => void run(true)}>
-                  Halda áfram ({clips.length} af {aaetlun.butar})
+                  Halda áfram ({vantarButa} {vantarButa === 1 ? "bútur" : "bútar"} í viðbót)
                 </button>
               )}
               {busy && (
@@ -577,7 +628,7 @@ export default function SkyjahreyfiV3Client() {
               ))}
               <div className="ac-row">
                 {clips.length > 1 && !merged && !busy && (
-                  <button type="button" className="ac-btn" onClick={() => void sauma(clips).finally(() => setStada(null))}>
+                  <button type="button" className="ac-btn" onClick={() => void saumaHandvirkt()}>
                     Sauma saman
                   </button>
                 )}

@@ -35,6 +35,20 @@ export function kedjuAaetlun(markSek: number, rammar: number, fps: number): Kedj
   return { butar, butLengd, heildarLengd: butLengd + (butar - 1) * vidbot };
 }
 
+/** Hve marga búta vantar enn þegar `komidSek` eru þegar til. Lengd þess sem til er
+ * er mæld á bútunum sjálfum, því þeir geta verið úr annarri vél en nú er valin. */
+export function butarEftir(markSek: number, komidSek: number, fjoldiKominn: number, rammar: number, fps: number): number {
+  if (fjoldiKominn <= 0) return kedjuAaetlun(markSek, rammar, fps).butar;
+  const vidbot = rammar / fps - 1 / fps;
+  const vantar = Math.max(0, clampKedjuLengd(markSek) - komidSek);
+  return Math.max(0, Math.min(KEDJA_MAX_BUTAR - fjoldiKominn, Math.ceil(vantar / vidbot - 1e-9)));
+}
+
+/** Lengd keðju úr mældum lengdum bútanna: hver framhaldsbútur missir tvítekna rammann. */
+export function kedjuLengd(lengdir: readonly number[], fps: number): number {
+  return lengdir.reduce((s, l) => s + l, 0) - Math.max(0, lengdir.length - 1) / fps;
+}
+
 /** Inn- og útpunktar hvers búts fyrir sauminn: framhaldsbútar sleppa tvítekna rammanum. */
 export function saumaPunktar(fjoldi: number, fps: number): Array<{ inT: number; outT: number }> {
   return Array.from({ length: fjoldi }, (_, i) => ({
