@@ -139,6 +139,8 @@ export default function SkyjahreyfiV3Client() {
   const clipsRef = useRef<Clip[]>([]);
   const mergedUrlRef = useRef("");
   const abortRef = useRef<AbortController | null>(null);
+  /** Samstilltur lás: `busy` uppfærist ekki fyrr en við næstu teikningu, svo tvísmellur slyppi annars í gegn. */
+  const lasRef = useRef(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -237,20 +239,35 @@ export default function SkyjahreyfiV3Client() {
       setError("Skrifaðu lýsingu á hreyfingu fyrst.");
       return;
     }
-    const vantar = butarEftir(
-      settings.markSek,
-      await maelaLengd(upphaf),
-      upphaf.length,
-      rammarFyrir(settings.wanEngine),
-      FPS,
-    );
-    const alls = upphaf.length + vantar;
-    if (halda && vantar === 0) {
-      setError("Keðjan er þegar orðin jafn löng og markið. Hækkaðu lengdina til að bæta við.");
-      return;
-    }
+    // Lásinn er tekinn ÁÐUR en nokkuð er beðið eftir: annar smellur á meðan lengdin er mæld
+    // má ekki ræsa aðra greidda keðju.
+    if (lasRef.current) return;
+    lasRef.current = true;
     setBusy(true);
     setError("");
+    const sleppa = (bod: string) => {
+      lasRef.current = false;
+      setBusy(false);
+      setError(bod);
+    };
+    let vantar: number;
+    try {
+      vantar = butarEftir(
+        settings.markSek,
+        await maelaLengd(upphaf),
+        upphaf.length,
+        rammarFyrir(settings.wanEngine),
+        FPS,
+      );
+    } catch (err) {
+      sleppa(err instanceof Error ? err.message : "Gat ekki mælt lengd bútanna.");
+      return;
+    }
+    const alls = upphaf.length + vantar;
+    if (halda && vantar === 0) {
+      sleppa("Keðjan er þegar orðin jafn löng og markið. Hækkaðu lengdina til að bæta við.");
+      return;
+    }
     hreinsaSaum();
     if (!halda) {
       clipsRef.current.forEach((c) => URL.revokeObjectURL(c.url));
@@ -310,6 +327,7 @@ export default function SkyjahreyfiV3Client() {
       );
     } finally {
       abortRef.current = null;
+      lasRef.current = false;
       setBusy(false);
       setStada(null);
     }
@@ -317,7 +335,8 @@ export default function SkyjahreyfiV3Client() {
 
   /** Handvirkur saumur læsir síðunni eins og keðjan, svo hreinsun eða ný keðja keyri ekki samhliða. */
   async function saumaHandvirkt() {
-    if (busy) return;
+    if (lasRef.current) return;
+    lasRef.current = true;
     setBusy(true);
     setError("");
     try {
@@ -325,6 +344,7 @@ export default function SkyjahreyfiV3Client() {
     } catch (err) {
       setError(err instanceof Error ? err.message : "Saumur mistókst.");
     } finally {
+      lasRef.current = false;
       setBusy(false);
       setStada(null);
     }
