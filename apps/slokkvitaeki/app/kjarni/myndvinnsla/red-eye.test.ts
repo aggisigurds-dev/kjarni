@@ -81,6 +81,6 @@ test("augnhringir fylgja lithimnunni þegar netið hefur hana (478 punktar)", ()
   assert.equal(augu.length, 2);
   assert.equal(Math.round(augu[0].x), 320);
   assert.equal(Math.round(augu[0].y), 205);
-  // Lithimnan er 20 dílar í radíus (0,02 × 1000 og 0,04 × 500); hringurinn örlítið rýmri.
-  assert.equal(Math.round(augu[0].radius), 23);
+  // Lithimnan er 20 dílar í radíus (0,02 × 1000 og 0,04 × 500); hringurinn 1,6 sinnum rýmri.
+  assert.equal(Math.round(augu[0].radius), 32);
 });

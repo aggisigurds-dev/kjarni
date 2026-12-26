@@ -9,7 +9,7 @@ const EYE_CORNERS: ReadonlyArray<readonly [number, number]> = [[33, 133], [362, 
 const IRISES: ReadonlyArray<readonly [number, readonly number[]]> = [[468, [469, 470, 471, 472]], [473, [474, 475, 476, 477]]];
 
 /** Augun í greindum andlitum sem hringir í mynddílum. Hringurinn fylgir lithimnunni (þar
- * sem rauði bjarminn er) svo augnlok og húð lenda sem minnst innan hans. Hafi netið ekki
+ * sem rauði bjarminn er), með skekkjumörkum. Hafi netið ekki
  * lithimnupunkta er miðjan milli augnkrókanna notuð. */
 export function eyeSpots(faces: Point[][], width: number, height: number): EyeSpot[] {
   const spots: EyeSpot[] = [];
@@ -20,7 +20,9 @@ export function eyeSpots(faces: Point[][], width: number, height: number): EyeSp
         const center = face[mid];
         const radius = ring.reduce((sum, i) => sum + far(center, face[i]), 0) / ring.length;
         if (radius < 1.5) continue;
-        spots.push({ x: center.x * width, y: center.y * height, radius: radius * 1.15 });
+        // Rýmra en lithimnan: rauði bjarminn nær oft út að brún hennar og netið skeikar um
+        // nokkra díla. Húð innan hringsins sleppur á litnum (sjá redness).
+        spots.push({ x: center.x * width, y: center.y * height, radius: radius * 1.6 });
       }
       continue;
     }
