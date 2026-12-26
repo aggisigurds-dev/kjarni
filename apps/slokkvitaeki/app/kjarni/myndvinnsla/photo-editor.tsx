@@ -13,6 +13,7 @@ import { GuideOverlay } from './guide-overlay';
 import { exportFullResolutionPng } from './png-export';
 import { emptyMask, maskFromSilhouette, paintMask } from './regions';
 import { addWarp, applyBrush, type Brush, type Color, createRenderer, emptyWarp, faceControls, faceRegions, type FaceSettings, initialFace, initialLook, initialSkin, type Look, lookControls, type LookSettings, type Point, type RegionMask, skinControls, type SkinSettings, WARP_GRID } from './reshape';
+import { eyeSpots, fixRedEyes } from './red-eye';
 import { createSegmenter } from './segmenter';
 import { useZoom } from './use-zoom';
 import { MAX_ZOOM, MIN_ZOOM, fitInside } from './zoom';
@@ -171,6 +172,8 @@ export function PhotoEditor() {
   const [person, setPerson] = useState(0);
   const [faceEdits, setFaceEdits] = useState<FaceSettings[]>([]);
   const [faceStatus, setFaceStatus] = useState<FaceStatus>('idle');
+  const [redEye, setRedEye] = useState<'idle' | 'working' | 'done' | 'none' | 'failed'>('idle');
+  const beforeRedEye = useRef<HTMLImageElement | null>(null);
   const [skinSample, setSkinSample] = useState<Color | null>(null);
   const [skinSettings, setSkinSettings] = useState<SkinSettings>(initialSkin);
   const [pickingSkin, setPickingSkin] = useState(false);
@@ -402,6 +405,8 @@ export function PhotoEditor() {
       setBodyPanel('sliders');
       setBodyControl('waist');
       setFaceStatus('idle');
+      setRedEye('idle');
+      beforeRedEye.current = null;
       setSkinSample(null);
       setSkinSettings(initialSkin);
       setPickingSkin(false);
@@ -594,6 +599,60 @@ export function PhotoEditor() {
       edits[person] = { ...initialFace, ...edits[person], [feature]: value };
       return edits;
     });
+  }
+
+  /** Tekur rauða litinn úr augum allra greindra andlita. Myndin sjálf er leiðrétt (í fullri
+   * upplausn) og sett inn í staðinn, svo allar aðrar stillingar haldast og leggjast ofan á. */
+  async function removeRedEyes() {
+    if (!image || !faces.length) return;
+    setRedEye('working');
+    try {
+      const width = image.naturalWidth;
+      const height = image.naturalHeight;
+      const sheet = document.createElement('canvas');
+      sheet.width = width;
+      sheet.height = height;
+      const context = sheet.getContext('2d', { willReadFrequently: true })!;
+      context.drawImage(image, 0, 0);
+      let changed = 0;
+      for (const spot of eyeSpots(faces, width, height)) {
+        const left = Math.max(0, Math.floor(spot.x - spot.radius));
+        const top = Math.max(0, Math.floor(spot.y - spot.radius));
+        const w = Math.min(width, Math.ceil(spot.x + spot.radius) + 1) - left;
+        const h = Math.min(height, Math.ceil(spot.y + spot.radius) + 1) - top;
+        if (w <= 0 || h <= 0) continue;
+        const pixels = context.getImageData(left, top, w, h);
+        const fixed = fixRedEyes(pixels.data, w, h, [{ x: spot.x - left, y: spot.y - top, radius: spot.radius }]);
+        if (fixed) context.putImageData(pixels, left, top);
+        changed += fixed;
+      }
+      if (!changed) {
+        setRedEye('none');
+        return;
+      }
+      const blob = await new Promise<Blob | null>((resolve) => sheet.toBlob(resolve, 'image/png'));
+      if (!blob) throw new Error('no blob');
+      const url = URL.createObjectURL(blob);
+      try {
+        const next = new Image();
+        next.src = url;
+        await next.decode();
+        beforeRedEye.current = beforeRedEye.current ?? image;
+        setImage(next);
+        setRedEye('done');
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    } catch {
+      setRedEye('failed');
+    }
+  }
+
+  function restoreRedEyes() {
+    if (!beforeRedEye.current) return;
+    setImage(beforeRedEye.current);
+    beforeRedEye.current = null;
+    setRedEye('idle');
   }
 
   function changeLook(value: number) {
@@ -876,6 +935,16 @@ export function PhotoEditor() {
                       <button type="button" disabled={Object.values(faceSettings).every((value) => value === 0)} onClick={() => {
                         setFaceEdits((previous) => previous.map((settings, index) => index === person ? initialFace : settings));
                       }}>Núllstilla andlit</button>
+                      {redEye === 'done' ? (
+                        <button type="button" onClick={restoreRedEyes}><Undo2 size={16} aria-hidden="true" /> Afturkalla rauð augu</button>
+                      ) : (
+                        <button type="button" disabled={redEye === 'working'} onClick={() => void removeRedEyes()}>
+                          <Eye size={16} aria-hidden="true" /> {redEye === 'working' ? 'Laga rauð augu…' : 'Laga rauð augu'}
+                        </button>
+                      )}
+                      {redEye === 'done' && <p role="status">Rauði liturinn var tekinn úr augunum.</p>}
+                      {redEye === 'none' && <p role="status">Fann engin rauð augu í greindum andlitum.</p>}
+                      {redEye === 'failed' && <p role="status">Ekki tókst að laga rauð augu í þessari mynd.</p>}
                     </>
                   )}
                 </>
