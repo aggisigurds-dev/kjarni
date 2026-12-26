@@ -34,12 +34,14 @@ export const lookControls = {
   contrast: 'Birtuskil',
   color: 'Litir',
   warmth: 'Hlýja',
+  highlights: 'Ljósir tónar',
+  shadows: 'Skuggar',
 } as const;
 
 export type LookSettings = Record<keyof typeof lookControls, number>;
 /** Sömu stillingar tvisvar: manneskjan og umhverfið í kring. */
 export type Look = { person: LookSettings; surround: LookSettings };
-export const initialLook: LookSettings = { sharp: 0, clarity: 0, light: 0, contrast: 0, color: 0, warmth: 0 };
+export const initialLook: LookSettings = { sharp: 0, clarity: 0, light: 0, contrast: 0, color: 0, warmth: 0, highlights: 0, shadows: 0 };
 
 /** Svæðagríma í upprunahnitum, 0..255: R = manneskja, G = húð úr greiningu (ef `skin`),
  *  B = húð máluð inn handvirkt, A = 0 þar sem húð var máluð burt. Sjá regions.ts. */
@@ -156,6 +158,19 @@ export function faceRegions(landmarks: Point[], settings: FaceSettings): Region[
   ].filter((region) => region.amountX !== 0 || region.amountY !== 0);
 }
 
+/** Hvaðan í myndinni díllinn á `point` kemur eftir andlitsmótun (sama færsla og teiknivélin notar). */
+export function regionSource(point: Point, source: Point, regions: Region[]): Point {
+  let { x, y } = source;
+  for (const region of regions) {
+    const dx = point.x - region.center.x;
+    const dy = point.y - region.center.y;
+    const weight = falloff(Math.hypot(dx / region.width, dy / region.height));
+    x -= dx * weight * region.amountX;
+    y -= dy * weight * region.amountY;
+  }
+  return { x, y };
+}
+
 export function shader(gl: WebGLRenderingContext, type: number, source: string) {
   const value = gl.createShader(type)!;
   gl.shaderSource(value, source);
@@ -164,7 +179,8 @@ export function shader(gl: WebGLRenderingContext, type: number, source: string) 
   return value;
 }
 
-export function createRenderer(canvas: HTMLCanvasElement, image: HTMLImageElement, tiled = false) {
+/** `pixels`: lagfærð útgáfa myndarinnar (jafnstór strigi) sem er teiknuð í stað `image`. */
+export function createRenderer(canvas: HTMLCanvasElement, image: HTMLImageElement, tiled = false, pixels?: HTMLCanvasElement) {
   const context = canvas.getContext('webgl', { preserveDrawingBuffer: true, premultipliedAlpha: false });
   if (!context) throw new Error('WebGL is unavailable');
   const gl: WebGLRenderingContext = context;
@@ -199,6 +215,7 @@ export function createRenderer(canvas: HTMLCanvasElement, image: HTMLImageElemen
     uniform vec4 lookPerson;
     uniform vec4 lookSurround;
     uniform vec4 lookTint;
+    uniform vec4 lookTone;
 
     const vec3 LUMA = vec3(0.299, 0.587, 0.114);
 
@@ -274,6 +291,10 @@ export function createRenderer(canvas: HTMLCanvasElement, image: HTMLImageElemen
       rgb += (base - soft) * look.y * (0.35 + 0.65 * mids);
       rgb += look.z * 0.22;
       rgb = (rgb - 0.5) * (1.0 + look.w * 0.6) + 0.5;
+      // Ljósir tónar og skuggar: hvor endi tónskalans fyrir sig, miðjan helst.
+      vec2 ends = mix(lookTone.zw, lookTone.xy, person);
+      float lit = clamp(dot(rgb, LUMA), 0.0, 1.0);
+      rgb += ends.x * 0.25 * smoothstep(0.4, 1.0, lit) + ends.y * 0.25 * (1.0 - smoothstep(0.0, 0.6, lit));
       rgb = mix(vec3(dot(rgb, LUMA)), rgb, 1.0 + tint.x);
       rgb += vec3(0.06, 0.012, -0.07) * tint.y;
 
@@ -345,6 +366,7 @@ export function createRenderer(canvas: HTMLCanvasElement, image: HTMLImageElemen
   const lookPerson = gl.getUniformLocation(program, 'lookPerson');
   const lookSurround = gl.getUniformLocation(program, 'lookSurround');
   const lookTint = gl.getUniformLocation(program, 'lookTint');
+  const lookTone = gl.getUniformLocation(program, 'lookTone');
   const effects = gl.getUniformLocation(program, 'effects');
   const reveal = gl.getUniformLocation(program, 'reveal');
   const maskMode = gl.getUniformLocation(program, 'maskMode');
@@ -381,7 +403,7 @@ export function createRenderer(canvas: HTMLCanvasElement, image: HTMLImageElemen
     if (outputW > maxSize || outputH > maxSize) throw new Error('Image section exceeds the WebGL texture limit');
     source.width = outputW;
     source.height = outputH;
-    sourcePixels.drawImage(image, x, y, w, h, 0, 0, outputW, outputH);
+    sourcePixels.drawImage(pixels ?? image, x, y, w, h, 0, 0, outputW, outputH);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
     if (gl.getError() !== gl.NO_ERROR) throw new Error('Could not load image texture');
     gl.uniform4f(textureRect, x / width, y / height, w / width, h / height);
@@ -393,7 +415,8 @@ export function createRenderer(canvas: HTMLCanvasElement, image: HTMLImageElemen
     const scale = Math.min(1, maxSize / Math.max(width, height), canvas.width / width);
     loadTexture(0, 0, width, height, Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale)));
     gl.uniform4f(viewportRect, 0, 0, 1, 1);
-    source.width = source.height = 1;
+    // Með lagfæringarlagi er smækkaða afritið geymt, svo strok þurfi aðeins að uppfæra sitt svæði.
+    if (!pixels) source.width = source.height = 1;
   }
 
   /** `show`: 1 litar húðvalið, 2 litar manneskjuna (aðeins í forskoðun). */
@@ -419,6 +442,7 @@ export function createRenderer(canvas: HTMLCanvasElement, image: HTMLImageElemen
     gl.uniform4f(lookPerson, person.sharp / 100, person.clarity / 100, person.light / 100, person.contrast / 100);
     gl.uniform4f(lookSurround, surround.sharp / 100, surround.clarity / 100, surround.light / 100, surround.contrast / 100);
     gl.uniform4f(lookTint, person.color / 100, person.warmth / 100, surround.color / 100, surround.warmth / 100);
+    gl.uniform4f(lookTone, person.highlights / 100, person.shadows / 100, surround.highlights / 100, surround.shadows / 100);
 
     for (let i = 0; i < vertices.length / 4; i++) {
       const x = vertices[i * 4];
@@ -486,6 +510,30 @@ export function createRenderer(canvas: HTMLCanvasElement, image: HTMLImageElemen
     if (gl.getError() !== gl.NO_ERROR) throw new Error('Could not render image section');
   }
 
+  /** Lagfæringarlagið breyttist: sæki dílana aftur (aðeins `area` ef það er gefið, í díluhnitum myndar). */
+  function reload(area?: { x: number; y: number; w: number; h: number }) {
+    if (tiled || !pixels) return;
+    const scale = Math.min(1, maxSize / Math.max(width, height), canvas.width / width);
+    const outputW = Math.max(1, Math.round(width * scale));
+    const outputH = Math.max(1, Math.round(height * scale));
+    if (source.width !== outputW || source.height !== outputH || !area) {
+      source.width = outputW;
+      source.height = outputH;
+      sourcePixels.drawImage(pixels, 0, 0, width, height, 0, 0, outputW, outputH);
+    } else {
+      const sx = outputW / width;
+      const sy = outputH / height;
+      const left = Math.max(0, Math.floor(area.x * sx) - 1);
+      const top = Math.max(0, Math.floor(area.y * sy) - 1);
+      const right = Math.min(outputW, Math.ceil((area.x + area.w) * sx) + 1);
+      const bottom = Math.min(outputH, Math.ceil((area.y + area.h) * sy) + 1);
+      if (right <= left || bottom <= top) return;
+      sourcePixels.drawImage(pixels, left / sx, top / sy, (right - left) / sx, (bottom - top) / sy, left, top, right - left, bottom - top);
+    }
+    gl.activeTexture(gl.TEXTURE0);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+  }
+
   function sampleColor(point: Point): Color | null {
     const x = Math.max(0, Math.min(canvas.width - 1, Math.floor(point.x * canvas.width)));
     const y = Math.max(0, Math.min(canvas.height - 1, Math.floor((1 - point.y) * canvas.height)));
@@ -515,5 +563,5 @@ export function createRenderer(canvas: HTMLCanvasElement, image: HTMLImageElemen
     source.width = source.height = 1;
   }
 
-  return { draw, prepare, readTile, sampleColor, setMask, destroy };
+  return { draw, prepare, readTile, reload, sampleColor, setMask, destroy };
 }

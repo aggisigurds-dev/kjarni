@@ -1161,3 +1161,104 @@
     background: #ffffffbf;
   }
 }
+
+/* --- Stýriborðið heldur sig innan rammans ---
+   Dálkurinn má ekki vaxa með breiðasta barninu (flipar sem brotna ekki): þá
+   flæddi allt borðið út fyrir og lárétt skrun birtist við stærra letur. */
+.controls,
+.panel {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.controls {
+  overflow-x: hidden;
+}
+
+.editor .controls .switcher > button {
+  flex: 1 1 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Aðalflipar: tákn yfir heiti, svo fleiri flipar rúmist í sömu breidd. */
+.editor .controls .tabs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(2.9rem, 1fr));
+}
+
+.editor .controls .tabs > button {
+  flex-direction: column;
+  gap: 2px;
+  min-height: 50px;
+  padding: 5px 2px;
+  font-size: 0.72rem;
+  line-height: 1.1;
+}
+
+@media (min-width: 681px) {
+  .controls {
+    width: min(max(350px, 22rem), calc(100% - 24px));
+  }
+}
+
+/* Sími: tvær raðir sem skrunast til hliðar, verkfærin og fliparnir. */
+@media (max-width: 680px) {
+  .editor .controls .tabs,
+  .editor .controls .tools {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    scroll-snap-type: x proximity;
+  }
+
+  .editor .controls .tabs::-webkit-scrollbar,
+  .editor .controls .tools::-webkit-scrollbar {
+    display: none;
+  }
+
+  .editor .controls .tabs > button,
+  .editor .controls .tools > button {
+    flex: 0 0 auto;
+    min-width: 4.3rem;
+    scroll-snap-align: center;
+  }
+
+  .editor .controls .tools {
+    order: -1;
+    gap: 4px;
+  }
+
+  .editor .controls .tools > button {
+    min-height: 46px;
+    border-color: transparent;
+    background: transparent;
+  }
+
+  .editor .controls .tools > button[aria-pressed='true'] {
+    background: #e4ecff;
+    color: #123a94;
+  }
+}
+
+.prompt {
+  width: 100%;
+  min-height: 3.2rem;
+  padding: 8px 10px;
+  border: 1px solid #c3cbdb;
+  border-radius: 10px;
+  background: #fff;
+  color: #1b2740;
+  font: inherit;
+  font-size: 0.875rem;
+  resize: vertical;
+}
+
+/* Snjallt hefur tólf tól: þrír dálkar á tölvu svo heitin rúmist. */
+.editor .controls .tools:has(> :nth-child(9)) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.editor .controls .tools:has(> :nth-child(9)) > button {
+  min-height: 40px;
+}
