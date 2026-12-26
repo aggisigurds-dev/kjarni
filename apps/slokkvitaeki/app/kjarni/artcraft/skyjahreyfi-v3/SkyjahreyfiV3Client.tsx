@@ -456,7 +456,9 @@ export default function SkyjahreyfiV3Client() {
       return;
     }
     // Með handvirku vali er gerður einn bútur í einu, svo notandi velji rammann fyrir þann næsta.
-    const alls = upphaf.length + (hali.length > 0 ? 1 : settings.velja ? Math.min(1, vantar) : vantar);
+    const teiknaTil = upphaf.length + (hali.length > 0 ? 1 : settings.velja ? Math.min(1, vantar) : vantar);
+    // Talan sem sést telur líka bútana sem haldið er aftan við nýja bútinn.
+    const alls = teiknaTil + hali.length;
     // Lýsingunum er skipt eftir áætluninni sem lengdarsleðinn sýnir, ekki eftir mældri lengd:
     // klipping við valinn ramma styttir keðjuna og bætti annars við bút sem hliðraði skiptingunni.
     // Bútar umfram áætlun fá síðustu lýsinguna.
@@ -480,7 +482,7 @@ export default function SkyjahreyfiV3Client() {
     abortRef.current = abort;
     let list = [...upphaf];
     try {
-      for (let i = list.length; i < alls; i++) {
+      for (let i = list.length; i < teiknaTil; i++) {
         const nr = lysingFyrirBut(rod, i, aaetladir);
         const merki = rod.length > 1 ? ` · lýsing ${nr + 1}` : "";
         const wan = wanSettings(settings, settings.lysingar[nr]);
