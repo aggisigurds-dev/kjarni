@@ -38,5 +38,7 @@ export function isStationDesktopPath(pathname: string): boolean {
   if (/\/kjarni\/artcraft(\/|$)/.test(pathname)) return false;
   // Skráning (/kjarni/skraning/…) er með eigið símaútlit og er EKKI í StationChrome/DesktopView: tölvulás þar læsti skruni síðunnar á símum (12.11.2026).
   if (/\/kjarni\/skraning(\/|$)/.test(pathname)) return false;
+  // Apex Constructions er líka utan StationChrome með eigið símaútlit. Sama undanþága þarf að standa í kjarni-skin skriftunni í app/layout.tsx.
+  if (/\/kjarni\/apex-constructions(\/|$)/.test(pathname)) return false;
   return /\/(kjarni|stjorn|kerfi|skjalarinn|draft)(\/|$)/.test(pathname);
 }

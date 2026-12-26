@@ -4,7 +4,7 @@
 // brunahólfsins, reiknað af því sem er teiknað á borðið. Hægra spjaldið; þrívíddin er í HusgerdThrividd. Reiknikjarninn og
 // reglurnar með greinanúmerum eru í lib/board/husgerd.ts.
 
-import { AlertTriangle, Box, Check, Plus, RotateCw, X } from "lucide-react";
+import { AlertTriangle, Box, Calculator, Check, Plus, RotateCw, X } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import {
@@ -380,6 +380,15 @@ export function HusgerdHamSpjald() {
         <Box className="size-4" aria-hidden="true" />
         Hæðir og brunaveggir í 3D
       </button>
+      <a
+        href="/kjarni/apex-constructions"
+        target="_blank"
+        rel="noopener"
+        className="mb-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-md border border-white/15 bg-white/6 text-[13px] font-semibold text-stone-100 hover:bg-white/12"
+      >
+        <Calculator className="size-4" aria-hidden="true" />
+        Kostnaður og efnislisti
+      </a>
 
       <Kafli titill="Lofthæð" hnappur={h.hus ? null : <Teikna gerd="hus" texti="Útlína húss" />}>
         {r && h.hus && fri ? (

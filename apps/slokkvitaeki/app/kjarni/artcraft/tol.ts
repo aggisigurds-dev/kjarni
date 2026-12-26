@@ -295,7 +295,7 @@ export const AUTO_TOOLS = [
     id: "skyjahreyfimynd",
     name: "Skýjahreyfimynd",
     role: "Mynd → myndband",
-    desc: "Mynd → myndband með Wan 2.2 A14B eða Kling 2.1 á Replicate. Sjálfgefið A14B svo 720p verði ekki ~1 MB.",
+    desc: "Mynd → myndband með Wan 2.2 A14B, Kling 2.1 eða Kling 4.0 á Replicate. Sjálfgefið A14B svo 720p verði ekki ~1 MB.",
     icon: "🌥️",
     href: "/kjarni/artcraft/skyjahreyfimynd",
     ready: true,

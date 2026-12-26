@@ -55,6 +55,7 @@ export const GALLERY: { group: string; sub: string; items: GItem[] }[] = [
       { icon: "⚡", nafn: "Autogenerator", desc: "Fjarlægja bakgrunn og önnur sjálfvirk tól", tag: "Tól", ready: true, href: "/kjarni/artcraft/tol" },
       { icon: "🗂️", nafn: "OfficeCraft", desc: "Ritvinnsla, töflur, kynningar, PDF, CAD, viðmót, vektorar og hljóð", tag: "Tól", ready: true, href: "/kjarni/officecraft" },
       { icon: "📍", nafn: "Apex Ajour", desc: "Brunaþéttingar á verkstöðum — skráning, yfirsýn og skýrslur (í stað Ajour)", tag: "Tól", ready: true, href: "/kjarni/skraning" },
+      { icon: "🪓", nafn: "Apex Constructions", desc: "Smíðaframkvæmdir: kostnaðaráætlun, efnislisti og verð hjá birgjum, reiknað úr teikningu", tag: "Tól", ready: true, href: "/kjarni/apex-constructions" },
       { icon: "📱", nafn: "Sími → tölva", desc: "Claude + Desktop Commander, RustDesk-skjár", tag: "Tól", ready: true, href: "/kjarni/simi" },
       /* 10.12.2026 (Agnar: „mátt tengja þetta frekar inn á kjarna"): tvær síður Slökkvitækis sem enginn átti. */
       { icon: "🗄️", nafn: "Tækjasafn", desc: "Myndir af tækjum, skiltum og innréttingum fyrir teikningar", tag: "Tól", ready: true, href: "https://slokkvitaeki.netlify.app/img/safn/" },
@@ -115,6 +116,7 @@ export const QUICK_GROUPS: { title: string; items: { icon: string; label: string
       { icon: "✂️", label: "Bakgrunnur", href: "/kjarni/artcraft/bakgrunnur" },
       { icon: "🗂️", label: "OfficeCraft", href: "/kjarni/officecraft" },
       { icon: "📍", label: "Apex Ajour", href: "/kjarni/skraning" },
+      { icon: "🪓", label: "Apex Constructions", href: "/kjarni/apex-constructions" },
       { icon: "📱", label: "Sími → tölva", href: "/kjarni/simi" },
     ],
   },

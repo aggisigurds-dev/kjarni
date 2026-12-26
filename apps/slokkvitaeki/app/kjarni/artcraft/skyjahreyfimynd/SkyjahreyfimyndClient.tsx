@@ -31,6 +31,17 @@ import {
   type KlingSettings,
 } from "./kling";
 import {
+  DEFAULT_KLING4_SETTINGS,
+  generateKling4Video,
+  KLING4_MAX_SEK,
+  KLING4_MIN_SEK,
+  KLING4_SETTINGS_KEY,
+  kling4Kostnadur,
+  normalizeKling4Settings,
+  readStoredKling4Settings,
+  type Kling4Settings,
+} from "./kling4";
+import {
   DEFAULT_WAN_SETTINGS,
   generateWanVideo,
   normalizeWanSettings,
@@ -48,10 +59,11 @@ import {
 
 const WAN_PROMPT_SLOTS_KEY = "kjarni_private_skyjahreyfimynd_wan_prompt_slots";
 const KLING_PROMPT_SLOTS_KEY = "kjarni_private_skyjahreyfimynd_kling_prompt_slots";
+const KLING4_PROMPT_SLOTS_KEY = "kjarni_private_skyjahreyfimynd_kling4_prompt_slots";
 
 const SAVED_KEY = "skyjahreyfimynd";
 
-type VideoModel = "wan" | "kling";
+type VideoModel = "wan" | "kling" | "kling4";
 
 const VIDEO_MODELS: Array<{ id: VideoModel; label: string; hint: string }> = [
   { id: "wan", label: "Wan 2.2", hint: "A14B gæði sjálfgefið (fullt líkan). Hraðlíkanið er valfrjálst — Pruna i2v-fast gefur ~1 MB á 10 sek." },
@@ -60,13 +72,19 @@ const VIDEO_MODELS: Array<{ id: VideoModel; label: string; hint: string }> = [
     label: "Kling 2.1",
     hint: "Premium cinematic gæði (~$0.28, 1–3 mín). Fyrir lykilsenur í Facebook-auglýsingum. Enginn disable_safety_checker togglinn — Kuaishou-filter er server-side.",
   },
+  {
+    id: "kling4",
+    label: "Kling 4.0",
+    hint: "Þriðja vélin: nýjasta Kling-líkanið, byggð á Kling 2.1-vélinni. Flash er ódýrari gerðin (720p með hljóði); 4.0 er betri og fer í 1080p. Greitt á sekúndu, svo kostnaðurinn stendur við stillingarnar.",
+  },
 ];
 
 const MODEL_KEY = "kjarni_private_skyjahreyfimynd_model";
 
 function readStoredModel(): VideoModel {
   if (typeof window === "undefined") return "wan";
-  return window.localStorage.getItem(MODEL_KEY) === "kling" ? "kling" : "wan";
+  const stored = window.localStorage.getItem(MODEL_KEY);
+  return stored === "kling" || stored === "kling4" ? stored : "wan";
 }
 
 const PHOTO_ACCEPT = "image/jpeg,image/png,image/webp";
@@ -94,6 +112,11 @@ export default function SkyjahreyfimyndClient() {
   const [model, setModel] = useState<VideoModel>("wan");
   const [settings, setSettings] = useState<WanSettings>(DEFAULT_WAN_SETTINGS);
   const [kling, setKling] = useState<KlingSettings>(DEFAULT_KLING_SETTINGS);
+  const [kling4, setKling4] = useState<Kling4Settings>(DEFAULT_KLING4_SETTINGS);
+  const [kling4Slots, setKling4Slots] = useState<PromptSlotData>({
+    slots: [DEFAULT_KLING4_SETTINGS.prompt, "", "", "", ""],
+    active: 0,
+  });
   const [wanSlots, setWanSlots] = useState<PromptSlotData>({
     slots: [DEFAULT_WAN_SETTINGS.prompt, "", "", "", ""],
     active: 0,
@@ -153,6 +176,9 @@ export default function SkyjahreyfimyndClient() {
     setKling(storedKling);
     setWanSlots(readStoredPromptSlots(WAN_PROMPT_SLOTS_KEY, storedWan.prompt, 5));
     setKlingSlots(readStoredPromptSlots(KLING_PROMPT_SLOTS_KEY, storedKling.prompt, 5));
+    const storedKling4 = readStoredKling4Settings();
+    setKling4(storedKling4);
+    setKling4Slots(readStoredPromptSlots(KLING4_PROMPT_SLOTS_KEY, storedKling4.prompt, 5));
     setModel(readStoredModel());
     setReady(true);
     void (async () => {
@@ -178,7 +204,7 @@ export default function SkyjahreyfimyndClient() {
         setError("");
         setProgress({ status: "ræsing úr vistun", elapsed: 0 });
         try {
-          const resumeFn = pending.mode === "kling" ? resumeKling : resumeWanVideo;
+          const resumeFn = pending.mode === "kling" || pending.mode === "kling4" ? resumeKling : resumeWanVideo;
           const blob = await resumeFn(pending.predictionId, pending.submittedAt, {
             onStatus: (p) =>
               setProgress({
@@ -253,6 +279,19 @@ export default function SkyjahreyfimyndClient() {
       window.localStorage.setItem(KLING_SETTINGS_KEY, JSON.stringify(merged));
       return merged;
     });
+  }
+
+  function updateKling4(next: Partial<Kling4Settings>) {
+    setKling4((s) => {
+      const merged = normalizeKling4Settings({ ...s, ...next });
+      window.localStorage.setItem(KLING4_SETTINGS_KEY, JSON.stringify(merged));
+      return merged;
+    });
+  }
+
+  function updateKling4Slots(next: PromptSlotData) {
+    setKling4Slots(next);
+    window.localStorage.setItem(KLING4_PROMPT_SLOTS_KEY, JSON.stringify(next));
   }
 
   function updateWanSlots(next: PromptSlotData) {
@@ -357,7 +396,11 @@ export default function SkyjahreyfimyndClient() {
     setError("");
     setProgress({ status: "starting", elapsed: 0 });
     const activePrompt =
-      model === "kling" ? klingSlots.slots[klingSlots.active] : wanSlots.slots[wanSlots.active];
+      model === "kling4"
+        ? kling4Slots.slots[kling4Slots.active]
+        : model === "kling"
+          ? klingSlots.slots[klingSlots.active]
+          : wanSlots.slots[wanSlots.active];
     if (!activePrompt.trim()) {
       setBusy(false);
       setProgress(null);
@@ -397,7 +440,12 @@ export default function SkyjahreyfimyndClient() {
     };
     try {
       const blob =
-        model === "kling"
+        model === "kling4"
+          ? await generateKling4Video({ ...kling4, prompt: activePrompt }, sourceDataUrl, {
+              onStatus: statusCallback,
+              onPredictionId,
+            })
+          : model === "kling"
           ? await generateKlingVideo(klingWithPrompt, sourceDataUrl, {
               onStatus: statusCallback,
               onPredictionId,
@@ -537,7 +585,7 @@ export default function SkyjahreyfimyndClient() {
           </div>
           <p className="ac-lead">
             Mynd → myndband í skýinu (Replicate). Sjálfgefið er fullt Wan 2.2 A14B — hraðlíkanið
-            þjappar 720p niður í ~1 MB. Kling 2.1 er cinematic. Þegar fyrsti bútur er tilbúinn
+            þjappar 720p niður í ~1 MB. Kling 2.1 er cinematic og Kling 4.0 er nýjasta Kling-líkanið. Þegar fyrsti bútur er tilbúinn
             geturðu framlengt hann.
           </p>
 
@@ -634,7 +682,70 @@ export default function SkyjahreyfimyndClient() {
 
           <section className="ac-panel">
             <h2>Prompt</h2>
-            {model === "kling" ? (
+            {model === "kling4" ? (
+              <>
+                <PromptSlots
+                  label="Hvað gerist í myndbandinu? (5 slots — tappaðu á textann til að breyta, + til að velja virkt)"
+                  data={kling4Slots}
+                  onChange={updateKling4Slots}
+                  rows={3}
+                  placeholder="Hver gerir hvað, hvar, og hvernig hreyfist myndavélin…"
+                  count={5}
+                />
+                <div className="ac-settings">
+                  <label>
+                    Gerð
+                    <select
+                      value={kling4.gerd}
+                      onChange={(e) => updateKling4({ gerd: e.target.value as Kling4Settings["gerd"] })}
+                    >
+                      <option value="flash">Flash (720p, $0.094/sek)</option>
+                      <option value="full">4.0 (betri, $0.157–0.235/sek)</option>
+                    </select>
+                    <small className="ac-rec">mælt: Flash í tilraunir; 4.0 þegar lýsingin er orðin rétt</small>
+                  </label>
+                  <label>
+                    Upplausn
+                    <select
+                      value={kling4.gerd === "flash" ? "720p" : kling4.upplausn}
+                      disabled={kling4.gerd === "flash"}
+                      onChange={(e) => updateKling4({ upplausn: e.target.value as Kling4Settings["upplausn"] })}
+                    >
+                      <option value="720p">720p</option>
+                      <option value="1080p">1080p</option>
+                    </select>
+                    <small className="ac-rec">
+                      {kling4.gerd === "flash" ? "Flash skilar alltaf 720p" : "mælt: 720p; 1080p kostar helmingi meira"}
+                    </small>
+                  </label>
+                  <label>
+                    Lengd ({kling4.duration}s)
+                    <input
+                      type="range"
+                      min={KLING4_MIN_SEK}
+                      max={KLING4_MAX_SEK[kling4.gerd]}
+                      step={1}
+                      value={kling4.duration}
+                      onChange={(e) => updateKling4({ duration: Number(e.target.value) })}
+                    />
+                    <small className="ac-rec">mælt: 5s; allt að {KLING4_MAX_SEK[kling4.gerd]}s, hver sekúnda kostar</small>
+                  </label>
+                </div>
+                <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <input
+                    type="checkbox"
+                    checked={kling4.haldaAndliti}
+                    onChange={(e) => updateKling4({ haldaAndliti: e.target.checked })}
+                  />
+                  Halda andlitum óbreyttum (bætir setningu um það við lýsinguna)
+                </label>
+                <p className="ac-hint">
+                  Þetta myndband kostar um <strong>${kling4Kostnadur(kling4).toFixed(2)}</strong> ({kling4.duration} sek).
+                  Hlutfallið fylgir upphafsmyndinni. Kling 4.0 tekur ekki neikvæða lýsingu, og sía Kuaishou
+                  keyrir hjá þeim eins og í Kling 2.1.
+                </p>
+              </>
+            ) : model === "kling" ? (
               <>
                 <PromptSlots
                   label="Hvað gerist í myndbandinu? (5 slots — tappaðu á textann til að breyta, + til að velja virkt)"
@@ -980,7 +1091,7 @@ export default function SkyjahreyfimyndClient() {
                           duration={lastDuration}
                           value={extendAt}
                           onChange={setExtendAt}
-                          fps={model === "kling" ? 24 : settings.framesPerSecond}
+                          fps={model === "wan" ? settings.framesPerSecond : 24}
                         />
                       </div>
                     )}

@@ -99,6 +99,8 @@ skrána beint. **Ekki afrita innihald þeirra hingað** — ein staðreynd á ei
   `black-widow`, `hawkeye`, `captain-america`, `spider-man` — auk `heimaleiga` og `center-hotel` bættust við).
 - **Kjarna-frumrit** (engin afrit-merki, búa HÉR): `kjarni-vefur` 🕶️ (skelin, Vercel, Stjórnstöð,
   Tólaskrá), `artcraft` 🎨 (`/kjarni/artcraft` + API), `skraning` 📚 (`/kjarni/skraning`, skr_*),
+  `johnny` 🪓 (`/kjarni/apex-constructions`: kostnaðaráætlanir og efnislistar smíðaframkvæmda, apexc_*; skills
+  `apex-constructions` og `birgjaverd`; bættist við 26.12.2026),
   `3dwork` 🔧 (`/3dwork` í apps/web, `work3d_projects`, Partasafnið; CAD á pörtum og merkjarafræði
   í skill **3dJoker** á heimatölvunni).
   **`gatakort` 🥋 (Jackie Chan)** á `/kjarni/skraning/kort` + `/skyrsla` og tólin `apps/slokkvitaeki/tools/skraning-gatakort-*`

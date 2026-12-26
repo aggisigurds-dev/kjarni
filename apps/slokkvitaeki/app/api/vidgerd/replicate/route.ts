@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { replicateUtgafa } from "../../_lib/replicateUtgafa";
 import { isOwnStorageUrl } from "../../_lib/storageUrl";
 
 // Skýjaleið fyrir Ljósmyndaviðgerð: kallar tencentarc/gfpgan á Replicate
@@ -15,7 +16,7 @@ import { isOwnStorageUrl } from "../../_lib/storageUrl";
 // setti þannig þak á gæðin óháð því sem GFPGAN sjálft ræður við.
 //
 // Flæði (öll köll staðfest gegn https://replicate.com/docs/reference/http):
-//   1) GET  /v1/models/tencentarc/gfpgan        → latest_version.id
+//   1) útgáfan úr vélaskránni (artcraft/velar.ts); ófest líkan → nýjasta útgáfa
 //   2) POST /v1/predictions (Prefer: wait)       → keyrir líkanið
 //   3) ef ekki búið innan "wait"-gluggans: póllum urls.get þangað til
 //   4) sækjum úttaksslóðina (replicate.delivery, þarf líka Authorization)
@@ -38,17 +39,6 @@ type ReplicatePrediction = {
   error?: string | null;
   urls: { get: string };
 };
-
-async function resolveLatestVersion(token: string): Promise<string> {
-  const res = await fetch(`${REPLICATE_API}/models/${MODEL_OWNER}/${MODEL_NAME}`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  if (!res.ok) throw new Error(`Fann ekki GFPGAN-líkanið á Replicate (${res.status})`);
-  const data = (await res.json()) as { latest_version?: { id?: string } };
-  const id = data.latest_version?.id;
-  if (!id) throw new Error("Replicate skilaði engri útgáfu af GFPGAN");
-  return id;
-}
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -85,7 +75,7 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const version = await resolveLatestVersion(token);
+    const version = await replicateUtgafa(token, MODEL_OWNER, MODEL_NAME);
     const createRes = await fetch(`${REPLICATE_API}/predictions`, {
       method: "POST",
       headers: {
