@@ -47,6 +47,11 @@ lykill sem er opnar nýja, tóma skúffu) og hreinsaðu hana á eftir; aldrei í
 Glerfletirnir í `magntaka.ts` fylgja sömu stærðum og myndin í TurboPaint (`raunmynd-sena.ts`): breytist önnur þarf hin að fylgja, og
 prófið „glerfletir“ ber þær saman.
 
+- **Vistun fer alltaf um `lib/geymir.ts`** (`breyta`/`baeta` úr samhenginu): ein í einu á hverja röð, aðeins reiturinn sem brást fer til
+  baka, og úreltum endurlestri er hent. Kallaðu aldrei beint í gagnalagið úr viðmótinu.
+- **Það sem vantar í heildina kemur úr `ekkiITolu()`** í `lib/reikna.ts`. Nýr skortur á heima þar, svo fyrirsögn, teljari og listi séu samstíga.
+- `npm run build` stöðvast á Windows (`ImageZoom.tsx` og `imageZoom.ts` í ArtCraft rekast á). Vercel byggir rétt: horfðu á prufubyggingu PR-sins.
+
 ## Lok
 - [ ] Magn borið saman við borðið · [ ] hvert verð með uppruna og dagsetningu · [ ] það sem vantar nefnt með nafni
 - [ ] engin verð, mál húss eða lykill í repói · [ ] Charlize-færsla ef eitthvað nýtt lærðist
