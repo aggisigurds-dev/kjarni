@@ -1,4 +1,6 @@
-import { deriveBodyFrame, type BodyFrame } from '../artcraft/likami/bodyWarp';
+import { deriveBodyFrame, type BodyFrame, type SilhouetteMask } from '../artcraft/likami/bodyWarp';
+
+export type BodyDetection = { frame: BodyFrame | null; silhouette: SilhouetteMask | null };
 
 const wasmRoot = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.21/wasm';
 const modelUrl =
@@ -14,21 +16,22 @@ export async function createBodyDetector() {
     outputSegmentationMasks: true,
   });
   return {
-    detect(image: HTMLImageElement): BodyFrame | null {
+    detect(image: HTMLImageElement): BodyDetection {
       const scale = Math.min(1, 960 / Math.max(image.naturalWidth, image.naturalHeight));
       const input = document.createElement('canvas');
-      input.width = Math.max(1, Math.round(image.naturalWidth * scale));
-      input.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      // Margfeldi af 4: MediaPipe hrynur á sumum öðrum breiddum (t.d. 719 px).
+      input.width = Math.max(4, Math.round((image.naturalWidth * scale) / 4) * 4);
+      input.height = Math.max(4, Math.round((image.naturalHeight * scale) / 4) * 4);
       input.getContext('2d')!.drawImage(image, 0, 0, input.width, input.height);
       const result = detector.detect(input);
       try {
         const landmarks = result.landmarks[0];
-        if (!landmarks) return null;
+        if (!landmarks) return { frame: null, silhouette: null };
         const mask = result.segmentationMasks?.[0];
         const silhouette = mask
           ? { data: new Float32Array(mask.getAsFloat32Array()), width: mask.width, height: mask.height }
           : null;
-        return deriveBodyFrame(landmarks, silhouette);
+        return { frame: deriveBodyFrame(landmarks, silhouette), silhouette };
       } finally {
         result.close?.();
       }

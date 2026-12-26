@@ -19,6 +19,7 @@ const DESTINATIONS: Destination[] = [
   // Móta-ritillinn (myndir og myndbönd)
   { id: "mota", label: "Móta (ritill)", path: "/kjarni/artcraft/mota", accepts: ["image"] },
   { id: "mota-myndband", label: "Móta (myndbandshamur)", path: "/kjarni/artcraft/mota", accepts: ["video"] },
+  { id: "myndvinnsla", label: "Myndvinnsla (líkami, andlit, húð)", path: "/kjarni/myndvinnsla", accepts: ["image"] },
   // Image destinations
   { id: "upplyfting", label: "Upplyfting", path: "/kjarni/artcraft/upplyfting", accepts: ["image"] },
   { id: "heilmynd", label: "Heilmynd", path: "/kjarni/artcraft/heilmynd", accepts: ["image", "video"] },

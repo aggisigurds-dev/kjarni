@@ -25,9 +25,11 @@
 
 import { lesaUtlit3D } from "./golfaferdir";
 import { newId } from "./ids";
+import { BRU_VANTAR, leitaIAppi, saekjaStadUrAppi } from "./app-bru";
 import { getSupabase } from "./supabase";
 import {
   erNyttLykill,
+  erTillagaArnolds,
   erNyttMerki,
   erStimpilMerki,
   faerslaLykils,
@@ -60,7 +62,7 @@ import {
   type TaekjaKostur,
   type TaekjaTegund,
 } from "./sjalftenging";
-import { erVeggTegund, tegundUrVistun, veggAfbrigdiUrVistun, vistunarSnid, type FrumVeggur } from "./teikning-veggir";
+import { lesaVeggjaLinur, veggirHaedar, erVeggTegund, tegundUrVistun, veggAfbrigdiUrVistun, vistunarSnid, type FrumVeggur } from "./teikning-veggir";
 import type { BladHluti, BoardObject, ImageObject, LineObject, SymbolObject, UttektTenging } from "./types";
 import { erVeggur, VEGG_LITIR, VEGG_NOFN } from "./veggja-leidretting";
 
@@ -305,14 +307,16 @@ export function veggirIFrum(
   objects: BoardObject[],
   mynd: { id: string; x: number; y: number; width: number; height: number },
   frum: { b: number; h: number },
-  svaedi?: Svaedi | null
+  svaedi?: Svaedi | null,
+  /** Vistun: veggur sem er FALINN á borðinu (lagið slökkt til að sjá teikninguna) er ekki eyddur — hann fylgir með. */
+  medFoldum = false
 ): UttektVeggur[] {
   const b = bladIBordi(mynd, frum, svaedi);
   const sv = svaediMyndar(frum, svaedi);
   const kx = frum.b / b.width, ky = frum.h / b.height;
   const ut: UttektVeggur[] = [];
   for (const o of objects) {
-    if (!erVeggur(o) || o.hidden) continue;
+    if (!erVeggur(o) || (o.hidden && !medFoldum)) continue;
     const p: number[] = [];
     for (let i = 0; i + 1 < o.points.length; i += 2) {
       p.push(Math.round((o.x + o.points[i] - b.x) * kx), Math.round((o.y + o.points[i + 1] - b.y) * ky));
@@ -409,7 +413,39 @@ export function skurdurIBord(
  * alla veggi og gamla `veggjaLinur` má ekki lifna aftur í 3D. */
 export function skrifaVeggiIHaed<T extends UttektHaed>(haedir: T[], haedId: string, veggir: UttektVeggur[], kl: string, af: LeidrettAf = "turbopaint"): T[] {
   const leidrett: UttektLeidrett = { af, kl };
-  return haedir.map((h) => (h.id === haedId ? { ...h, veggjaLinur: veggir, leidrett } : h));
+  return haedir.map((h) => {
+    if (h.id !== haedId) return h;
+    // 24.12.2026: séu veggirnir þeir sömu og hæðin sýnir nú þegar var ekkert leiðrétt. Áður fékk hver hæð sem var opnuð til
+    // að færa eitt tæki stimpilinn „leiðrétt í TurboPaint", líka hæð án veggja, og Teikning hætti þá að lesa veggina sjálf.
+    const fyrir = veggirHaedar(h, h.frum && h.frum.b > 0 ? h.frum : { b: 6000, h: 6000 }).veggir;
+    // Hrá strik sem urðu ekki að veggjum hér en Teikning teiknar: engir veggir á borðinu er þá samt svar notandans.
+    const hra = !veggir.length && !h.leidrett && [h.pdfVeggir, h.veggir].some((v) => Array.isArray(v) && v.length > 0);
+    // báðar hliðar á sama snið: vistaður EI60-veggur er {tegund:"veggur", eld:60} en les sem tegund "ei60"
+    if (!hra && somuVeggir(fyrir, lesaVeggjaLinur(veggir)) && (!h.leidrett || h.leidrett.af === af)) return h;
+    return { ...h, veggjaLinur: veggir, leidrett };
+  });
+}
+
+/** Fingrafar veggja tengdrar myndar: segir hvort veggjum var breytt Á BORÐINU, óháð því hvað hæðin geymir núna. */
+export function veggjaFingrafar(objects: BoardObject[], mynd: ImageObject): string {
+  const v = vorpunMyndar(mynd);
+  if (!v) return "";
+  const s = JSON.stringify(veggirIFrum(objects, mynd, v.frum, v.svaedi, true));
+  let h = 5381;
+  for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0;
+  return `${mynd.uttekt?.haedId ?? ""}:${s.length}-${h.toString(36)}`; // hæðin með: sama borð tengt annarri hæð skrifar veggina þangað
+}
+
+/** Sömu veggir (röð og tegund eins, endapunktar og þykkt innan við 2 díla frummyndar — námundun fram og til baka)? */
+export function somuVeggir(a: UttektVeggur[], b: UttektVeggur[]): boolean {
+  if (a.length !== b.length) return false;
+  return a.every((v, i) => {
+    const w = b[i];
+    if (v.p.length !== w.p.length || Math.abs(v.t - w.t) > 2) return false;
+    if (v.p.some((n, j) => Math.abs(n - w.p[j]) > 2)) return false;
+    const annad = ({ p: _p, t: _t, ...r }: UttektVeggur) => JSON.stringify(Object.entries(r).filter(([, x]) => x != null).sort());
+    return annad(v) === annad(w);
+  });
 }
 
 /** Stillingar sem NOTANDINN setti á blaðið — húsið og hallinn — skrifast í hæðina svo þær lifi milli lota.
@@ -528,9 +564,15 @@ export function uppfaeraHaedir(
     /** Sjálfgefin stærð hæðarinnar (Teikning-px) í nýju stærðarreglunni: `staerd` stöðu sem er jöfn virkri stærð merkisins
      * (eigin staerd, annars þessi) skrifast ekki — merki án eigin stærðar fylgja þá áfram stærð hæðarinnar. */
     grunnStaerd?: number;
+    /** Merki sem notandinn hreyfði EKKI á borðinu (uttektVid): staðurinn í röðinni ræður, líka hafi appið fært það síðan. */
+    kyrrir?: ReadonlySet<string>;
+    /** Nýtt tæki → Nýtt-merkið sem það leysir af hólmi: auðkenni og staðarlýsing fylgja tækinu. */
+    erfdir?: ReadonlyMap<string, string>;
   } = {}
 ) {
   const g = opts.grunnStaerd;
+  const gomul = new Map<string, UttektMerki>();
+  for (const h of haedir) for (const m of Array.isArray(h.markers) ? h.markers : []) gomul.set(merkiLykill(m.unitId), m);
   const map = new Map<string, UttektStada>();
   stodur.forEach((s, k) => {
     const unitId = "unitId" in s && s.unitId != null ? kodaUnitId(s.unitId) : kodaUnitId(k);
@@ -570,7 +612,7 @@ export function uppfaeraHaedir(
       }
       // Óhreyft = staða táknsins (heiltölur) er innan námundunar frá vistuðu hnitunum. Ekki `=== Math.round(m.x)`:
       // hnit á borð við 4000,5 námundast upp en vörpunin fram og til baka (líka um skurð) gefur 4000,4999… → 4000.
-      const kyrrt = Math.abs(s.x - Number(m.x)) <= 0.5 + 1e-6 && Math.abs(s.y - Number(m.y)) <= 0.5 + 1e-6;
+      const kyrrt = opts.kyrrir?.has(key) || Math.abs(s.x - Number(m.x)) <= 0.5 + 1e-6 && Math.abs(s.y - Number(m.y)) <= 0.5 + 1e-6;
       const next: UttektMerki = { ...m, x: kyrrt ? m.x : s.x, y: kyrrt ? m.y : s.y, unitId: m.unitId };
       if (s.kind) next.kind = s.kind;
       if (s.sign) next.sign = s.sign;
@@ -592,7 +634,7 @@ export function uppfaeraHaedir(
     }
     map.forEach((s, key) => {
       if (sed.has(key)) return;
-      const merkiNy: UttektMerki = { unitId: s.unitId, x: s.x, y: s.y };
+      const merkiNy: UttektMerki = { ...erfaMerki(gomul, key, opts.erfdir), unitId: s.unitId, x: s.x, y: s.y };
       if (s.kind) merkiNy.kind = s.kind;
       if (s.sign) merkiNy.sign = s.sign;
       if (s.color) merkiNy.color = s.color;
@@ -610,6 +652,18 @@ export function uppfaeraHaedir(
     return { ...h, markers: uppf };
   });
   return { haedir: ut, breytt, ny, tekin };
+}
+
+/** Það sem merkið á sjálft og fylgir því milli hæða eða þegar Nýtt-merki verður að skráðu tæki. Áður týndust auðkennið
+ * („S3") sem búnaðargreiningin gaf, táknið sem notandinn valdi og „vantar"-merkingin. Staðarlýsingin („Nálægt: rými 101")
+ * fylgir aðeins þegar merkið stendur á sama stað — á annarri hæð er hún röng. */
+function erfaMerki(gomul: Map<string, UttektMerki>, key: string, erfdir?: ReadonlyMap<string, string>): Partial<UttektMerki> {
+  const nytt = erfdir?.get(key);
+  const g = gomul.get(nytt ?? key) as Record<string, unknown> | undefined;
+  if (!g) return {};
+  const ut: Record<string, unknown> = {};
+  for (const k of nytt ? ["audkenni", "stadur"] : ["audkenni", "takn", "vantar", "color", "rot", "staerd"]) if (g[k] != null) ut[k] = g[k];
+  return ut as Partial<UttektMerki>;
 }
 
 /** Nýtt stimpils-id á sniði Teikning-gluggans (433 setjaStimpil): `s:<merki>:<tími36><slembi4>`. */
@@ -726,7 +780,7 @@ export function byggjaStodurMargar(
       const unitId = kodaUnitId(s.uttektUnitId);
       const key = merkiLykill(unitId);
       if (!aBordi.has(key)) {
-        if (sjalf && erNyttLykill(key) && !s.hidden && inni) {
+        if (sjalf && erNyttLykill(key) && !erTillagaArnolds(key) && !s.hidden && inni) {
           // Nýtt-tákn: tengist skráðu tæki ef það er komið (sjálftenging), annars helst það Nýtt
           kostir.push({ s, i, p, nyttKey: key, flokkur: "tegund", tegund: tegundTakns(s.symbolId) ?? nyttTegundUrLykli(key) });
           continue;
@@ -840,7 +894,8 @@ export function taknFyrirMerki(
   frum: { b: number; h: number },
   staerd: number,
   grunnTeikning = STAERD_SJALF,
-  svaedi?: Svaedi | null
+  svaedi?: Svaedi | null,
+  haedId?: string
 ): SymbolObject {
   const stimpill = erStimpil(m);
   const nytt = !stimpill && erNyttMerki(m);
@@ -858,7 +913,7 @@ export function taknFyrirMerki(
     x: stadur.x,
     y: stadur.y,
     size: px,
-    label: stimpill ? "" : nytt ? NYTT_MIDI : stuttNumer(t?.serial),
+    label: stimpill ? (m.sign === "herbergi" && m.nr ? String(m.nr) : "") : nytt ? NYTT_MIDI : stuttNumer(t?.serial),
     rotation: rot,
     opacity: 1,
     locked: false,
@@ -870,6 +925,7 @@ export function taknFyrirMerki(
   };
   if (m.kind) s.uttektKind = m.kind;
   if (m.sign) s.uttektSign = m.sign;
+  if (haedId) s.uttektVid = { haedId, x: Number(m.x), y: Number(m.y) };
   // Plötuliturinn eins og Teikning teiknar hann (434 teiknaMerki: `color`, annars litur lykilsins) — aðeins geymdur ef
   // hann víkur frá lit safnsins.
   const virkur = liturLykils(lykill, typeof m.color === "string" ? m.color : null).bg;
@@ -998,20 +1054,25 @@ export function sidaHaedar(imageUrl: string | null | undefined): number {
 
 export function veljaUttektHaed(haedir: UttektHaed[], haedId?: string | null, planUrl?: string | null): UttektHaed | null {
   if (!haedir.length) return null;
-  if (haedId) {
-    const exact = haedir.find((x) => x.id === haedId);
-    if (exact) return exact;
-  }
+  if (haedId) return haedir.find((x) => x.id === haedId) ?? null;
   if (planUrl) {
     const match = haedir.find((x) => {
-      const inn = innflutningsSlod(x.image_url);
-      if (inn && inn === planUrl) return true;
-      const raw = String(x.image_url || "");
-      return raw.includes(planUrl) || raw.includes(encodeURIComponent(planUrl));
+      return erBladHaedar(x, planUrl);
     });
-    if (match) return match;
+    // 24.12.2026: blað sem er ekki á neinni hæð tengist ENGRI hæð. Áður fékk það 1. hæð og tækin hennar lentu á röngu blaði.
+    return match ?? null;
   }
-  return haedir.length === 1 ? haedir[0] : haedir[0];
+  return haedir[0];
+}
+
+/** Er slóðin blaðið sem hæðin sýnir? (líka frumritið þegar hæðin sýnir eintak í okkar geymslu) */
+export function erBladHaedar(h: UttektHaed, planUrl: string): boolean {
+  return [h.image_url, (h as { source_image_url?: string | null }).source_image_url].some((slod) => {
+    const inn = innflutningsSlod(slod);
+    if (inn && inn === planUrl) return true;
+    const raw = String(slod || "");
+    return !!raw && (raw.includes(planUrl) || raw.includes(encodeURIComponent(planUrl)));
+  });
 }
 
 export function uttektBordNafn(stadur: string, haed: UttektHaed): string {
@@ -1024,31 +1085,33 @@ export function finnaTengduMynd(objects: BoardObject[]): MyndMedTengingu | null 
 }
 
 /** Úttekt staðarins: hæðirnar (teikning_bord) og tækin. `leyfaTomt`: staður án úttektarteikningar skilar engum hæðum
- * og `anRadar: true` (fyrsta „Vista í úttekt" stofnar röðina) í stað villu. */
+ * og `anRadar: true` (fyrsta „Vista í úttekt" stofnar röðina) í stað villu. Nafn og tæki koma úr Slökkvitæki-appinu
+ * (app-bru.ts). `taekiThekkt: false` = listinn náðist ekki: viðmótið segir það, tómur `taeki` þýðir þá EKKI „engin tæki". */
 export async function saekjaUttekt(companyId: number, opts: { leyfaTomt?: boolean } = {}) {
   const sb = getSupabase();
   if (!sb) throw new Error("Engin tenging við gagnagrunn");
-  const [rod, fyr, taeki] = await Promise.all([
+  const [rod, app] = await Promise.all([
     sb.from("teikning_bord").select("company_id,markers,image_url,haedir,updated_at").eq("company_id", companyId).maybeSingle(),
-    sb.from("fyrirtaeki").select("id,nafn").eq("id", companyId).maybeSingle(),
-    sb.from("uttaeki").select("id,serial,type,status").eq("fyrirtaeki_id", companyId),
+    saekjaStadUrAppi(companyId),
   ]);
   if (rod.error) throw new Error(rod.error.message);
-  const nafn = (fyr.data as { nafn?: string } | null)?.nafn || "Staður " + companyId;
-  const taekiStadar = ((taeki.data as UttektTaeki[] | null) || []).filter(Boolean);
+  const nafn = app.svar?.stadur?.nafn || "Staður " + companyId;
+  const taekiStadar = (app.svar?.taeki || []).filter(Boolean);
+  const bru = { taekiThekkt: !!app.svar, taekiVilla: app.svar ? null : app.villa };
   if (!rod.data) {
     if (!opts.leyfaTomt) throw new Error("Þessi staður á enga vistaða úttektarteikningu — vistaðu hana fyrst í Slökkvitæki-appinu.");
-    if (fyr.error) throw new Error(fyr.error.message);
-    if (!fyr.data) throw new Error(`Staður ${companyId} fannst ekki í kerfinu.`);
-    return { nafn, haedir: [] as UttektHaed[], taeki: taekiStadar, anRadar: true };
+    // Fyrsta vistun stofnar röð: þá verður að vera víst að staðurinn sé til.
+    if (!app.svar) throw new Error(app.villa || BRU_VANTAR);
+    if (!app.svar.stadur) throw new Error(`Staður ${companyId} fannst ekki í kerfinu.`);
+    return { nafn, haedir: [] as UttektHaed[], taeki: taekiStadar, anRadar: true, uppfaert: null as string | null, ...bru };
   }
-  const r = rod.data as { markers: UttektMerki[]; image_url: string | null; haedir: UttektHaed[] | null };
+  const r = rod.data as { markers: UttektMerki[]; image_url: string | null; haedir: UttektHaed[] | null; updated_at: string | null };
   // Eldri raðir (fyrir hæðir): ein hæð í markers/image_url.
   const haedir: UttektHaed[] =
     Array.isArray(r.haedir) && r.haedir.length
       ? r.haedir
       : [{ id: "h1", nafn: "1. hæð", image_url: r.image_url, markers: r.markers || [] }];
-  return { nafn, haedir, taeki: taekiStadar, anRadar: false };
+  return { nafn, haedir, taeki: taekiStadar, anRadar: false, uppfaert: r.updated_at ?? null, ...bru };
 }
 
 /** Staður í kerfinu (fyrirtaeki) fyrir „Staður og hæð": nafn, heimilisfang og hve margar hæðir úttektin á (0 = engin
@@ -1093,10 +1156,7 @@ export async function leitaStodum(q: string, hamark = 12): Promise<StadurILeit[]
   const m = leitarMynstur(q);
   if (m.replace(/[_\s]/g, "").length < 2) return [];
   const numer = /^\d+$/.test(q.trim()) ? Number(q.trim()) : null;
-  const sia = [`nafn.ilike.%${m}%`, `heimilisfang.ilike.%${m}%`, ...(numer ? [`id.eq.${numer}`] : [])].join(",");
-  const { data, error } = await sb.from("fyrirtaeki").select("id,nafn,heimilisfang,status").or(sia).limit(40);
-  if (error) throw new Error(error.message);
-  const rodir = (data as { id: number; nafn: string | null; heimilisfang: string | null; status: string | null }[] | null) || [];
+  const rodir = await leitaIAppi(m, numer);
   const ids = rodir.map((r) => r.id);
   const fjoldi = new Map<number, number>();
   if (ids.length) {
@@ -1179,7 +1239,11 @@ export function nyHaedFraHluta(id: string, nafn: string, bh: BladHluti, skurdur:
 
 /** Stillingar vistunar: `leidrettAf` = hver leiðrétti veggina (sjálfgefið `turbopaint` — Agnar ýtti á „Vista í úttekt";
  * sjálfvirka verkferlið vistar með `sjalfvirkt`). */
-export type VistunarStillingar = { leidrettAf?: LeidrettAf };
+export type VistunarStillingar = {
+  leidrettAf?: LeidrettAf;
+  /** Samanburður, ekki vistun (sync-ljósin): borðið borið við röðina eins og það stendur, án þríhliða reglunnar. */
+  berSaman?: boolean;
+};
 
 /** Hluti vistunar: ein tengd mynd og hæðin hennar. */
 export type VistunarHluti = {
@@ -1289,10 +1353,31 @@ export function utbuaVistun(
             },
     };
   });
-  const b = byggjaStodurMargar(objects, lidir, nyttId, sjalf ? { taeki: sjalf.taeki, haedir: hs, nyttLykill: sjalf.nyttLykill } : undefined);
+  // Þríhliða samanburður (24.12.2026, sama regla og appið sjálft notar, 375): tákn sem stendur þar sem borðið fékk það var ekki
+  // hreyft hér. Hafi appið fært það, flutt á aðra hæð eða tekið það af á meðan gildir það — borðið færir ekkert til baka.
+  const iRod = new Map<string, string>();
+  for (const h of haedir) for (const mk of h.markers || []) iRod.set(merkiLykill(mk.unitId), h.id);
+  const kyrrir = new Set<string>();
+  const farin = new Set<string>();
+  const farinTakn: string[] = [];
+  for (const o of objects) {
+    if (opts.berSaman || o.type !== "symbol" || o.uttektUnitId == null || o.uttektUnitId === "" || !o.uttektVid || o.hidden) continue;
+    const i = myndTakns(o, lidir);
+    if (myndir[i].uttekt!.haedId !== o.uttektVid.haedId) continue;
+    const p = taknIMerki(o, lidir[i].mynd, lidir[i].frum, lidir[i].svaedi);
+    if (Math.abs(p.x - o.uttektVid.x) > 0.5 + 1e-6 || Math.abs(p.y - o.uttektVid.y) > 0.5 + 1e-6) continue;
+    const key = merkiLykill(o.uttektUnitId);
+    if (iRod.get(key) === o.uttektVid.haedId) kyrrir.add(key);
+    else if (!farin.has(key)) {
+      farin.add(key);
+      farinTakn.push(o.id);
+    }
+  }
+  const virkir = farinTakn.length ? objects.filter((o) => !farinTakn.includes(o.id)) : objects;
+  const b = byggjaStodurMargar(virkir, lidir, nyttId, sjalf ? { taeki: sjalf.taeki, haedir: hs, nyttLykill: sjalf.nyttLykill } : undefined);
   // Nýtt-merki sem fengu skráð tæki (sjálftenging) fara úr hæðinni — tækið kemur í staðinn
   const nyttTengd = b.hlutar.flatMap((h) => h.sjalftengd.flatMap((x) => (x.varNytt ? [x.varNytt] : [])));
-  let breytt = 0, ny = 0, tekin = 0, veggirAlls = 0;
+  let breytt = 0, ny = 0, tekin = 0, veggirAlls = 0, veggirAnnars = 0;
   /** Hæðir sem fengu nýja stimpilStaerd („Stærð allra merkja"). */
   const stimpilBreytt: string[] = [];
   const veggjaFjoldi: number[] = [];
@@ -1303,7 +1388,8 @@ export function utbuaVistun(
     thekking.push(thekkt);
     const fjarlaegja = [...(thekkt ? thekkt.filter((k) => !b.aBordi.has(k)) : []), ...nyttTengd];
     const T = lidir[i].vidmid?.alltaf ? lidir[i].vidmid!.grunnTeikning : undefined;
-    const u = uppfaeraHaedir(hs, t.haedId, b.hlutar[i].stodur, { fjarlaegja, grunnStaerd: T });
+    const erfdir = new Map(b.hlutar[i].sjalftengd.flatMap((x) => (x.varNytt ? [[merkiLykill(x.unitId), x.varNytt] as const] : [])));
+    const u = uppfaeraHaedir(hs, t.haedId, b.hlutar[i].stodur, { fjarlaegja, grunnStaerd: T, kyrrir, erfdir });
     hs = u.haedir;
     // „Stærð allra merkja" breytt á borðinu → stimpilStaerd hæðarinnar (Teikning sýnir þá sömu stærð); annars ósnert.
     if (T != null && T !== (t.stimpilStaerdVid ?? grunnStaerdHaedar(hs.find((h) => h.id === t.haedId)))) {
@@ -1315,8 +1401,13 @@ export function utbuaVistun(
     tekin += u.tekin;
     // Veggirnir fylgja með, með tegund (veggur/gler/hurð), og hæðin merkist leiðrétt í TurboPaint — ef einhverjir eru
     // á myndinni; annars haldast þeir sem fyrir voru.
-    const veggir = veggirIFrum(objects, m, lidir[i].frum, lidir[i].svaedi);
-    hs = skrifaVeggiIHaed(hs, t.haedId, veggir, kl, opts.leidrettAf ?? "turbopaint");
+    const veggir = veggirIFrum(objects, m, lidir[i].frum, lidir[i].svaedi, true);
+    // Veggir sem enginn snerti hér eru ekki skrifaðir: borð sem hefur staðið opið frá morgni setti annars gömlu veggina yfir þá
+    // sem voru lagaðir annars staðar á meðan. Sjálfvirka verkferlið skrifar alltaf sína.
+    const osnertir = !!t.veggirVid && opts.leidrettAf !== "sjalfvirkt" && t.veggirVid === veggjaFingrafar(objects, m);
+    const medVeggjum = skrifaVeggiIHaed(hs, t.haedId, veggir, kl, opts.leidrettAf ?? "turbopaint");
+    if (!osnertir) hs = medVeggjum;
+    else if (medVeggjum.some((h, j) => h !== hs[j])) veggirAnnars++;
     hs = skrifaStillingarIHaed(hs, t.haedId, t, m, lidir[i].frum, lidir[i].svaedi);
     veggjaFjoldi.push(veggir.length);
     veggirAlls += veggir.length;
@@ -1346,9 +1437,13 @@ export function utbuaVistun(
     ny,
     tekin,
     otengd: summa((h) => h.otengd),
+    /** Tákn sem appið hafði þegar flutt á aðra hæð eða tekið af teikningunni — þau fara líka af borðinu. */
+    farinTakn,
     utan: summa((h) => h.utan),
     tvitekin: summa((h) => h.tvitekin),
     veggir: veggirAlls,
+    /** Hæðir þar sem veggirnir voru lagaðir annars staðar og borðið sýnir enn þá eldri. */
+    veggirAnnars,
     nyirStimplar: b.hlutar.flatMap((h) => h.nyirStimplar),
     /** Merki (fyrstu) hæðarinnar sem borðið sýnir ekki — sjá `hlutar` fyrir hverja hæð. */
     utanBords: hlutar[0].utanBords,
@@ -1373,6 +1468,47 @@ export function utbuaVistun(
       return s;
     }, {}),
   };
+}
+
+/** Hlutir sem breyttust (eða bættust við/hurfu) frá því `sent` fór af stað: notandinn vann áfram á meðan beðið var. */
+export function breyttFra(sent: BoardObject[], nu: BoardObject[]): Set<string> {
+  const a = new Map(sent.map((o) => [o.id, o]));
+  const ut = new Set<string>();
+  for (const o of nu) {
+    if (a.get(o.id) !== o) ut.add(o.id);
+    a.delete(o.id);
+  }
+  for (const id of a.keys()) ut.add(id);
+  return ut;
+}
+
+/** Eftir „Vista í úttekt": hvert tengt tákn fær staðinn sem stendur í röðinni sem viðmið (`uttektVid`), og standi það
+ * annars staðar en röðin segir (appið færði það á meðan) er það fært þangað. Skilar aðeins táknum sem breytast. */
+export function samstillaTakn(objects: BoardObject[], haedir: UttektHaed[], hreyfd?: Set<string>): { id: string; patch: Partial<SymbolObject> }[] {
+  const ut: { id: string; patch: Partial<SymbolObject> }[] = [];
+  const stadir = new Map<string, { m: UttektMerki; haedId: string }>();
+  for (const h of haedir) for (const m of h.markers || []) stadir.set(merkiLykill(m.unitId), { m, haedId: h.id });
+  for (const o of objects) {
+    if (o.type !== "symbol" || o.uttektUnitId == null || o.uttektUnitId === "") continue;
+    const s = stadir.get(merkiLykill(o.uttektUnitId));
+    const mynd = myndTaknsins(objects, o);
+    if (!s || !mynd?.uttekt || mynd.uttekt.haedId !== s.haedId) continue;
+    const v = vorpunMyndar(mynd);
+    if (!v) continue;
+    const x = Number(s.m.x), y = Number(s.m.y);
+    const patch: Partial<SymbolObject> = {};
+    const p = taknIMerki(o, mynd, v.frum, v.svaedi);
+    // tákn sem notandinn færði á meðan vistunin var á leiðinni stendur þar sem hann setti það; næsta vistun tekur það með
+    if (!hreyfd?.has(o.id) && (Math.abs(p.x - x) > 0.5 + 1e-6 || Math.abs(p.y - y) > 0.5 + 1e-6)) {
+      const st = merkiIBord(s.m, mynd, v.frum, o.size, o.rotation || 0, v.svaedi);
+      patch.x = st.x;
+      patch.y = st.y;
+    }
+    const vid = o.uttektVid;
+    if (!vid || vid.haedId !== s.haedId || vid.x !== x || vid.y !== y) patch.uttektVid = { haedId: s.haedId, x, y };
+    if (Object.keys(patch).length) ut.push({ id: o.id, patch });
+  }
+  return ut;
 }
 
 /** Mini TurboPrint skrifar veggjalínur á virku hæðina með sömu vörpun og fulli ritillinn. */
@@ -1414,24 +1550,37 @@ export async function vistaIUttekt(objects: BoardObject[], stimpilBound = 56, op
   const t = mynd.uttekt;
   const sb = getSupabase();
   if (!sb) throw new Error("Engin tenging við gagnagrunn");
-  // Staður án úttektarteikningar („Staður og hæð" → + Ný hæð): fyrsta vistun stofnar röðina.
-  const nu = await saekjaUttekt(t.companyId, { leyfaTomt: true });
-  // Sjálftenging við tæki staðarins (ferskur listi): ótengd tækjatákn → óstaðsett tæki af sömu tegund, afgangurinn Nýtt
-  const u = utbuaVistun(objects, nu.haedir, new Date().toISOString(), nyttStimpilId, stimpilBound, { taeki: nu.taeki }, opts);
-  const fyrsta = u.haedir[0];
-  const rod = {
-    haedir: u.haedir,
-    markers: fyrsta.markers || [],
-    updated_at: new Date().toISOString(),
-    updated_by: "TurboPaint",
-  };
-  const { error, data } = nu.anRadar
-    ? await sb
-        .from("teikning_bord")
-        .insert({ company_id: t.companyId, image_url: fyrsta.image_url ?? null, ...rod })
-        .select("company_id")
-    : await sb.from("teikning_bord").update(rod).eq("company_id", t.companyId).select("company_id");
-  if (error) throw new Error(error.message);
-  if (!data || !data.length) throw new Error("Ekkert var skrifað — röðin fannst ekki eða aðgangi var hafnað.");
-  return { ...u, nafn: nu.nafn, taeki: nu.taeki };
+  // Vörður gegn samtímaskrifum (24.12.2026, sami og í Mini): röðin er aðeins skrifuð sé hún enn eins og hún var lesin.
+  // Hafi appið (eða önnur vél) vistað á milli er hún lesin aftur og merkin felld inn í nýju röðina.
+  for (let tilraun = 0; tilraun < 3; tilraun++) {
+    // Staður án úttektarteikningar („Staður og hæð" → + Ný hæð): fyrsta vistun stofnar röðina.
+    const nu = await saekjaUttekt(t.companyId, { leyfaTomt: true });
+    // Sjálftenging við tæki staðarins (ferskur listi): ótengd tækjatákn → óstaðsett tæki af sömu tegund, afgangurinn Nýtt
+    const u = utbuaVistun(objects, nu.haedir, new Date().toISOString(), nyttStimpilId, stimpilBound, { taeki: nu.taeki }, opts);
+    const fyrsta = u.haedir[0];
+    const rod = {
+      haedir: u.haedir,
+      markers: fyrsta.markers || [],
+      // image_url speglar alltaf fyrstu hæðina (kort, listar og forskoðun lesa hana)
+      ...(fyrsta.image_url || nu.anRadar ? { image_url: fyrsta.image_url ?? null } : {}),
+      updated_at: new Date().toISOString(),
+      updated_by: "TurboPaint",
+    };
+    if (nu.anRadar) {
+      const { error, data } = await sb.from("teikning_bord").insert({ company_id: t.companyId, ...rod }).select("company_id");
+      if (error?.code === "23505") continue; // önnur vél stofnaði röðina á milli
+      if (error) throw new Error(error.message);
+      if (!data?.length) throw new Error("Ekkert var skrifað — aðgangi var hafnað.");
+    } else {
+      const uppfaera = sb.from("teikning_bord").update(rod).eq("company_id", t.companyId);
+      const { error, data } = await (nu.uppfaert == null
+        ? uppfaera.is("updated_at", null)
+        : uppfaera.eq("updated_at", nu.uppfaert)
+      ).select("company_id");
+      if (error) throw new Error(error.message);
+      if (!data?.length) continue; // röðin breyttist á milli
+    }
+    return { ...u, nafn: nu.nafn, taeki: nu.taeki, taekiThekkt: nu.taekiThekkt };
+  }
+  throw new Error("Úttektin breyttist í vistun. Ýttu aftur á „Vista í úttekt“.");
 }

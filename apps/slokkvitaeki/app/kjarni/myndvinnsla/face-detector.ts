@@ -19,8 +19,9 @@ export async function createFaceDetector() {
     detect(image: HTMLImageElement): Point[][] {
       const scale = Math.min(1, 960 / Math.max(image.naturalWidth, image.naturalHeight));
       const input = document.createElement('canvas');
-      input.width = Math.max(1, Math.round(image.naturalWidth * scale));
-      input.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      // Margfeldi af 4: MediaPipe hrynur á sumum öðrum breiddum (t.d. 719 px).
+      input.width = Math.max(4, Math.round((image.naturalWidth * scale) / 4) * 4);
+      input.height = Math.max(4, Math.round((image.naturalHeight * scale) / 4) * 4);
       input.getContext('2d')!.drawImage(image, 0, 0, input.width, input.height);
       return detector.detect(input).faceLandmarks;
     },

@@ -5,6 +5,7 @@
 // setur stimpla Teikning-gluggans (NÚ, ÚT, SL, RAF, skilti …) sem vistast þangað. Ekkert skrifast fyrr en „Vista í úttekt".
 
 import { useEffect, useMemo, useState } from "react";
+import { APPID, appGluggi, BRU_VANTAR } from "../../lib/board/app-bru";
 import { useHamur } from "../../lib/board/hamir";
 import { TAEKI_DRAG_TYPE } from "../../lib/board/markup-kit";
 import { useBoardStore } from "../../lib/board/store";
@@ -80,7 +81,7 @@ export function TaekjaListi({ onFocusObject }: { onFocusObject?: (id: string) =>
       objects,
       lidir,
       () => "s:x:0",
-      rettGogn ? { taeki: rettGogn.taeki, haedir: rettGogn.haedir, nyttLykill: (t) => "n:" + t + ":forskodun" } : undefined
+      rettGogn && rettGogn.taekiThekkt !== false ? { taeki: rettGogn.taeki, haedir: rettGogn.haedir, nyttLykill: (t) => "n:" + t + ":forskodun" } : undefined
     );
     const nytt: Partial<Record<TaekjaTegund, number>> = {};
     for (const h of b.hlutar) for (const [k, n] of Object.entries(h.nytt) as [TaekjaTegund, number][]) nytt[k] = (nytt[k] ?? 0) + n;
@@ -117,14 +118,14 @@ export function TaekjaListi({ onFocusObject }: { onFocusObject?: (id: string) =>
         aria-expanded={opid}
       >
         <span className="text-[11px] font-medium tracking-[0.12em] text-[#FE653F]">
-          TÆKI STAÐARINS{rettGogn ? ` · ${listi.length}` : ""}
+          TÆKI STAÐARINS{rettGogn ? ` · ${rettGogn.taekiThekkt === false && !listi.length ? "?" : listi.length}` : ""}
         </span>
         <span className="text-[11px] text-stone-500">{opid ? "−" : "+"}</span>
       </button>
       {opid ? (
         <div className="space-y-2 px-2 pb-2">
           {mynd?.uttekt ? <StaerdAllraMerkja myndId={mynd.id} /> : null}
-          {rettGogn ? (
+          {rettGogn && (rettGogn.taekiThekkt !== false || listi.length) ? (
             <div className="text-[10.5px] leading-snug text-stone-400">
               {her} á teikningu · {onnur} á öðrum hæðum · {ekki} óstaðsett
             </div>
@@ -164,7 +165,24 @@ export function TaekjaListi({ onFocusObject }: { onFocusObject?: (id: string) =>
                 <input type="checkbox" checked={adeinsOstadsett} onChange={(e) => setAdeinsOstadsett(e.target.checked)} />
                 Sýna aðeins óstaðsett
               </label>
-              {!listi.length ? <div className="text-[11px] text-stone-500">Engin tæki skráð á staðinn.</div> : null}
+              {rettGogn.taekiThekkt === false && !listi.length ? (
+                <div className="space-y-1.5 text-[11.5px] leading-snug text-amber-200">
+                  <div>{rettGogn.taekiVilla || BRU_VANTAR}</div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {appGluggi() ? (
+                      <button type="button" className="min-h-9 rounded bg-white/10 px-2.5 text-stone-100 hover:bg-white/15" onClick={() => cid && void useUttektGogn.getState().hlada(cid)}>
+                        Reyna aftur
+                      </button>
+                    ) : (
+                      <a className="inline-flex min-h-9 items-center rounded bg-white/10 px-2.5 text-stone-100 hover:bg-white/15" href={`${APPID}/#company/${cid}`} target="_blank" rel="noreferrer">
+                        Opna staðinn í appinu
+                      </a>
+                    )}
+                  </div>
+                </div>
+              ) : !listi.length ? (
+                <div className="text-[11px] text-stone-500">Engin tæki skráð á staðinn.</div>
+              ) : null}
               {listi.length && !hopar.length ? <div className="text-[11px] text-stone-500">Ekkert passar við síuna.</div> : null}
               <div className="space-y-1.5">
                 {hopar.map((h) => (

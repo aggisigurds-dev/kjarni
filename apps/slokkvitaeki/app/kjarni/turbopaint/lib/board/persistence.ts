@@ -516,6 +516,22 @@ async function openBoardId(id: string, fallbackDoc?: BoardDocument) {
   await rememberBoard({ id, name: state.name, updatedAt: lastUpdatedAt }, true);
 }
 
+/** Djúptengill á borð (`?bord=<id>`): borðið verður „síðast opnað" ÁÐUR en loadBoard keyrir, svo aðeins það er sótt.
+ * false = borðið er hvorki í tækinu né skýinu; ekkert breytist þá og loadBoard opnar síðasta borð eins og venjulega. */
+export async function veljaBordVidRaesingu(id: string): Promise<boolean> {
+  if (!(await get(boardKey(id)))) {
+    const sb = getSupabase();
+    if (!sb) return false;
+    const q = sb.from("turbopaint_boards").select("id, deleted").eq("id", id);
+    const sig = timeoutSignal(6000);
+    const { data, error } = await (sig ? q.abortSignal(sig) : q).maybeSingle();
+    // Hægt eða ekkert net er ekki „borðið er ekki til": loadBoard reynir þá sjálft og kallarinn sér hvort það tókst.
+    if (!error && (!data || data.deleted)) return false;
+  }
+  await writeIndex({ ...(await readIndex()), currentId: id });
+  return true;
+}
+
 export async function loadBoard() {
   // Skoðun opnar ekkert borð — síðasta borðið (og borðalistinn) er látið ósnert.
   if (erSkodun()) return;
@@ -817,6 +833,24 @@ export async function lesaBordDocStadbundid(id: string): Promise<BoardDocument |
   return (await get<BoardDocument>(boardKey(id))) ?? null;
 }
 
+/** Skjal borðs til LESTURS (staðbundið eintak eða skýið, það sem er nýrra) — opna borðið er ósnert.
+ * `naed` = skýið svaraði. Sé það ósatt er ekki vitað hvað er á borðinu og það má ekki skrifa yfir það. */
+export async function lesaBordDoc(id: string): Promise<{ doc: BoardDocument | null; naed: boolean }> {
+  const heima = await lesaBordDocStadbundid(id).catch(() => null);
+  const sb = getSupabase();
+  if (!sb) return { doc: heima, naed: !!heima };
+  try {
+    const q = sb.from("turbopaint_boards").select("doc").eq("id", id).eq("deleted", false);
+    const sig = timeoutSignal(8000);
+    const { data, error } = await (sig ? q.abortSignal(sig) : q).maybeSingle();
+    if (error) return { doc: heima, naed: false };
+    const sky = (data?.doc as BoardDocument | undefined) ?? null;
+    return { doc: sky && (!heima || erNyrra(sky.updatedAt, heima.updatedAt)) ? sky : heima, naed: true };
+  } catch {
+    return { doc: heima, naed: false };
+  }
+}
+
 /** Eyðir borði eftir auðkenni (Verkefni-forsíðan og „Eyða þessu borði", Agnar 15.11.2026: „ég eyði þá líklegast þeim
  * úreltu"). Mjúk eyðing: röðin stendur í skýinu með deleted=true (og fyrri útgáfur í turbopaint_boards_history).
  * SKÝ FYRST, líka fyrir opna borðið: mistakist ský-eyðingin er ENGU breytt staðbundið — annars kæmi borðið aftur úr
@@ -891,7 +925,7 @@ export async function clearBoard() {
 
 /** Opnar tómt skoðunarborð í minni. Síðasta borðið, borðalistinn og samstillingin eru ósnert. */
 export function opnaSkodun(titill: string, slod: string) {
-  useSkodun.setState({ virk: true, titill, slod, grunnur: null, vistar: false, drog: null, uttekt: false, vidBreytingu: false });
+  useSkodun.setState({ virk: true, titill, slod, grunnur: null, vistar: false, drog: null, uttekt: false, vidBreytingu: false, bordId: null });
   if (typeof window !== "undefined") window.clearTimeout(pushTimer);
   currentBoardId = null;
   lastContentJson = "";
@@ -921,7 +955,7 @@ export async function haettaBidOgHlada() {
 /** Skoðun lýkur (vistuð, eða skipt yfir á annað borð) — venjuleg vistun tekur við. */
 function haettaSkodun() {
   if (!erSkodun()) return;
-  useSkodun.setState({ virk: false, grunnur: null, vistar: false, drog: null, uttekt: false, vidBreytingu: false });
+  useSkodun.setState({ virk: false, grunnur: null, vistar: false, drog: null, uttekt: false, vidBreytingu: false, bordId: null });
   installSyncListeners();
 }
 
@@ -946,12 +980,15 @@ export async function vistaSkodunSemBord(): Promise<{ id: string; sky: "synced" 
       const merki: ThjalfunMerki = { drog: drog.fingur, yfirfarid: true, kl: new Date().toISOString() };
       useBoardStore.getState().patchObject(drog.planId, { thjalfun: merki } as Partial<BoardObject>, false);
     }
+    // Hæð sem á borð fyrir: sama borð, ekki annað með sama nafni. Efnið hér er nýrra en skýið (dirtySincePush) svo
+    // pullIfNewer dragi ekki gamla eintakið yfir það.
+    const fyrir = useSkodun.getState().bordId;
     haettaSkodun();
-    const id = newId();
+    const id = fyrir ?? newId();
     currentBoardId = id;
     lastContentJson = "";
     lastUpdatedAt = "";
-    dirtySincePush = false;
+    dirtySincePush = !!fyrir;
     await persistBoard();
     if (typeof window !== "undefined") window.clearTimeout(pushTimer);
     await pushBoard();

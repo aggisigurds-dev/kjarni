@@ -6,7 +6,8 @@ import { create } from "zustand";
 import { useBoardStore } from "./store";
 import { saekjaUttekt, type UttektHaed, type UttektTaeki } from "./uttekt";
 
-export type UttektGogn = { companyId: number; nafn: string; haedir: UttektHaed[]; taeki: UttektTaeki[] };
+/** `taekiThekkt: false` = tækjalistinn náðist ekki (TurboPaint opnað án appsins): tómur `taeki` þýðir þá EKKI „engin tæki". */
+export type UttektGogn = { companyId: number; nafn: string; haedir: UttektHaed[]; taeki: UttektTaeki[]; taekiThekkt?: boolean; taekiVilla?: string | null };
 
 export const useUttektGogn = create<{
   gogn: UttektGogn | null;
@@ -24,7 +25,7 @@ export const useUttektGogn = create<{
     set({ hledur: companyId, villa: null });
     try {
       const u = await saekjaUttekt(companyId);
-      set({ gogn: { companyId, nafn: u.nafn, haedir: u.haedir, taeki: u.taeki }, hledur: null });
+      set({ gogn: { companyId, nafn: u.nafn, haedir: u.haedir, taeki: u.taeki, taekiThekkt: u.taekiThekkt, taekiVilla: u.taekiVilla }, hledur: null });
     } catch (err) {
       set({ hledur: null, villa: err instanceof Error ? err.message : "Gat ekki sótt tækjalistann" });
     }

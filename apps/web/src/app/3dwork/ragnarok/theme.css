@@ -321,3 +321,70 @@
     border-radius: 8px;
   }
 }
+
+/* Phone move dock — a light work surface (readable slate-ink text, per the
+   rule at the top of this file) in the bench's own materials: cream panel,
+   the same satin-gold edge as the chrome, bronze only for the main action. */
+.wb-theme .wb-dock {
+  background: var(--wb-panel);
+  border-top: 1px solid var(--wb-panel-border);
+  box-shadow: 0 -10px 28px rgb(20 18 15 / 16%);
+}
+.wb-theme .wb-dock::before {
+  content: '';
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  top: 0;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, #b79556 25%, #d8bd86 50%, #977543 75%, transparent);
+}
+/* A finger-sized key: field white on cream, tool border, pressed = tool hover. */
+.wb-theme .wb-key {
+  border: 1px solid var(--wb-tool-border);
+  border-radius: 10px;
+  background: var(--wb-field-bg);
+  color: var(--wb-ink);
+}
+.wb-theme .wb-key:active {
+  background: var(--wb-tool-hover);
+}
+/* Secondary gold: outlined, never filled — the fill belongs to the bronze button. */
+.wb-theme .wb-key-gold {
+  border: 1px solid #a88547;
+  border-radius: 10px;
+  background: var(--wb-field-bg);
+  color: var(--wb-label);
+}
+.wb-theme .wb-key-gold:active {
+  background: var(--wb-tool-hover);
+}
+/* A recessed tray that groups related keys (align, each nudge axis). */
+.wb-theme .wb-well {
+  border: 1px solid var(--wb-tool-border);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--wb-tool-hover) 55%, transparent);
+}
+/* Material 3 asks for 48 dp touch targets: this grows the hit area 4 px each
+   way without growing the key (chips stay 40 px to the eye, 48 px to a finger). */
+.wb-theme .wb-hit {
+  position: relative;
+}
+.wb-theme .wb-hit::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+}
+/* The M3 bottom-sheet drag handle: 32 × 4, on-surface-variant at low strength. */
+.wb-theme .wb-handle {
+  position: absolute;
+  left: 50%;
+  top: 6px;
+  width: 32px;
+  height: 4px;
+  border-radius: 999px;
+  transform: translateX(-50%);
+  background: color-mix(in srgb, var(--wb-ink-mute) 45%, transparent);
+  pointer-events: none;
+}
