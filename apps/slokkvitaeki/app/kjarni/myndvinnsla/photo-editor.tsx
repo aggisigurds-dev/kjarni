@@ -605,6 +605,9 @@ export function PhotoEditor() {
    * upplausn) og sett inn í staðinn, svo allar aðrar stillingar haldast og leggjast ofan á. */
   async function removeRedEyes() {
     if (!image || !faces.length) return;
+    // Sé önnur mynd opnuð á meðan má eldri myndin ekki koma aftur í stað þeirrar nýju.
+    const requestId = loadId.current;
+    const stale = () => requestId !== loadId.current;
     setRedEye('working');
     try {
       const width = image.naturalWidth;
@@ -637,6 +640,7 @@ export function PhotoEditor() {
         const next = new Image();
         next.src = url;
         await next.decode();
+        if (stale()) return;
         beforeRedEye.current = beforeRedEye.current ?? image;
         setImage(next);
         setRedEye('done');
@@ -644,7 +648,7 @@ export function PhotoEditor() {
         URL.revokeObjectURL(url);
       }
     } catch {
-      setRedEye('failed');
+      if (!stale()) setRedEye('failed');
     }
   }
 
@@ -743,6 +747,9 @@ export function PhotoEditor() {
                     onPointerCancel={finishStroke}
                     onLostPointerCapture={finishStroke}
                   />
+                  {before && redEye === 'done' && beforeRedEye.current && box.width > 0 && (
+                    <OriginalOverlay image={beforeRedEye.current} box={box} />
+                  )}
                   {guidesVisible && guides && box.width > 0 && (
                     <GuideOverlay
                       guides={guides}
@@ -1020,6 +1027,27 @@ export function PhotoEditor() {
 }
 
 /** Sýna hvað stillingarnar ná til, og laga valið með pensli ef greiningin hitti ekki. */
+/** „Fyrir“ eftir rauðaugnalagfæringu: teiknivélin geymir leiðréttu myndina, svo sú
+ * upprunalega er lögð yfir strigann á meðan samanburðurinn er sýndur. */
+function OriginalOverlay({ image, box }: { image: HTMLImageElement; box: { left: number; top: number; width: number; height: number } }) {
+  const sheet = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    const target = sheet.current;
+    if (!target) return;
+    const scale = Math.min(1, 2000 / Math.max(image.naturalWidth, image.naturalHeight));
+    target.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    target.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    target.getContext('2d')?.drawImage(image, 0, 0, target.width, target.height);
+  }, [image]);
+  return (
+    <canvas
+      ref={sheet}
+      aria-hidden="true"
+      style={{ position: 'absolute', left: box.left, top: box.top, width: box.width, height: box.height, maxWidth: 'none', maxHeight: 'none', pointerEvents: 'none' }}
+    />
+  );
+}
+
 function SelectionTools({ shown, onShow, tool, onTool, size, onSize, edited, onReset }: {
   shown: boolean;
   onShow: (shown: boolean) => void;
