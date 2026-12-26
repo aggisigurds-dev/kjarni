@@ -70,3 +70,17 @@ test("v2 layouts keep the user's order and only prepend brand-new pin items", ()
   assert.equal(layout.order[2], "/kjarni/myndvinnsla");
   assert.equal(layout.order[3], "/kjarni/artcraft/heilmynd");
 });
+
+test("flokkun heldur röð notandans og setur óþekktan flokk í þann síðasta", async () => {
+  const { groupShortcuts } = await import("./layout-state.ts");
+  const catalog = [
+    { href: "/a", name: "A", icon: "a", group: "edit" },
+    { href: "/b", name: "B", icon: "b", group: "video" },
+    { href: "/c", name: "C", icon: "c", group: "edit" },
+    { href: "/d", name: "D", icon: "d", group: "ekki-til" },
+    { href: "/e", name: "E", icon: "e" },
+  ];
+  const groups = [{ id: "edit", label: "Breyta" }, { id: "video", label: "Myndband" }, { id: "audio", label: "Hljóð" }, { id: "apps", label: "Annað" }];
+  const out = groupShortcuts(["/c", "/e", "/b", "/a", "/d", "/horfið"], catalog, groups);
+  assert.deepEqual(out.map((g) => [g.id, g.hrefs]), [["edit", ["/c", "/a"]], ["video", ["/b"]], ["apps", ["/e", "/d"]]]);
+});

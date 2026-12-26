@@ -2754,3 +2754,71 @@
   margin: 0;
 }
 
+
+/* ── ArtCraft: ljóst þema í Heimdall-litum (26.12.2026) ──────────────────────
+   ArtCraft málast alltaf á ljósa útlitinu (skins.ts → ARTCRAFT_SKIN). Litirnir eru
+   þeir sömu og í Heimdall: blár #0849b4 á ísbláum grunni, hvít spjöld með mjúkum skugga. */
+.stn[data-tool="artcraft"][data-skin="brunaholf"] {
+  --m-navy: #0b2146;
+  --m-bg: #edf3fb;
+  --m-ink: #0b2146;
+  --m-soft: #536982;
+  --m-line: #cbd8ea;
+  --m-org: #0849b4;
+  --m-org-hover: #063c9f;
+  --m-card: #ffffff;
+  --m-muted: #e6eefa;
+  --m-head: rgba(246, 249, 255, 0.96);
+  --m-hud: #0849b4;
+  --m-radius: 13px;
+  background: linear-gradient(128deg, #f9fbff, #ecf2fc);
+  color: #0b2146;
+}
+
+html[data-kjarni-skin="brunaholf"]:has(.stn[data-tool="artcraft"]),
+html[data-kjarni-skin="brunaholf"]:has(.stn[data-tool="artcraft"]) body {
+  background: #edf3fb;
+}
+
+.stn[data-tool="artcraft"][data-skin="brunaholf"] .stn-bar {
+  background: linear-gradient(#fff, #f6f9ff);
+  border-bottom: 1px solid #cbd8ea;
+  box-shadow: 0 2px 8px #12408109;
+}
+
+.stn[data-tool="artcraft"][data-skin="brunaholf"] .stn-home {
+  color: #0b2146;
+}
+
+.stn[data-tool="artcraft"][data-skin="brunaholf"] .stn-home span {
+  color: #0849b4;
+}
+
+.stn[data-tool="artcraft"][data-skin="brunaholf"] .stn-tools a {
+  color: #536982;
+  background: none;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.stn[data-tool="artcraft"][data-skin="brunaholf"] .stn-tools a:hover {
+  color: #0849b4;
+}
+
+.stn[data-tool="artcraft"][data-skin="brunaholf"] .stn-tools a.on {
+  color: #063f9e;
+  background: linear-gradient(110deg, #edf6ff, #c8e4ff);
+  box-shadow: inset 0 -2px 0 #0966e3;
+  border-radius: 8px;
+}
+
+.stn[data-tool="artcraft"][data-skin="brunaholf"] .ac-dock {
+  background: #ffffffd9;
+  border-bottom-color: #cbd8ea;
+}
+
+.stn[data-tool="artcraft"][data-skin="brunaholf"] .ac-dock a.on {
+  background: linear-gradient(#106bed, #0450c6 50%, #063c9f);
+  color: #fff;
+  box-shadow: 0 2px 5px #0f377626, inset 0 1px #6db7ff;
+}
