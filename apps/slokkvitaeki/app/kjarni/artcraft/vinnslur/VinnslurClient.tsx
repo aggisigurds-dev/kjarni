@@ -15,6 +15,7 @@ const TOOL_META: Record<string, { name: string; icon: string; href: string }> = 
   skyjastudio: { name: "Skýjastúdíó", icon: "☁️", href: "/kjarni/artcraft/skyjastudio" },
   skyjahreyfimynd: { name: "Skýjahreyfimynd", icon: "🌥️", href: "/kjarni/artcraft/skyjahreyfimynd" },
   "skyjahreyfi-v2": { name: "Skýjahreyfi V2", icon: "🌀", href: "/kjarni/artcraft/skyjahreyfi-v2" },
+  "skyjahreyfi-v3": { name: "Skýjahreyfi V3", icon: "🎞️", href: "/kjarni/artcraft/skyjahreyfi-v3" },
   upplyfting: { name: "Upplyfting", icon: "🔍", href: "/kjarni/artcraft/upplyfting" },
   breyta: { name: "Breyta mynd", icon: "🪄", href: "/kjarni/artcraft/breyta" },
   tonsmid: { name: "Tónsmíð", icon: "🎵", href: "/kjarni/artcraft/tonsmid" },

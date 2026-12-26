@@ -1,0 +1,589 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { StationChrome } from "../../StationChrome";
+import { artcraftHubHref, artcraftToolsHref } from "../apps";
+import "../artcraft.css";
+import SafetyMark from "../SafetyMark";
+import StagingPicker from "../StagingPicker";
+import { uploadForReplicate } from "../uploadToStorage";
+import { useStagedSource } from "../useStagedSource";
+import { clearResult, formatSavedTime, loadResult, saveResult } from "../savedResults";
+import { formatEta } from "../replicateProgress";
+import FrameSave from "../video/FrameSave";
+import { extractFrameAt, formatMediaBytes, loadVideoMeta, stitchSegments } from "../video/frames";
+import {
+  DEFAULT_WAN_PROMPT,
+  DEFAULT_WAN_SETTINGS,
+  generateWanVideo,
+  WAN_A14B_MAX_FRAMES,
+  WAN_ASPECT_RATIOS,
+  WAN_MAX_FRAMES,
+  WAN_RESOLUTIONS,
+  type WanAspectRatio,
+  type WanEngine,
+  type WanResolution,
+  type WanSettings,
+} from "../skyjahreyfi-v2/wan";
+import { clampKedjuLengd, KEDJA_MAX_SEK, KEDJA_MIN_SEK, kedjuAaetlun, saumaPunktar } from "./kedja";
+
+const SAVED_KEY = "skyjahreyfi-v3";
+const SETTINGS_KEY = "kjarni_private_skyjahreyfi_v3_settings";
+const PHOTO_ACCEPT = "image/jpeg,image/png,image/webp";
+const FPS = 16;
+
+type V3Settings = {
+  prompt: string;
+  negativePrompt: string;
+  markSek: number;
+  wanEngine: WanEngine;
+  resolution: WanResolution;
+  aspectRatio: WanAspectRatio;
+  disableSafetyChecker: boolean;
+};
+
+const DEFAULT_V3: V3Settings = {
+  prompt: DEFAULT_WAN_PROMPT,
+  negativePrompt: DEFAULT_WAN_SETTINGS.negativePrompt,
+  markSek: 15,
+  wanEngine: "fast",
+  resolution: "720p",
+  aspectRatio: "9:16",
+  disableSafetyChecker: false,
+};
+
+function readSettings(): V3Settings {
+  try {
+    const raw = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "null") as Partial<V3Settings> | null;
+    if (!raw) return DEFAULT_V3;
+    return {
+      prompt: typeof raw.prompt === "string" ? raw.prompt : DEFAULT_V3.prompt,
+      negativePrompt: typeof raw.negativePrompt === "string" ? raw.negativePrompt : DEFAULT_V3.negativePrompt,
+      markSek: clampKedjuLengd(Number(raw.markSek)),
+      wanEngine: raw.wanEngine === "a14b" ? "a14b" : "fast",
+      resolution: WAN_RESOLUTIONS.includes(raw.resolution as WanResolution) ? (raw.resolution as WanResolution) : "720p",
+      aspectRatio: WAN_ASPECT_RATIOS.includes(raw.aspectRatio as WanAspectRatio)
+        ? (raw.aspectRatio as WanAspectRatio)
+        : DEFAULT_V3.aspectRatio,
+      disableSafetyChecker: raw.disableSafetyChecker === true,
+    };
+  } catch {
+    return DEFAULT_V3;
+  }
+}
+
+function rammarFyrir(engine: WanEngine): number {
+  return engine === "a14b" ? WAN_A14B_MAX_FRAMES : WAN_MAX_FRAMES;
+}
+
+function wanSettings(s: V3Settings): WanSettings {
+  const fast = s.wanEngine === "fast";
+  return {
+    ...DEFAULT_WAN_SETTINGS,
+    prompt: s.prompt,
+    negativePrompt: s.negativePrompt,
+    numFrames: rammarFyrir(s.wanEngine),
+    framesPerSecond: FPS,
+    resolution: s.resolution,
+    aspectRatio: s.aspectRatio,
+    wanEngine: s.wanEngine,
+    disableSafetyChecker: fast && s.disableSafetyChecker,
+    sampleShift: fast ? 12 : 5,
+  };
+}
+
+function downloadBlob(url: string, name: string) {
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = name;
+  a.click();
+}
+
+type Clip = { url: string; blob: Blob };
+type Stada = { butur: number; alls: number; texti: string };
+
+export default function SkyjahreyfiV3Client() {
+  const [ready, setReady] = useState(false);
+  const [settings, setSettings] = useState<V3Settings>(DEFAULT_V3);
+  const [source, setSource] = useState<{ url: string; name: string } | null>(null);
+  const [clips, setClips] = useState<Clip[]>([]);
+  const [merged, setMerged] = useState<{ url: string; blob: Blob; mimeType: string; fjoldi: number } | null>(null);
+  const [savedAt, setSavedAt] = useState<number | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [stada, setStada] = useState<Stada | null>(null);
+  const [error, setError] = useState("");
+  const [drag, setDrag] = useState(false);
+  const sourceUploadRef = useRef("");
+  const clipsRef = useRef<Clip[]>([]);
+  const mergedUrlRef = useRef("");
+  const abortRef = useRef<AbortController | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    clipsRef.current = clips;
+  }, [clips]);
+
+  useEffect(() => {
+    setSettings(readSettings());
+    void (async () => {
+      const saved = await loadResult(SAVED_KEY);
+      if (saved && saved.blobs.length > 0) {
+        setClips(saved.blobs.map((blob) => ({ blob, url: URL.createObjectURL(blob) })));
+        setSavedAt(saved.timestamp);
+      }
+      setReady(true);
+    })();
+    return () => {
+      abortRef.current?.abort();
+      clipsRef.current.forEach((c) => URL.revokeObjectURL(c.url));
+      if (mergedUrlRef.current) URL.revokeObjectURL(mergedUrlRef.current);
+    };
+  }, []);
+
+  function update(next: Partial<V3Settings>) {
+    setSettings((prev) => {
+      const merged = { ...prev, ...next };
+      try {
+        localStorage.setItem(SETTINGS_KEY, JSON.stringify(merged));
+      } catch {
+        // full geymsla: stillingarnar gilda samt í þessari lotu
+      }
+      return merged;
+    });
+  }
+
+  function hreinsaSaum() {
+    if (mergedUrlRef.current) URL.revokeObjectURL(mergedUrlRef.current);
+    mergedUrlRef.current = "";
+    setMerged(null);
+  }
+
+  async function addFile(file: File) {
+    setError("");
+    try {
+      const url = URL.createObjectURL(file);
+      sourceUploadRef.current = await uploadForReplicate(file, "reference-images");
+      setSource((prev) => {
+        if (prev) URL.revokeObjectURL(prev.url);
+        return { url, name: file.name };
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Gat ekki opnað myndina.");
+    }
+  }
+
+  useStagedSource(async (blob, item) => {
+    await addFile(new File([blob], item.name || `from-${item.sourceTool}.png`, { type: blob.type || "image/png" }));
+  });
+
+  const aaetlun = kedjuAaetlun(settings.markSek, rammarFyrir(settings.wanEngine), FPS);
+  const baseName = source?.name?.replace(/\.[^.]+$/, "") || "myndband";
+
+  async function sauma(list: Clip[]) {
+    hreinsaSaum();
+    if (list.length < 2) return;
+    const punktar = saumaPunktar(list.length, FPS);
+    setStada({ butur: list.length, alls: list.length, texti: "sauma saman…" });
+    // Engin víxlun: hver bútur byrjar á síðasta ramma þess fyrri, svo samskeytin eru hrein.
+    const { blob, mimeType } = await stitchSegments(
+      list.map((c, i) => ({ blob: c.blob, ...punktar[i] })),
+      (f) => setStada({ butur: list.length, alls: list.length, texti: `sauma saman… ${Math.round(f * 100)}%` }),
+      0,
+      FPS,
+    );
+    const url = URL.createObjectURL(blob);
+    mergedUrlRef.current = url;
+    setMerged({ url, blob, mimeType, fjoldi: list.length });
+  }
+
+  /** Keyrir keðjuna. `halda` = bæta við þá búta sem þegar eru komnir. */
+  async function run(halda: boolean) {
+    const upphaf = halda ? clipsRef.current : [];
+    if (!halda && !sourceUploadRef.current) {
+      setError("Hladdu upp mynd fyrst.");
+      return;
+    }
+    if (!settings.prompt.trim()) {
+      setError("Skrifaðu lýsingu á hreyfingu fyrst.");
+      return;
+    }
+    const alls = Math.max(aaetlun.butar, upphaf.length);
+    if (halda && upphaf.length >= alls) {
+      setError("Keðjan er þegar orðin jafn löng og markið. Hækkaðu lengdina til að bæta við.");
+      return;
+    }
+    setBusy(true);
+    setError("");
+    hreinsaSaum();
+    if (!halda) {
+      clipsRef.current.forEach((c) => URL.revokeObjectURL(c.url));
+      setClips([]);
+    }
+    const abort = new AbortController();
+    abortRef.current = abort;
+    const wan = wanSettings(settings);
+    let list = [...upphaf];
+    try {
+      for (let i = list.length; i < alls; i++) {
+        let image = sourceUploadRef.current;
+        if (i > 0) {
+          setStada({ butur: i + 1, alls, texti: "sæki síðasta ramma…" });
+          const fyrri = list[i - 1].blob;
+          const { duration } = await loadVideoMeta(fyrri);
+          // PNG: ramminn fer óþjappaður inn í næsta bút, annars safnast JPEG-suð upp í keðjunni.
+          const rammi = await extractFrameAt(fyrri, Math.max(0, duration - 0.01), "image/png");
+          image = await uploadForReplicate(rammi, "reference-images");
+        }
+        setStada({ butur: i + 1, alls, texti: "ræsing" });
+        const blob = await generateWanVideo(wan, image, {
+          signal: abort.signal,
+          onStatus: (p) =>
+            setStada({
+              butur: i + 1,
+              alls,
+              texti:
+                typeof p.percent === "number"
+                  ? `${p.percent}%${p.etaSeconds ? ` · ~${formatEta(p.etaSeconds)} eftir` : ""}`
+                  : `${p.status === "starting" ? "ræsing" : p.status === "processing" ? "vinnsla" : p.status} · ${p.elapsedSeconds}s`,
+            }),
+        });
+        list = [...list, { blob, url: URL.createObjectURL(blob) }];
+        setClips(list);
+        // Vistað eftir HVERN bút: greiddur bútur tapast ekki þótt næsti bregðist.
+        const now = Date.now();
+        setSavedAt(now);
+        void saveResult({
+          key: SAVED_KEY,
+          timestamp: now,
+          mediaType: "video",
+          blobs: list.map((c) => c.blob),
+          prompt: settings.prompt,
+          mode: "wan",
+          sourceName: source?.name,
+        });
+      }
+      await sauma(list);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Skýjahreyfi V3 mistókst.";
+      const stodvad = abort.signal.aborted;
+      setError(
+        `${stodvad ? "Stöðvað." : msg.replace(/^LOCAL_TIMEOUT:\s*/, "")}${
+          list.length > 0 ? ` ${list.length} af ${alls} bútum eru vistaðir; „Halda áfram“ bætir við þaðan.` : ""
+        }`,
+      );
+    } finally {
+      abortRef.current = null;
+      setBusy(false);
+      setStada(null);
+    }
+  }
+
+  async function hreinsa() {
+    clipsRef.current.forEach((c) => URL.revokeObjectURL(c.url));
+    setClips([]);
+    hreinsaSaum();
+    setSavedAt(null);
+    await clearResult(SAVED_KEY);
+  }
+
+  if (!ready) {
+    return (
+      <StationChrome tool="artcraft">
+        <div className="ac-hub">
+          <p className="ac-lead">Hleð Skýjahreyfi V3…</p>
+        </div>
+      </StationChrome>
+    );
+  }
+
+  const fast = settings.wanEngine === "fast";
+  const maHalda = clips.length > 0 && clips.length < aaetlun.butar;
+
+  return (
+    <StationChrome tool="artcraft">
+      <div className="ac-hub">
+        <div className="ac-hub-in ac-studio">
+          <p className="ac-kicker">
+            <a href={artcraftHubHref()}>ArtCraft</a>
+            {" · "}
+            <a href={artcraftToolsHref()}>Tól</a>
+            {" · Skýjahreyfi V3"}
+          </p>
+          <div className="ac-title-row">
+            <h1>Skýjahreyfi V3</h1>
+            <SafetyMark kind="toggle" />
+          </div>
+          <p className="ac-lead">
+            Langt myndband úr einni mynd. Þú velur lengdina og V3 býr til Wan 2.2-búta hvern á fætur
+            öðrum: hver bútur byrjar á síðasta ramma þess fyrri, og í lokin eru þeir saumaðir saman í
+            sömu upplausn. Bútarnir sjálfir eru óbreyttir frá Replicate og má sækja hvern fyrir sig.
+          </p>
+
+          {!source && (
+            <section
+              className={`ac-drop ${drag ? "on" : ""}`}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDrag(true);
+              }}
+              onDragLeave={() => setDrag(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setDrag(false);
+                const file = e.dataTransfer.files?.[0];
+                if (file) void addFile(file);
+              }}
+            >
+              <p>Slepptu upphafsmynd hér, eða</p>
+              <button type="button" className="ac-btn" onClick={() => inputRef.current?.click()}>
+                Velja mynd
+              </button>
+              <StagingPicker
+                accepts="image"
+                onPick={async (blob, item) => {
+                  await addFile(
+                    new File([blob], item.name || `from-${item.sourceTool}.png`, { type: blob.type || "image/png" }),
+                  );
+                }}
+              />
+            </section>
+          )}
+          <input
+            ref={inputRef}
+            type="file"
+            accept={PHOTO_ACCEPT}
+            hidden
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) void addFile(file);
+              e.target.value = "";
+            }}
+          />
+
+          {source && (
+            <section className="ac-panel">
+              <h2>Upphafsmynd</h2>
+              <p className="ac-hint">{source.name}</p>
+              <img src={source.url} alt={source.name} style={{ maxWidth: "100%", maxHeight: 420, borderRadius: 8 }} />
+              <div className="ac-row">
+                <button type="button" className="ac-btn ghost" disabled={busy} onClick={() => inputRef.current?.click()}>
+                  Ný mynd
+                </button>
+              </div>
+            </section>
+          )}
+
+          <section className="ac-panel">
+            <h2>Lýsing á hreyfingu</h2>
+            <textarea
+              rows={3}
+              value={settings.prompt}
+              disabled={busy}
+              onChange={(e) => update({ prompt: e.target.value })}
+              aria-label="Lýsing á hreyfingu"
+            />
+            <p className="ac-hint">
+              Sama lýsing er notuð á alla búta. Lýstu hreyfingu sem má halda áfram (ganga, snúast,
+              myndavél sem færist), ekki einu atviki sem klárast.
+            </p>
+            {fast && (
+              <label>
+                <span>Forðast (negative prompt)</span>
+                <input
+                  type="text"
+                  value={settings.negativePrompt}
+                  disabled={busy}
+                  onChange={(e) => update({ negativePrompt: e.target.value })}
+                />
+              </label>
+            )}
+          </section>
+
+          <section className="ac-panel">
+            <h2>Lengd og vél</h2>
+            <label>
+              <span>
+                Lengd: um {settings.markSek} sek
+              </span>
+              <input
+                type="range"
+                min={KEDJA_MIN_SEK}
+                max={KEDJA_MAX_SEK}
+                step={1}
+                value={settings.markSek}
+                disabled={busy}
+                onChange={(e) => update({ markSek: clampKedjuLengd(Number(e.target.value)) })}
+              />
+            </label>
+            <div className="ac-modes" role="radiogroup" aria-label="Vél">
+              <button
+                type="button"
+                role="radio"
+                aria-checked={fast}
+                className={fast ? "on" : undefined}
+                disabled={busy}
+                onClick={() => update({ wanEngine: "fast" })}
+              >
+                Hraðlíkan
+              </button>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={!fast}
+                className={!fast ? "on" : undefined}
+                disabled={busy}
+                onClick={() => update({ wanEngine: "a14b" })}
+              >
+                A14B (gæði)
+              </button>
+            </div>
+            <p className="ac-hint">
+              {fast
+                ? "Hraðlíkanið gerir 7,6 sek í einu og er eina vélin þar sem slökkva má á öryggissíunni."
+                : "A14B er fullt Wan 2.2: betri gæði, 6,3 sek í einu, hægara, og öryggissían er alltaf á."}
+            </p>
+            <div className="ac-settings">
+              <label>
+                <span>Upplausn</span>
+                <select
+                  value={settings.resolution}
+                  disabled={busy}
+                  onChange={(e) => update({ resolution: e.target.value as WanResolution })}
+                >
+                  {WAN_RESOLUTIONS.map((r) => (
+                    <option key={r} value={r}>
+                      {r}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              {fast && (
+                <label>
+                  <span>Hlutfall</span>
+                  <select
+                    value={settings.aspectRatio}
+                    disabled={busy}
+                    onChange={(e) => update({ aspectRatio: e.target.value as WanAspectRatio })}
+                  >
+                    {WAN_ASPECT_RATIOS.map((r) => (
+                      <option key={r} value={r}>
+                        {r}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+            </div>
+            {fast && (
+              <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <input
+                  type="checkbox"
+                  checked={settings.disableSafetyChecker}
+                  disabled={busy}
+                  onChange={(e) => update({ disableSafetyChecker: e.target.checked })}
+                />
+                <span>Slökkva á öryggissíu (aðeins eigið efni og fullorðið fólk sem hefur samþykkt)</span>
+              </label>
+            )}
+            <p className="ac-hint">
+              <b>
+                {aaetlun.butar} {aaetlun.butar === 1 ? "bútur" : "bútar"} · um {aaetlun.heildarLengd.toFixed(1)} sek
+              </b>
+              {". Hver bútur er eitt greitt kall á Replicate"}
+              {fast ? `, um 0,05–0,11 $ hver (alls um ${(aaetlun.butar * 0.05).toFixed(2)}–${(aaetlun.butar * 0.11).toFixed(2)} $).` : "."}
+              {" Hafðu síðuna opna á meðan keðjan keyrir."}
+            </p>
+
+            {error && <p className="ac-error">{error}</p>}
+            {busy && stada && (
+              <p className="ac-hint" role="status">
+                Bútur {stada.butur} af {stada.alls} · {stada.texti}
+              </p>
+            )}
+            <div className="ac-row">
+              <button type="button" className="ac-btn" disabled={busy || !source} onClick={() => void run(false)}>
+                {busy ? "Teikna keðju…" : clips.length > 0 ? "Byrja upp á nýtt" : "Teikna myndband"}
+              </button>
+              {maHalda && !busy && (
+                <button type="button" className="ac-btn ghost" onClick={() => void run(true)}>
+                  Halda áfram ({clips.length} af {aaetlun.butar})
+                </button>
+              )}
+              {busy && (
+                <button type="button" className="ac-btn ghost" onClick={() => abortRef.current?.abort()}>
+                  Stöðva
+                </button>
+              )}
+            </div>
+          </section>
+
+          {merged && (
+            <section className="ac-panel">
+              <h2>Saumað myndband</h2>
+              <video src={merged.url} controls loop playsInline style={{ maxWidth: "100%", borderRadius: 8 }} />
+              <p className="ac-hint">
+                {merged.fjoldi} bútar · {formatMediaBytes(merged.blob.size)}. Saumurinn er tekinn upp í
+                vafranum í sömu upplausn og bútarnir; vanti þig frumgæðin, sæktu bútana hér að neðan.
+              </p>
+              <div className="ac-row">
+                <button
+                  type="button"
+                  className="ac-btn"
+                  onClick={() =>
+                    downloadBlob(
+                      merged.url,
+                      `skyjahreyfi-v3-${baseName}.${merged.mimeType.includes("mp4") ? "mp4" : "webm"}`,
+                    )
+                  }
+                >
+                  Sækja saumað myndband
+                </button>
+              </div>
+            </section>
+          )}
+
+          {clips.length > 0 && (
+            <section className="ac-panel">
+              <h2>Bútar</h2>
+              {savedAt && <p className="ac-hint">Vistað {formatSavedTime(savedAt)} í þessum vafra.</p>}
+              {clips.map((clip, i) => (
+                <div key={clip.url} style={{ marginBottom: 16 }}>
+                  <video src={clip.url} controls playsInline style={{ maxWidth: "100%", borderRadius: 8 }} />
+                  <div className="ac-row">
+                    <button
+                      type="button"
+                      className="ac-btn ghost"
+                      onClick={() =>
+                        downloadBlob(clip.url, `skyjahreyfi-v3-${baseName}-${String(i + 1).padStart(2, "0")}.mp4`)
+                      }
+                    >
+                      Sækja bút {i + 1} ({formatMediaBytes(clip.blob.size)})
+                    </button>
+                  </div>
+                  <FrameSave
+                    blob={clip.blob}
+                    fps={FPS}
+                    filenameBase={`skyjahreyfi-v3-${baseName}-${String(i + 1).padStart(2, "0")}`}
+                    clipIndex={i}
+                    sourceTool="skyjahreyfi-v3"
+                    sourceToolName="Skýjahreyfi V3"
+                  />
+                </div>
+              ))}
+              <div className="ac-row">
+                {clips.length > 1 && !merged && !busy && (
+                  <button type="button" className="ac-btn" onClick={() => void sauma(clips).finally(() => setStada(null))}>
+                    Sauma saman
+                  </button>
+                )}
+                <button type="button" className="ac-btn ghost" disabled={busy} onClick={() => void hreinsa()}>
+                  Hreinsa
+                </button>
+              </div>
+            </section>
+          )}
+        </div>
+      </div>
+    </StationChrome>
+  );
+}

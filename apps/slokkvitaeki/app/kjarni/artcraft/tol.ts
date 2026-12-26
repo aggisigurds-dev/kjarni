@@ -312,6 +312,16 @@ export const AUTO_TOOLS = [
     category: "video" as ToolCategory,
   },
   {
+    id: "skyjahreyfi-v3",
+    name: "Skýjahreyfi V3",
+    role: "Mynd → langt myndband",
+    desc: "Langt myndband úr einni mynd: Wan 2.2-bútar keðjaðir sjálfkrafa upp í valda lengd og saumaðir saman í sömu upplausn.",
+    icon: "🎞️",
+    href: "/kjarni/artcraft/skyjahreyfi-v3",
+    ready: true,
+    category: "video" as ToolCategory,
+  },
+  {
     id: "hreyfimynd",
     name: "Hreyfimynd",
     role: "Mynd → myndband",

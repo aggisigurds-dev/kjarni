@@ -11,6 +11,7 @@ test("enhance tools that restore skin have no cloud NSFW filter", () => {
 
 test("Wan tools expose a safety-checker toggle; Kling-only path is filtered in UI copy", () => {
   assert.equal(toolSafety("skyjahreyfi-v2"), "toggle");
+  assert.equal(toolSafety("skyjahreyfi-v3"), "toggle");
   assert.equal(toolSafety("skyjahreyfimynd"), "toggle");
   assert.equal(toolSafety("myndband-framhald"), "toggle");
 });

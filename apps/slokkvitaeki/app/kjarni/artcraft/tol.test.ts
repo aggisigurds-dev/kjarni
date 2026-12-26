@@ -36,6 +36,7 @@ test("auto tools live on their own Kjarni page", () => {
       "diffbir",
       "skyjahreyfimynd",
       "skyjahreyfi-v2",
+      "skyjahreyfi-v3",
       "hreyfimynd",
       "myndband-framhald",
       "myndband-saumur",

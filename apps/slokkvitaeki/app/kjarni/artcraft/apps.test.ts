@@ -96,6 +96,7 @@ test("kjarni can open every ArtCraft interface from one list", () => {
       "skyjastudio",
       "skyjahreyfimynd",
       "skyjahreyfi-v2",
+      "skyjahreyfi-v3",
       "video-upplyfting",
       "myndband-andlit",
       "myndband-framhald",
