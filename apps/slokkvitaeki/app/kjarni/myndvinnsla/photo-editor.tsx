@@ -619,7 +619,7 @@ export function PhotoEditor() {
         <header className={styles.header}>
           <a className={styles.iconButton} href="/kjarni/artcraft" aria-label="Til baka í ArtCraft"><ArrowLeft size={19} /></a>
           <h1>Myndvinnsla</h1>
-          <a className={styles.toolLink} href="/kjarni/myndvinnsla/andlitaskipti"><ArrowRightLeft size={16} /> Andlitaskipti</a>
+          <a className={styles.toolLink} href="/kjarni/myndvinnsla/andlitaskipti" aria-label="Andlitaskipti"><ArrowRightLeft size={16} aria-hidden="true" /> <span>Andlitaskipti</span></a>
           <input ref={picker} type="file" accept="image/*" onChange={openPhoto} hidden />
         </header>
         {error && <p className={styles.notice} role="alert">{error}</p>}
@@ -682,7 +682,7 @@ export function PhotoEditor() {
                   onPointerLeave={() => { if (compare.current) setBefore(compare.current.was); compare.current = null; }}
                   onClick={(event) => { if (event.detail === 0) { hideBrush(); setBefore(!before); } }}
                 >
-                  <ScanLine size={16} aria-hidden="true" /> {before ? 'Eftir' : 'Fyrir'}
+                  <ScanLine size={16} aria-hidden="true" /> <span>{before ? 'Eftir' : 'Fyrir'}</span>
                 </button>
                 <label className={styles.send}>
                   <Send size={16} aria-hidden="true" />
@@ -692,7 +692,7 @@ export function PhotoEditor() {
                   </select>
                 </label>
                 <button type="button" className={styles.primary} disabled={saving || sending} onClick={savePhoto}>
-                  <Download size={16} aria-hidden="true" /> {saving ? 'Vista…' : 'Vista PNG'}
+                  <Download size={16} aria-hidden="true" /> {saving ? 'Vista…' : 'Vista'}
                 </button>
               </div>
               <p className={styles.dimensions}>{image.naturalWidth} × {image.naturalHeight} px</p>
@@ -751,6 +751,7 @@ export function PhotoEditor() {
                             }}
                           />
                           <Slider
+                            bare
                             label={bodyControls[bodyControl]}
                             min={bodyControl === 'legs' ? 0 : -100}
                             max={100}
@@ -791,7 +792,7 @@ export function PhotoEditor() {
                           return <button type="button" key={tool} aria-pressed={brush === tool} onClick={() => setBrush(tool)}><Icon size={17} aria-hidden="true" />{brushes[tool]}</button>;
                         })}
                       </div>
-                      <p className={styles.hint}>{brush === 'push' ? 'Dragðu til að ýta myndinni til.' : 'Haltu niðri á staðnum — áhrifin aukast meðan haldið er.'}</p>
+                      <p className={styles.tip}>{brush === 'push' ? 'Dragðu til að ýta myndinni til.' : 'Haltu niðri á staðnum — áhrifin aukast meðan haldið er.'}</p>
                       <div className={styles.pairedSliders}>
                         <Slider label="Stærð" min={6} max={60} value={size} onChange={updateBrushSize} />
                         <Slider label="Styrkur" min={5} max={100} value={strength} onChange={setStrength} />
@@ -821,7 +822,7 @@ export function PhotoEditor() {
                         </label>
                       )}
                       <ControlChoices controls={faceControls} selected={faceControl} onSelect={setFaceControl} edited={faceSettings} />
-                      <Slider label={faceControls[faceControl]} min={-70} max={70} value={faceSettings[faceControl]} onChange={(value) => changeFace(faceControl, value)} />
+                      <Slider bare label={faceControls[faceControl]} min={-70} max={70} value={faceSettings[faceControl]} onChange={(value) => changeFace(faceControl, value)} />
                       <button type="button" disabled={Object.values(faceSettings).every((value) => value === 0)} onClick={() => {
                         setFaceEdits((previous) => previous.map((settings, index) => index === person ? initialFace : settings));
                       }}>Núllstilla andlit</button>
@@ -835,9 +836,9 @@ export function PhotoEditor() {
                   {skinReference && (
                     <>
                       <ControlChoices controls={skinControls} selected={skinControl} onSelect={setSkinControl} edited={skinSettings} />
-                      <Slider label={skinControls[skinControl]} min={skinControl === 'even' ? 0 : -100} max={100} value={skinSettings[skinControl]} onChange={(value) => setSkinSettings({ ...skinSettings, [skinControl]: value })} />
-                      {skinControl === 'texture' && <p className={styles.hint}>Til vinstri sléttir húðina, til hægri dregur fram áferðina.</p>}
-                      {skinControl === 'range' && <p className={styles.hint}>Hversu ólíkur húðviðmiðinu liturinn má vera. Kveiktu á „Sýna val“ til að sjá muninn.</p>}
+                      <Slider bare label={skinControls[skinControl]} min={skinControl === 'even' ? 0 : -100} max={100} value={skinSettings[skinControl]} onChange={(value) => setSkinSettings({ ...skinSettings, [skinControl]: value })} />
+                      {skinControl === 'texture' && <p className={styles.tip}>Til vinstri sléttir húðina, til hægri dregur fram áferðina.</p>}
+                      {skinControl === 'range' && <p className={styles.tip}>Hversu ólíkur húðviðmiðinu liturinn má vera. Kveiktu á „Sýna val“ til að sjá muninn.</p>}
                     </>
                   )}
                   <Fold title="Val, húðviðmið og núllstilling" mark={maskState.edited} forceOpen={maskTool !== null || pickingSkin || showSelection}>
@@ -873,8 +874,8 @@ export function PhotoEditor() {
                     <p className={styles.hint}>{segmentStatus === 'loading' ? 'Greini manneskjur…' : 'Engin manneskja fannst. Málaðu hana inn með „Bæta við“ hér að neðan.'}</p>
                   )}
                   <ControlChoices controls={lookControls} selected={lookControl} onSelect={setLookControl} edited={look[lookTarget === 'surround' ? 'surround' : 'person']} />
-                  <Slider label={lookControls[lookControl]} min={-100} max={100} value={look[lookTarget === 'surround' ? 'surround' : 'person'][lookControl]} onChange={changeLook} />
-                  {lookControl === 'sharp' && <p className={styles.hint}>Til hægri skerpir, til vinstri mýkir — t.d. umhverfið á bak við manneskjuna.</p>}
+                  <Slider bare label={lookControls[lookControl]} min={-100} max={100} value={look[lookTarget === 'surround' ? 'surround' : 'person'][lookControl]} onChange={changeLook} />
+                  {lookControl === 'sharp' && <p className={styles.tip}>Til hægri skerpir, til vinstri mýkir — t.d. umhverfið á bak við manneskjuna.</p>}
                   <Fold title="Val og núllstilling" mark={maskState.edited} forceOpen={maskTool !== null || showSelection}>
                   <SelectionTools
                     shown={showSelection}
@@ -919,7 +920,7 @@ function SelectionTools({ shown, onShow, tool, onTool, size, onSize, edited, onR
       </div>
       {tool && (
         <>
-          <p className={styles.hint}>Málaðu á myndina til að {tool === 'add' ? 'bæta svæði við valið' : 'taka svæði úr valinu'}.</p>
+          <p className={styles.tip}>Málaðu á myndina til að {tool === 'add' ? 'bæta svæði við valið' : 'taka svæði úr valinu'}.</p>
           <Slider label="Stærð pensils" min={4} max={60} value={size} onChange={onSize} />
         </>
       )}
@@ -934,7 +935,7 @@ function Fold({ title, mark, forceOpen, children }: { title: string; mark?: bool
   const shown = open || !!forceOpen;
   return (
     <div className={styles.fold}>
-      <button type="button" className={styles.foldHead} aria-expanded={shown} data-edited={mark ? '' : undefined} onClick={() => setOpen(!shown)}>
+      <button type="button" className={styles.foldHead} aria-expanded={shown} aria-label={title} data-edited={mark ? '' : undefined} onClick={() => setOpen(!shown)}>
         <span>{title}</span>
         <ChevronDown size={16} aria-hidden="true" />
       </button>
@@ -947,8 +948,10 @@ function getRegions(faces: Point[][], edits: FaceSettings[]) {
   return faces.flatMap((face, index) => edits[index] ? faceRegions(face, edits[index]) : []);
 }
 
-function Slider({ label, min, max, value, onChange }: {
+function Slider({ label, min, max, value, onChange, bare }: {
   label: string;
+  /** Heitið stendur þegar á valda flipanum: sleðinn fær alla línuna. */
+  bare?: boolean;
   min: number;
   max: number;
   value: number;
@@ -960,15 +963,13 @@ function Slider({ label, min, max, value, onChange }: {
   const at = (value - min) / span;
   const fill = { '--lo': Math.min(zero, at), '--hi': Math.max(zero, at), '--zero': zero } as CSSProperties;
   return (
-    <label className={styles.slider}>
-      <span>
-        {label}
-        <span className={styles.sliderValue}>
-          {value !== 0 && min <= 0 && <button type="button" className={styles.zero} aria-label={`Núllstilla ${label}`} onClick={(event) => { event.preventDefault(); onChange(0); }}>0</button>}
-          <output aria-hidden="true">{value}</output>
-        </span>
-      </span>
+    <label className={styles.slider} data-bare={bare ? '' : undefined}>
+      {!bare && <span className={styles.sliderName}>{label}</span>}
       <input aria-label={label} type="range" min={min} max={max} value={value} style={fill} data-centered={min < 0 ? '' : undefined} onChange={(event) => onChange(event.target.valueAsNumber)} />
+      <span className={styles.sliderValue}>
+        <output aria-hidden="true">{value}</output>
+        {min < 0 && <button type="button" className={styles.zero} disabled={value === 0} aria-label={`Núllstilla ${label}`} onClick={(event) => { event.preventDefault(); onChange(0); }}><RotateCcw size={14} aria-hidden="true" /></button>}
+      </span>
     </label>
   );
 }
