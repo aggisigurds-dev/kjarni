@@ -6,6 +6,7 @@
 import { create } from "zustand";
 import { ALAG_REGLUR, BILAR, EI_LITIR, HUS_UTLIT, INNKEYRSLA, lesaHusid, stadurBils, stadurInnkeyrslu, type BilTegund, type HusGerd, type HusHlutur } from "./husgerd";
 import { newId } from "./ids";
+import { HERBERGI, HLUTIR, husAnTeikningar, radaUpp, stadurHlutar, type HlutTegund, type HusMal, type Kassi, type Utlit } from "./innretting";
 import { useBoardStore } from "./store";
 import type { BoardObject, Tool } from "./types";
 
@@ -26,12 +27,17 @@ interface Stada {
   sidasti: string | null;
   thrividd: boolean;
   setThrividd: (v: boolean) => void;
+  /** Raunmyndin (HusgerdRaunmynd) er opin. */
+  raunmynd: boolean;
+  setRaunmynd: (v: boolean) => void;
 }
 export const useHusgerd = create<Stada>((set) => ({
   bida: null,
   sidasti: null,
   thrividd: false,
   setThrividd: (thrividd) => set({ thrividd }),
+  raunmynd: false,
+  setRaunmynd: (raunmynd) => set({ raunmynd }),
 }));
 
 const TOL: Record<HusGerd, Tool> = { hus: "rect", holf: "roomPoly", milliloft: "rect", haed: "rect", veggur: "line", op: "line" };
@@ -122,6 +128,72 @@ export function baetaBil(tegund: BilTegund): boolean {
     cornerRadius: ppm * 0.35, opacity: 1, husgerd: { gerd: "bill", tegund, stefna },
   } as BoardObject]);
   return true;
+}
+
+/* ── Innréttingin (innretting.ts) ─────────────────────────────────────────────────────────────────────────────── */
+
+function kassahlutur(name: string, k: Kassi, stroke: string, fill: string, husgerd: HusHlutur, ppm: number): BoardObject {
+  return { ...sameiginlegt, ...k, id: newId(), name, type: "rect", stroke, fill, strokeWidth: Math.max(0.6, ppm * 0.05), cornerRadius: 0, opacity: 1, husgerd } as BoardObject;
+}
+const hurdarlina = (name: string, [x0, y0, x1, y1]: [number, number, number, number], haed: number, stada: "til" | "nytt", ppm: number): BoardObject => ({
+  ...sameiginlegt, id: newId(), name, type: "line", x: x0, y: y0, points: [0, 0, x1 - x0, y1 - y0], stroke: stada === "nytt" ? HUS_UTLIT.milliloft.stroke : HUS_UTLIT.op.stroke,
+  strokeWidth: Math.max(2, ppm * 0.5), dash: "solid", opacity: 0.9, husgerd: { gerd: "op", haed, stada },
+} as BoardObject);
+
+/** Raðar upp dekkjaverkstæði í rýminu, í einu sögu-skrefi: vélar og herbergi sem fyrir voru víkja, bílar á borðinu halda sér.
+ * Skilar athugasemdum um það sem komst ekki fyrir; null = vantar hús eða kvarða. */
+export function radaUppVerkstaedi(): string[] | null {
+  const s = useBoardStore.getState(), ppm = s.pixelsPerMeter, h = lesaHusid(s.objects);
+  const u = ppm ? radaUpp(h, ppm) : null;
+  if (!u || !ppm) return null;
+  if (!u.hlutir.length) return u.athugasemdir;
+  haettaTeikningu();
+  s.skiptaRymum([...h.hlutir, ...h.herbergi].map((o) => o.id), [
+    ...u.op.map((o) => hurdarlina(o.heiti, o.lina, o.haed, "nytt", ppm)),
+    ...u.hlutir.map((t) => {
+      const g = t.husgerd, q = g.gerd === "hlutur" ? { litur: HLUTIR[g.tegund].litur, fylling: HLUTIR[g.tegund].litur + "66" } : HERBERGI[g.hlutverk];
+      return kassahlutur(t.heiti, t.kassi, q.litur, q.fylling, g, ppm);
+    }),
+  ]);
+  return u.athugasemdir;
+}
+
+/** Setur einn hlut á næsta lausa stað. false = hvergi pláss. */
+export function baetaHlut(tegund: HlutTegund): boolean {
+  const s = useBoardStore.getState(), ppm = s.pixelsPerMeter;
+  const p = ppm ? stadurHlutar(lesaHusid(s.objects), ppm, tegund) : null;
+  if (!p || !ppm) return false;
+  haettaTeikningu();
+  s.addObjects([kassahlutur(HLUTIR[tegund].heiti, p.kassi, HLUTIR[tegund].litur, HLUTIR[tegund].litur + "66", { gerd: "hlutur", tegund, stefna: p.stefna }, ppm)]);
+  return true;
+}
+
+/** „Byrja án teikningar": hús eftir málum, með bílahurðum á langhliðinni og kvarða. Skilar fjölda hurða sem komust fyrir. */
+export function byrjaAnTeikningar(m: HusMal): number {
+  const s = useBoardStore.getState(), ppm = s.pixelsPerMeter || 20, u = husAnTeikningar(m);
+  haettaTeikningu();
+  s.setPixelsPerMeter(ppm);
+  const x = 0, y = 0, width = m.lengd * ppm, height = m.breidd * ppm;
+  s.addObjects([
+    { ...kassahlutur("Húsið", { x, y, width, height }, HUS_UTLIT.hus.stroke, HUS_UTLIT.hus.fill ?? "transparent", { gerd: "hus", vegghaed: m.vegghaed, maenir: u.maenir, thak: 0.3, bitar: null }, ppm), strokeWidth: Math.max(2, ppm * 0.1), locked: true } as BoardObject,
+    ...u.hurdir.map((d, i) => hurdarlina(`Innkeyrsluhurð ${i + 1}`, [x + d.x0 * ppm, y + height, x + d.x1 * ppm, y + height], d.haed, "til", ppm)),
+  ], false);
+  return u.komast;
+}
+
+/** Rýmið er allt húsið: afmörkunin er lögð á útveggina svo enginn þurfi að smella á hornin. */
+export function rymidErAlltHusid(): boolean {
+  const s = useBoardStore.getState(), h = lesaHusid(s.objects), ppm = s.pixelsPerMeter;
+  if (!h.hus || h.holf || !ppm) return false;
+  const { x, y, width, height } = h.hus, o = { ...kassahlutur("Verkstæðið", { x, y, width, height }, HUS_UTLIT.holf.stroke, HUS_UTLIT.holf.fill ?? "transparent", { gerd: "holf", alag: "medal" }, ppm), horn: [0, 0, 1, 0, 1, 1, 0, 1], strokeWidth: Math.max(2, ppm * 0.1) } as BoardObject;
+  s.addObjects([o], false);
+  useBoardStore.setState({ objects: undirHina(useBoardStore.getState().objects, o.id) });
+  return true;
+}
+
+export function setjaUtlit(breyting: Partial<Utlit>) {
+  const s = useBoardStore.getState(), hus = lesaHusid(s.objects).hus;
+  if (hus) s.patchObject(hus.id, { husgerd: { ...hus.husgerd, utlit: { ...hus.husgerd.utlit, ...breyting } } } as Partial<BoardObject>);
 }
 
 /** Bíllinn eftir stærð tegundar og stefnu, um sömu miðju. */

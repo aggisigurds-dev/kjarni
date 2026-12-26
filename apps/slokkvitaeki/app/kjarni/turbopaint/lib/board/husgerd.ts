@@ -9,6 +9,7 @@
 // hæð er það sem stendur eftir þegar þakið er dregið frá, og undir bitum er hún enn minni. Allar tölur notanda eru í metrum.
 
 import { innan, localCorners, shoelaceArea } from "./room-polygon";
+import type { HerbergiReitur, HlutReitur, Utlit } from "./innretting";
 import type { BoardObject, LineObject, RectObject } from "./types";
 
 export type EiFlokkur = 0 | 30 | 60 | 90 | 120;
@@ -31,6 +32,8 @@ export interface HusReitur {
   bitar?: { vidVegg: number; iMaeni: number; sula?: { fra: number; haed: number } | null } | null;
   /** Bil milli bita í metrum (aðeins fyrir þrívíddina). */
   bitabil?: number;
+  /** Útlit hússins á raunmyndinni (innretting.ts). */
+  utlit?: Utlit;
 }
 export interface VeggReitur {
   gerd: "veggur";
@@ -68,7 +71,7 @@ export interface HolfReitur {
   gerd: "holf";
   alag: Alag;
 }
-export type HusHlutur = HusReitur | VeggReitur | OpReitur | LoftReitur | HolfReitur | BillReitur;
+export type HusHlutur = HusReitur | VeggReitur | OpReitur | LoftReitur | HolfReitur | BillReitur | HlutReitur | HerbergiReitur;
 export type HusGerd = "hus" | "holf" | "milliloft" | "haed" | "veggur" | "op";
 
 /* ── Reglur (byggingarreglugerð 112/2012, lesin 25.12.2026) ────────────────────────────────────────────────────── */
@@ -125,6 +128,8 @@ export type LoftObj = Med<RectObject, LoftReitur>;
 export type VeggObj = Med<LineObject, VeggReitur>;
 export type OpObj = Med<LineObject, OpReitur>;
 export type BillObj = Med<RectObject, BillReitur>;
+export type HlutObj = Med<RectObject, HlutReitur>;
+export type HerbergiObj = Med<RectObject, HerbergiReitur>;
 
 export interface Husid {
   hus: HusObj | null;
@@ -133,11 +138,14 @@ export interface Husid {
   veggir: VeggObj[];
   op: OpObj[];
   bilar: BillObj[];
+  /** Innréttingin: vélar, rekkar og herbergi (innretting.ts). */
+  hlutir: HlutObj[];
+  herbergi: HerbergiObj[];
 }
 
 /** Hlutir hamsins á borðinu. Faldir hlutir teljast ekki. Séu tveir kassar merktir „hús" ræður sá fyrsti. */
 export function lesaHusid(objects: BoardObject[]): Husid {
-  const ut: Husid = { hus: null, holf: null, loft: [], veggir: [], op: [], bilar: [] };
+  const ut: Husid = { hus: null, holf: null, loft: [], veggir: [], op: [], bilar: [], hlutir: [], herbergi: [] };
   for (const o of objects) {
     const g = o.husgerd;
     if (!g || o.hidden) continue;
@@ -146,6 +154,8 @@ export function lesaHusid(objects: BoardObject[]): Husid {
       else if (g.gerd === "holf") ut.holf ??= o as HolfObj;
       else if (g.gerd === "loft") ut.loft.push(o as LoftObj);
       else if (g.gerd === "bill") ut.bilar.push(o as BillObj);
+      else if (g.gerd === "hlutur") ut.hlutir.push(o as HlutObj);
+      else if (g.gerd === "herbergi") ut.herbergi.push(o as HerbergiObj);
     } else if (o.type === "line" || o.type === "polyline") {
       if (g.gerd === "veggur") ut.veggir.push(o as VeggObj);
       else if (g.gerd === "op") ut.op.push(o as OpObj);
@@ -460,7 +470,7 @@ export function holfMal(h: Husid, ppm: number): HolfMal | null {
 /* ── Innkeyrsluhurðir og bílar (Agnar 25.12.2026: „nokkrar fleiri innkeyrsluhurðir, sem bíll og jeppi kemst inn og getur
  * verið pláss fyrir nokkra bíla inni") ─────────────────────────────────────────────────────────────────────────── */
 
-interface Hlid {
+export interface Hlid {
   /** Byrjun hliðarinnar, stefnan eftir henni og stefnan inn í húsið (borðhnit, einingarvigrar). */
   x: number;
   y: number;
@@ -471,7 +481,7 @@ interface Hlid {
   lengd: number;
   langveggur: boolean;
 }
-function hlidarHuss(h: Kassi): Hlid[] {
+export function hlidarHuss(h: Kassi): Hlid[] {
   const l = h.width >= h.height;
   return [
     { x: h.x, y: h.y + h.height, ex: 1, ey: 0, nx: 0, ny: -1, lengd: h.width, langveggur: l },
@@ -480,8 +490,8 @@ function hlidarHuss(h: Kassi): Hlid[] {
     { x: h.x + h.width, y: h.y, ex: 0, ey: 1, nx: -1, ny: 0, lengd: h.height, langveggur: !l },
   ];
 }
-const eftirHlid = (s: Hlid, x: number, y: number) => (x - s.x) * s.ex + (y - s.y) * s.ey;
-const inn = (s: Hlid, x: number, y: number) => (x - s.x) * s.nx + (y - s.y) * s.ny;
+export const eftirHlid = (s: Hlid, x: number, y: number) => (x - s.x) * s.ex + (y - s.y) * s.ey;
+export const inn = (s: Hlid, x: number, y: number) => (x - s.x) * s.nx + (y - s.y) * s.ny;
 
 export interface Innkeyrsla {
   op: OpObj;
@@ -530,7 +540,7 @@ export function innkeyrslur(h: Husid, ppm: number, eftir = true): Innkeyrsla[] {
 }
 
 /** Rétthyrningur innan við hliðina: miðja eftir henni, breidd meðfram, og dýpt frá d0 til d1 inn í húsið. */
-function hornStadar(s: Hlid, midja: number, breidd: number, d0: number, d1: number): number[] {
+export function hornStadar(s: Hlid, midja: number, breidd: number, d0: number, d1: number): number[] {
   const p = (e: number, d: number) => [s.x + s.ex * e + s.nx * d, s.y + s.ey * e + s.ny * d];
   const a = midja - breidd / 2, b = midja + breidd / 2;
   return [...p(a, d0), ...p(b, d0), ...p(b, d1), ...p(a, d1)];
@@ -605,7 +615,7 @@ export interface BilMal {
   hurdir: number;
 }
 
-function haedYfir(h: Husid, horn: number[], ppm: number): number {
+export function haedYfir(h: Husid, horn: number[], ppm: number): number {
   const xs = horn.filter((_, i) => i % 2 === 0), ys = horn.filter((_, i) => i % 2 === 1);
   const k = { x: Math.min(...xs), y: Math.min(...ys), width: Math.max(...xs) - Math.min(...xs), height: Math.max(...ys) - Math.min(...ys) };
   const f = h.hus ? friHaed(h.hus, k, ppm) : null;
@@ -765,6 +775,9 @@ export function merkiHlutar(o: BoardObject, hus: HusObj | null, ppm: number | nu
     return `${o.name}${stada}\n${tala(m.m2, 0)} m² · undir ${tala(m.undir)} m${yfir}`;
   }
   if (g.gerd === "bill") return o.name.replace(" ", "\n");
+  // Smáhlutir bera ekki nafn: það lægi yfir næsta hlut. Litur og heiti í spjaldinu duga.
+  if (g.gerd === "hlutur" && o.type === "rect") return Math.max(o.width, o.height) < (g.tegund === "rekkar" ? 5 : 2) * ppm ? "" : o.name;
+  if (g.gerd === "herbergi" && o.type === "rect") return `${o.name}\n${tala(flotur(o, ppm), 0)} m²`;
   if (g.gerd === "holf" && o.type === "rect") return `${o.name}\n${tala(flotur(o, ppm), 0)} m²`;
   if (g.gerd === "op" && (o.type === "line" || o.type === "polyline")) {
     const b = butarLinu(o)[0];

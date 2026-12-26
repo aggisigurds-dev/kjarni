@@ -154,6 +154,7 @@ import { UiScale, lesaUiScale, vistaUiScale } from "./UiScale";
 import { Verkefni } from "./Verkefni";
 import { VeggjaYfirlit } from "./VeggjaYfirlit";
 import Hus3D from "./Hus3D";
+import HusgerdRaunmynd from "./HusgerdRaunmynd";
 import HusgerdThrividd from "./HusgerdThrividd";
 import { LEIDBEINING, haettaTeikningu, useHusgerd } from "../../lib/board/husgerd-stada";
 import { finnaLinu } from "../../lib/board/pdf-linur";
@@ -320,14 +321,16 @@ export function WhiteboardApp() {
   // Forsíða (Verkefni, Agnar 2026-11-14): opnast sjálfkrafa á síma við venjulega ræsingu — EKKI þegar djúptengill
   // (?skoda=/?uttekt=) opnar tiltekna teikningu. Verkefni-hnappurinn opnar hana líka hvenær sem er.
   // `?bord=<id>&ham=<hamur>` (Agnar 25.12.2026, „Hús og breytingar"): slóð sem opnar tiltekið borð beint í tilteknum ham, með
-  // allri teikningunni á skjánum. `&syn=3d` opnar þrívíddina strax (í síma er hún annars undir „Verkfæri").
+  // allri teikningunni á skjánum. `&syn=3d` opnar þrívíddina strax og `&syn=mynd` raunmyndina (í síma eru þær annars undir „Verkfæri").
   const [bordBeidni] = useState(() => {
     if (typeof window === "undefined") return null;
     const q = new URLSearchParams(window.location.search);
     const id = q.get("bord") || "";
-    return /^[\w-]{6,40}$/.test(id) ? { id, ham: q.get("ham") || "", thrividd: q.get("syn") === "3d" } : null;
+    return /^[\w-]{6,40}$/.test(id) ? { id, ham: q.get("ham") || "", thrividd: q.get("syn") === "3d", raunmynd: q.get("syn") === "mynd" } : null;
   });
-  const [heimaOpin, setHeimaOpin] = useState(() => !skodunBeidni && !uttektBeidni && !bordBeidni && erSimi());
+  // `?nytt=verkstaedi`: nýtt autt borð með leiðsögnina „Frá teikningu að mynd" opna. Borðið vistast fyrst þegar eitthvað er gert.
+  const [nyttBeidni] = useState(() => typeof window !== "undefined" && !bordBeidni && new URLSearchParams(window.location.search).get("nytt") === "verkstaedi");
+  const [heimaOpin, setHeimaOpin] = useState(() => !skodunBeidni && !uttektBeidni && !bordBeidni && !nyttBeidni && erSimi());
   const skodunVirk = useSkodun((s) => s.virk);
   // Úttektarhæð opnuð án borðs (skoðun með `uttekt`): viðmótið er eins og á venjulegu úttektarborði — „Vista í úttekt“ sést
   // og skoðunarborðinn („Vista sem borð“) ekki. Borðið verður til við fyrstu breytingu eða vistun.
@@ -357,6 +360,17 @@ export function WhiteboardApp() {
         const flotur = document.querySelector(".tp-drawing-surface")?.getBoundingClientRect();
         if (flotur?.width) bord.setCamera(cameraFit(boardBounds(teikningar.length ? teikningar : bord.objects), flotur.width, flotur.height));
         if (bordBeidni.thrividd && bord.objects.some((o) => o.husgerd?.gerd === "hus")) useHusgerd.getState().setThrividd(true);
+        if (bordBeidni.raunmynd && bord.objects.some((o) => o.husgerd?.gerd === "hus")) useHusgerd.getState().setRaunmynd(true);
+      })();
+    } else if (nyttBeidni) {
+      void (async () => {
+        const hrein = new URL(window.location.href);
+        hrein.searchParams.delete("nytt");
+        window.history.replaceState({}, "", hrein.pathname + hrein.search);
+        await loadBoard();
+        await createBoard("Nýtt verkstæði");
+        useHamur.getState().setHamur("husgerd");
+        if (erSimi()) setPanelOpen(true);
       })();
     } else void loadBoard();
     // Prófunar-krókur: reykprófin (tools/turbopaint-smoke.cjs) lesa raun-stöðu
@@ -774,6 +788,7 @@ export function WhiteboardApp() {
   const [stripPlanId, setStripPlanId] = useState<string | null>(null);
   const [thrividd, setThrividd] = useState(false);
   const husThrividd = useHusgerd((s) => s.thrividd);
+  const husRaunmynd = useHusgerd((s) => s.raunmynd);
   const bordNafn = useBoardStore((s) => s.name);
 
   const resolvePlan = useCallback(() => {
@@ -2350,6 +2365,9 @@ export function WhiteboardApp() {
       ) : null}
       {husThrividd ? (
         <HusgerdThrividd objects={objects} pixelsPerMeter={pixelsPerMeter} titill={bordNafn} onClose={() => useHusgerd.getState().setThrividd(false)} />
+      ) : null}
+      {husRaunmynd ? (
+        <HusgerdRaunmynd objects={objects} pixelsPerMeter={pixelsPerMeter} titill={bordNafn} onClose={() => useHusgerd.getState().setRaunmynd(false)} />
       ) : null}
       <StadurOgHaed />
       <div className="flex min-h-0 flex-1 overflow-hidden">
