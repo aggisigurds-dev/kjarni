@@ -279,7 +279,7 @@
   border-bottom: 1px solid #403a32;
 }
 .wb-dashboard .dw-project-image-empty {
-  aspect-ratio: 2 / 1;
+  /* Same shape as a card with a picture, so titles line up across a row. */
   background:
     linear-gradient(0deg, rgb(21 22 24 / 10%), rgb(21 22 24 / 65%)),
     linear-gradient(90deg, rgb(199 166 105 / 6%) 1px, transparent 1px),
@@ -312,8 +312,8 @@
 }
 @media (width < 640px) {
   .wb-dashboard .dw-project-placeholder {
-    gap: 4px;
-    font-size: 10px;
+    gap: 5px;
+    font-size: 11px;
   }
   .wb-dashboard .dw-project-placeholder-icon {
     width: 30px;
