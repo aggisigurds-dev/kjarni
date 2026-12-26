@@ -6,7 +6,7 @@
 
 import { DEFAULT_POSU_VEL, type PosuVel } from "../breyta/editQuality";
 import { uploadForReplicate } from "../uploadToStorage";
-import { teikning } from "./beinagrindTeikning";
+import { teikning, type Festa } from "./beinagrindTeikning";
 import { fyrirmaeliFyrirPosu, type Posa } from "./posur";
 
 async function myndStaerd(blob: Blob): Promise<{ bitmap: ImageBitmap; breidd: number; haed: number }> {
@@ -21,8 +21,9 @@ function semPng(canvas: HTMLCanvasElement): Promise<Blob> {
 }
 
 /** Beinagrind pósunnar sem mynd í sömu hlutföllum og upphafsramminn: ljós strik á svörtu,
- * hægri hlið í öðrum lit en vinstri, eins og liðamótakort sem myndlíkön eru þjálfuð á. */
-export async function beinagrindarMynd(posa: Posa, breidd: number, haed: number): Promise<Blob> {
+ * hægri hlið í öðrum lit en vinstri, eins og liðamótakort sem myndlíkön eru þjálfuð á.
+ * `festa` (í pixlum rammans) heldur beinagrindinni í sömu stærð og stað og manneskjan er. */
+export async function beinagrindarMynd(posa: Posa, breidd: number, haed: number, festa?: Festa | null): Promise<Blob> {
   const canvas = document.createElement("canvas");
   canvas.width = breidd;
   canvas.height = haed;
@@ -30,7 +31,7 @@ export async function beinagrindarMynd(posa: Posa, breidd: number, haed: number)
   if (!ctx) throw new Error("Gat ekki teiknað beinagrind.");
   ctx.fillStyle = "#000";
   ctx.fillRect(0, 0, breidd, haed);
-  const t = teikning(posa.lidir, breidd, haed);
+  const t = teikning(posa.lidir, breidd, haed, undefined, festa);
   ctx.lineCap = "round";
   ctx.lineWidth = Math.max(4, Math.min(breidd, haed) * 0.018);
   const litir = { midja: "#ffffff", v: "#35d07f", h: "#ff8a3d" } as const;
@@ -70,6 +71,15 @@ async function iStaerd(mynd: Blob, breidd: number, haed: number): Promise<Blob> 
   }
 }
 
+function iPixlum(festa: Festa | null | undefined, breidd: number, haed: number): Festa | null {
+  if (!festa) return null;
+  return {
+    axl: { x: festa.axl.x * breidd, y: festa.axl.y * haed },
+    mjodm: { x: festa.mjodm.x * breidd, y: festa.mjodm.y * haed },
+    heill: festa.heill,
+  };
+}
+
 export type PosuMyndOpts = {
   /** Upphafsrammi bútsins: manneskjan eins og hún er þegar búturinn byrjar. */
   upphaf: Blob;
@@ -77,6 +87,8 @@ export type PosuMyndOpts = {
   upphafUrl: string;
   posa: Posa;
   vel?: PosuVel;
+  /** Búkur manneskjunnar á upphafsmyndinni sem hlutfall af rammanum (0–1 á hvorum ási). */
+  festa?: Festa | null;
   disableSafetyChecker?: boolean;
   signal?: AbortSignal;
 };
@@ -89,7 +101,7 @@ export async function buaTilPosumynd(opts: PosuMyndOpts): Promise<Blob> {
 
   let beinagrind: string | undefined;
   if (vel === "qwen") {
-    beinagrind = await uploadForReplicate(await beinagrindarMynd(opts.posa, breidd, haed), "reference-images");
+    beinagrind = await uploadForReplicate(await beinagrindarMynd(opts.posa, breidd, haed, iPixlum(opts.festa, breidd, haed)), "reference-images");
   }
 
   const res = await fetch("/api/breyta/pruna", {

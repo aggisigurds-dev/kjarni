@@ -36,6 +36,7 @@ import Lysingar from "./Lysingar";
 import PosuGalleri, { type PosuGreining } from "./PosuGalleri";
 import { fraMediapipe, radaEftirNaelgd, type PosuSamsvorun } from "./posuMatcher";
 import { buaTilPosumynd } from "./posuMynd";
+import { festaUrLidamotum, type Festa } from "./beinagrindTeikning";
 import { gildPosurod, lysingMedPosu, posaFyrirBut, POSUR } from "./posur";
 import {
   butarEftir,
@@ -276,6 +277,8 @@ export default function SkyjahreyfiV3Client() {
   const [greining, setGreining] = useState<PosuGreining>("engin");
   const [naelgd, setNaelgd] = useState<PosuSamsvorun[]>([]);
   const greinirRef = useRef<ReturnType<typeof createBodyDetector> | null>(null);
+  /** Búkur manneskjunnar á upphafsmyndinni (hlutfall af rammanum): beinagrindin fylgir sömu innrömmun. */
+  const festaRef = useRef<Festa | null>(null);
   /** Pósumyndir sem þegar er greitt fyrir: „Halda áfram“ eftir bilun borgar ekki aftur. */
   const [posuMyndir, setPosuMyndir] = useState<PosuMynd[]>([]);
   const posuMyndirRef = useRef<PosuMynd[]>([]);
@@ -336,11 +339,13 @@ export default function SkyjahreyfiV3Client() {
   // Stellingin á upphafsmyndinni: liðamót fundin í vafranum (MediaPipe), engin mynd send neitt.
   useEffect(() => {
     if (!source) {
+      festaRef.current = null;
       setGreining("engin");
       setNaelgd([]);
       return;
     }
     let virkt = true;
+    festaRef.current = null;
     setGreining("greini");
     setNaelgd([]);
     void (async () => {
@@ -351,6 +356,7 @@ export default function SkyjahreyfiV3Client() {
         const greinir = await (greinirRef.current ??= createBodyDetector());
         const { landmarks } = greinir.detect(img);
         if (!virkt) return;
+        festaRef.current = landmarks ? festaUrLidamotum(fraMediapipe(landmarks, 1, 1)) : null;
         const rod = landmarks ? radaEftirNaelgd(fraMediapipe(landmarks, img.naturalWidth, img.naturalHeight), POSUR) : [];
         setNaelgd(rod);
         setGreining(rod.length > 0 ? "tokst" : "fannst-ekki");
@@ -619,6 +625,7 @@ export default function SkyjahreyfiV3Client() {
               upphafUrl: image,
               posa,
               vel: settings.posuVel,
+              festa: festaRef.current,
               disableSafetyChecker: settings.disableSafetyChecker,
               signal: abort.signal,
             });

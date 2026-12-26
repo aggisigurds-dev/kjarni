@@ -4,7 +4,7 @@
  * beinagrindarmyndinni sem Qwen-vélin fær með (canvas, sjá posuMynd.ts).
  * Hrein föll, prófuð í node; flytur aðeins inn tegundir. */
 
-import type { Lidamot } from "./posuMatcher";
+import type { GreindLidamot, Lidamot } from "./posuMatcher";
 
 export type Strik = { x1: number; y1: number; x2: number; y2: number; hlid: "midja" | "v" | "h" };
 export type Teikning = { strik: Strik[]; hofud: { x: number; y: number; r: number } };
@@ -22,9 +22,33 @@ const UTLIMIR: ReadonlyArray<readonly [number, number, "v" | "h"]> = [
   [9, 11, "v"],
 ];
 
+/** Hvar búkur manneskjunnar er á upphafsmyndinni, í hnitum rammans sem teiknað er í.
+ * Með því heldur beinagrindin sömu stærð og stað og manneskjan: mynd sem er skorin við læri
+ * fær beinagrind sem er líka skorin við læri, í stað þess að allur líkaminn sé þjappaður inn. */
+export type Festa = {
+  axl: { x: number; y: number };
+  mjodm: { x: number; y: number };
+  /** Sást allur líkaminn (ökkli) á upphafsmyndinni? Þá má pósan ekki lenda utan rammans. */
+  heill: boolean;
+};
+
+/** Festa úr greindum liðamótum (sömu röð og LIDIR), sköluð með `kx`/`ky` yfir í rammann.
+ * null ef axlir eða mjaðmir sjást ekki: þá er engin leið að vita stærðina. */
+export function festaUrLidamotum(lidir: GreindLidamot, kx = 1, ky = 1): Festa | null {
+  const [vAxl, hAxl, vMjodm, hMjodm] = [lidir[1], lidir[2], lidir[7], lidir[8]];
+  if (!vAxl || !hAxl || !vMjodm || !hMjodm) return null;
+  const axl = { x: ((vAxl[0] + hAxl[0]) / 2) * kx, y: ((vAxl[1] + hAxl[1]) / 2) * ky };
+  const mjodm = { x: ((vMjodm[0] + hMjodm[0]) / 2) * kx, y: ((vMjodm[1] + hMjodm[1]) / 2) * ky };
+  if (Math.hypot(axl.x - mjodm.x, axl.y - mjodm.y) < 1e-6) return null;
+  return { axl, mjodm, heill: Boolean(lidir[11] || lidir[12]) };
+}
+
 /** Leggur beinagrindina inn í ramma `breidd` × `haed` með spássíu, án þess að aflaga hana:
- * sami kvarði á báðum ásum, miðjuð. Hægri hliðin er teiknuð fyrst svo sú vinstri liggi ofan á. */
-export function teikning(lidir: Lidamot, breidd: number, haed: number, spassia = 0.12): Teikning {
+ * sami kvarði á báðum ásum, miðjuð. Hægri hliðin er teiknuð fyrst svo sú vinstri liggi ofan á.
+ * Með `festa` er búkurinn í staðinn jafn langur og á sama stað og á upphafsmyndinni, og það
+ * sem lendir utan rammans er einfaldlega ekki í mynd. Sæist allur líkaminn á upphafsmyndinni
+ * og pósan kæmist ekki fyrir þannig, er hún lögð inn í rammann eins og án festu. */
+export function teikning(lidir: Lidamot, breidd: number, haed: number, spassia = 0.12, festa?: Festa | null): Teikning {
   let x0 = Number.POSITIVE_INFINITY;
   let y0 = Number.POSITIVE_INFINITY;
   let x1 = Number.NEGATIVE_INFINITY;
@@ -48,9 +72,23 @@ export function teikning(lidir: Lidamot, breidd: number, haed: number, spassia =
   y1 = Math.max(y1, lidir[0][1] + r0);
 
   const innri = 1 - 2 * spassia;
-  const kvardi = Math.min((breidd * innri) / Math.max(x1 - x0, 1e-6), (haed * innri) / Math.max(y1 - y0, 1e-6));
-  const dx = (breidd - (x1 - x0) * kvardi) / 2 - x0 * kvardi;
-  const dy = (haed - (y1 - y0) * kvardi) / 2 - y0 * kvardi;
+  let kvardi = Math.min((breidd * innri) / Math.max(x1 - x0, 1e-6), (haed * innri) / Math.max(y1 - y0, 1e-6));
+  let dx = (breidd - (x1 - x0) * kvardi) / 2 - x0 * kvardi;
+  let dy = (haed - (y1 - y0) * kvardi) / 2 - y0 * kvardi;
+  if (festa && bukur > 1e-6) {
+    const k = Math.hypot(festa.axl.x - festa.mjodm.x, festa.axl.y - festa.mjodm.y) / bukur;
+    // Miðja búksins í pósunni lendir á miðju búksins á upphafsmyndinni.
+    const mx = (lidir[1][0] + lidir[2][0] + lidir[7][0] + lidir[8][0]) / 4;
+    const my = (lidir[1][1] + lidir[2][1] + lidir[7][1] + lidir[8][1]) / 4;
+    const fx = (festa.axl.x + festa.mjodm.x) / 2 - mx * k;
+    const fy = (festa.axl.y + festa.mjodm.y) / 2 - my * k;
+    const innan = x0 * k + fx >= 0 && x1 * k + fx <= breidd && y0 * k + fy >= 0 && y1 * k + fy <= haed;
+    if (innan || !festa.heill) {
+      kvardi = k;
+      dx = fx;
+      dy = fy;
+    }
+  }
   const p = (i: number) => ({ x: lidir[i][0] * kvardi + dx, y: lidir[i][1] * kvardi + dy });
   const mid = (a: number, b: number) => ({ x: (p(a).x + p(b).x) / 2, y: (p(a).y + p(b).y) / 2 });
 
