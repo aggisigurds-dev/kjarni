@@ -41,7 +41,7 @@ import {
 import { skodunBreytt, useSkodun } from "../../lib/board/skodun";
 import { BIRTUSKERPA_KOSTIR, setjaBirtuskerpu, useBirtuskerpa } from "../../lib/board/birtuskerpa";
 import { useBoardStore } from "../../lib/board/store";
-import { Button } from "../ui/button";
+import { Button } from "@kjarni/ui/components/button";
 import { HeimilisfangLeit } from "./HeimilisfangLeit";
 import { ADGERDIR } from "./HamStika";
 import { GREININGAR_ADGERDIR, getHamur, useHamur, type HamAdgerd } from "../../lib/board/hamir";
@@ -51,7 +51,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "../ui/dropdown-menu";
+} from "@kjarni/ui/components/dropdown-menu";
 
 /** Skoðun (skodun.ts) er hent þegar skipt er um borð — spyrja fyrst hafi eitthvað verið teiknað á hana. */
 function maHendaSkodun() {

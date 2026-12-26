@@ -1,6 +1,2 @@
-import { clsx, type ClassValue } from "clsx"
-import { twMerge } from "tailwind-merge"
-
-export function cn(...inputs: ClassValue[]) {
-  return twMerge(clsx(inputs))
-}
+// cn býr nú í sameiginlega íhlutapakkanum (@kjarni/ui).
+export { cn } from "@kjarni/ui/lib/utils"

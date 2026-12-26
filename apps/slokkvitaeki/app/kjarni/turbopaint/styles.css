@@ -2,6 +2,8 @@
 @import "tw-animate-css";
 
 @source "./**/*.{ts,tsx}";
+/* Sameiginlegu íhlutirnir (button, dialog …) búa í packages/ui. */
+@source "../../../../../packages/ui/src/**/*.{ts,tsx}";
 
 @custom-variant dark (&:is(.dark *));
 

@@ -10,9 +10,9 @@ import {
 import { useBoardStore } from "../../lib/board/store";
 import { useMaelistikur } from "../../lib/board/maelistikur-stada";
 import { CustomColorSwatch } from "./ColorPicker";
-import { Button } from "../ui/button";
-import { Input } from "../ui/input";
-import { Slider } from "../ui/slider";
+import { Button } from "@kjarni/ui/components/button";
+import { Input } from "@kjarni/ui/components/input";
+import { Slider } from "@kjarni/ui/components/slider";
 import { RoomGataStepper } from "./RoomGataStepper";
 
 export function RoomList({ onFocusObject, onFinnaRymi }: { onFocusObject?: (id: string) => void; onFinnaRymi?: () => void }) {
