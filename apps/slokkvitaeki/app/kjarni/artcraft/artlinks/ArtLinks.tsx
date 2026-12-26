@@ -2,7 +2,7 @@
 
 import { Check, LayoutGrid, Minus, Pencil, Plus, X } from "lucide-react";
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
-import { moveShortcut, parseLayout, type Layout, type Shortcut } from "./layout-state";
+import { groupShortcuts, moveShortcut, parseLayout, type Shortcut, type ShortcutGroup } from "./layout-state";
 import styles from "./artlinks.module.css";
 
 const storageKey = "kjarni_artlinks_v1";
@@ -19,7 +19,9 @@ function scrollContainer(element: HTMLElement) {
   return document.scrollingElement as HTMLElement | null;
 }
 
-export function ArtLinks({ catalog, pin = [] }: { catalog: Shortcut[]; pin?: readonly string[] }) {
+const ONE_GROUP: ShortcutGroup[] = [{ id: "all", label: "" }];
+
+export function ArtLinks({ catalog, groups = ONE_GROUP, pin = [] }: { catalog: Shortcut[]; groups?: ShortcutGroup[]; pin?: readonly string[] }) {
   const [layout, setLayout] = useState(() => parseLayout(null, catalog, pin));
   const [ready, setReady] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -27,11 +29,12 @@ export function ArtLinks({ catalog, pin = [] }: { catalog: Shortcut[]; pin?: rea
   const [announcement, setAnnouncement] = useState("");
   const latestDrag = useRef<Drag | null>(null);
   const animation = useRef(0);
-  const grid = useRef<HTMLUListElement>(null);
+  const grid = useRef<HTMLDivElement>(null);
   const drawer = useRef<HTMLDialogElement>(null);
 
   const shortcuts = new Map(catalog.map((item, index) => [item.href, { ...item, color: index % 8 }]));
   const shown = layout.order.filter((href) => !layout.hidden.includes(href));
+  const sections = groupShortcuts(shown, catalog, groups);
 
   useEffect(() => {
     try {
@@ -118,12 +121,15 @@ export function ArtLinks({ catalog, pin = [] }: { catalog: Shortcut[]; pin?: rea
   }
 
   function moveWithKeyboard(event: KeyboardEvent<HTMLButtonElement>, href: string) {
-    const columns = grid.current ? getComputedStyle(grid.current).gridTemplateColumns.split(" ").length : 1;
+    const list = event.currentTarget.closest("ul");
+    const columns = list ? getComputedStyle(list).gridTemplateColumns.split(" ").length : 1;
     const directions: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -columns, ArrowDown: columns };
     const offset = directions[event.key];
     if (!offset) return;
     event.preventDefault();
-    const target = shown[shown.indexOf(href) + offset];
+    // Röðun með lyklaborði helst innan flokksins sem táknið er í.
+    const row = sections.find((section) => section.hrefs.includes(href))?.hrefs ?? shown;
+    const target = row[row.indexOf(href) + offset];
     if (target) reorder(href, target);
   }
 
@@ -139,34 +145,41 @@ export function ArtLinks({ catalog, pin = [] }: { catalog: Shortcut[]; pin?: rea
           </button>
         </div>
       </header>
-      {editing && <p className={styles.hint}>Dragðu tákn til að raða. Ýttu á mínus til að fela.</p>}
-      <ul ref={grid} className={styles.grid} aria-label="Flýtileiðir">
-        {shown.map((href) => {
-          const item = shortcuts.get(href)!;
-          const face = <><span className={styles.icon} data-color={item.color} aria-hidden="true">{item.icon}</span><span className={styles.name}>{item.name}</span></>;
-          return (
-            <li key={href} data-shortcut={href} className={styles.tile} data-target={drag?.target === href && drag.href !== href}>
-              {editing ? (
-                <>
-                  <button
-                    type="button"
-                    className={styles.handle}
-                    aria-label={"Færa " + item.name}
-                    title={"Færa " + item.name}
-                    onKeyDown={(event) => moveWithKeyboard(event, href)}
-                    onPointerDown={(event) => beginDrag(event, href)}
-                    onPointerMove={trackDrag}
-                    onPointerUp={(event) => finishDrag(event, true)}
-                    onPointerCancel={(event) => finishDrag(event)}
-                    onLostPointerCapture={(event) => finishDrag(event)}
-                  >{face}</button>
-                  <button type="button" className={styles.remove} aria-label={"Fela " + item.name} onClick={() => hide(href)}><Minus size={14} aria-hidden="true" /></button>
-                </>
-              ) : <a href={href} title={item.name}>{face}</a>}
-            </li>
-          );
-        })}
-      </ul>
+      {editing && <p className={styles.hint}>Dragðu tákn til að raða innan flokksins. Ýttu á mínus til að fela.</p>}
+      <div ref={grid} className={styles.sections}>
+        {sections.map((section) => (
+          <section key={section.id} className={styles.section} aria-label={section.label || "Flýtileiðir"}>
+            {section.label && <h2 className={styles.sectionTitle}>{section.label}<span>{section.hrefs.length}</span></h2>}
+            <ul className={styles.grid}>
+              {section.hrefs.map((href) => {
+                const item = shortcuts.get(href)!;
+                const face = <><span className={styles.icon} data-color={item.color} aria-hidden="true">{item.icon}</span><span className={styles.name}>{item.name}</span></>;
+                return (
+                  <li key={href} data-shortcut={href} className={styles.tile} data-target={drag?.target === href && drag.href !== href}>
+                    {editing ? (
+                      <>
+                        <button
+                          type="button"
+                          className={styles.handle}
+                          aria-label={"Færa " + item.name}
+                          title={"Færa " + item.name}
+                          onKeyDown={(event) => moveWithKeyboard(event, href)}
+                          onPointerDown={(event) => beginDrag(event, href)}
+                          onPointerMove={trackDrag}
+                          onPointerUp={(event) => finishDrag(event, true)}
+                          onPointerCancel={(event) => finishDrag(event)}
+                          onLostPointerCapture={(event) => finishDrag(event)}
+                        >{face}</button>
+                        <button type="button" className={styles.remove} aria-label={"Fela " + item.name} onClick={() => hide(href)}><Minus size={14} aria-hidden="true" /></button>
+                      </>
+                    ) : <a href={href} title={item.name}>{face}</a>}
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))}
+      </div>
       {shown.length === 0 && <p className={styles.hint}>Engar flýtileiðir sýnilegar. Veldu „Bæta við“.</p>}
       {drag && (
         <span className={styles.dragGhost} aria-hidden="true" style={{ left: drag.x, top: drag.y }}>

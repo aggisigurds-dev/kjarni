@@ -38,9 +38,16 @@ export const TOOLS = [
 
 export type ToolId = (typeof TOOLS)[number]["id"];
 
-export function readSkin(): SkinId {
+/** ArtCraft er alltaf á ljósu þema (Agnar 26.12.2026: „fallegra ljósari þemu yfir allt frá artwork“),
+ *  óháð því hvaða útlit er valið annars staðar í Kjarna. Valið sjálft er ósnert.
+ *  Sama regla er í layout-skriftunni (app/layout.tsx) fyrir fyrstu málun. */
+export const ARTCRAFT_SKIN: SkinId = "brunaholf";
+
+export function readSkin(trustPage = true): SkinId {
   if (typeof window === "undefined") return DEFAULT_SKIN;
   const stored = window.localStorage.getItem(SKIN_KEY);
+  /* Á ArtCraft er síðan máluð ljós óháð vali; þá má málunin ekki verða að vistuðu vali. */
+  if (!trustPage) return SKIN_IDS.includes(stored as SkinId) ? (stored as SkinId) : DEFAULT_SKIN;
   /* Fenrir málast sem data-kjarni-skin="ragnarok" + data-fenrir (layout-skriftan) — lesa það sem fenrir */
   const fromHtml = document.documentElement.hasAttribute("data-fenrir") ? "fenrir" : document.documentElement.dataset.kjarniSkin;
   if (SKIN_IDS.includes(stored as SkinId)) return stored as SkinId;

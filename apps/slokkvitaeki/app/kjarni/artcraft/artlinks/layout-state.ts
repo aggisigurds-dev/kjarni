@@ -1,4 +1,22 @@
-export type Shortcut = { href: string; name: string; icon: string };
+export type Shortcut = { href: string; name: string; icon: string; group?: string };
+export type ShortcutGroup = { id: string; label: string };
+
+/** Flýtileiðir hvers flokks í röð notandans. Óþekktur flokkur lendir í síðasta flokknum. */
+export function groupShortcuts(order: readonly string[], catalog: readonly Shortcut[], groups: readonly ShortcutGroup[]) {
+  const byHref = new Map(catalog.map((item) => [item.href, item]));
+  const last = groups[groups.length - 1]?.id;
+  const known = new Set(groups.map((group) => group.id));
+  return groups
+    .map((group) => ({
+      ...group,
+      hrefs: order.filter((href) => {
+        const item = byHref.get(href);
+        if (!item) return false;
+        return (item.group && known.has(item.group) ? item.group : last) === group.id;
+      }),
+    }))
+    .filter((group) => group.hrefs.length > 0);
+}
 export type Layout = { order: string[]; hidden: string[]; version: number };
 
 /** Bump when featured home icons change and existing ArtLinks layouts should
