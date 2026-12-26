@@ -85,6 +85,25 @@ import {
   type SupirSettings,
 } from "./supir";
 import {
+  DEFAULT_INVSR_SETTINGS,
+  INVSR_CHOPS,
+  INVSR_SCALE,
+  INVSR_SETTINGS_KEY,
+  normalizeInvsrSettings,
+  readStoredInvsrSettings,
+  type InvsrChop,
+  type InvsrSettings,
+} from "./invsr";
+import {
+  CRYSTAL_SCALES,
+  CRYSTAL_SETTINGS_KEY,
+  DEFAULT_CRYSTAL_SETTINGS,
+  normalizeCrystalSettings,
+  readStoredCrystalSettings,
+  type CrystalScale,
+  type CrystalSettings,
+} from "./crystal";
+import {
   resumeAsyncUpscale,
   submitAndPollUpscale,
   type AsyncUpscaleProgress,
@@ -104,7 +123,16 @@ function readStoredKeepFace(): boolean {
   return window.localStorage.getItem(KEEP_FACE_KEY) === "1";
 }
 
-const ASYNC_MODES: UpscaleMode[] = ["clarity", "ultrasharp", "flux", "supir"];
+const ASYNC_MODES: UpscaleMode[] = ["clarity", "ultrasharp", "flux", "supir", "invsr", "crystal"];
+
+/** Vélar sem fara um sameiginlegu poll-leiðina (asyncUpscale) og heiti þeirra í villum. */
+const POLLED_LABELS: Partial<Record<string, string>> = {
+  ultrasharp: "UltraSharp",
+  flux: "Flux-upscaler",
+  supir: "SUPIR",
+  invsr: "InvSR",
+  crystal: "Crystal Upscaler",
+};
 
 const PHOTO_ACCEPT = "image/jpeg,image/png,image/webp";
 
@@ -167,6 +195,8 @@ export default function UpplyftingClient() {
   const [ultra, setUltra] = useState<UltraSharpSettings>(DEFAULT_ULTRASHARP_SETTINGS);
   const [flux, setFlux] = useState<FluxUpSettings>(DEFAULT_FLUXUP_SETTINGS);
   const [supir, setSupir] = useState<SupirSettings>(DEFAULT_SUPIR_SETTINGS);
+  const [invsr, setInvsr] = useState<InvsrSettings>(DEFAULT_INVSR_SETTINGS);
+  const [crystal, setCrystal] = useState<CrystalSettings>(DEFAULT_CRYSTAL_SETTINGS);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState<{
     status: string;
@@ -205,6 +235,8 @@ export default function UpplyftingClient() {
     setUltra(readStoredUltraSharpSettings());
     setFlux(readStoredFluxUpSettings());
     setSupir(readStoredSupirSettings());
+    setInvsr(readStoredInvsrSettings());
+    setCrystal(readStoredCrystalSettings());
     const nextMode = readStoredMode();
     setMode(nextMode);
     try {
@@ -242,13 +274,8 @@ export default function UpplyftingClient() {
             });
           const resumeMode = pending.mode || "clarity";
           const blob =
-            resumeMode === "ultrasharp" || resumeMode === "flux" || resumeMode === "supir"
-              ? await resumeAsyncUpscale(
-                  pending.predictionId,
-                  pending.submittedAt,
-                  resumeMode === "flux" ? "Flux-upscaler" : resumeMode === "supir" ? "SUPIR" : "UltraSharp",
-                  { onStatus },
-                )
+            POLLED_LABELS[resumeMode]
+              ? await resumeAsyncUpscale(pending.predictionId, pending.submittedAt, POLLED_LABELS[resumeMode]!, { onStatus })
               : await resumeClarity(pending.predictionId, pending.submittedAt, { onStatus });
           if (resultUrlRef.current) URL.revokeObjectURL(resultUrlRef.current);
           const url = URL.createObjectURL(blob);
@@ -348,6 +375,22 @@ export default function UpplyftingClient() {
     });
   }
 
+  function updateInvsr(next: Partial<InvsrSettings>) {
+    setInvsr((s) => {
+      const merged = normalizeInvsrSettings({ ...s, ...next });
+      window.localStorage.setItem(INVSR_SETTINGS_KEY, JSON.stringify(merged));
+      return merged;
+    });
+  }
+
+  function updateCrystal(next: Partial<CrystalSettings>) {
+    setCrystal((s) => {
+      const merged = normalizeCrystalSettings({ ...s, ...next });
+      window.localStorage.setItem(CRYSTAL_SETTINGS_KEY, JSON.stringify(merged));
+      return merged;
+    });
+  }
+
   async function addFile(file: File) {
     setError("");
     try {
@@ -443,7 +486,21 @@ export default function UpplyftingClient() {
                         "SUPIR",
                         { onStatus, onPredictionId },
                       )
-                    : await upscaleWithTopaz(settings, sourceDataUrlRef.current);
+                    : mode === "invsr"
+                      ? await submitAndPollUpscale(
+                          "/api/upplyfting/invsr",
+                          { ...invsr, image: sourceDataUrlRef.current },
+                          "InvSR",
+                          { onStatus, onPredictionId },
+                        )
+                      : mode === "crystal"
+                        ? await submitAndPollUpscale(
+                            "/api/upplyfting/crystal",
+                            { ...crystal, image: sourceDataUrlRef.current },
+                            "Crystal Upscaler",
+                            { onStatus, onPredictionId },
+                          )
+                        : await upscaleWithTopaz(settings, sourceDataUrlRef.current);
       if (keepFace && source.url) {
         const protectedFace = await protectOriginalFaces(source.url, blob);
         blob = protectedFace.blob;
@@ -469,7 +526,11 @@ export default function UpplyftingClient() {
                   ? `flux/${flux.scale}x`
                   : mode === "supir"
                     ? `supir/${supir.scale}x`
-                    : `topaz/${settings.enhanceModel}`;
+                    : mode === "invsr"
+                      ? `invsr/${invsr.steps}skref`
+                      : mode === "crystal"
+                        ? `crystal/${crystal.scale}x`
+                        : `topaz/${settings.enhanceModel}`;
       setSavedMeta({ timestamp: now, mode: modeLabel });
       void saveResult({
         key: SAVED_KEY,
@@ -522,7 +583,11 @@ export default function UpplyftingClient() {
               ? flux.scale
               : mode === "supir"
                 ? supir.scale
-                : upscaleFactorNumber(settings.upscaleFactor);
+                : mode === "invsr"
+                  ? INVSR_SCALE
+                  : mode === "crystal"
+                    ? crystal.scale
+                    : upscaleFactorNumber(settings.upscaleFactor);
   const estimatedOutputMp =
     source != null ? ((source.width * factorNum * source.height * factorNum) / 1_000_000).toFixed(1) : null;
 
@@ -687,6 +752,24 @@ export default function UpplyftingClient() {
               <button
                 type="button"
                 role="radio"
+                aria-checked={mode === "invsr"}
+                className={mode === "invsr" ? "on" : undefined}
+                onClick={() => selectMode("invsr")}
+              >
+                InvSR
+              </button>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={mode === "crystal"}
+                className={mode === "crystal" ? "on" : undefined}
+                onClick={() => selectMode("crystal")}
+              >
+                Crystal
+              </button>
+              <button
+                type="button"
+                role="radio"
                 aria-checked={mode === "clarity"}
                 className={mode === "clarity" ? "on" : undefined}
                 onClick={() => selectMode("clarity")}
@@ -705,6 +788,10 @@ export default function UpplyftingClient() {
                       ? "smoretalk/flux-upscaler — Flux.1-dev á lágum denoise. ~$0,34, 1–5 mín."
                       : mode === "supir"
                         ? "SUPIR-v0Q — photo-realistic restoration á allri myndinni. Hægt, dýrara."
+                        : mode === "invsr"
+                          ? "zsyoaoa/InvSR — diffusion inversion, föst 4× stækkun á öllum rammanum. Oft kalt: fyrsta keyrsla getur tekið nokkrar mínútur."
+                          : mode === "crystal"
+                            ? "philz1337x Crystal Upscaler — opinbert, stækkar án þess að breyta myndinni (föt, vörur, byggingar). Frá ~$0,05, hækkar með stærð."
                         : mode === "topaz"
                           ? "Topaz Labs — klassískur pixel-upscaler, trú upprunalegri mynd."
                           : "philz1337x Clarity Pro — creative upscaler. Creativity 3 = sýnileg áferð án of mikillar túlkunar."}
@@ -907,6 +994,95 @@ export default function UpplyftingClient() {
                       onChange={(e) => updateSupir({ steps: Number(e.target.value) })}
                     />
                     <small className="ac-rec">mælt: 30 — 50 er hægt og dýrt</small>
+                  </label>
+                </div>
+                {error && <p className="ac-error">{error}</p>}
+                {busy && progress && (
+                  <p className="ac-hint">
+                    {typeof progress.percent === "number"
+                      ? `${progress.percent}%`
+                      : `Staða: ${progress.status}`}
+                    {progress.elapsed > 0 ? ` · ${progress.elapsed}s liðnar` : ""}
+                    {". Þú getur skipt um tab."}
+                  </p>
+                )}
+                <button type="button" className="ac-btn" onClick={() => void run()} disabled={busy || !source}>
+                  {busy ? "Upplyfti…" : "Upplyfta alla myndina"}
+                </button>
+              </>
+            ) : mode === "invsr" ? (
+              <>
+                <div className="ac-settings">
+                  <label>
+                    Skref ({invsr.steps})
+                    <input
+                      type="range"
+                      min={1}
+                      max={5}
+                      step={1}
+                      value={invsr.steps}
+                      onChange={(e) => updateInvsr({ steps: Number(e.target.value) })}
+                    />
+                    <small className="ac-rec">mælt: 1 (trúast upprunanum); fleiri skref búa til meiri smáatriði</small>
+                  </label>
+                  <label>
+                    Flísastærð ({invsr.chop})
+                    <select value={invsr.chop} onChange={(e) => updateInvsr({ chop: Number(e.target.value) as InvsrChop })}>
+                      {INVSR_CHOPS.map((c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      ))}
+                    </select>
+                    <small className="ac-rec">
+                      mælt: 128; stærri flísar fyrir stærri myndir. Stækkun er alltaf 4×
+                      {estimatedOutputMp != null ? ` (~${estimatedOutputMp} MP)` : ""}
+                    </small>
+                  </label>
+                </div>
+                {error && <p className="ac-error">{error}</p>}
+                {busy && progress && (
+                  <p className="ac-hint">
+                    {typeof progress.percent === "number"
+                      ? `${progress.percent}%`
+                      : `Staða: ${progress.status}`}
+                    {progress.elapsed > 0 ? ` · ${progress.elapsed}s liðnar` : ""}
+                    {". Þú getur skipt um tab."}
+                  </p>
+                )}
+                <button type="button" className="ac-btn" onClick={() => void run()} disabled={busy || !source}>
+                  {busy ? "Upplyfti…" : "Upplyfta alla myndina"}
+                </button>
+              </>
+            ) : mode === "crystal" ? (
+              <>
+                <div className="ac-settings">
+                  <label>
+                    Stækkun ({crystal.scale}×
+                    {estimatedOutputMp != null ? ` · ~${estimatedOutputMp} MP` : ""})
+                    <select
+                      value={crystal.scale}
+                      onChange={(e) => updateCrystal({ scale: Number(e.target.value) as CrystalScale })}
+                    >
+                      {CRYSTAL_SCALES.map((c) => (
+                        <option key={c} value={c}>
+                          {c}×
+                        </option>
+                      ))}
+                    </select>
+                    <small className="ac-rec">mælt: 2×; verðið hækkar með stærð útkomunnar</small>
+                  </label>
+                  <label>
+                    Creativity ({crystal.creativity.toFixed(1)})
+                    <input
+                      type="range"
+                      min={0}
+                      max={10}
+                      step={0.5}
+                      value={crystal.creativity}
+                      onChange={(e) => updateCrystal({ creativity: Number(e.target.value) })}
+                    />
+                    <small className="ac-rec">mælt: 0 (breytir engu í myndinni); hærra bætir við smáatriðum</small>
                   </label>
                 </div>
                 {error && <p className="ac-error">{error}</p>}

@@ -1,4 +1,4 @@
-export type UpscaleMode = "topaz" | "clarity" | "realesrgan" | "recraft" | "ultrasharp" | "flux" | "supir";
+export type UpscaleMode = "topaz" | "clarity" | "realesrgan" | "recraft" | "ultrasharp" | "flux" | "supir" | "invsr" | "crystal";
 
 export const UPSCALE_MODES: UpscaleMode[] = [
   "realesrgan",
@@ -6,6 +6,8 @@ export const UPSCALE_MODES: UpscaleMode[] = [
   "ultrasharp",
   "flux",
   "supir",
+  "invsr",
+  "crystal",
   "topaz",
   "clarity",
 ];

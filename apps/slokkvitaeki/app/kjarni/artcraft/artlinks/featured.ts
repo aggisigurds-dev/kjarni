@@ -14,6 +14,8 @@ export const ARTLINKS_FEATURED: Shortcut[] = [
   { href: "/kjarni/artcraft/upplyfting?mode=recraft", name: "Recraft Crisp", icon: "🧹" },
   { href: "/kjarni/artcraft/upplyfting?mode=flux", name: "Flux upscale", icon: "⚡" },
   { href: "/kjarni/artcraft/upplyfting?mode=supir", name: "SUPIR", icon: "🔮" },
+  { href: "/kjarni/artcraft/upplyfting?mode=invsr", name: "InvSR", icon: "🔭" },
+  { href: "/kjarni/artcraft/upplyfting?mode=crystal", name: "Crystal", icon: "🔷" },
   { href: "/artcraft/photoditor-buddy/index.html", name: "Photoditor Buddy", icon: "🎨" },
   { href: "/kjarni/artcraft/minipaint", name: "miniPaint", icon: "🖍️" },
   { href: "/kjarni/artcraft/myndritlar", name: "FaceStudio", icon: "🪞" },
