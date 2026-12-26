@@ -158,6 +158,19 @@ export function faceRegions(landmarks: Point[], settings: FaceSettings): Region[
   ].filter((region) => region.amountX !== 0 || region.amountY !== 0);
 }
 
+/** Hvaðan í myndinni díllinn á `point` kemur eftir andlitsmótun (sama færsla og teiknivélin notar). */
+export function regionSource(point: Point, source: Point, regions: Region[]): Point {
+  let { x, y } = source;
+  for (const region of regions) {
+    const dx = point.x - region.center.x;
+    const dy = point.y - region.center.y;
+    const weight = falloff(Math.hypot(dx / region.width, dy / region.height));
+    x -= dx * weight * region.amountX;
+    y -= dy * weight * region.amountY;
+  }
+  return { x, y };
+}
+
 export function shader(gl: WebGLRenderingContext, type: number, source: string) {
   const value = gl.createShader(type)!;
   gl.shaderSource(value, source);

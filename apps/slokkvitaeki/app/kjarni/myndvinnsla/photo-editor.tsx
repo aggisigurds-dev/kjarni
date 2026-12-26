@@ -12,7 +12,7 @@ import { createFaceDetector } from './face-detector';
 import { GuideOverlay } from './guide-overlay';
 import { exportFullResolutionPng } from './png-export';
 import { emptyMask, maskFromSilhouette, paintMask } from './regions';
-import { addWarp, applyBrush, type Brush, type Color, createRenderer, emptyWarp, faceControls, faceRegions, type FaceSettings, initialFace, initialLook, initialSkin, type Look, lookControls, type LookSettings, type Point, type RegionMask, skinControls, type SkinSettings, WARP_GRID } from './reshape';
+import { regionSource, addWarp, applyBrush, type Brush, type Color, createRenderer, emptyWarp, faceControls, faceRegions, type FaceSettings, initialFace, initialLook, initialSkin, type Look, lookControls, type LookSettings, type Point, type RegionMask, skinControls, type SkinSettings, WARP_GRID } from './reshape';
 import { eyeSpots, fixRedEyes } from './red-eye';
 import { createRetouchLayer, type Pixel, type RetouchLayer, type RetouchTool } from './retouch-layer';
 import { createSegmenter } from './segmenter';
@@ -308,6 +308,17 @@ export function PhotoEditor() {
     }
   }, [image, layerKey]);
 
+  // Ný mynd (eða rauð augu endurheimt) með Lagfæra opið: burstarnir þurfa lag fyrir þá mynd.
+  useEffect(() => {
+    if (mode !== 'retouch' || !image || retouch.current) return;
+    try {
+      retouch.current = createRetouchLayer(image);
+      setLayerKey((key) => key + 1);
+    } catch {
+      setError('Myndin er of stór fyrir lagfæringarburstana í þessum vafra.');
+    }
+  }, [mode, image]);
+
   useEffect(() => () => {
     loadId.current++;
     selectionId.current++;
@@ -404,7 +415,8 @@ export function PhotoEditor() {
     if (!keepSmart) {
       smartRun.current++;
       smartHistory.current = [];
-      smartAlpha.current = false;
+      // Gegnsæ mynd má ekki fara sem JPEG (svartur bakgrunnur); sama regla og í Móta.
+      smartAlpha.current = /png|webp/.test(file.type);
       setSmartUndo(0);
       setBusy(null);
     }
@@ -491,7 +503,8 @@ export function PhotoEditor() {
   }
 
   function toPixel(point: Point): Pixel {
-    const source = toSource(point);
+    // Mótun líkama (sveigjusvið) og andlits (svæði) færa díla: burstinn á að lenda þar sem díllinn á heima.
+    const source = regionSource(point, toSource(point), getRegions(faces, faceEdits));
     return { x: source.x * image!.naturalWidth, y: source.y * image!.naturalHeight };
   }
 
@@ -931,7 +944,7 @@ export function PhotoEditor() {
                     <OriginalOverlay image={pristine} box={box} />
                   )}
                   {mode === 'smart' && MASK_TOOLS.has(smartTool) && !before && box.width > 0 && (
-                    <MaskOverlay ref={maskLayer} box={box} aspect={aspect} onPainted={setMaskPainted} />
+                    <MaskOverlay key={image?.src} ref={maskLayer} box={box} aspect={aspect} onPainted={setMaskPainted} />
                   )}
                   {guidesVisible && guides && box.width > 0 && (
                     <GuideOverlay
