@@ -14,9 +14,9 @@ import { veggirTilHolfa } from "../../lib/board/holf";
 import { keyraHolf } from "../../lib/board/holf-keyrsla";
 import { polygonBox } from "../../lib/board/room-polygon";
 import { faeraHlidAdMali, faeraVeggAdMali, malStemmir, ofMikid, veggjaheiti } from "../../lib/board/veggur-ad-mali";
-import { Button } from "../ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog";
-import { Input } from "../ui/input";
+import { Button } from "@kjarni/ui/components/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@kjarni/ui/components/dialog";
+import { Input } from "@kjarni/ui/components/input";
 
 const cm = (m: number) => `${Math.round(Math.abs(m) * 100)} cm`;
 
