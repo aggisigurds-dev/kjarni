@@ -118,7 +118,7 @@ function LidurRod({ l, opinn, opna }: { l: LidurUt; opinn: boolean; opna: () => 
         {lidur.stada === "virkur" && uppskrift && !uppskrift.stadfest && lidur.fost_upphaed == null ? <span className={`${s.merkimidi} ${s.mGult}`}>óstaðfest útfærsla</span> : null}
       </span>
       <span className={`${s.haegri} ${s.magn}`}>{l.magn != null ? magnTexti(l.magn, lidur.eining) : ""}{lidur.magn_hand != null ? " ✎" : ""}</span>
-      <span className={`${s.haegri} ${s.sterkt}`}>{lidur.stada !== "virkur" ? "" : l.alls != null ? krUm(l.alls) : <span className={s.gult}>vantar verð</span>}</span>
+      <span className={`${s.haegri} ${s.sterkt}`}>{lidur.stada !== "virkur" ? "" : l.alls != null ? krUm(l.alls) : l.magn === 0 ? <span className={s.mjukt}>ekkert magn</span> : <span className={s.gult}>vantar verð</span>}</span>
       <ChevronDown size={18} aria-hidden="true" />
       {lidur.stada === "virkur" ? (
         <span className={s.efnisrod}>

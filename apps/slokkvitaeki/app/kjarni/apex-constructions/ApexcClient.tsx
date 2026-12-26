@@ -42,7 +42,7 @@ export default function ApexcClient() {
   const [slod, setSlod] = useState<{ flipi: Flipi; verk: string | null }>({ flipi: "yfirlit", verk: null });
   const [hluti, setHluti] = useState<string | null>(null);
   const [nytt, setNytt] = useState(false);
-  const [bod, setBod] = useState(""), [villubod, setVillubod] = useState("");
+  const [bod, setBod] = useState(""), [villubod, setVillubod] = useState<{ um: string; texti: string } | null>(null);
   const [dagur, setDagur] = useState(iDag);
   const bodTimi = useRef<ReturnType<typeof setTimeout>>(undefined);
   const geymir = useMemo(() => new Geymir({
@@ -53,15 +53,19 @@ export default function ApexcClient() {
   const { allt, vistar, villa, sott, sambandslaust } = useSyncExternalStore(geymir.hlusta, geymir.lesa, geymir.lesa);
 
   const segja = useCallback((t: string, erVilla = false) => {
-    if (erVilla) return setVillubod(t);
+    if (erVilla) return setVillubod({ um: "", texti: t });
+    setVillubod((v) => (v && !v.um ? null : v));
     setBod(t);
     clearTimeout(bodTimi.current);
     bodTimi.current = setTimeout(() => setBod(""), 4500);
   }, []);
   const tengjast = useCallback((k: string) => {
     try { localStorage.setItem(GEYMSLA, k); } catch { /* lokuð geymsla */ }
+    setVillubod(null);
     setLykill(k);
   }, []);
+  /** Boð um vistun sem brást standa þar til sama röð vistast eða þeim er lokað. */
+  const vistad = useCallback((um: string, v: string | null, texti: string) => setVillubod((x) => (v ? { um, texti } : x?.um === um ? null : x)), []);
 
   useEffect(() => {
     setLykill(lesaLykil());
@@ -119,14 +123,14 @@ export default function ApexcClient() {
 
   const breyta = useCallback(async <T extends Tafla>(t: T, id: string, b: Partial<Toflur[T]> & { eytt?: boolean }): Promise<boolean> => {
     const v = await geymir.breyta(t, id, b);
-    if (v) segja(`${v}. Gamla gildið stendur, reyndu aftur.`, true);
+    vistad(`${t}:${id}`, v, `${v}. Athugaðu töluna og reyndu aftur.`);
     return !v;
-  }, [geymir, segja]);
+  }, [geymir, vistad]);
   const baeta = useCallback(async <T extends Tafla>(t: T, rod: Partial<Toflur[T]>): Promise<Toflur[T] | null> => {
     const { rod: r, villa: v } = await geymir.baeta(t, rod);
-    if (v) segja(v, true);
+    vistad(`ny:${t}`, v, `${v}. Reyndu aftur.`);
     return r;
-  }, [geymir, segja]);
+  }, [geymir, vistad]);
 
   const samhengi = useMemo((): Samhengi | null => {
     if (!lykill || !allt || !verk) return null;
@@ -147,6 +151,7 @@ export default function ApexcClient() {
   const aftengja = () => {
     if (!window.confirm("Aftengja þetta tæki? Þú þarft hlekkinn til að opna aftur.")) return;
     try { localStorage.removeItem(GEYMSLA); } catch { /* lokuð geymsla */ }
+    setVillubod(null);
     setLykill(null);
   };
 
@@ -236,7 +241,7 @@ export default function ApexcClient() {
           })}
         </nav>
         <div className={s.bodin}>
-          <div role="alert">{villubod ? <p className={`${s.tilkynning} ${s.villubod}`}>{villubod}<button type="button" aria-label="Loka" onClick={() => setVillubod("")}><X size={18} aria-hidden="true" /></button></p> : null}</div>
+          <div role="alert">{villubod ? <p className={`${s.tilkynning} ${s.villubod}`}>{villubod.texti}<button type="button" aria-label="Loka" onClick={() => setVillubod(null)}><X size={18} aria-hidden="true" /></button></p> : null}</div>
           <div aria-live="polite">{bod ? <p className={s.tilkynning}>{bod}</p> : vistar ? <p className={`${s.tilkynning} ${s.vistar}`}>Vista …</p> : null}</div>
         </div>
       </div>
