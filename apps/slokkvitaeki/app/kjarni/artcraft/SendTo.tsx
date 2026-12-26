@@ -19,8 +19,11 @@ const DESTINATIONS: Destination[] = [
   // Móta-ritillinn (myndir og myndbönd)
   { id: "mota", label: "Móta (ritill)", path: "/kjarni/artcraft/mota", accepts: ["image"] },
   { id: "mota-myndband", label: "Móta (myndbandshamur)", path: "/kjarni/artcraft/mota", accepts: ["video"] },
+  { id: "myndvinnsla", label: "Myndvinnsla (líkami, andlit, húð)", path: "/kjarni/myndvinnsla", accepts: ["image"] },
   // Image destinations
   { id: "upplyfting", label: "Upplyfting", path: "/kjarni/artcraft/upplyfting", accepts: ["image"] },
+  { id: "heilmynd", label: "Heilmynd", path: "/kjarni/artcraft/heilmynd", accepts: ["image", "video"] },
+  { id: "diffbir", label: "DiffBIR", path: "/kjarni/artcraft/diffbir", accepts: ["image"] },
   { id: "endurljos", label: "Endurljós", path: "/kjarni/artcraft/endurljos", accepts: ["image"] },
   { id: "breyta", label: "Breyta mynd", path: "/kjarni/artcraft/breyta", accepts: ["image"] },
   { id: "innblastur", label: "Innblástur", path: "/kjarni/artcraft/innblastur", accepts: ["image"] },
@@ -29,7 +32,7 @@ const DESTINATIONS: Destination[] = [
   { id: "litun", label: "Litun", path: "/kjarni/artcraft/litun", accepts: ["image"] },
   { id: "dypt", label: "Dýpt", path: "/kjarni/artcraft/dypt", accepts: ["image"] },
   { id: "kastljos", label: "Kastljós", path: "/kjarni/artcraft/kastljos", accepts: ["image"] },
-  { id: "mota", label: "Móta", path: "/kjarni/artcraft/mota", accepts: ["image"] },
+  { id: "pusla", label: "Púsla", path: "/kjarni/artcraft/pusla", accepts: ["image"] },
   { id: "likami", label: "Líkamsmótun", path: "/kjarni/artcraft/likami", accepts: ["image"] },
   { id: "vidgerd", label: "Ljósmyndaviðgerð", path: "/kjarni/artcraft/vidgerd", accepts: ["image"] },
   { id: "bakgrunnur", label: "Fjarlægja bakgrunn", path: "/kjarni/artcraft/bakgrunnur", accepts: ["image"] },
@@ -38,6 +41,7 @@ const DESTINATIONS: Destination[] = [
   { id: "andlitsfegrun", label: "Andlitsfegrun", path: "/kjarni/artcraft/andlitsfegrun", accepts: ["image"] },
   { id: "himinn", label: "Himinn", path: "/kjarni/artcraft/himinn", accepts: ["image"] },
   { id: "skyjahreyfimynd", label: "Skýjahreyfimynd (í video)", path: "/kjarni/artcraft/skyjahreyfimynd", accepts: ["image"] },
+  { id: "skyjahreyfi-v2", label: "Skýjahreyfi V2 (A14B gæði)", path: "/kjarni/artcraft/skyjahreyfi-v2", accepts: ["image"] },
   // Video destinations
   { id: "video-upplyfting", label: "Myndbanda-upplyfting", path: "/kjarni/artcraft/video-upplyfting", accepts: ["video"] },
   { id: "myndband-andlit-video", label: "Myndband-andlit (sem source video)", path: "/kjarni/artcraft/myndband-andlit", accepts: ["video"] },

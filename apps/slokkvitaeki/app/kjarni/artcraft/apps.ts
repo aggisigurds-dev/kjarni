@@ -8,12 +8,42 @@ export const ARTCRAFT_APPS = [
     desc: "Lög, grímur, stillingar og raunveruleg PSD-skjöl — opin uppspretta.",
     icon: "🖼️",
     status: "Snemm-alfa",
-    version: "0.14.0",
-    tag: "v0.14.0",
-    zip: "photocraft-web-0.14.0.zip",
-    sha256: "8ac7b50db8c8a4f8c40eece5bf5cdbf912f9fd9c092231b0705f7753a1581638",
+    version: "0.23.1",
+    tag: "v0.23.1",
+    zip: "photocraft-web-0.23.1.zip",
+    sha256: "3a498eb517bca6cec89f9c6b1fc6448269a05428c8a3a4637c16817da157f03c",
     repo: "https://github.com/storytold/photocraft",
     site: "https://getartcraft.com/apps/photocraft",
+    license: "MIT OR Apache-2.0",
+  },
+  {
+    id: "texturecraft",
+    name: "TextureCraft",
+    role: "Áferð",
+    desc: "3D áferðarmálun — mála á líkan, PNG-útflutningur á vélinni þinni.",
+    icon: "🧱",
+    status: "Snemm-alfa",
+    version: "0.6.1",
+    tag: "v0.6.1",
+    zip: "texturecraft-web-0.6.1.zip",
+    sha256: "6dea6a9f77a161cba3258ab4c6db591bdb4dd32b7385d16a7db997ab671a5f3b",
+    repo: "https://github.com/storytold/texturecraft",
+    site: "https://getartcraft.com/apps/texturecraft",
+    license: "MIT OR Apache-2.0",
+  },
+  {
+    id: "materialcraft",
+    name: "MaterialCraft",
+    role: "Efni",
+    desc: "Hnúta-efnishönnun — PBR-efni, skrifuð í hreinu Rust.",
+    icon: "🧬",
+    status: "Snemm-alfa",
+    version: "0.4.1",
+    tag: "v0.4.1",
+    zip: "materialcraft-web-0.4.1.zip",
+    sha256: "73b8c319881fd7218737d30b5eeb033801a17427bcf3d31920da32a1fbb1ffec",
+    repo: "https://github.com/storytold/materialcraft",
+    site: "https://getartcraft.com/apps/materialcraft",
     license: "MIT OR Apache-2.0",
   },
   {
@@ -23,10 +53,10 @@ export const ARTCRAFT_APPS = [
     desc: "Hraðvirk vektorteikning, endurskrifuð í Rust.",
     icon: "✏️",
     status: "Í þróun",
-    version: "0.16.0",
-    tag: "v0.16.0",
-    zip: "vectorcraft-web-0.16.0.zip",
-    sha256: "5041d69b82a6d7bc39527a15bc42ae8e3e19a92eb0b72efb112aa26aa25efc23",
+    version: "0.24.1",
+    tag: "v0.24.1",
+    zip: "vectorcraft-web-0.24.1.zip",
+    sha256: "de31befd175476f252e3563b4b1fdc6c887d5842b33fb7d1f5fdf007dc7633aa",
     repo: "https://github.com/storytold/vectorcraft",
     site: "https://getartcraft.com/apps/vectorcraft",
     license: "MIT OR Apache-2.0",
@@ -38,10 +68,10 @@ export const ARTCRAFT_APPS = [
     desc: "Myndbandsvinnsla, litur og hljóð — endurbyggð frá grunni.",
     icon: "🎬",
     status: "Í þróun",
-    version: "0.12.0",
-    tag: "v0.12.0",
-    zip: "filmcraft-web-0.12.0.zip",
-    sha256: "c62658f33781767909e180b464c1875ccf41e18465de3cdd1acd135381b8be74",
+    version: "0.21.0",
+    tag: "v0.21.0",
+    zip: "filmcraft-web-0.21.0.zip",
+    sha256: "7d4106842646bcd68401a7ccab31cf129e2c3171ed7c18a58a5dfca891869a1f",
     repo: "https://github.com/storytold/filmcraft",
     site: "https://getartcraft.com/apps/filmcraft",
     license: "MIT OR Apache-2.0",
@@ -53,10 +83,10 @@ export const ARTCRAFT_APPS = [
     desc: "Myndasafn og RAW-framköllun sem keyrir á vélinni þinni.",
     icon: "📷",
     status: "Í þróun",
-    version: "0.13.0",
-    tag: "v0.13.0",
-    zip: "lightcraft-web-0.13.0.zip",
-    sha256: "80d8434f9917e7384e1241a7a2fa8f52b07f8c6006dab9c5ab6ace900128e92f",
+    version: "0.22.0",
+    tag: "v0.22.0",
+    zip: "lightcraft-web-0.22.0.zip",
+    sha256: "396e1bc37c89a9066aa11ecc7362aea3842fd9c4cb85c9f8d6e1f2143cd23d28",
     repo: "https://github.com/storytold/lightcraft",
     site: "https://getartcraft.com/apps/lightcraft",
     license: "MIT OR Apache-2.0",
@@ -68,10 +98,10 @@ export const ARTCRAFT_APPS = [
     desc: "Lesa, raða, sameina, kljúfa og læsa PDF-skjölum.",
     icon: "📄",
     status: "Snemm-alfa",
-    version: "0.13.0",
-    tag: "v0.13.0",
-    zip: "pdfcraft-web-0.13.0.zip",
-    sha256: "b16bb14222f371bc5c8da9dc2ee39c77c35f748ffd953d738e4cb3241287b3c8",
+    version: "0.21.1",
+    tag: "v0.21.1",
+    zip: "pdfcraft-web-0.21.1.zip",
+    sha256: "fe9708d46af191aebb56f70eb32cf8b112b0b9452d17ae6ba3a8c4a8665fe748",
     repo: "https://github.com/storytold/pdfcraft",
     site: "https://getartcraft.com/apps/pdfcraft",
     license: "MIT OR Apache-2.0",
@@ -83,10 +113,10 @@ export const ARTCRAFT_APPS = [
     desc: "Hreyfimyndir og sjónbrellur, skrifaðar í hreinu Rust.",
     icon: "✨",
     status: "Í þróun",
-    version: "0.16.0",
-    tag: "v0.16.0",
-    zip: "effectcraft-web-0.16.0.zip",
-    sha256: "b6d08ea9168dbca3257c4f68b658e1ec37e4a83718312e420c1cb99f38868a74",
+    version: "0.26.0",
+    tag: "v0.26.0",
+    zip: "effectcraft-web-0.26.0.zip",
+    sha256: "90a61a506926a33ea283c4949bbb3eb0856373e91dae989dd5ce2b213e663c9a",
     repo: "https://github.com/storytold/effectcraft",
     site: "https://getartcraft.com/apps/effectcraft",
     license: "MIT OR Apache-2.0",
@@ -98,10 +128,10 @@ export const ARTCRAFT_APPS = [
     desc: "Síðuhönnun og útgáfa, endurbyggð í hreinu Rust.",
     icon: "📰",
     status: "Í þróun",
-    version: "0.12.0",
-    tag: "v0.12.0",
-    zip: "designcraft-web-0.12.0.zip",
-    sha256: "f50df7897c259b5a80f0f0aeecf80ac5abe4a21318568a077dae0822ef89c8d2",
+    version: "0.22.0",
+    tag: "v0.22.0",
+    zip: "designcraft-web-0.22.0.zip",
+    sha256: "8c7359147ee37299e06c3b3a1bac14bdae28abe1f69f6c0a05522358959ddaa9",
     repo: "https://github.com/storytold/designcraft",
     site: "https://getartcraft.com/apps/designcraft",
     license: "MIT OR Apache-2.0",
@@ -113,10 +143,10 @@ export const ARTCRAFT_APPS = [
     desc: "Viðmótshönnun og frumgerðir — rammar, sjálfvirkt skipulag, íhlutir og breytur.",
     icon: "🖌️",
     status: "Snemm-alfa",
-    version: "0.10.0",
-    tag: "v0.10.0",
-    zip: "figcraft-web-0.10.0.zip",
-    sha256: "852e6c7980602a5255d52250d587f7be62dc86738150b181fe20214055aec723",
+    version: "0.18.1",
+    tag: "v0.18.1",
+    zip: "figcraft-web-0.18.1.zip",
+    sha256: "2fbeb93f5022b0a7cc9d8528f1ed7e2b54c94d213ef79e65128aa898c399f02b",
     repo: "https://github.com/storytold/figcraft",
     site: "https://getartcraft.com/apps/figcraft",
     license: "MIT OR Apache-2.0",
@@ -128,10 +158,10 @@ export const ARTCRAFT_APPS = [
     desc: "Ritvinnsla og skjalahönnun — borði, stílar, töflur, breytingarrakning og .docx.",
     icon: "📝",
     status: "Snemm-alfa",
-    version: "0.11.0",
-    tag: "v0.11.0",
-    zip: "wordcraft-web-0.11.0.zip",
-    sha256: "b87db9cf806ec7172c60be570f96b7e245cafced14d5c419300d9938302742c7",
+    version: "0.18.1",
+    tag: "v0.18.1",
+    zip: "wordcraft-web-0.18.1.zip",
+    sha256: "3daa7c2d1f209a7eeb2527fcefa3fe31e875848fb1970d68f54edae55fe0bc9f",
     repo: "https://github.com/storytold/wordcraft",
     site: "https://getartcraft.com/apps/wordcraft",
     license: "MIT OR Apache-2.0",
@@ -143,10 +173,10 @@ export const ARTCRAFT_APPS = [
     desc: "Upptaka, klipping og hljóðblöndun — fjölrása stafræn hljóðvinnslustöð (DAW).",
     icon: "🎚️",
     status: "Snemm-alfa",
-    version: "0.12.1",
-    tag: "v0.12.1",
-    zip: "soundcraft-web-0.12.1.zip",
-    sha256: "e37f4d6643668a04f27f32c66353edab52edaaf982f61c89c674221ffa4189c9",
+    version: "0.20.1",
+    tag: "v0.20.1",
+    zip: "soundcraft-web-0.20.1.zip",
+    sha256: "ca7c03c53cf4b7ec9ae26ef2cbde5d86566d006127040fe694fb95f9773a34e4",
     repo: "https://github.com/storytold/soundcraft",
     site: "https://getartcraft.com/apps/soundcraft",
     license: "MIT OR Apache-2.0",
@@ -158,10 +188,10 @@ export const ARTCRAFT_APPS = [
     desc: "Glærukynningar — þemu, form, töflur, myndir og .pptx-skrár.",
     icon: "📊",
     status: "Í þróun",
-    version: "0.10.0",
-    tag: "v0.10.0",
-    zip: "deckcraft-web-0.10.0.zip",
-    sha256: "1bae430debab4e3247f756046816c87ae8d931b34661508c60f65b3056db6d35",
+    version: "0.18.1",
+    tag: "v0.18.1",
+    zip: "deckcraft-web-0.18.1.zip",
+    sha256: "3196e537fcfab538aaa2e88584bc74e29bb584459b916ab584ac22fbafe32db5",
     repo: "https://github.com/storytold/deckcraft",
     site: "https://getartcraft.com/apps/deckcraft",
     license: "MIT OR Apache-2.0",
@@ -173,10 +203,10 @@ export const ARTCRAFT_APPS = [
     desc: "Tækniteikning og hönnun — skipanalína, hlutsmellur, lög og DXF/DWG-skrár.",
     icon: "📐",
     status: "Í þróun",
-    version: "0.12.0",
-    tag: "v0.12.0",
-    zip: "cadcraft-web-0.12.0.zip",
-    sha256: "8fe310d78388220aedcad2f9072bf59ab2de8262530615ff8bbef39eb014fe14",
+    version: "0.20.1",
+    tag: "v0.20.1",
+    zip: "cadcraft-web-0.20.1.zip",
+    sha256: "300e870c50b66d371055915ba95e3ddbfd4c45431466d5214743b5dcab95a0e1",
     repo: "https://github.com/storytold/cadcraft",
     site: "https://getartcraft.com/apps/cadcraft",
     license: "MIT OR Apache-2.0",
@@ -188,12 +218,27 @@ export const ARTCRAFT_APPS = [
     desc: "Töflureiknir og gagnavinnsla — hraðvirkur, endurskrifaður frá grunni í Rust.",
     icon: "📈",
     status: "Snemm-alfa",
-    version: "0.12.1",
-    tag: "v0.12.1",
-    zip: "gridcraft-web-0.12.1.zip",
-    sha256: "aca9808da6edd34925019d528de2dc73c199b44ac88adddafb4402f9e8cbad08",
+    version: "0.19.1",
+    tag: "v0.19.1",
+    zip: "gridcraft-web-0.19.1.zip",
+    sha256: "48c5d1b101befebb3c5ba3b7a14914f01c3207934813ed07dc4251b7ae116a78",
     repo: "https://github.com/storytold/gridcraft",
     site: "https://getartcraft.com/apps/gridcraft",
+    license: "MIT OR Apache-2.0",
+  },
+  {
+    id: "craft-anything",
+    name: "Craft Anything",
+    role: "Hugbúnaður",
+    desc: "Heila forritið (Study → Build → Check) er borðtölvu-app. Vefútgáfan greinir skrár í vafranum — skráin fer hvergi. macOS, Windows og Linux eru á Sækja-flipanum.",
+    icon: "🔍",
+    status: "Snemm-alfa",
+    version: "0.6.1",
+    tag: "v0.6.1",
+    zip: "craft-anything-web-0.6.1.zip",
+    sha256: "e87273b5c0181785ce9059f5348353be44e18b4ba6485203babc26ef17f71d84",
+    repo: "https://github.com/storytold/craft-anything",
+    site: "https://getartcraft.com/apps/craft-anything",
     license: "MIT OR Apache-2.0",
   },
 ] as const;
@@ -264,8 +309,20 @@ export function artcraftVidgerdHref(): string {
   return "/kjarni/artcraft/vidgerd";
 }
 
+export function artcraftHeilmyndHref(): string {
+  return "/kjarni/artcraft/heilmynd";
+}
+
+export function artcraftDiffbirHref(): string {
+  return "/kjarni/artcraft/diffbir";
+}
+
 export function artcraftMotaHref(): string {
   return "/kjarni/artcraft/mota";
+}
+
+export function artcraftPuslaHref(): string {
+  return "/kjarni/artcraft/pusla";
 }
 
 export function artcraftComfyHref(): string {
@@ -282,6 +339,10 @@ export function artcraftSkyjastudioHref(): string {
 
 export function artcraftSkyjahreyfimyndHref(): string {
   return "/kjarni/artcraft/skyjahreyfimynd";
+}
+
+export function artcraftSkyjahreyfiV2Href(): string {
+  return "/kjarni/artcraft/skyjahreyfi-v2";
 }
 
 export function artcraftVideoUpplyftingHref(): string {
@@ -389,6 +450,8 @@ export function artcraftStaticPath(id: ArtcraftAppId): string {
  *  `satisfies` fellir byggingu ef nýtt forrit bætist í ARTCRAFT_APPS án dæma. */
 const ARTCRAFT_USES = {
   photocraft: ["Laga skönnuð skjöl fyrir OCR", "Þoka nafnaskilti á verkstaðamynd", "Örvar og merkingar á skýrslumynd"],
+  texturecraft: ["Áferð á 3D-líkan af slökkvitæki", "PNG-áferð fyrir TurboPaint-hluti"],
+  materialcraft: ["PBR-efni fyrir 3D-kynningu", "Málm/gler-efni á búnað"],
   vectorcraft: ["Eigin tákn í merkjasafn TurboPaint", "Lógó sem hreint SVG fyrir miða og prent"],
   filmcraft: ["30 sek. þjónustumyndband á vefinn", "Kennslumyndband fyrir starfsfólk"],
   lightcraft: ["Fara yfir myndir dagsins af verkstað", "Velja bestu myndirnar í skýrsluna"],
@@ -401,6 +464,11 @@ const ARTCRAFT_USES = {
   deckcraft: ["Tilboðskynning fyrir húsfélag eða hótel", "Kynning fyrir nýtt starfsfólk"],
   cadcraft: ["Bæta „Brunavarnir“-lagi á DXF frá arkitekt", "Málsett skissa af hlut áður en hann er smíðaður"],
   gridcraft: ["Verðtafla með VSK og afsláttardálki", "Skoðunardagatal eftir mánuðum", "Bera Payday-útdrátt saman við úttektir"],
+  "craft-anything": [
+    "Opna skrár í opinbera vefskoðaranum — skráin fer hvergi",
+    "Sækja macOS, Windows eða Linux — heila vélin með 320 tólum og MCP",
+    "Skoða okkar vefi og smíða hrein HTML-drög án upprunalegra skriftna",
+  ],
 } satisfies Record<(typeof ARTCRAFT_APPS)[number]["id"], string[]>;
 
 /** Every ArtCraft UI that opens on the Kjarni page — hub, editors, auto tools, studio.
@@ -421,24 +489,28 @@ export const ARTCRAFT_INTERFACES = [
   { id: "bakgrunnur", name: "Bakgrunnur", href: artcraftBakgrunnurHref(), icon: "✂️", role: "Vörumyndir", desc: "Fjarlægðu vegg, borð og skugga af vörumynd — tilbúin mynd á sekúndum, engin uppsetning.", uses: ["Vörumyndir fyrir vefverslun á hvítum grunni", "Hreinsa vegg og skugga af tilboðsmynd", "Myndir fyrir Facebook-auglýsingar"] as readonly string[] },
   { id: "svidsmynd", name: "Sviðsmynd", href: artcraftSvidsmyndHref(), icon: "🏞️", role: "Vörumyndir", desc: "Photoroom-stíll: lýstu nýju umhverfi í texta, AI býr til senu í kringum vöruna (bria/generate-background á Replicate) — engin gríma, enginn bursti.", uses: ["Vara úr bílskúr → marmaraborð í stúdíóljósi", "Sama vara í mörgum senum fyrir vefverslun", "Facebook-auglýsing með viðeigandi umhverfi"] as readonly string[] },
   { id: "fjarlaegjahlut", name: "Fjarlægja hlut", href: artcraftFjarlaegjaHlutHref(), icon: "🧽", role: "Lækningabursti", desc: "PhotoDirector/Snapseed-stíll: málaðu yfir óæskilegan hlut, AI fjarlægir hann og endurgerir bakgrunninn (bria/eraser á Replicate).", uses: ["Fólk í bakgrunni fjarlægt af vörumynd", "Kapall eða skilti burt úr auglýsingamynd", "Vatnsmerki fjarlægt af keyptri mynd"] as readonly string[] },
-  { id: "andlitsfegrun", name: "Andlitsfegrun", href: artcraftAndlitsfegrunHref(), icon: "💆", role: "Portrett", desc: "Airbrush/YouCam-stíll: jöfn húð, bletti burt, hvítari tennur — náttúrulegt retouch, ekki plastic-skin (prunaai/p-image-edit á Replicate).", uses: ["Starfsmannamynd fyrir vefsíðu fegruð", "Portrett fyrir fréttabréf", "Fljótleg lagfæring fyrir samfélagsmiðla"] as readonly string[] },
+  { id: "andlitsfegrun", name: "Andlitsfegrun", href: artcraftAndlitsfegrunHref(), icon: "💆", role: "Portrett", desc: "Airbrush/YouCam-stíll: jöfn húð, jafna sólbrúnku, bletti burt, hvítari tennur — náttúrulegt retouch, ekki gult/rautt spray-tan né plastic-skin (prunaai/p-image-edit á Replicate).", uses: ["Starfsmannamynd fyrir vefsíðu fegruð", "Portrett fyrir fréttabréf", "Fljótleg lagfæring fyrir samfélagsmiðla"] as readonly string[] },
   { id: "himinn", name: "Himinn", href: artcraftHiminnHref(), icon: "🌅", role: "Himinn", desc: "PhotoDirector-stíll: málaðu yfir himininn, lýstu nýjum í texta — AI setur hann inn (bria/genfill á Replicate), restin óbreytt.", uses: ["Grár himinn → dramatískt sólarlag á auglýsingamynd", "Himinn skipt út á útimynd fyrir Facebook-auglýsingu", "Stjörnubjört nótt á kvöldmynd af húsnæði"] as readonly string[] },
   { id: "studio", name: "Einkastúdíó", href: artcraftStudioHref(), icon: "🔓", role: "Staðbundið líkan", desc: "Texti → mynd á þinni vél (Automatic1111/Forge/SD.Next). Ekkert fer í skýið, engin ritskoðun.", uses: ["Mynd úr texta án skýs — allt helst á vélinni"] as readonly string[] },
   { id: "kastljos", name: "Kastljós", href: artcraftKastljosHref(), icon: "🔦", role: "Birta", desc: "Finnur persónuna og stillir birtu sitt í hvoru lagi á henni og bakgrunninum — hverja hlið sér.", uses: ["Dekkja bakgrunn á vörumynd án þess að snerta vöruna", "Bjarta persónuna frá einni hlið í hóps-mynd"] as readonly string[] },
-  { id: "vidgerd", name: "Ljósmyndaviðgerð", href: artcraftVidgerdHref(), icon: "🩹", role: "Andlit & áferð", desc: "Laga óskýr andlit, rauð augu og áferð — staðbundinn netþjónn, skýjaþjónusta eða í vafra.", uses: ["Laga gamla, óskýra fjölskyldumynd", "Skerpa starfsmannamynd fyrir vefsíðu"] as readonly string[] },
+  { id: "vidgerd", name: "Ljósmyndaviðgerð", href: artcraftVidgerdHref(), icon: "🩹", role: "Öll myndin", desc: "Skýið skerpir ALLA rammann með Real-ESRGAN (xinntao). GFPGAN er enn valkostur ef þú vilt bara andlit. Staðbundinn netþjónn eða í vafra líka.", uses: ["Skerpa húð, föt og bakgrunn á fjölskyldumynd", "Laga gamla, óskýra ljósmynd um allan rammann", "Aðeins andlit með GFPGAN ef það er það sem þarf"] as readonly string[] },
+  { id: "heilmynd", name: "Heilmynd", href: artcraftHeilmyndHref(), icon: "💎", role: "Öll myndin", desc: "SeedVR2 (ByteDance, Apache 2.0) lagar alla myndina — húð á búk og handleggjum, fatnað, bakgrunn og texta, ekki bara andlitið. Tekur líka stutt myndbönd.", uses: ["Laga pixlaða húð á búk, ekki bara andlit", "Endurheimta gamla ljósmynd sem er pixluð um allan rammann", "Skerpa stutt myndband án þess að senda bara andlitið"] as readonly string[] },
+  { id: "diffbir", name: "DiffBIR", href: artcraftDiffbirHref(), icon: "🔬", role: "Blind viðgerð", desc: "DiffBIR (XPixelGroup, Apache 2.0) á Replicate — blind myndviðgerð á allri myndinni. Sjálfgefið almenn sena svo húð á búk og bakgrunnur fá sömu meðferð og andlitið.", uses: ["Laga pixlaða húð á búk og bakgrunn", "2× eða 4× stækkun um leið og viðgerð", "Gamlar skoðunarmyndir sem GFPGAN sleppir"] as readonly string[] },
   { id: "mota", name: "Móta", href: artcraftMotaHref(), icon: "🖌️", role: "Ritill", desc: "Mynd- og myndbandaritill eins og í símanum: líkamsmótun, burstar, ljós og litir, 12 gervigreindartól (bakgrunnur, endurljós, fjarlægja hlut …) og myndbandshamur með framhaldi frá völdum ramma.", uses: ["Fínstilla fatasnið fyrir vörumynd"] as readonly string[] },
-  { id: "likami", name: "Líkamsmótun", href: artcraftLikamiHref(), icon: "🧍", role: "Líkami", desc: "Picsart/YouCam „Body Tuner“: finnur líkamann sjálfkrafa og þú stillir mitti, mjaðmir, axlir, fótleggi og höfuð með sleðum — í vafranum, engin Replicate, vistað í fullri upplausn.", uses: ["Lengri fótleggir og mjórra mitti á tískumynd", "Jafna axlir og mjaðmir á starfsmannamynd í fullri lengd"] as readonly string[] },
+  { id: "pusla", name: "Púsla", href: artcraftPuslaHref(), icon: "🧩", role: "Samsetning", desc: "Hreint borð: innsetja bakgrunn, PNG-hluti og klipptar persónur. Stækka og minnka án þess að mylja myndina. Birta á hverju lagi. Vista PNG í fullri stærð.", uses: ["Setja klippta persónu ofan á bakgrunn", "Púsla vörumynd úr PNG-hlutum", "Stilla birtu bakgrunns og persónu sitt í hvoru lagi"] as readonly string[] },
+  { id: "likami", name: "Líkamsmótun", href: artcraftLikamiHref(), icon: "🧍", role: "Líkami", desc: "Picsart/YouCam „Body Tuner“ V2: mitti og mjaðmir snerta aðeins búkinn (hendur hreyfast ekki með), plús eigin sleðar fyrir hendur og læri — í vafranum, vistað í fullri upplausn.", uses: ["Lengri fótleggir og mjórra mitti á tískumynd", "Jafna axlir og mjaðmir á starfsmannamynd í fullri lengd"] as readonly string[] },
   { id: "comfy", name: "ComfyUI", href: artcraftComfyHref(), icon: "🧩", role: "Texti → mynd", desc: "Teiknar með þínu eigin ComfyUI á vélinni — staðbundið hnútaverk, engin mynd send neitt.", uses: ["Mynd úr texta með þínu eigin ComfyUI-flæði"] as readonly string[] },
   { id: "hreyfimynd", name: "Hreyfimynd", href: artcraftHreyfimyndHref(), icon: "🎞️", role: "Mynd → myndband", desc: "Vekur mynd til lífsins (Wan 2.1) gegnum þitt eigið ComfyUI — lýstu hreyfingunni, hún hreyfist.", uses: ["Láta kyrrmynd af starfsfólki hreyfa sig í stuttu kynningarmyndbandi"] as readonly string[] },
   { id: "skyjastudio", name: "Skýjastúdíó", href: artcraftSkyjastudioHref(), icon: "☁️", role: "Texti → mynd", desc: "Teiknar með Stability SDXL, Juggernaut XL v7 eða Flux Fill á Replicate — engin uppsetning, kostar smá upphæð per mynd.", uses: ["Hugmyndavinna þegar engin ComfyUI/Forge-vél er við höndina", "Portrett með Juggernaut-stíl (minni plastic áferð)"] as readonly string[] },
-  { id: "skyjahreyfimynd", name: "Skýjahreyfimynd", href: artcraftSkyjahreyfimyndHref(), icon: "🌥️", role: "Mynd → myndband", desc: "Mynd → myndband með Wan 2.2 á Replicate — opin uppspretta úr Alibaba, ~$0.05 per myndband. Skýja-mótvægi við Hreyfimynd.", uses: ["Láta kyrrmynd af vöru hreyfa sig í stuttu Facebook-videói", "Vekja staðreyndamynd til lífsins án ComfyUI uppsetningar"] as readonly string[] },
+  { id: "skyjahreyfimynd", name: "Skýjahreyfimynd", href: artcraftSkyjahreyfimyndHref(), icon: "🌥️", role: "Mynd → myndband", desc: "Mynd → myndband með Wan 2.2 A14B á Replicate (ekki ~1 MB hraðlíkanið). Skýja-mótvægi við Hreyfimynd.", uses: ["Láta kyrrmynd af vöru hreyfa sig í stuttu Facebook-videói", "Vekja staðreyndamynd til lífsins án ComfyUI uppsetningar"] as readonly string[] },
+  { id: "skyjahreyfi-v2", name: "Skýjahreyfi V2", href: artcraftSkyjahreyfiV2Href(), icon: "🌀", role: "Mynd → myndband", desc: "Afrit af Skýjahreyfimynd. Sjálfgefið fullt Wan 2.2 A14B. LoRA er stíll/hraði (ekki skýrari 720p) og virkar aðeins á hraðlíkani.", uses: ["A14B gæði í 720p í stað Pruna-þjöppunar", "LoRA á hraðlíkani: Instagirl-stíll eða LightX2V-hraði", "Loka klippu á ákveðinni mynd"] as readonly string[] },
   { id: "video-upplyfting", name: "Myndbanda-upplyfting", href: artcraftVideoUpplyftingHref(), icon: "📼", role: "Video upscale", desc: "Real-ESRGAN video (lucataco/real-esrgan-video) á Replicate — stækkar og skerpir myndbönd upp í FHD, 2K eða 4K. Frame-for-frame upscale með mannsmyndum eða anime-stillingu.", uses: ["Skýjahreyfimynd 480p útkoma stækkuð í FHD", "Gamalt vefmyndband úr 720p í 4K", "Lágupplausnar skjáupptaka endurbætt"] as readonly string[] },
   { id: "myndband-andlit", name: "Myndband-andlit", href: artcraftMyndbandAndlitHref(), icon: "🎭", role: "Video face-lock", desc: "Setur eitt andlit á allt myndband frame-fyrir-frame (arabyai-replicate/roop_face_swap). Lagfæra Skýjahreyfimynd-útkomur sem breyttu andlitinu, eða læsa persónu í stuttum stiklu.", uses: ["Skýjahreyfimynd útkoma þar sem andlitið drift-aði — lagfæra", "Rammalásuð persóna í stuttu kynningarmyndbandi", "Face-lock á gömul myndbönd með óskýrum andlitum"] as readonly string[] },
   { id: "myndband-framhald", name: "Myndband-framhald", href: artcraftMyndbandFramhaldHref(), icon: "➕", role: "Video extend", desc: "Teygja myndband með því að taka síðasta frame-ið og nota sem byrjunarmynd á nýja Wan 2.2 klippu. Lýstu hvað eigi að gerast næst.", uses: ["Skýjahreyfimynd 5s klippa teygð í 10s eða lengra", "Framhald á sömu persónu án nýrrar myndatöku", "Ítrað framhald af framhaldi fyrir heila senu"] as readonly string[] },
-  { id: "myndband-saumur", name: "Myndbanda-saumur", href: artcraftMyndbandSaumurHref(), icon: "🧵", role: "Video stitch", desc: "Sauma margar video-klippur saman í eina röð í vafranum með ffmpeg.wasm. Dragðu til að endurraða, veldu transition, flyttu út eina lengri klippu.", uses: ["Sameina Skýjahreyfimynd + Myndband-framhald í eina lengri klippu", "Setja saman 3-4 klippur fyrir Facebook-auglýsingu", "Þétta klippu-röð með smá cross-fade á milli"] as readonly string[] },
+  { id: "myndband-saumur", name: "Myndbanda-saumur", href: artcraftMyndbandSaumurHref(), icon: "🧵", role: "Video stitch", desc: "Sauma margar video-klippur saman í eina röð í vafranum (canvas + MediaRecorder). Dragðu til að endurraða, veldu transition, flyttu út eina lengri klippu.", uses: ["Sameina Skýjahreyfimynd + Myndband-framhald í eina lengri klippu", "Setja saman 3-4 klippur fyrir Facebook-auglýsingu", "Þétta klippu-röð með smá cross-fade á milli"] as readonly string[] },
   { id: "myndband-portret-andlit", name: "Myndband-portret-andlit", href: artcraftMyndbandPortretAndlitHref(), icon: "🪞", role: "Portrét face-lock", desc: "Cropar video í portret-ferhyrning (axlir og upp), keyrir roop face-swap á crop-svæðinu einu, og setur útkomuna aftur ofan á upprunalegt video. Minnkar vinnutíma og þörf á filter-off (búkur ekki sendur upp).", uses: ["Fastur búkur, nýtt andlit í kynningarmyndbandi", "Face-lock án þess að þurfa filter-off", "Léttari roop-keyrsla á 540p portret vs 1080p fullum ramma"] as readonly string[] },
-  { id: "upplyfting", name: "Upplyfting", href: artcraftUpplyftingHref(), icon: "🔍", role: "Upscale", desc: "Faglegt myndupplyfting með Topaz Labs á Replicate — stækkar og skerpir án þess að breyta efni.", uses: ["Lítil mynd af vöru stækkuð í fulla upplausn fyrir vefsíðuna", "Óskýr skönnuð skýrslu-mynd gerð læsileg"] as readonly string[] },
-  { id: "breyta", name: "Breyta mynd", href: artcraftBreytaHref(), icon: "🪄", role: "Mynd → mynd", desc: "Þrjú skýja-líkön: pro headshot, nýr bakgrunnur með texta, hraðvirk multi-image edit.", uses: ["Starfsmannamyndir á grafitt bakgrunn", "Vörumynd úr bílskúr → stúdíó-bakgrunnur", "Hraðar tilraunir á sömu mynd fyrir pence"] as readonly string[] },
+  { id: "upplyfting", name: "Upplyfting", href: artcraftUpplyftingHref(), icon: "🔍", role: "Upscale", desc: "Sjö líkön til að prófa: Real-ESRGAN, Recraft Crisp, UltraSharp (ComfyUI 4x-UltraSharp + flísað img2img), Flux.1-dev, SUPIR, Topaz og Clarity Pro. Andlitsvörn er slökkt nema þú kveikir á henni.", uses: ["Skerpa alla rammann, ekki bara andlit", "Prófa UltraSharp vs Real-ESRGAN vs SUPIR á sömu mynd", "Óskýr skönnuð skýrslu-mynd gerð læsileg"] as readonly string[] },
+  { id: "breyta", name: "Breyta mynd", href: artcraftBreytaHref(), icon: "🪄", role: "Mynd → mynd", desc: "Pro headshot, nýr bakgrunnur (forgrunnur úr frumriti) og Hraðbreyta með Kontext-gæðum. Pruna-hraðlíkanið er valfrjálst.", uses: ["Starfsmannamyndir á grafitt bakgrunn", "Vörumynd úr bílskúr → stúdíó-bakgrunnur", "Breyta bakgrunni án þess að rýra módelið"] as readonly string[] },
   { id: "tonsmid", name: "Tónsmíð", href: artcraftTonsmidHref(), icon: "🎵", role: "Texti → lag", desc: "Semur heilt lag úr texta með ElevenLabs Music á Replicate — jinglar, útvarpsauglýsingar, bakgrunnstónlist.", uses: ["Útvarpsjingill fyrir Slökkvitæki", "Bakgrunnstónlist fyrir Facebook-video", "Róandi lag fyrir Jarvis-tilkynningar"] as readonly string[] },
   { id: "tonklippa", name: "Tónklippa", href: artcraftTonklippaHref(), icon: "✂️", role: "Tónlist í rútínu", desc: "Klippir saman tónlist fyrir dans- og skautarútínur í vafranum: kaflar úr einu eða fleiri lögum, nákvæm lengd, mjúk samskeyti á takti, hápunktar í dansinum sem tónlistin er látin hitta á, og MP3-útflutningur. Hluti af THE COACH, sjálfstæðu þjálfaraappi á /coach (dagatal, verkefni, iðkendur, tónlistarsafn) sem má setja á heimaskjá í síma; allt afritast í lokaða skúffu í skýinu.", uses: ["Skautarútína 1:20 úr tveimur lögum", "Stytta lag fyrir danssýningu án þess að klippingin heyrist", "Láta slagið í laginu lenda á stökkinu"] as readonly string[] },
   { id: "endurljos", name: "Endurljós", href: artcraftEndurljosHref(), icon: "💡", role: "Endurlýsing", desc: "Endurlýsa persónu eða vöru með IC-Light (zsxkib/ic-light) á Replicate — texti + ljósastefna (vinstri/hægri/efst/neðst), depth-aware að innan.", uses: ["Myndataka með flötu ljósi lagfærð í stúdíó-ljós", "Vörumynd með óhentugum skuggum endurlýst", "Starfsmannaportrait með moody rim light"] as readonly string[] },
@@ -464,12 +536,16 @@ export function artcraftInterfaceFromPath(pathname: string): ArtcraftInterfaceId
   if (path === "/kjarni/artcraft/studio") return "studio";
   if (path === "/kjarni/artcraft/kastljos") return "kastljos";
   if (path === "/kjarni/artcraft/vidgerd") return "vidgerd";
+  if (path === "/kjarni/artcraft/heilmynd") return "heilmynd";
+  if (path === "/kjarni/artcraft/diffbir") return "diffbir";
   if (path === "/kjarni/artcraft/mota") return "mota";
+  if (path === "/kjarni/artcraft/pusla") return "pusla";
   if (path === "/kjarni/artcraft/likami") return "likami";
   if (path === "/kjarni/artcraft/comfy") return "comfy";
   if (path === "/kjarni/artcraft/hreyfimynd") return "hreyfimynd";
   if (path === "/kjarni/artcraft/skyjastudio") return "skyjastudio";
   if (path === "/kjarni/artcraft/skyjahreyfimynd") return "skyjahreyfimynd";
+  if (path === "/kjarni/artcraft/skyjahreyfi-v2") return "skyjahreyfi-v2";
   if (path === "/kjarni/artcraft/video-upplyfting") return "video-upplyfting";
   if (path === "/kjarni/artcraft/myndband-andlit") return "myndband-andlit";
   if (path === "/kjarni/artcraft/myndband-framhald") return "myndband-framhald";

@@ -1,8 +1,8 @@
 "use client";
 
 import "../../lib/board/polyfills";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Settings2 } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { Hand, Maximize, Settings2, SlidersHorizontal } from "lucide-react";
 import { toast } from "sonner";
 import {
   downloadBlob,
@@ -45,22 +45,32 @@ import { beitaEi, veggirTeikningar } from "../../lib/board/ei-beiting";
 import { sjalfvirkirVeggir } from "../../lib/board/ei-greining";
 import { replaceCrossingMarks } from "../../lib/board/crossings";
 import { ritillDilarAMetra } from "../../lib/board/veggja-ritill-adgerdir";
+import { rymiFylgiVeggjum } from "../../lib/board/rymi-fylgja";
+import { lesaMetra, useMaelistikur } from "../../lib/board/maelistikur-stada";
+import { StikuLeidrettingGluggi } from "./StikuLeidrettingGluggi";
 import { nyGreiningarLota } from "../../lib/board/veggja-ritill";
 import { drawingScaleFromWords, pixelsPerMeterFromScale } from "../../lib/board/mvs165";
 import type { FirewallHit, OcrWord } from "../../lib/board/firewall-rating";
 import {
   clearBoard,
+  createBoard,
+  getCurrentBoardId,
   haettaBidOgHlada,
   listBoards,
   loadBoard,
+  veljaBordVidRaesingu,
   migrateBoardObjects,
   opnaSkodun,
   persistBoard,
   schedulePersist,
   switchBoard,
-  takaVidBordi,
+  lesaBordDoc,
   vistaSkodunSemBord,
 } from "../../lib/board/persistence";
+import { appGluggi, saekjaSkjalUrAppi } from "../../lib/board/app-bru";
+import { eiginHlutirBords } from "../../lib/board/eigin-hlutir";
+import { TilBakaIApp } from "./TilBakaIApp";
+import { useUttektVistad } from "../../lib/board/uttekt-vistad";
 import {
   DROG_BREYTA,
   drogIBord,
@@ -76,10 +86,15 @@ import {
   TITILL_BREYTA,
 } from "../../lib/board/skodun";
 import {
+  erBladHaedar,
   finnaTengduMynd,
   giskaFrumStaerd,
+  breyttFra,
+  samstillaTakn,
+  veggjaFingrafar,
   innanSvaedis,
   innflutningsSlod,
+  sidaHaedar,
   merkiLykill,
   myndUndir,
   saekjaUttekt,
@@ -98,6 +113,7 @@ import {
   veggirIBord,
   veljaUttektHaed,
   vistaIUttekt,
+  vistaVeggiIUttekt,
   vorpunMyndar,
   NYTT_MIDI,
   OTENGT_MIDI,
@@ -128,23 +144,33 @@ import type { BoardDocument, BoardObject, ImageObject, UttektTenging } from "../
 import { BoardCanvas } from "./BoardCanvas";
 import { CountTable } from "./CountTable";
 import { RightPanel } from "./RightPanel";
+import { RymiTillagaSpjald, byrjaAdFinnaRymi } from "./RymiTillaga";
+import { StadurOgHaed, useStadurOgHaed } from "./StadurOgHaed";
 import { StyleStrip, Toolbar } from "./Toolbar";
 import { SymbolTray } from "./SymbolTray";
 import { TopBar } from "./TopBar";
+import { WorkspaceModes } from "./WorkspaceModes";
+import { UiScale, lesaUiScale, vistaUiScale } from "./UiScale";
+import { Verkefni } from "./Verkefni";
 import { VeggjaYfirlit } from "./VeggjaYfirlit";
 import Hus3D from "./Hus3D";
+import HusgerdRaunmynd from "./HusgerdRaunmynd";
+import HusgerdThrividd from "./HusgerdThrividd";
+import { LEIDBEINING, haettaTeikningu, useHusgerd } from "../../lib/board/husgerd-stada";
 import { finnaLinu } from "../../lib/board/pdf-linur";
 import { getHamur, HAMIR, useHamur, type HamAdgerd, type HamurId } from "../../lib/board/hamir";
 import { GreiningTolSpjald } from "./GreiningTolSpjald";
-import { HamValSimi, SIMA_VEGGJA_HAMIR, VeggjaStika, VeggjaTegundSimaStika } from "./VeggjaStika";
+import { SIMA_VEGGJA_HAMIR, VeggjaStika, VeggjaTegundSimaStika } from "./VeggjaStika";
 import { RitilThettStika, VeggjaRitill } from "./VeggjaRitill";
-import { useErSimi } from "../../lib/board/simi";
+import { MiniVeggir } from "./MiniVeggir";
+import { erSimi, useErSimi } from "../../lib/board/simi";
 import { SjalfvirktSpjald } from "./SjalfvirktSpjald";
 import { keyraSjalfvirkt, type GaediLysing } from "../../lib/board/sjalfvirkt";
 import { useSjalfvirkt, type SkrefId } from "../../lib/board/sjalfvirkt-stada";
+import { useRymiTillaga } from "../../lib/board/rymi-tillaga-stada";
 import { teiknaEldvegg, useVeggjaRitill } from "../../lib/board/veggja-ritill-stada";
 import { teikningTilGreiningar } from "../../lib/board/greining-teikning";
-import { Button } from "../ui/button";
+import { Button } from "@kjarni/ui/components/button";
 import {
   Dialog,
   DialogContent,
@@ -152,8 +178,8 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "../ui/dialog";
-import { Input } from "../ui/input";
+} from "@kjarni/ui/components/dialog";
+import { Input } from "@kjarni/ui/components/input";
 
 type ExportScale = 1 | 2 | 3 | 4;
 
@@ -216,6 +242,11 @@ async function beitaEiNidurstodum(nidurstodur: EiNidurstada[], fjarlaegja: (o: B
 export function WhiteboardApp() {
   const shellRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ width: 1200, height: 800 });
+  // Viðmótsstærð (+/- hnappur, UiScale.tsx) — munuð í símanum, lesin eftir hydrun.
+  const [uiScale, setUiScale] = useState(1);
+  useEffect(() => {
+    setUiScale(lesaUiScale());
+  }, []);
   const [exportOpen, setExportOpen] = useState(false);
   const [exportTarget, setExportTarget] = useState<"board" | "viewport" | "selection">("board");
   const [helpOpen, setHelpOpen] = useState(false);
@@ -226,6 +257,8 @@ export function WhiteboardApp() {
   // Eiginleika-panellinn sem yfirlag á síma/spjaldtölvu (< lg) — á desktop er
   // hann fastur dálkur til hægri eins og áður.
   const [panelOpen, setPanelOpen] = useState(false);
+  const [mobileToolsOpen, setMobileToolsOpen] = useState(false);
+  const activeTool = useBoardStore((s) => s.tool);
   // Veggir-hamur í síma: skúffan (hægra spjaldið) víkur þegar tól er valið eða „Finna veggi" opnast — annars skyggir
   // hún (og bakgrunnur hennar) á teikninguna og greiningarspjaldið.
   useEffect(
@@ -235,9 +268,25 @@ export function WhiteboardApp() {
       }),
     []
   );
+  // „Hús og breytingar" í síma: spjaldið liggur yfir teikningunni, svo það víkur á meðan teiknað er og opnast aftur þegar
+  // hluturinn er kominn (þá á að skrá hæðirnar).
+  useEffect(
+    () =>
+      useHusgerd.subscribe((s, p) => {
+        if (s.bida && s.bida !== p.bida) {
+          setPanelOpen(false);
+          setMobileToolsOpen(false);
+          if (erSimi()) toast.message(LEIDBEINING[s.bida], { id: "husgerd", duration: 5000 });
+        }
+        if (!s.bida && p.bida) toast.dismiss("husgerd");
+        if (s.sidasti && s.sidasti !== p.sidasti && erSimi()) setPanelOpen(true);
+      }),
+    []
+  );
   const markBusyRef = useRef(false);
   const hydrated = useBoardStore((s) => s.hydrated);
   const importProgress = useBoardStore((s) => s.importProgress);
+  const rymiTillagaOpin = useRymiTillaga((s) => s.stig !== "lokad");
   const objects = useBoardStore((s) => s.objects);
   const pixelsPerMeter = useBoardStore((s) => s.pixelsPerMeter);
   const hamur = useHamur((s) => s.hamur);
@@ -269,10 +318,24 @@ export function WhiteboardApp() {
     const q = new URLSearchParams(window.location.search);
     return Number(q.get("uttekt") || 0) > 0 && !!(q.get("haed") || q.get("plan"));
   });
+  // Forsíða (Verkefni, Agnar 2026-11-14): opnast sjálfkrafa á síma við venjulega ræsingu — EKKI þegar djúptengill
+  // (?skoda=/?uttekt=) opnar tiltekna teikningu. Verkefni-hnappurinn opnar hana líka hvenær sem er.
+  // `?bord=<id>&ham=<hamur>` (Agnar 25.12.2026, „Hús og breytingar"): slóð sem opnar tiltekið borð beint í tilteknum ham, með
+  // allri teikningunni á skjánum. `&syn=3d` opnar þrívíddina strax og `&syn=mynd` raunmyndina (í síma eru þær annars undir „Verkfæri").
+  const [bordBeidni] = useState(() => {
+    if (typeof window === "undefined") return null;
+    const q = new URLSearchParams(window.location.search);
+    const id = q.get("bord") || "";
+    return /^[\w-]{6,40}$/.test(id) ? { id, ham: q.get("ham") || "", thrividd: q.get("syn") === "3d", raunmynd: q.get("syn") === "mynd" } : null;
+  });
+  // `?nytt=verkstaedi`: nýtt autt borð með leiðsögnina „Frá teikningu að mynd" opna. Borðið vistast fyrst þegar eitthvað er gert.
+  const [nyttBeidni] = useState(() => typeof window !== "undefined" && !bordBeidni && new URLSearchParams(window.location.search).get("nytt") === "verkstaedi");
+  const [heimaOpin, setHeimaOpin] = useState(() => !skodunBeidni && !uttektBeidni && !bordBeidni && !nyttBeidni && erSimi());
   const skodunVirk = useSkodun((s) => s.virk);
   // Úttektarhæð opnuð án borðs (skoðun með `uttekt`): viðmótið er eins og á venjulegu úttektarborði — „Vista í úttekt“ sést
   // og skoðunarborðinn („Vista sem borð“) ekki. Borðið verður til við fyrstu breytingu eða vistun.
   const skodunUttekt = useSkodun((s) => s.virk && s.uttekt);
+  const skodunVidBreytingu = useSkodun((s) => s.virk && s.vidBreytingu);
   const skodunVistar = useSkodun((s) => s.vistar);
 
   useEffect(() => {
@@ -281,7 +344,35 @@ export function WhiteboardApp() {
     // aðalþræðinum + niðurhal mynda borðs sem er svo hent). Biðstaða í minni; opnunarleiðin hér að neðan skiptir yfir á borð
     // hæðarinnar (switchBoard) eða opnar hana í skoðun — og hleður síðasta borðinu aðeins ef opnunin bregst.
     else if (uttektBeidni) opnaSkodun("Opna teikningu…", "");
-    else void loadBoard();
+    else if (bordBeidni) {
+      void (async () => {
+        const til = await veljaBordVidRaesingu(bordBeidni.id).catch(() => true);
+        if (til && HAMIR.some((x) => x.id === bordBeidni.ham)) useHamur.getState().setHamur(bordBeidni.ham as HamurId);
+        const hrein = new URL(window.location.href);
+        ["bord", "ham", "syn"].forEach((k) => hrein.searchParams.delete(k));
+        window.history.replaceState({}, "", hrein.pathname + hrein.search);
+        await loadBoard();
+        if (getCurrentBoardId() !== bordBeidni.id || !useBoardStore.getState().objects.length) {
+          toast.error(til ? "Náði ekki í borðið. Athugaðu netið og opnaðu slóðina aftur." : "Borðið fannst ekki. Síðasta borð er opið í staðinn.");
+          return;
+        }
+        const bord = useBoardStore.getState(), teikningar = bord.objects.filter((o) => o.type === "image");
+        const flotur = document.querySelector(".tp-drawing-surface")?.getBoundingClientRect();
+        if (flotur?.width) bord.setCamera(cameraFit(boardBounds(teikningar.length ? teikningar : bord.objects), flotur.width, flotur.height));
+        if (bordBeidni.thrividd && bord.objects.some((o) => o.husgerd?.gerd === "hus")) useHusgerd.getState().setThrividd(true);
+        if (bordBeidni.raunmynd && bord.objects.some((o) => o.husgerd?.gerd === "hus")) useHusgerd.getState().setRaunmynd(true);
+      })();
+    } else if (nyttBeidni) {
+      void (async () => {
+        const hrein = new URL(window.location.href);
+        hrein.searchParams.delete("nytt");
+        window.history.replaceState({}, "", hrein.pathname + hrein.search);
+        await loadBoard();
+        await createBoard("Nýtt verkstæði");
+        useHamur.getState().setHamur("husgerd");
+        if (erSimi()) setPanelOpen(true);
+      })();
+    } else void loadBoard();
     // Prófunar-krókur: reykprófin (tools/turbopaint-smoke.cjs) lesa raun-stöðu
     // borðsins gegnum window.__tpStore í stað þess að giska út frá DOM.
     // Táknin fylgja með svo hægt sé að sanna litina, stimpilstærðina og
@@ -297,6 +388,25 @@ export function WhiteboardApp() {
     w.__tpSkodun = useSkodun;
     w.__tpEign = getAssetBlob;
   }, [skodunBeidni]);
+
+  // Forsíða (Verkefni): opna valið verkefni / búa til nýtt. Bíður eftir grunnhleðslu (loadBoard) svo switchBoard eigi
+  // gilt núverandi borð — annars gæti persistBoard búið til draugaborð úr tómu ástandi.
+  const bidaHydrunar = useCallback(async () => {
+    for (let i = 0; i < 200 && !useBoardStore.getState().hydrated; i++) await new Promise((r) => setTimeout(r, 50));
+  }, []);
+  const opnaVerkefni = useCallback(
+    async (id: string) => {
+      await bidaHydrunar();
+      if (id !== getCurrentBoardId()) await switchBoard(id);
+      setHeimaOpin(false);
+    },
+    [bidaHydrunar]
+  );
+  const nyttVerkefni = useCallback(async () => {
+    await bidaHydrunar();
+    await createBoard();
+    setHeimaOpin(false);
+  }, [bidaHydrunar]);
 
   // Lag-smellur á hlut utan skjás: miðja myndavélina á hann (sama zoom).
   const focusObject = useCallback(
@@ -330,6 +440,13 @@ export function WhiteboardApp() {
     // borðið á hægu neti) gerðust fyrir áskriftina — grípum þær núna.
     schedulePersist();
     return unsub;
+  }, [hydrated]);
+
+  // Rými úr veggjum fylgja veggjunum, og sýnileiki mælistikanna er munaður í tækinu.
+  useEffect(() => {
+    if (!hydrated) return;
+    useMaelistikur.getState().lesa();
+    return rymiFylgiVeggjum();
   }, [hydrated]);
 
   useEffect(() => {
@@ -468,9 +585,10 @@ export function WhiteboardApp() {
         useBoardStore.getState().setImportProgress({ fileName: images[0].name, percent: 96, message: "Sæki tæki staðarins…" });
         try {
           const u = await saekjaUttekt(cid);
-          taeki = u.taeki;
+          taeki = u.taekiThekkt ? u.taeki : null;
           haedir = u.haedir;
-          useUttektGogn.getState().setGogn({ companyId: cid, nafn: u.nafn, haedir: u.haedir, taeki: u.taeki });
+          useUttektGogn.getState().setGogn({ companyId: cid, nafn: u.nafn, haedir: u.haedir, taeki: u.taeki, taekiThekkt: u.taekiThekkt, taekiVilla: u.taekiVilla });
+          if (!u.taekiThekkt) toast.message(`Tækin verða ótengd. ${u.taekiVilla ?? ""}`.trim(), { duration: 7000 });
         } catch (err) {
           toast.error("Gat ekki sótt tæki staðarins — tækin verða ótengd: " + (err instanceof Error ? err.message : String(err)));
         }
@@ -559,6 +677,8 @@ export function WhiteboardApp() {
       skonnun?: { blob: Blob; nafn: string; b: number; h: number; lykill?: string };
       /** Skoðun: teikningin ein — enginn 165.BR1-miði við hliðina. */
       anMerkja?: boolean;
+      /** PDF: aðeins þessi síða settsins. */
+      sida?: number;
       /** Skjáskot úr klippiborði (hluti af teikningu): miðjuð á `world`, minnkuð ef hún er stór, valin — og myndavélin hreyfist EKKI. */
       hluti?: boolean;
     }
@@ -586,7 +706,8 @@ export function WhiteboardApp() {
             useBoardStore.getState().importQuality,
             origin,
             (fileName, percent, message) =>
-              useBoardStore.getState().setImportProgress({ fileName, percent, message })
+              useBoardStore.getState().setImportProgress({ fileName, percent, message }),
+            { sida: opts?.sida }
           );
       useBoardStore.getState().setImportProgress(null);
       if (!incoming.length) {
@@ -666,6 +787,9 @@ export function WhiteboardApp() {
 
   const [stripPlanId, setStripPlanId] = useState<string | null>(null);
   const [thrividd, setThrividd] = useState(false);
+  const husThrividd = useHusgerd((s) => s.thrividd);
+  const husRaunmynd = useHusgerd((s) => s.raunmynd);
+  const bordNafn = useBoardStore((s) => s.name);
 
   const resolvePlan = useCallback(() => {
     const state = useBoardStore.getState();
@@ -851,6 +975,16 @@ export function WhiteboardApp() {
         case "rymi":
           st.startRoomDraft();
           toast.message("Rými: dragðu ferninga sem mynda rýmið — Enter lýkur, svo nafn og staða í hægra spjaldinu");
+          return;
+        case "finna-rymi":
+          // Í síma er hliðarspjaldið ofan á teikningunni — tillagan sést ekki undir því.
+          setPanelOpen(false);
+          setMobileToolsOpen(false);
+          void byrjaAdFinnaRymi();
+          return;
+        case "rymi-horn":
+          st.startRoomPoly();
+          toast.message("Rými með hornum: smelltu á hvert horn og lokaðu á fyrsta horninu — nafnið kemur í hægra spjaldinu");
           return;
         case "croppa-oft":
           raesaFjolcrop();
@@ -1173,7 +1307,7 @@ export function WhiteboardApp() {
   const runUrlImport = useCallback(
     async (
       raw: string,
-      opts?: { throwOnError?: boolean; asPlan?: boolean; fokus?: { x: number; y: number; w: number; h: number } | null; anMerkja?: boolean }
+      opts?: { throwOnError?: boolean; asPlan?: boolean; fokus?: { x: number; y: number; w: number; h: number } | null; anMerkja?: boolean; sida?: number }
     ) => {
       const trimmed = raw.trim();
       const anMerkja = opts?.anMerkja === true;
@@ -1217,7 +1351,7 @@ export function WhiteboardApp() {
                 nafn: sk.nafn,
                 b: sk.frum.b,
                 h: sk.frum.h,
-                lykill: skonnunarLykill(trimmed, quality, opts?.fokus, sk.frum),
+                lykill: skonnunarLykill(trimmed, quality, opts?.fokus, sk.frum, sk.skerpt ? undefined : "anskerpu"),
               },
             });
             merkjaHeimild(komnar);
@@ -1238,19 +1372,30 @@ export function WhiteboardApp() {
         // „Há gæði" (sjálfgefið): upprunalega skjalið (vigur-PDF) á undan 6006 px cache-JPEG safnsins
         // Skönnun fær aldrei hrátt TIF hér: snúningur og hliðrun eru aðeins leyst í skörpu leiðinni hér að ofan.
         const prefer = quality === "print" && !erSkonnunarSlod(trimmed) ? "&prefer=original" : "";
-        const res = await fetch(`/api/turbopaint/fetch-plan?url=${encodeURIComponent(trimmed)}${prefer}`);
-        if (!res.ok) {
-          const body = (await res.json().catch(() => null)) as { error?: string } | null;
-          throw new Error(body?.error || `Gat ekki sótt af slóðinni (${res.status})`);
+        let blob: Blob;
+        let name = trimmed.split("/").pop() || "teikning";
+        const res = await fetch(`/api/turbopaint/fetch-plan?url=${encodeURIComponent(trimmed)}${prefer}`).catch(() => null);
+        if (res?.ok) {
+          blob = await res.blob();
+          const encoded = res.headers.get("x-plan-filename");
+          if (encoded) name = decodeURIComponent(encoded);
+        } else {
+          const body = (await res?.json().catch(() => null)) as { error?: string } | null;
+          const villa = body?.error || (res ? `Gat ekki sótt af slóðinni (${res.status})` : "Gat ekki sótt af slóðinni");
+          if (!appGluggi()) throw new Error(villa);
+          // Safnið hleypir Kjarna ekki að (Hafnarfjörður): appið á spegil af blaðinu og sendir það hingað
+          useBoardStore.getState().setImportProgress({ fileName: "skjalasafn", percent: 25, message: "Sæki teikningu um Slökkvitæki-appið…" });
+          try {
+            const s = await saekjaSkjalUrAppi(trimmed);
+            blob = s.blob;
+            name = s.nafn;
+          } catch (err) {
+            throw new Error(err instanceof Error && err.message ? err.message : villa);
+          }
         }
-        const blob = await res.blob();
-        const encoded = res.headers.get("x-plan-filename");
-        const name = encoded
-          ? decodeURIComponent(encoded)
-          : trimmed.split("/").pop() || "teikning";
         useBoardStore.getState().setImportProgress(null);
         const file = new File([blob], name, { type: blob.type || "image/tiff" });
-        const komnar = await runImport([file], undefined, { asPlan: opts?.asPlan !== false, anMerkja });
+        const komnar = await runImport([file], undefined, { asPlan: opts?.asPlan !== false, anMerkja, sida: opts?.sida });
         merkjaHeimild(komnar);
         const fyrsta = komnar.find((o) => o.type === "image") as ImageObject | undefined;
         const pdf = /pdf/i.test(blob.type) || /\.pdf$/i.test(name);
@@ -1267,6 +1412,43 @@ export function WhiteboardApp() {
       }
     },
     [runImport]
+  );
+
+  // Verkefni → „Teikningar eftir heimilisfangi" → hakaðar teikningar saman á NÝJU borði (Agnar 17.11.2026: „haka kannski
+  // við nokkrar teikningar og þær opnist saman á einu borði"). Hver teikning sótt eins og úr heimilisfangaleitinni (sama
+  // gæðaleið, heimild merkt) og raðast undir þá síðustu; myndavélin rammar þær allar í lokin. Opnunin ein býr ekki til
+  // borð (Agnar 05.11.2026): teikningarnar lifa í minni þar til eitthvað er teiknað/fært/merkt eða „Vista sem borð".
+  const opnaTeikningar = useCallback(
+    async (val: { infoUrl: string; titill: string }[], nafn: string) => {
+      if (!val.length) return;
+      await bidaHydrunar();
+      if (skodunBreytt(useBoardStore.getState().objects) && !window.confirm("Skoðunin er ekki vistuð — henda því sem var teiknað á hana?")) return;
+      await persistBoard();
+      opnaSkodun(nafn, val[0].infoUrl);
+      setHeimaOpin(false);
+      let komnar = 0;
+      const villur: string[] = [];
+      for (const [i, t] of val.entries()) {
+        useBoardStore.getState().setImportProgress({ fileName: t.titill, percent: Math.round((i / val.length) * 100), message: `Sæki ${i + 1} af ${val.length}: ${t.titill}` });
+        try {
+          await runUrlImport(t.infoUrl, { throwOnError: true });
+          komnar++;
+        } catch (err) {
+          villur.push(`${t.titill}: ${err instanceof Error ? err.message : "náðist ekki"}`);
+        }
+      }
+      useBoardStore.getState().setImportProgress(null);
+      const view = shellRef.current;
+      const allt = useBoardStore.getState().objects;
+      if (view && allt.length) useBoardStore.getState().setCamera(cameraFit(boardBounds(allt), view.clientWidth, view.clientHeight));
+      if (komnar) {
+        toast.success(`${komnar} ${komnar === 1 ? "teikning" : "teikningar"} opnaðar — „${nafn}“ verður borð við fyrstu breytingu`);
+        // Grunnlínan: það sem kom inn. Fyrsta breyting eftir þetta býr til borðið (áhrifið „vidBreytingu" hér neðar).
+        if (erSkodun()) useSkodun.setState({ grunnur: useBoardStore.getState().objects, vidBreytingu: true });
+      } else if (erSkodun()) void haettaBidOgHlada(); // ekkert náðist: aftur í síðasta borð í stað tómrar skoðunar
+      for (const v of villur) toast.error(v, { duration: 8000 });
+    },
+    [bidaHydrunar, runUrlImport]
   );
 
   // ── Úttektarteikning úr Slökkvitæki-appinu: ?uttekt=<fyrirtæki>&haed=<hæð>[&plan=] ─────────────────────
@@ -1298,9 +1480,25 @@ export function WhiteboardApp() {
   const tengdirHlutar = useBoardStore((st) => st.objects.filter((o) => o.type === "image" && o.bladhluti && o.uttekt).length);
   // „Vista í úttekt" (Agnar 09.10.2026: „gera vista gluggann minni"): í síma aðeins lítill hnappur í hægra horni borðsins
   // (ofan við magntöfluna) — borðinn með textanum fyllti breiddina og lá ofan á veggjaritlinum og verkfærasúlunni.
-  const simi = useErSimi();
+  const [miniUttekt] = useState(() => {
+    if (typeof window === "undefined") return false;
+    const q = new URLSearchParams(window.location.search);
+    return q.get("mini") === "1" && Number(q.get("uttekt")) > 0 && !!q.get("haed") && !q.has("skoda");
+  });
+  const [miniTilbuid, setMiniTilbuid] = useState(false);
+  const [miniVilla, setMiniVilla] = useState("");
+  const simi = useErSimi() || miniUttekt;
+  const mobileWallMode = hamur === "veggir" || hamur === "brunathettingar";
+  const equipmentMode = hamur === "slokkvitaeki" || hamur === "brunakerfi";
+  const magntaflaSyn = equipmentMode || hamur === "rymi";
+  useEffect(() => {
+    setMobileToolsOpen(false);
+    if (hamur !== "husgerd") haettaTeikningu();
+  }, [hamur]);
   // Í skoðun er „Vista í úttekt" falið — skoðun skrifar hvergi (aðeins „Vista sem borð").
   const vistaSyn = (!skodunVirk || skodunUttekt) && (!!tengdMynd?.uttekt || hlutarABordi > 0);
+  // „Staður og hæð" (Agnar 17.11.2026): borðinn býður hann fram — áberandi þegar eitthvað er ótengt.
+  const otengtABordi = !tengdMynd?.uttekt || tengdirHlutar < hlutarABordi;
   const uttektFromQuery = useRef(false);
   const planFromQuery = useRef(false);
   useEffect(() => {
@@ -1319,15 +1517,15 @@ export function WhiteboardApp() {
     const hamQ = q.get("ham") || "";
     // `&sjalfvirkt=1` („Sjálfvirkt" í Teikning-glugganum, Agnar 08.10.2026): sjálfvirka verkferlið keyrir eftir opnun —
     // hæstu gæði, skurður að húsinu, veggir, hreinsun, hurðir, EI, SLT/BRSL og vistun (lib/board/sjalfvirkt.ts).
-    const sjalfvirkt = q.get("sjalfvirkt") === "1";
+    const sjalfvirkt = !miniUttekt && q.get("sjalfvirkt") === "1";
     // `&rod=<hæð>,<hæð>` (Agnar 11.10.2026 — „Veggjavél" í 3D Teikningar: sömu vél og vinnuaðferð og TurboPaint): næstu
     // hæðir sem fá verkferlið. Að lokinni vistun opnast sú næsta sjálfkrafa.
     const rod = sjalfvirkt ? (q.get("rod") || "").split(",").map((x) => x.trim()).filter(Boolean) : [];
-    useHamur.getState().setHamur(HAMIR.some((x) => x.id === hamQ) ? (hamQ as HamurId) : sjalfvirkt ? "teikning" : "slokkvitaeki");
+    useHamur.getState().setHamur(miniUttekt ? "veggir" : HAMIR.some((x) => x.id === hamQ) ? (hamQ as HamurId) : sjalfvirkt ? "teikning" : "slokkvitaeki");
     if (sjalfvirkt) useBoardStore.getState().setImportQuality("print");
     const hrein = new URL(window.location.href);
     ["uttekt", "haed", "b", "h", "plan", "ham", "sjalfvirkt", "rod"].forEach((k) => hrein.searchParams.delete(k));
-    window.history.replaceState({}, "", hrein.pathname + hrein.search);
+    if (!miniUttekt) window.history.replaceState({}, "", hrein.pathname + hrein.search);
     const urlFrum = { b: Number(q.get("b") || 0), h: Number(q.get("h") || 0) };
     void (async () => {
       try {
@@ -1337,31 +1535,40 @@ export function WhiteboardApp() {
         for (let i = 0; i < 200 && !useBoardStore.getState().hydrated; i++) await new Promise((r) => setTimeout(r, 100));
         if (!useBoardStore.getState().hydrated) throw new Error("Borðið hlóðst ekki — reyndu aftur.");
         const u = await saekjaUttekt(cid);
-        const haed = veljaUttektHaed(u.haedir, haedId, planUrl);
+        const haed = miniUttekt ? u.haedir.find((h) => h.id === haedId) : veljaUttektHaed(u.haedir, haedId, planUrl);
+        // Blað sem er ekki blað hæðarinnar (annað blað valið í „Sækja teikningu"): opnast til skoðunar, ótengt. Áður tengdist það
+        // hæðinni og tækin hennar lentu á röngu blaði.
+        if (planUrl && !miniUttekt && (!haed || !erBladHaedar(haed, planUrl))) {
+          const n = new URL(window.location.href);
+          n.searchParams.set(SKODUN_BREYTA, planUrl);
+          n.searchParams.set(TITILL_BREYTA, `${u.nafn} — ${heitiUrSlod(planUrl)}`.slice(0, 80));
+          window.location.replace(n.toString());
+          return;
+        }
         if (!haed) throw new Error("Hæðin fannst ekki í úttektinni.");
         const nafn = uttektBordNafn(u.nafn, haed);
         const slod = planUrl || innflutningsSlod(haed.image_url);
         if (!slod) throw new Error("Teikning hæðarinnar er upphlaðin mynd, ekki úr skjalasafni — flyttu hana inn handvirkt.");
-        const til = (await listBoards()).find((b) => b.name === nafn);
-        if (til) await takaVidBordi(til.id, nafn);
-        else {
+        // Borð sem er til fyrir hæðina (24.12.2026): það var áður TÆMT hér, á undan því að blaðið náðist. Brygðist sóknin stóð það
+        // tómt eftir, og mælingar og minnispunktar á því hurfu við hverja opnun. Nú opnast hæðin alltaf í minni, það sem notandinn
+        // setti sjálfur á borðið fylgir með, og borðið er fyrst skrifað (sama röð) þegar einhverju er breytt eða „Vista í úttekt".
+        const til = miniUttekt ? undefined : (await listBoards()).find((b) => b.name === nafn);
+        const lesid = til ? await lesaBordDoc(til.id) : null;
+        const eldra = lesid?.doc ?? null;
+        // Náist eldra borðið ekki er ekki vitað hvað er á því: hæðin opnast, en breytingar fara á nýtt borð í stað þess að skrifa yfir hitt
+        const naed = !til || !!lesid?.naed;
+        const eldriMyndir = (eldra?.objects ?? []).filter((o): o is ImageObject => o.type === "image" && !!o.uttekt);
+        const samaBord = !!til && naed && eldriMyndir.length <= 1 && (!eldriMyndir.length || (eldriMyndir[0].uttekt!.companyId === cid && eldriMyndir[0].uttekt!.haedId === haed.id));
+        {
           // 10.11.2026: ekkert borð við opnun (Agnar 06.11.2026: „helling af vistast af teikningunum sem á ekkert að vistast …
           // ef maður opnar eitthvað, þá verður borð sem er bara þarna“). Hæðin opnast í SKOÐUN (skodun.ts): borðið er aðeins í
           // minni, engin röð í turbopaint_boards, engin mynd í geymsluna. Fyrsta breytingin (teiknað, fært, merkt) eða
           // „Vista í úttekt“ gerir skoðunina að borði — sjá vistaUttekt og áhrifið hér að neðan.
           opnaSkodun(nafn, slod);
-          useSkodun.setState({ uttekt: true });
+          useSkodun.setState({ uttekt: true, vidBreytingu: !miniUttekt, bordId: samaBord && til ? til.id : null });
         }
-        useBoardStore.getState().replaceBoard({
-          name: nafn,
-          objects: [],
-          camera: { x: 80, y: 80, scale: 1 },
-          pixelsPerMeter: null,
-          grid: true,
-          snap: true,
-        });
         // Hliðrun skarprar skönnunar mæld á húsinu sjálfu (skurður hæðarinnar, dílar JPEG-sins)
-        await runUrlImport(slod, { throwOnError: true, asPlan: true, fokus: haed.skurdur ?? null });
+        await runUrlImport(slod, { throwOnError: true, asPlan: true, fokus: haed.skurdur ?? null, sida: sidaHaedar(haed.image_url) });
         const myndir = useBoardStore.getState().objects.filter((o) => o.type === "image");
         const mynd = myndir[myndir.length - 1];
         if (!mynd || mynd.type !== "image") throw new Error("Teikningin kom ekki inn á borðið.");
@@ -1374,7 +1581,7 @@ export function WhiteboardApp() {
         const T = grunnStaerdHaedar(haed);
         const taknEining = taknEiningABladi(mynd, sk, frum);
         const staerd = T * taknEining;
-        const takn = (haed.markers || []).map((m) => taknFyrirMerki(m, u.taeki, mynd, frum, staerd, T));
+        const takn = (haed.markers || []).map((m) => taknFyrirMerki(m, u.taeki, mynd, frum, staerd, T, null, haed.id));
         // `merki` = það sem borðið sýnir af hæðinni: tæki/merki sem hverfa af borðinu fara úr hæðinni við vistun.
         useBoardStore.getState().patchObject(
           mynd.id,
@@ -1402,7 +1609,12 @@ export function WhiteboardApp() {
           } as Partial<BoardObject>,
           false
         );
-        useUttektGogn.getState().setGogn({ companyId: cid, nafn: u.nafn, haedir: u.haedir, taeki: u.taeki });
+        useUttektGogn.getState().setGogn({ companyId: cid, nafn: u.nafn, haedir: u.haedir, taeki: u.taeki, taekiThekkt: u.taekiThekkt, taekiVilla: u.taekiVilla });
+        if (samaBord && eldra && eldriMyndir[0]) {
+          const eigin = eiginHlutirBords(eldra.objects, eldriMyndir[0], mynd);
+          if (eigin.length) useBoardStore.getState().addObjects(eigin, false);
+          if (eldra.pixelsPerMeter) useBoardStore.setState({ pixelsPerMeter: (eldra.pixelsPerMeter * mynd.width) / eldriMyndir[0].width });
+        }
         if (takn.length) useBoardStore.getState().addObjects(withLayerId(takn, LAYER_ALMENNT), false);
         // Veggir hæðarinnar á lagið „Veggir": þeir sem TurboPaint vistaði áður (veggjaLinur), annars veggir
         // Teikning-gluggans (PDF-veggflatir paraðir í miðlínur + handdregnir) — ritanlegir, til leiðréttingar.
@@ -1415,11 +1627,20 @@ export function WhiteboardApp() {
           const ramma = skurdurIBord(sk, mynd, frum) ?? boardBounds(useBoardStore.getState().objects);
           useBoardStore.getState().setCamera(cameraFit(ramma, view.clientWidth, view.clientHeight));
         }
-        await persistBoard();
+        const inni = useBoardStore.getState().objects.find((o): o is ImageObject => o.type === "image" && o.id === mynd.id);
+        if (inni?.uttekt) {
+          useBoardStore.getState().patchObject(inni.id, { uttekt: { ...inni.uttekt, veggirVid: veggjaFingrafar(useBoardStore.getState().objects, inni) } } as Partial<BoardObject>, false);
+        }
         // Grunnlínan í skoðun: allt sem kom inn við opnun. Breytist `objects` eftir þetta hefur notandinn gert eitthvað.
         if (erSkodun()) useSkodun.setState({ grunnur: useBoardStore.getState().objects });
+        if (miniUttekt) {
+          setMiniTilbuid(true);
+          return;
+        }
+        if (!naed) toast.warning("Eldra borð hæðarinnar náðist ekki. Það er ósnert; breytingar hér fara á nýtt borð.", { duration: 9000 });
         toast.success(
           `${nafn}: ${takn.length} merki á teikningunni` +
+            (u.taekiThekkt ? "" : " · tækjalistinn fylgir aðeins þegar opnað er úr appinu") +
             (vh.heimild === "teikning"
               ? ` · ${veggir.length} veggir úr Teikning — leiðréttu þá í Teikning-ham`
               : vh.heimild === "turbopaint"
@@ -1450,13 +1671,18 @@ export function WhiteboardApp() {
           }
         }
       } catch (err) {
-        toast.error(err instanceof Error ? err.message : "Gat ekki opnað úttektina");
+        const villa = err instanceof Error ? err.message : "Gat ekki opnað úttektina";
+        if (miniUttekt) {
+          setMiniVilla(villa);
+          return;
+        }
+        toast.error(villa);
         // Opnunin brást áður en hæðin kom á borðið: biðstaðan lögð niður og síðasta borðið hlaðið (ekki tómt „Opna teikningu…“).
         if (erSkodun() && !useBoardStore.getState().objects.some((o) => o.type === "image")) void haettaBidOgHlada();
         if (sjalfvirkt) useSjalfvirkt.getState().set({ synilegt: true, keyrir: false, yfirlit: "Gat ekki opnað hæðina: " + (err instanceof Error ? err.message : String(err)) });
       }
     })();
-  }, [runUrlImport, skodunBeidni]);
+  }, [miniUttekt, runUrlImport, skodunBeidni]);
 
   // ── Skoðun: `?skoda=<slóð teikningar>&titill=<heiti>` (Greining fasteignar í Slökkvitæki-appinu) ──────────────────
   // Teikningin kemur á skoðunarborðið (aðeins í minni) í HÆSTU gæðum: skönnun úr TIF-frumritinu, PDF teiknað með pdf.js í
@@ -1506,12 +1732,13 @@ export function WhiteboardApp() {
     })();
   }, [skodunBeidni, hydrated, runUrlImport, runImport]);
 
-  // Úttektarteikning í skoðun: FYRSTA breytingin (teiknað, fært, merkt) gerir skoðunina að borði — fyrr er ekkert til.
+  // Úttektarteikning eða teikningar af forsíðunni í skoðun: FYRSTA breytingin (teiknað, fært, merkt) gerir skoðunina að
+  // borði — fyrr er ekkert til.
   useEffect(() => {
-    if (!skodunUttekt) return;
+    if (!skodunVidBreytingu) return;
     let iGangi = false;
     return useBoardStore.subscribe((st) => {
-      if (iGangi || !erSkodun() || !useSkodun.getState().uttekt || !skodunBreytt(st.objects)) return;
+      if (iGangi || !erSkodun() || !useSkodun.getState().vidBreytingu || !skodunBreytt(st.objects)) return;
       iGangi = true;
       void vistaSkodunSemBord()
         .then(() => toast.message("Borðið varð til við fyrstu breytingu — vistast héðan í frá", { duration: 2500 }))
@@ -1520,7 +1747,7 @@ export function WhiteboardApp() {
           toast.error(err instanceof Error ? err.message : "Gat ekki búið til borðið");
         });
     });
-  }, [skodunUttekt]);
+  }, [skodunVidBreytingu]);
 
   // Lokun/endurhleðsla: ekkert er eftir á þjóninum — en hafi eitthvað verið teiknað spyr vafrinn fyrst.
   useEffect(() => {
@@ -1551,12 +1778,26 @@ export function WhiteboardApp() {
 
   // `leidrettAf`: „Vista í úttekt"-takkinn = turbopaint (Agnar lagaði); sjálfvirka verkferlið vistar með „sjalfvirkt".
   const vistaUttekt = useCallback(async (opts?: { leidrettAf?: LeidrettAf }): Promise<{ ok: true; texti: string } | { ok: false; villa: string }> => {
+    // Ekkert tengt (t.d. eftir „Croppa oft"): beint í „Staður og hæð" í stað villu — þar festist Agnar áður.
+    if (!finnaTengduMynd(useBoardStore.getState().objects)) {
+      useStadurOgHaed.getState().opna();
+      const villa = "Veldu stað og hæð fyrir teikninguna — svo vistast hún.";
+      toast.message(villa);
+      return { ok: false, villa };
+    }
     setUttektVistar(true);
     try {
       // Opnað í skoðun (ekkert borð enn): „Vista í úttekt“ festir borðið líka — vistun þýðir vistað, líka borðið.
       if (erSkodun()) await vistaSkodunSemBord();
-      const r = await vistaIUttekt(useBoardStore.getState().objects, getStampSize(), { leidrettAf: opts?.leidrettAf });
+      const send = useBoardStore.getState().objects;
+      const r = await vistaIUttekt(send, getStampSize(), { leidrettAf: opts?.leidrettAf });
       const st = useBoardStore.getState();
+      // Striginn er opinn á meðan beðið er: það sem var hreyft síðan er ekki vistað og fer ekki til baka
+      const hreyfd = breyttFra(send, st.objects);
+      if (r.farinTakn.length) {
+        const burt = new Set(r.farinTakn);
+        useBoardStore.setState({ objects: useBoardStore.getState().objects.filter((o) => !burt.has(o.id)) });
+      }
       // Nýir stimplar fá unitId sitt á borðinu — næsta vistun færir þá í stað þess að bæta öðrum við.
       for (const n of r.nyirStimplar) {
         st.patchObject(n.objId, { uttektUnitId: n.unitId, uttektKind: "sign", uttektSign: n.sign } as Partial<BoardObject>, false);
@@ -1609,11 +1850,13 @@ export function WhiteboardApp() {
         const svaediM = svaediMyndar(v.frum, v.svaedi);
         // Skorinn hluti sýnir aðeins sitt svæði — merki hæðarinnar utan þess (t.d. á gamalli teikningu) fara ekki á hann.
         const inni = hl.utanBords.filter((m) => !v.svaedi || innanSvaedis(m, svaediM));
-        const ny = inni.map((m) => taknFyrirMerki(m, r.taeki, mynd, v.frum, staerd, grunnT, v.svaedi));
+        const ny = inni.map((m) => taknFyrirMerki(m, r.taeki, mynd, v.frum, staerd, grunnT, v.svaedi, hl.haedId));
         if (ny.length) st.addObjects(withLayerId(ny, LAYER_ALMENNT), false);
         sott += ny.length;
         const tenging: UttektTenging = { ...mynd.uttekt, merki: [...hl.merkiABordi, ...ny.map((s) => merkiLykill(s.uttektUnitId))] };
         delete tenging.nyHaed; // hæðin er nú til í úttektinni
+        const sendMynd = send.find((o): o is ImageObject => o.type === "image" && o.id === hl.myndId);
+        if (sendMynd && !r.veggirAnnars) tenging.veggirVid = veggjaFingrafar(send, sendMynd);
         delete tenging.skurdurSjalfvirkt; // sjálfvirki skurðurinn er nú skurður hæðarinnar
         // Vistaða stærðin er nú viðmiðið: næsta vistun skrifar stimpilStaerd aðeins ef henni er breytt aftur.
         if (tenging.stimpilStaerd) tenging.stimpilStaerdVid = tenging.stimpilStaerd;
@@ -1630,7 +1873,11 @@ export function WhiteboardApp() {
           false
         );
       }
-      useUttektGogn.getState().setGogn({ companyId: r.tenging.companyId, nafn: r.nafn, haedir: r.haedir, taeki: r.taeki });
+      // Staðirnir í röðinni eru nú viðmið næstu vistunar; tákn sem appið færði á meðan fer á sinn nýja stað hér líka
+      for (const b of samstillaTakn(useBoardStore.getState().objects, r.haedir, hreyfd)) st.patchObject(b.id, b.patch as Partial<BoardObject>, false);
+      useUttektGogn.getState().setGogn({ companyId: r.tenging.companyId, nafn: r.nafn, haedir: r.haedir, taeki: r.taeki, taekiThekkt: r.taekiThekkt });
+      const eftir = useBoardStore.getState();
+      useUttektVistad.setState({ bord: finnaTengduMynd(eftir.objects)?.id ?? null, objects: hreyfd.size ? send : eftir.objects });
       // Borð með mörgum hæðum fær nafn allra hæðanna — annars endurbyggði „Opna í TurboPaint" á 1. hæð það (eitt borð
       // á hverja stað+hæð er endurnýtt) og hlutarnir og tengingarnar hyrfu.
       if (r.hlutar.length > 1) {
@@ -1644,6 +1891,10 @@ export function WhiteboardApp() {
         r.utan ? `${r.utan} tæki standa utan teikningar og voru ekki færð` : "",
         r.tvitekin ? `${r.tvitekin} afrit af tæki vistast ekki (tæki er á einum stað)` : "",
         sott ? `${sott} merki úr appinu sett á borðið` : "",
+        r.farinTakn.length ? `${r.farinTakn.length} merki sem voru tekin af eða flutt í appinu fóru líka héðan` : "",
+        r.veggirAnnars ? "veggirnir voru lagaðir annars staðar og standa þannig; opnaðu hæðina aftur til að sjá þá" : "",
+        hreyfd.size ? "breytingar sem þú gerðir á meðan eru óvistaðar" : "",
+        r.taekiThekkt ? "" : "ný tákn vistuðust sem „Nýtt“ því tækjalistinn náðist ekki",
       ].filter(Boolean);
       const haedaTexti =
         r.hlutar.length > 1
@@ -1941,6 +2192,7 @@ export function WhiteboardApp() {
       if (e.key === "Delete" || e.key === "Backspace") {
         e.preventDefault();
         if (store.tool === "fjolcrop") return; // Croppa oft: Delete eyðir völdum kassa (BoardCanvas)
+        if (store.tool === "roomPoly") return; // Fjölhyrningsrými: Delete tekur síðasta hornið (BoardCanvas)
         const ids = store.selectedIds.filter((id) => {
           const obj = store.objects.find((o) => o.id === id);
           return obj && !isDrawnLocked(obj, store.layers);
@@ -2000,10 +2252,15 @@ export function WhiteboardApp() {
 
   return (
     <div
-      className="tp-root dark flex h-full min-h-0 flex-1 flex-col bg-[#0f1117] text-stone-100"
+      className="tp-root dark relative flex h-full min-h-0 flex-1 flex-col bg-[#0f1117] text-stone-100"
+      data-tp-mobile={simi || undefined}
+      data-tp-throngt={(simi && uiScale > 1 && typeof window !== "undefined" && window.innerWidth / uiScale < 640) || undefined}
+      data-tp-mini={miniUttekt || undefined}
+      style={{ "--tp-ui": uiScale } as CSSProperties}
       onDragOver={(e) => e.preventDefault()}
       onDrop={(e) => {
         e.preventDefault();
+        if (miniUttekt) return;
         setDragOver(false);
         const symbolId = e.dataTransfer.getData(SYMBOL_DRAG_TYPE);
         if (symbolId) {
@@ -2021,6 +2278,19 @@ export function WhiteboardApp() {
         if (files.length) void runImport(files);
       }}
     >
+      {miniUttekt ? <>
+        <style>{'.stn[data-tool="turbopaint"]:has([data-tp-mini]) > .stn-bar { display: none; }'}</style>
+        <header className="flex shrink-0 items-center justify-between gap-2 border-b border-[#344765] bg-[#10233a] px-3 py-1">
+          <div className="min-w-0">
+            <h1 className="text-sm font-bold text-white">TurboPrint · Veggir</h1>
+            {miniTilbuid ? <p className="truncate text-xs text-slate-300">{useBoardStore.getState().name}</p> : null}
+          </div>
+          <button type="button" className="min-h-11 shrink-0 px-2 text-sm text-white" onClick={() => {
+            if (window.opener) window.close();
+            else window.history.back();
+          }}>Loka</button>
+        </header>
+      </> : <>
       <TopBar
         onImport={(files) => void runImport(files)}
         onVeljaTeikningu={(infoUrl) => void runUrlImport(infoUrl)}
@@ -2042,11 +2312,30 @@ export function WhiteboardApp() {
         on3d={() => setThrividd(true)}
         onHamAdgerd={hamAdgerd}
         onOpenLayers={() => setPanelOpen(true)}
-        greining={hefurMyndGr ? { onAdgerd: hamAdgerd, keyraCombo: keyraGreiningu, uttekt: !!tengdMynd?.uttekt } : null}
+        onOpenHome={() => setHeimaOpin(true)}
         viewSize={size}
+        submission={vistaSyn ? (
+          <button type="button" data-vista-uttekt-bordi className="tp-save-action"
+            disabled={uttektVistar} onClick={() => void vistaUttekt()}
+            title="Vista tæki, merki og veggi á hæðinni í Slökkvitæki">
+            {uttektVistar ? "Vistar…" : "Vista í úttekt"}
+          </button>
+        ) : null}
       />
-      <VeggjaYfirlit />
-      {skodunVirk && !skodunUttekt ? (
+      <WorkspaceModes onAction={hamAdgerd} analysis={hefurMyndGr ? (
+        <GreiningTolSpjald onAdgerd={hamAdgerd} keyraCombo={keyraGreiningu} uttekt={!!tengdMynd?.uttekt} />
+      ) : null} />
+      <VeggjaYfirlit
+        fremst={vistaSyn ? <TilBakaIApp companyId={tengdMynd?.uttekt?.companyId ?? null} myndId={tengdMynd?.id ?? null} vista={vistaUttekt} /> : null}
+        tenging={vistaSyn ? (hlutarABordi > 0 ? `${tengdirHlutar} af ${hlutarABordi} hlutum tengdir hæðum` : "Tengd úttektarteikning") : undefined}
+        aftast={vistaSyn ? (
+          <button type="button" className="tp-tengi" data-stadur-og-haed-takki onClick={() => useStadurOgHaed.getState().opna()}>
+            {otengtABordi ? "Velja stað og hæð" : "Staður og hæð"}
+          </button>
+        ) : null}
+      />
+      </>}
+      {!miniUttekt && skodunVirk && !skodunUttekt ? (
         <div
           data-skodun-bordi
           className="flex shrink-0 items-center gap-2 border-b border-amber-300/25 bg-[#2b2513] py-1.5 pr-1.5 pl-3 text-[12.5px] text-amber-100"
@@ -2056,7 +2345,7 @@ export function WhiteboardApp() {
             <b className="font-semibold">Skoðun — ekki vistað</b>
             <span className="text-amber-100/70 max-sm:hidden">
               {" "}
-              · teikningin hverfur þegar glugganum er lokað nema hún sé vistuð sem borð
+              {skodunVidBreytingu ? "· borðið verður til við fyrstu breytingu" : "· teikningin hverfur þegar glugganum er lokað nema hún sé vistuð sem borð"}
             </span>
           </span>
           <button
@@ -2074,40 +2363,27 @@ export function WhiteboardApp() {
       {thrividd ? (
         <Hus3D objects={objects} pixelsPerMeter={pixelsPerMeter} onClose={() => setThrividd(false)} />
       ) : null}
-      {vistaSyn && !simi && (
-        <div className="pointer-events-none absolute inset-x-0 top-[6.75rem] z-30 flex justify-center px-2">
-          <div data-vista-uttekt-bordi className="pointer-events-auto flex max-w-full items-center gap-2 rounded-full border border-white/10 bg-[#1a1d2e]/95 py-1.5 pl-4 pr-1.5 text-[12.5px] text-stone-100 shadow-xl">
-            <span className="min-w-0 truncate">
-              🧯 Úttektarteikning ·{" "}
-              {hlutarABordi > 0
-                ? `${tengdirHlutar} af ${hlutarABordi} hlutum tengdir hæðum`
-                : "staðsetningar tækja"}
-            </span>
-            <button
-              type="button"
-              disabled={uttektVistar}
-              onClick={() => void vistaUttekt()}
-              className="shrink-0 rounded-full bg-[#FE653F] px-3.5 py-1.5 font-semibold text-white hover:bg-[#ff7a58] disabled:opacity-60"
-              title="Skrifar tækin, merkin (NÚ, ÚT, skilti …) og veggina á þessari hæð aftur í úttektarteikninguna í Slökkvitæki-appinu — tæki sem tekin voru af teikningunni fara úr hæðinni"
-            >
-              {uttektVistar ? "Vistar…" : "💾 Vista í úttekt"}
-            </button>
-          </div>
-        </div>
-      )}
-      <div className="flex min-h-0 flex-1">
+      {husThrividd ? (
+        <HusgerdThrividd objects={objects} pixelsPerMeter={pixelsPerMeter} titill={bordNafn} onClose={() => useHusgerd.getState().setThrividd(false)} />
+      ) : null}
+      {husRaunmynd ? (
+        <HusgerdRaunmynd objects={objects} pixelsPerMeter={pixelsPerMeter} titill={bordNafn} onClose={() => useHusgerd.getState().setRaunmynd(false)} />
+      ) : null}
+      <StadurOgHaed />
+      <div className="flex min-h-0 flex-1 overflow-hidden">
         <div
           ref={shellRef}
-          className="relative min-w-0 flex-1 bg-[#ece7de]"
+          className="tp-drawing-surface relative min-w-0 flex-1"
           onDragEnter={(e) => {
             if (e.dataTransfer?.types?.includes("Files")) setDragOver(true);
           }}
           onDragLeave={() => setDragOver(false)}
         >
-          {hydrated ? (
+          {hydrated && (!miniUttekt || miniTilbuid) ? (
             <BoardCanvas
               width={size.width}
               height={size.height}
+              subtleGrid={simi}
               onEditText={setEditingId}
               onFilesDropped={(files, world) => {
                 setDragOver(false);
@@ -2135,56 +2411,25 @@ export function WhiteboardApp() {
               <div className="text-center">
                 <div className="mb-3 text-3xl font-bold text-[#FE653F]">T</div>
                 <div className="text-lg font-medium text-stone-700">TurboPaint</div>
-                <div className="mt-1 text-sm">Hleð borði…</div>
+                <div className="mt-1 px-4 text-sm" role={miniVilla ? "alert" : "status"}>{miniVilla || (miniUttekt ? "Hleð teikningu…" : "Hleð borði…")}</div>
               </div>
             </div>
           )}
-          {hydrated ? <VeggjaRitill /> : null}
+          {hydrated && (!miniUttekt || miniTilbuid) ? <VeggjaRitill mini={miniUttekt} /> : null}
           <SjalfvirktSpjald />
-          <div className="pointer-events-none absolute inset-0">
+          {!miniUttekt ? <RymiTillagaSpjald simi={simi} onGreinaVeggi={greinaVeggi} /> : null}
+          {!simi ? <div className="pointer-events-none absolute inset-0">
             {/* Verkfærasúlan var lóðrétt MIÐJUÐ (top-1/2 + -translate-y-1/2).
                 Á síma er hún hærri en borðið, svo hún klipptist af að ofan OG
                 lenti ofan í Táknaborðinu + Stílborðinu neðst (Agnar 27.08).
                 Núna: bundin milli topps og neðri borðanna og miðjuð INNAN þess
                 bils — hún getur því hvorki farið upp fyrir né niður í borðin.
                 Súlan sjálf skrunar ef hún kemst enn ekki fyrir (sjá styles.css). */}
-            <div className="absolute top-2 bottom-28 left-2 flex items-center sm:left-3">
+            <div className="tp-ui-scale absolute top-2 bottom-28 left-2 flex items-center sm:left-3">
               <Toolbar />
             </div>
-            <div className="absolute top-3 right-3 flex flex-col items-end gap-2">
-              {vistaSyn && simi ? (
-                <button
-                  type="button"
-                  data-vista-uttekt-bordi
-                  disabled={uttektVistar}
-                  onClick={() => void vistaUttekt()}
-                  aria-label="Vista í úttekt"
-                  title={
-                    "Vista í úttekt — skrifar tækin, merkin (NÚ, ÚT, skilti …) og veggina á þessari hæð aftur í úttektarteikninguna í Slökkvitæki-appinu" +
-                    (hlutarABordi > 0 ? ` · ${tengdirHlutar} af ${hlutarABordi} hlutum tengdir hæðum` : "")
-                  }
-                  className="pointer-events-auto flex items-center gap-1 rounded-full bg-[#FE653F] py-1.5 pr-3 pl-2.5 text-[12px] font-semibold whitespace-nowrap text-white shadow-xl shadow-black/40 active:translate-y-px disabled:opacity-60"
-                >
-                  {uttektVistar ? (
-                    "Vistar…"
-                  ) : (
-                    <>
-                      <span aria-hidden>💾</span>
-                      Vista
-                      {hlutarABordi > 0 ? (
-                        <span className="font-normal text-white/80">
-                          {tengdirHlutar}/{hlutarABordi}
-                        </span>
-                      ) : null}
-                    </>
-                  )}
-                </button>
-              ) : null}
-              {/* Sími (Agnar 04.11.2026): hamrofi Tæki ↔ Veggir og greiningartólin efst til hægri undir „Vista" — ekki fyrir á borðinu */}
-              {simi && tengdMynd?.uttekt ? <HamValSimi /> : null}
-              {/* Greining: einn samanbrotinn flipi með öllum greiningartólunum — combo (valdir hópar í röð) eða stök tól */}
-              {simi && hefurMyndGr ? <GreiningTolSpjald onAdgerd={hamAdgerd} keyraCombo={keyraGreiningu} uttekt={!!tengdMynd?.uttekt} /> : null}
-              {hamur === "slokkvitaeki" || hamur === "brunakerfi" ? (
+            <div className="tp-ui-scale absolute top-3 right-3 flex flex-col items-end gap-2">
+              {magntaflaSyn && !rymiTillagaOpin ? (
                 <div className="pointer-events-auto" data-magntafla>
                   <CountTable />
                 </div>
@@ -2204,9 +2449,7 @@ export function WhiteboardApp() {
             ) : null}
             {/* Undir „Vista í úttekt"-borðanum þegar hann er uppi — annars skyggði hann á stikurnar. */}
             <div
-              className={`absolute left-1/2 flex -translate-x-1/2 flex-col items-center gap-1.5 ${
-                tengdMynd?.uttekt || (simi && vistaSyn) ? "top-16" : "top-3"
-              }`}
+              className="tp-ui-scale absolute top-3 left-1/2 flex -translate-x-1/2 flex-col items-center gap-1.5"
             >
               <SelectionBar
                 onExportSelection={() => {
@@ -2216,14 +2459,14 @@ export function WhiteboardApp() {
               />
               <VeggjaStika />
             </div>
-            <div className="absolute bottom-4 left-1/2 flex -translate-x-1/2 flex-col items-center gap-2">
-              <RitilThettStika auka={simi && SIMA_VEGGJA_HAMIR.includes(hamur) ? { onAdgerd: hamAdgerd } : undefined} />
-              {simi && SIMA_VEGGJA_HAMIR.includes(hamur) ? null : <SymbolTray />}
+            <div className="tp-ui-scale absolute bottom-4 left-1/2 flex -translate-x-1/2 flex-col items-center gap-2">
+              <RitilThettStika />
+              <SymbolTray />
               {/* Veggjahamir (tölva líka — Agnar 05.11.2026: „litakóðinn niðri mætti vera val á veggjum eins og í Teikningu"): neðsta stikan er
                   veggjategund + þykkt í stað litapallettunnar. */}
               {SIMA_VEGGJA_HAMIR.includes(hamur) ? <VeggjaTegundSimaStika /> : <StyleStrip />}
             </div>
-          </div>
+          </div> : null}
           {dragOver ? (
             <div className="pointer-events-none absolute inset-4 z-20 flex items-center justify-center rounded-2xl border-2 border-dashed border-[#FE653F] bg-[#FE653F]/10">
               <div className="rounded-xl bg-[#1a1d2e] px-6 py-4 text-center text-sm text-white shadow-xl">
@@ -2253,23 +2496,22 @@ export function WhiteboardApp() {
           {editing && (editing.type === "text" || editing.type === "sticky") ? (
             <TextEditor obj={editing} camera={camera} onClose={() => setEditingId(null)} />
           ) : null}
-          {!objects.length && hydrated ? (
+          {!miniUttekt && !objects.length && hydrated ? (
             <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
               <button
                 type="button"
                 className="pointer-events-auto rounded-2xl border border-stone-300 bg-white/90 px-8 py-6 text-center shadow-lg"
                 onClick={() => document.getElementById("tp-import-input")?.click()}
               >
-                <div className="text-base font-medium text-stone-800">Tómt hvítu borð</div>
+                <div className="text-base font-medium text-stone-800">Flytja inn teikningu</div>
                 <div className="mt-1 max-w-sm text-sm text-stone-500">
-                  Ýttu hér eða á <span className="font-medium text-stone-700">PDF</span> til að
-                  flytja inn gólfplön. Síðan teiknarðu línur, örvar og brunavarnatákn ofan á.
+                  Veldu PDF, TIF eða mynd.
                 </div>
               </button>
             </div>
           ) : null}
         </div>
-        <div className="hidden lg:block">
+        {!simi ? <div className="tp-ui-scale hidden lg:block">
           {spjaldFalid ? (
             // Saman lagt spjald: mjó rönd — teikningin fær skjáinn (Agnar 03.10.2026: „spara pláss á skjánum").
             <button
@@ -2284,10 +2526,90 @@ export function WhiteboardApp() {
           ) : (
             <RightPanel onFocusObject={focusObject} onHamAdgerd={hamAdgerd} onFela={() => setSpjaldFalid(true)} />
           )}
-        </div>
+        </div> : null}
       </div>
+      {miniUttekt ? (
+        <MiniVeggir tilbuid={miniTilbuid && vistaSyn} vistar={uttektVistar}
+          passa={() => {
+            const view = shellRef.current;
+            const board = useBoardStore.getState();
+            const mynd = finnaTengduMynd(board.objects);
+            if (!view || !mynd?.uttekt) return;
+            const t = mynd.uttekt;
+            const ramma = skurdurIBord(t.skurdur, mynd, { b: t.frumB, h: t.frumH }) ?? boardBounds([mynd]);
+            board.setCamera(cameraFit(ramma, view.clientWidth, view.clientHeight));
+          }}
+          vista={async () => {
+            setUttektVistar(true);
+            const st = useBoardStore.getState();
+            try {
+              const fjoldi = await vistaVeggiIUttekt(st.objects);
+              useSkodun.setState({ grunnur: st.objects });
+              toast.success(fjoldi === 1 ? "Einn veggur vistaður." : `${fjoldi} veggir vistaðir.`);
+            } catch (err) {
+              toast.error(err instanceof Error ? err.message : "Ekki tókst að vista veggina.");
+            } finally {
+              setUttektVistar(false);
+            }
+          }} />
+      ) : simi ? (
+        <footer className="tp-mobile-dock" aria-label="Verkfæri teikningar">
+          {mobileWallMode ? (
+            <div className="tp-mobile-context">
+              <RitilThettStika auka={{ onAdgerd: hamAdgerd }} />
+              <VeggjaTegundSimaStika />
+            </div>
+          ) : equipmentMode ? (
+            <div className="tp-mobile-context">
+              <SymbolTray />
+            </div>
+          ) : hamur === "rymi" && !rymiTillagaOpin && !mobileToolsOpen && objects.some((o) => o.type === "rect" && o.isRoom) ? (
+            <div className="tp-mobile-context">
+              <CountTable simi />
+            </div>
+          ) : null}
+          {mobileToolsOpen ? (
+            <div className="tp-mobile-tools" id="tp-mobile-tools">
+              <Toolbar horizontal onChoose={() => setMobileToolsOpen(false)} />
+              <div className="tp-mobile-options">
+                <UiScale value={uiScale} onChange={(v) => {
+                  setUiScale(v);
+                  vistaUiScale(v);
+                }} />
+                {!mobileWallMode ? <StyleStrip /> : null}
+                {equipmentMode ? <CountTable /> : null}
+                <SelectionBar onExportSelection={() => {
+                  setExportTarget("selection");
+                  setExportOpen(true);
+                }} />
+              </div>
+            </div>
+          ) : null}
+          <div className="tp-mobile-controls">
+            <button type="button" className="tp-action-button"
+              aria-controls={mobileToolsOpen ? "tp-mobile-tools" : undefined}
+              aria-expanded={mobileToolsOpen} onClick={() => setMobileToolsOpen(!mobileToolsOpen)}>
+              <SlidersHorizontal className="size-4" aria-hidden="true" />
+              Verkfæri
+            </button>
+            <button type="button" className="tp-action-button" aria-pressed={activeTool === "hand"}
+              onClick={() => useBoardStore.getState().setTool(activeTool === "hand" ? "select" : "hand")}>
+              <Hand className="size-4" aria-hidden="true" />
+              Færa
+            </button>
+            <button type="button" className="tp-action-button" disabled={!objects.length} onClick={() => {
+              const board = useBoardStore.getState();
+              const drawings = board.objects.filter((object) => object.type === "image");
+              board.setCamera(cameraFit(boardBounds(drawings.length ? drawings : board.objects), size.width, size.height));
+            }}>
+              <Maximize className="size-4" aria-hidden="true" />
+              Fylla skjá
+            </button>
+          </div>
+        </footer>
+      ) : null}
       {panelOpen ? (
-        <div className="lg:hidden">
+        <div className={simi ? undefined : "lg:hidden"}>
           <div
             className="fixed inset-0 z-40"
             aria-label="Loka eiginleikum"
@@ -2305,6 +2627,15 @@ export function WhiteboardApp() {
           </div>
         </div>
       ) : null}
+      {heimaOpin ? (
+        <Verkefni
+          onOpen={opnaVerkefni}
+          onNew={nyttVerkefni}
+          onOpnaTeikningar={(val, nafn) => void opnaTeikningar(val, nafn)}
+          onClose={() => setHeimaOpin(false)}
+          maLoka={hydrated}
+        />
+      ) : null}
       <ExportDialog open={exportOpen} onOpenChange={setExportOpen} initialTarget={exportTarget} />
       <StripDialog
         planId={stripPlanId}
@@ -2321,6 +2652,7 @@ export function WhiteboardApp() {
         }}
       />
       <HelpDialog open={helpOpen} onOpenChange={setHelpOpen} />
+      <StikuLeidrettingGluggi />
       <Dialog open={calibrateDraft !== null} onOpenChange={(o) => !o && setCalibrateDraft(null)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
@@ -2342,10 +2674,9 @@ export function WhiteboardApp() {
             </Button>
             <Button
               onClick={() => {
-                const raw = Number(calibrateMeters.replace(",", "."));
-                if (!calibrateDraft || !raw) return;
-                // 100+ án kommu = innslegið í millimetrum (byggingavenja)
-                const meters = raw >= 100 ? raw / 1000 : raw;
+                if (!calibrateDraft) return;
+                const meters = lesaMetra(calibrateMeters);
+                if (!meters) return;
                 useBoardStore.getState().setPixelsPerMeter(calibrateDraft.px / meters);
                 // Innslegna mælingin HELST á teikningunni — merkt raun-lengdinni
                 useBoardStore.getState().addObjects(
@@ -2824,7 +3155,7 @@ function HelpDialog({
             165.BR1
           </a>
           : nærri útgöngum, mest 25&nbsp;m göngufjarlægð, varnarstaður (slanga + tæki), og skilti ef tæki
-          sést ekki. Handfang í 70–80&nbsp;cm.
+          sést ekki. Handfang í 70–80&nbsp;cm hæð frá gólfi, aldrei ofar en 90&nbsp;cm (rg. 1068/2011, 5.&nbsp;gr.).
         </p>
         <DialogFooter>
           <Button onClick={() => {

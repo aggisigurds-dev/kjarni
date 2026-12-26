@@ -1,10 +1,10 @@
 "use client";
 
 import type Konva from "konva";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Group, Layer, Line, Rect, Stage, Text as KonvaText, Transformer } from "react-konva";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { Circle, Group, Layer, Line, Rect, Stage, Text as KonvaText, Transformer } from "react-konva";
 import { toast } from "sonner";
-import { boardBounds, cameraFit, dashArray, effectiveGridGap, objectsOnDocument, rectFromPoints, simplifyPoints, translateObject, worldFromScreen } from "../../lib/board/geometry";
+import { boardBounds, cameraFit, dashArray, effectiveGridGap, formatM2, objectsOnDocument, rectFromPoints, simplifyPoints, translateObject, worldFromScreen } from "../../lib/board/geometry";
 import { registerStage } from "../../lib/board/stage-ref";
 import { isDrawnLocked, isDrawnVisible, isLayerLocked, isLayerVisible, selectableIds } from "../../lib/board/layers";
 import { newId, snapPoint, useBoardStore } from "../../lib/board/store";
@@ -27,10 +27,12 @@ import { teiknaEldvegg } from "../../lib/board/veggja-ritill-stada";
 import { erVeggur, stillaVeggTegund, VEGG_HEITI, VEGG_LITIR } from "../../lib/board/veggja-leidretting";
 import { FIREWALL_OPACITY, FIREWALL_PALETTE } from "../../lib/board/firewall-rating";
 import { DEFAULT_ROOM_NAME, fillAlpha, roomOfSelection } from "../../lib/board/rooms";
+import { labelPoint, mjukHorn, shoelaceArea, type Punktur } from "../../lib/board/room-polygon";
 import { isRightMouseButton, shouldPanView } from "../../lib/board/pan";
 import { GridLayer } from "./GridLayer";
 import { ObjectNode } from "./ObjectNode";
 import { RoomGataOverlays } from "./RoomGataStepper";
+import { RymiTillaguSyn } from "./RymiTillaga";
 
 /** Brunahólfun er RAUÐ og hálfgegnsæ — sjá FIREWALL_PALETTE í firewall-rating.
  * Litirnir koma ÞAÐAN svo handvirku takkarnir og sjálfvirka greiningin noti
@@ -81,6 +83,60 @@ type Draft =
   | { kind: "hvitta"; ax: number; ay: number; bx: number; by: number }
   | { kind: "hvitpensill"; points: number[]; breidd: number };
 
+/** Fjölhyrningsrými í smíðum: hornin, hliðarnar, fylling og flatarmálið jafnóðum. Aðeins sýn (ui-only). */
+function RymisHornSyn({
+  horn,
+  svim,
+  litur,
+  fylling,
+  skali,
+  pixelsPerMeter,
+}: {
+  horn: number[];
+  svim: Punktur | null;
+  litur: string;
+  fylling: string;
+  skali: number;
+  pixelsPerMeter: number | null;
+}) {
+  const punktar = svim ? [...horn, svim.x, svim.y] : horn;
+  const merki = punktar.length >= 6 && pixelsPerMeter ? labelPoint(punktar) : null;
+  return (
+    <Group name="ui-only" listening={false}>
+      {punktar.length >= 6 ? <Line points={punktar} closed fill={fylling} /> : null}
+      <Line points={punktar} stroke={litur} strokeWidth={2 / skali} />
+      {horn.map((v, i) =>
+        i % 2 === 0 ? (
+          <Circle
+            key={i}
+            x={v}
+            y={horn[i + 1]}
+            radius={(i === 0 && horn.length >= 6 ? 9 : 5) / skali}
+            fill={i === 0 ? "#ffffff" : litur}
+            stroke={litur}
+            strokeWidth={2 / skali}
+          />
+        ) : null
+      )}
+      {merki && pixelsPerMeter ? (
+        <KonvaText
+          x={merki.x - 80 / skali}
+          y={merki.y - 8 / skali}
+          width={160 / skali}
+          align="center"
+          text={formatM2(shoelaceArea(punktar) / (pixelsPerMeter * pixelsPerMeter))}
+          fontSize={16 / skali}
+          fontStyle="bold"
+          fill="#1c1917"
+          stroke="#ffffff"
+          strokeWidth={4 / skali}
+          fillAfterStrokeEnabled
+        />
+      ) : null}
+    </Group>
+  );
+}
+
 function isTypingTarget(el: EventTarget | null) {
   if (!(el instanceof HTMLElement)) return false;
   return el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.isContentEditable;
@@ -103,6 +159,7 @@ function expandGroups(ids: string[]) {
 export function BoardCanvas({
   width,
   height,
+  subtleGrid = false,
   onEditText,
   onFilesDropped,
   onSymbolDropped,
@@ -125,6 +182,7 @@ export function BoardCanvas({
   onFinnaGrunnmyndir?: () => void;
   width: number;
   height: number;
+  subtleGrid?: boolean;
   onEditText: (id: string) => void;
   onFilesDropped: (files: File[], world: { x: number; y: number }) => void;
   onSymbolDropped: (symbolId: string, world: { x: number; y: number }) => void;
@@ -162,6 +220,11 @@ export function BoardCanvas({
   const roomStyle = useBoardStore((s) => s.roomStyle);
   const pixelsPerMeter = useBoardStore((s) => s.pixelsPerMeter);
   const ritillVirkur = useVeggjaRitill((s) => s.virkur);
+  /* Fjölhyrningsrými: horn bætast við á SLEPPINGU (ekki niður-smelli) svo drag með fingri færi borðið og
+   * tveggja fingra þysjun setji aldrei óvart horn. */
+  const rymisHorn = useBoardStore((s) => s.roomCorners);
+  const [hornSvim, setHornSvim] = useState<Punktur | null>(null);
+  const hornPressRef = useRef<{ x: number; y: number; cx: number; cy: number; pan: boolean; touch: boolean } | null>(null);
   /* Shift = frjáls halli meðan hornalæsingin er á. Hreyfi-handlerinn fær aðeins
    * hnitin, ekki atburðinn, svo staðan er geymd hér og uppfærð af glugganum. */
   const shiftRef = useRef(false);
@@ -185,6 +248,13 @@ export function BoardCanvas({
   const eraseRef = useRef(false);
   const rightDownRef = useRef<{ x: number; y: number } | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; targetId: string | null } | null>(null);
+  // Hraðvalmyndin er mishá (allt að ~380 px á völdum veggjahópi): staðsett eftir MÆLDRI hæð svo hún klippist aldrei
+  // neðan borðsins undir stikunum (verk 75fc7078 — áður var gert ráð fyrir 280 px og neðstu takkarnir hurfu).
+  const menuRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = menuRef.current;
+    if (el && menu) el.style.top = `${Math.max(4, Math.min(menu.y, height - el.offsetHeight - 4))}px`;
+  });
   const polyRef = useRef<number[] | null>(null);
   const documentDragRef = useRef<{
     imageId: string;
@@ -619,6 +689,7 @@ export function BoardCanvas({
       if (e.touches.length !== 2) return;
       e.preventDefault();
       panRef.current = null;
+      hornPressRef.current = null;
       setDraftState(null);
       const rect = el.getBoundingClientRect();
       const cam = useBoardStore.getState().camera;
@@ -677,10 +748,40 @@ export function BoardCanvas({
           sveimaRef.current?.(w, 8 / useBoardStore.getState().camera.scale);
         });
       }
+      const press = hornPressRef.current;
+      if (press) {
+        const dx = e.clientX - press.x;
+        const dy = e.clientY - press.y;
+        if (!press.pan && Math.hypot(dx, dy) > (press.touch ? 12 : 6)) press.pan = true;
+        if (press.pan) {
+          const cam = useBoardStore.getState().camera;
+          useBoardStore.getState().setCamera({ scale: cam.scale, x: press.cx + dx, y: press.cy + dy });
+        }
+        return;
+      }
+      if (useBoardStore.getState().tool === "roomPoly" && e.pointerType === "mouse" && !panRef.current) {
+        const c = useBoardStore.getState().roomCorners;
+        if (c.length) {
+          const w = clientToWorld(e.clientX, e.clientY);
+          setHornSvim(mjukHorn({ x: c[c.length - 2]!, y: c[c.length - 1]! }, w, shiftRef.current));
+        }
+      }
       if (!panRef.current && !draftRef.current) return;
       applyPointerMove(e.clientX, e.clientY);
     };
-    const onUp = () => endGesture();
+    const onUp = (e: PointerEvent) => {
+      const press = hornPressRef.current;
+      hornPressRef.current = null;
+      if (press && !press.pan && !pinchRef.current && e.type === "pointerup") {
+        const st = useBoardStore.getState();
+        const w = clientToWorld(e.clientX, e.clientY);
+        const tol = (press.touch ? 22 : 12) / st.camera.scale;
+        const res = st.addRoomCorner(w.x, w.y, tol, shiftRef.current);
+        setHornSvim(null);
+        if (res === "crossing") toast.message("Hliðarnar myndu skerast — veldu annað horn eða ýttu á „Eyða horni“");
+      }
+      endGesture();
+    };
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
     window.addEventListener("pointercancel", onUp);
@@ -689,7 +790,7 @@ export function BoardCanvas({
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onUp);
     };
-  }, [applyPointerMove, endGesture, eraseAt]);
+  }, [applyPointerMove, clientToWorld, endGesture, eraseAt]);
 
   const onPointerDown = (e: Konva.KonvaEventObject<PointerEvent>) => {
     const stage = stageRef.current;
@@ -772,6 +873,18 @@ export function BoardCanvas({
     const board = useBoardStore.getState();
     if (isLayerLocked(board.layers, board.activeLayerId)) {
       toast.message("Lagið er læst — aflæstu því til að teikna");
+      return;
+    }
+
+    if (currentTool === "roomPoly") {
+      hornPressRef.current = {
+        x: e.evt.clientX,
+        y: e.evt.clientY,
+        cx: cam.x,
+        cy: cam.y,
+        pan: false,
+        touch: e.evt.pointerType !== "mouse",
+      };
       return;
     }
 
@@ -998,6 +1111,23 @@ export function BoardCanvas({
           return;
         }
       }
+      if (useBoardStore.getState().tool === "roomPoly") {
+        if (e.key === "Escape") {
+          useBoardStore.getState().cancelRoomPoly();
+          return;
+        }
+        if (e.key === "Enter") {
+          e.preventDefault();
+          if (!useBoardStore.getState().finishRoomPoly()) toast.message("Rýmið þarf minnst þrjú horn og hliðarnar mega ekki skerast");
+          return;
+        }
+        if (e.key === "Backspace" || e.key === "Delete") {
+          e.preventDefault();
+          useBoardStore.getState().undoRoomCorner();
+          setHornSvim(null);
+          return;
+        }
+      }
       if (e.key === "Escape") {
         if (useBoardStore.getState().tool === "room") {
           polyRef.current = null;
@@ -1078,6 +1208,7 @@ export function BoardCanvas({
         rotation: node.rotation,
         width: Math.max(8, obj.width * Math.abs(node.scaleX || 1)),
         height: Math.max(8, obj.height * Math.abs(node.scaleY || 1)),
+        ...(obj.type === "rect" && obj.ur ? { ur: undefined } : null),
       };
       if (obj.type === "image") {
         // Fylgihlutirnir voru áður aðeins hliðraðir með teikningunni; nú
@@ -1200,7 +1331,10 @@ export function BoardCanvas({
     const snapped = isSymbol ? { x, y } : snapPoint(x, y);
     useBoardStore.getState().commitHistory();
     if (!drag || drag.imageId !== id) {
-      useBoardStore.getState().patchObject(id, { x: snapped.x, y: snapped.y }, false);
+      const faert = useBoardStore.getState().objects.find((o) => o.id === id);
+      // Rými úr veggjum sem notandinn færir er orðið hans (types.ts `ur`).
+      const eigid = faert?.type === "rect" && faert.ur ? { ur: undefined } : null;
+      useBoardStore.getState().patchObject(id, { x: snapped.x, y: snapped.y, ...eigid } as Partial<BoardObject>, false);
       useBoardStore.getState().refreshCrossings(false);
       documentDragRef.current = null;
       return;
@@ -1389,7 +1523,7 @@ export function BoardCanvas({
         className="kjarni-stage"
       >
         <Layer listening={false}>
-          {grid ? <GridLayer camera={camera} width={width} height={height} /> : null}
+          {grid ? <GridLayer camera={camera} width={width} height={height} subtle={subtleGrid} /> : null}
         </Layer>
         <Layer>{objects.filter((o) => o.type === "image").map(teiknaHlut)}</Layer>
         <Layer>
@@ -1554,6 +1688,17 @@ export function BoardCanvas({
               name="ui-only"
             />
           ) : null}
+          {tool === "roomPoly" && rymisHorn.length ? (
+            <RymisHornSyn
+              horn={rymisHorn}
+              svim={hornSvim}
+              litur={roomStyle.color}
+              fylling={fillAlpha(roomStyle.color, roomStyle.opacity)}
+              skali={camera.scale}
+              pixelsPerMeter={pixelsPerMeter}
+            />
+          ) : null}
+          <RymiTillaguSyn skali={camera.scale} virk={selectLike && !spacePan} />
           {draft && draft.kind === "marquee" ? (
             <Rect perfectDrawEnabled={false}
               {...rectFromPoints(draft.ax, draft.ay, draft.bx, draft.by)}
@@ -1590,6 +1735,46 @@ export function BoardCanvas({
       {tool === "room" ? (
         <div className="pointer-events-none absolute left-1/2 top-3 z-20 -translate-x-1/2 rounded-full border border-white/10 bg-[#1a1d2e]/90 px-3 py-1.5 text-[12px] text-stone-100 shadow-lg">
           Teiknaðu kassa fyrir rýmið · Enter = búa til · Esc = hætta
+        </div>
+      ) : null}
+      {tool === "roomPoly" ? (
+        <div
+          data-rymi-horn
+          onPointerDown={(e) => e.stopPropagation()}
+          className="absolute top-3 left-1/2 z-20 flex w-max max-w-[calc(100%-1rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-1.5 rounded-2xl border border-white/10 bg-[#1a1d2e]/95 px-3 py-2 text-[13px] text-stone-100 shadow-xl select-none"
+        >
+          <span className="w-full text-center">
+            {rymisHorn.length === 0
+              ? "Smelltu á fyrsta horn rýmisins"
+              : rymisHorn.length < 6
+                ? "Smelltu á næsta horn"
+                : "Fleiri horn, eða smelltu á fyrsta hornið til að loka"}
+          </span>
+          {!pixelsPerMeter ? <span className="w-full text-center text-amber-300">Kvarðaðu fyrst (K) — annars vantar m²</span> : null}
+          <button
+            type="button"
+            disabled={rymisHorn.length < 6}
+            onClick={() => {
+              if (!useBoardStore.getState().finishRoomPoly()) toast.message("Hliðarnar skerast — eyddu horni og reyndu aftur");
+            }}
+            className="min-h-10 rounded-lg bg-[#FE653F] px-3 font-medium text-white disabled:opacity-40"
+          >
+            Loka rými
+          </button>
+          <button
+            type="button"
+            disabled={!rymisHorn.length}
+            onClick={() => {
+              useBoardStore.getState().undoRoomCorner();
+              setHornSvim(null);
+            }}
+            className="min-h-10 rounded-lg bg-white/10 px-3 disabled:opacity-40"
+          >
+            Eyða horni
+          </button>
+          <button type="button" onClick={() => useBoardStore.getState().cancelRoomPoly()} className="min-h-10 rounded-lg px-3 text-stone-300">
+            Hætta
+          </button>
         </div>
       ) : null}
       {tool === "fjolcrop" ? (
@@ -1657,10 +1842,12 @@ export function BoardCanvas({
               "block w-full rounded-md px-2.5 py-1.5 text-left text-[12px] text-stone-200 hover:bg-white/10";
             return (
               <div
-                className="absolute z-30 w-52 rounded-xl border border-white/10 bg-[#1a1d2e]/95 p-1 shadow-2xl"
+                ref={menuRef}
+                data-hradvalmynd
+                className="absolute z-30 w-52 overflow-y-auto rounded-xl border border-white/10 bg-[#1a1d2e]/95 p-1 shadow-2xl"
                 style={{
                   left: Math.max(4, Math.min(menu.x, width - 216)),
-                  top: Math.max(4, Math.min(menu.y, height - 280)),
+                  maxHeight: Math.max(120, height - 8),
                 }}
                 onPointerDown={(e) => e.stopPropagation()}
                 onContextMenu={(e) => e.preventDefault()}

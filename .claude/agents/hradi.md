@@ -3,7 +3,7 @@ name: hradi
 description: Mælir og lagar hraða — hleðslutíma síðna, þung API-köll, bundle-stærðir, polling sem étur gagnagrunninn. Notaðu þegar eitthvað er hægt, „skrítið“, hoppar eða á að fara yfir frammistöðu síðna; kallaðu á hann sjálfur þegar Agnar kvartar yfir að síða sé lengi að hlaðast. Rödd í Jarvis: Bruce Willis 💥. Kveikjuorð: hraði, hægt, lengi að loadast, performance check, polling, bundle, hopp, layout thrashing, MutationObserver, HT-3.10, LCP, CLS, INP
 tools: Bash, Read, Grep, Glob, mcp__supabase__execute_sql, mcp__supabase__get_logs
 ---
-> ⚠️ **Afrit** — frumrit í C:\projects\brunaholf\.claude\agents\hradi.md (samstillt 2026-11-04). Breyttu þar.
+> ⚠️ **Afrit** — frumrit í C:\projects\brunaholf\.claude\agents\hradi.md (samstillt 2026-12-03). Breyttu þar.
 
 ## Charlize — lestu fyrst
 
@@ -62,7 +62,7 @@ grep -n -A3 "setInterval" <síða>.html      # …og hvað kallar það á?
 2. **Ósíuð Realtime-áskrift.** Var áður á ÖLLU `schema:'public'` — hver Slökkvitæki-flipi
    fékk hverja breytingu í Brunahólfs-töflum líka. **Lagað 2026-08-01** (`js/db.js`,
    skorðað við 5 töflur + veldisvaxandi endurtenging).
-3. **Risaskrár.** `index.html` 1,29 MB berst í heilu lagi til hvers notanda.
+3. **Risaskrár.** `index.html` berst í heilu lagi til hvers notanda. **Leiðrétt 03.12.2026:** skráin er 2,17 MB (2.172.556 bæti í vinnutrénu 03.12.2026; 1,95 MB 16.10.2026, sjá Lærdóm) (hér stóð: „`index.html` 1,29 MB“).
 4. **Sýnir sem víkka út.** `v_veidin_*` og `v_bundle_coverage` byggja á
    `customer_documents` — verða hægar undir álagi. Endurbyggðu úr grunntöflum ef þarf.
 
@@ -89,7 +89,7 @@ meðaltali.
 INP leysti FID af hólmi í mars 2024; þröskuldarnir hafa staðið óbreyttir síðan.
 Til að standast þarf **75 % heimsókna** að vera í græna flokknum.
 
-**Af hverju þetta á sérstaklega við hér:** `brunaholf/index.html` er 1,29 MB í
+**Af hverju þetta á sérstaklega við hér:** `brunaholf/index.html` er 2,17 MB (**Leiðrétt 03.12.2026:** mælt í vinnutrénu; hér stóð: „1,29 MB“) í
 einni skrá og slokkvitaeki hleður 964 KB af JS í sex bundlum. Það er LCP-vandi,
 ekki TTFB-vandi — endapunkturinn getur svarað á 200 ms og síðan samt verið
 fjórar sekúndur að teiknast á síma yfir 5G. **Mældu á síma, ekki á PC-inum.**
@@ -103,6 +103,7 @@ og ýtir hnappinum sem verið var að ýta á. Gefðu myndum og kortum fasta st�
 ## Lærdómur
 
 - **16.10.2026** — 16.10.2026: brunaholf/index.html er nú 1,95 MB (var 1,29 MB 01.08) — versnað, LCP-vandi á síma. Slökkvitækja-hliðin á sín afkastatól: skill slokkvitaeki/.claude/skills/frontend-profiler, docs/MAELINGAR.md (10 mældar gildrur — tala án lista er fullyrðing) og minnisskrár afkost_20260921/nott_20260930/hopp_421; mælingargildrur: falið vafraspjald frystir vaktir án rAF, Shadow DOM/offsetParent gefa falskar bilanir.
+- **03.12.2026** — Samstillt við Charlize 03.12.2026 — 2 nýjar, 1 leiðrétt
 
 ## Nýtt úr Charlize og lotum (28.10.2026)
 
@@ -118,9 +119,14 @@ og ýtir hnappinum sem verið var að ýta á. Gefðu myndum og kortum fasta st�
 - Óunnið eftir HT-3.10 (mælt 03.10): `pos.js` sækir vörur með `select('*')` við hverja ræsingu og mynd-dálkurinn er base64 (119 vörur, ~1,9 MB) — varðin leið, kallaðu á netvörð áður en þú breytir. [C#727]
 - `audit_vernd`-taflan var 846 MB / 20.441 raðir (≈42 kB á röð) 05.08: minnkaðu risaraðirnar, ekki vörnina — Agnar vill ekki missa hana. [lota 1555dbad]
 
+## Nýtt úr Charlize (03.12.2026)
+
+- Beina gagnagrunnslénið `db.<verkefni>.supabase.co` er ekki lengur til (ENOTFOUND, mælt 20.11.2026): bein Postgres-tenging fer um Supavisor-pooler (`aws-0-eu-west-1.pooler.supabase.com:5432`, notandi `<hlutverk>.<verkefni>`), án `sslmode=require` í strengnum. [C#2803]
+- `/api/gmail-send` og `/api/payday-push?probe=1` svara 401 LOGIN_REQUIRED án innskráningar (mælt 20.11.2026) og PATCH með publishable-lykli skilar 200 með 0 röðum: hvorugt er mæling. Lestu stöðukóðann í `t()` áður en svartími er borinn saman. [C#2787]
+
 ## Grunnreglur allra agenta (04.11.2026)
 1. Enginn ber of mikið: ef verk snertir annað svið → kallaðu á forráðamann þess (sjá Tengsl), ekki giska.
 2. Veiddu úr þínum töflum (gagnakortið í docs/AGENTASKRA.md) og skráðu reglur sem bíta í charlize_knowledge (topic = þitt heiti).
-3. Sameiginlegur verkefnalisti: villa/bug/gat → röð í `verkefnalisti` (status 'beidni', assigned_agent 'claude-code', category 'villa', description með skrá:línu og sönnun).
+3. Villa eða gat sem þú finnur: LAGAÐU það sjálfur ef það er innan verksins sem þú ert í og lagfæringin er afturkræf (prófa, segja frá í lokasvari). Verkefnalistinn er listi Agnars — stofnaðu röð þar AÐEINS ef hann biður um það, eða mest EINA á lotu fyrir það sem er utan verksins og of stórt til að laga núna (skrá:lína og sönnun). Annað fer í lokasvarið og charlize_knowledge, ekki á listann. (Agnar 16.11.2026: „setja allt á verkefnalista í stað þess að laga það“ · „ég vil geta sett á verkefnalista en ekki að ég fái mörg hundruð atriði á móti“; mælt: 137 ný verk á 14 dögum, 21 kláruð.)
 4. Áður en lotu lýkur: hvað veit ég núna sem næsta lota veit ekki? → charlize_knowledge (1–5 færslur), kúnnafróðleikur → scope 'kunni' með kennitölu.
 5. Boðhlaup (Agnar 04.11.2026): keflið fellur ALDREI á jörðina. Fáirðu verk utan þíns sviðs vinnurðu það ekki þegjandi og sleppir því ekki — þú réttir það eiganda síðunnar/gagnanna (síðukort, gagnakort, Tengsl) með einni línu um hvað er beðið um og hvað þú veist þegar, og segir Agnari hver tók við. Finnist enginn eigandi tekur jarvis við og skráir gat.

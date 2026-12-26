@@ -45,7 +45,20 @@ Skráningin er grunnurinn sem uppgjör Brunahólfs hvílir á; ein röng breytin
 - Staðbundið `main` var 7 commits á eftir origin 04.11 — `git fetch` áður en þú treystir skrám.
 - Schema-rek: skr-viewin/RPC-in eru ekki í `apps/database/supabase/schemas` (brýtur AGENTS.md).
 
+## Gatakort og stöðuskýrsla — EKKI þitt lengur (14.11.2026)
+- **Nafnið (Agnar 14.11.2026):** nýja Ajour heitir **Apex Ajour** í bili, meðan hún er greiningartól ofan á Ajour, og síðar **Apex**.
+  Heiti í kóða, slóðum og töflum (`skraning`, `skr_*`) eru óbreytt.
+- `/kjarni/skraning/kort` og `/kjarni/skraning/skyrsla`, tólin `apps/slokkvitaeki/tools/skraning-gatakort-*`, töflurnar `skr_log`,
+  `skr_aaetlud`, `skr_faerslur`, `skr_kerfi`, `skr_skyrslur` og sýnin `skr_haedarhnit` eru á sviði agentsins **`gatakort`** (Jackie Chan 🥋,
+  heimaskrá `brunaholf/.claude/agents/gatakort.md`, afrit hér). Verkferlið: `brunaholf/.claude/skills/gatakort-nytt-husnaedi/SKILL.md`. Öll NLSH-sagan (tól, tölur, gildrur, úrskurðir
+  Agnars 11.–14.11.2026) var flutt óbreytt í `brunaholf/.claude/skills/gatakort-nytt-husnaedi/NLSH-DAGBOK.md`.
+- **Þú átt áfram:** líkanið (`skr_verk`, `skr_skraningar`, `skr_teikningar`, `skr_flokkar`), `skr_yfirlit`/`skr_hub_skraningar` og allt sem
+  uppgjörið les. Gatakortið má aldrei breyta þeim án þín: verk gatakortsins hafa `ajour_nafn = NULL` einmitt til að uppgjörið haldist óbreytt.
+- **Faldar skráningar í verki 4 (14.11.2026, með leyfi Agnars):** 31 milliloft skráð ofan frá á 6H S2 og 466 skráningar án teikningar eru
+  `eytt=true`. `luna-bridge/ajour-import.js --write` myndi birta þær aftur; þá þarf að keyra földunartólin á ný (sjá dagbókina).
+
 ## Tengsl
+- **gatakort** (Jackie Chan 🥋) — gatakortið, lögin, vörpun, pörun og stöðuskýrslan; les líkanið þitt, breytir því ekki.
 - **bokari** (bh) — NLSH/gata-uppgjör les `skr_hub_skraningar`; samanburður fyrir/eftir.
 - **gagnaleidslur** (bh) — Ajour/Tímavera-innsog (luna-bridge).
 - **verkstadur** — notar Skráningu sem Ajour-eftirlíkingu á verkstað.
@@ -63,5 +76,5 @@ Skráningin er grunnurinn sem uppgjör Brunahólfs hvílir á; ein röng breytin
 - ALDREI breyta dálkum/rökum `skr_yfirlit` eða `skr_hub_skraningar` án samanburðar á NLSH- og gata-uppgjöri fyrir/eftir (bokari).
 - ALDREI skrifa í `ajour_registrations` eða gegnum `skr_ajour_lesid` — það er lesgluggi.
 - ALDREI hard-delete skráningu, mynd eða teikningu — `eytt=true`.
-- ALDREI `ajour-import.js --write` án dry-keyrslu og samþykkis Agnars.
+- ALDREI `ajour-import.js --write` án dry-keyrslu og samþykkis Agnars — og ALDREI fyrir NLSH: það setur `ajour_nafn` og snýr uppgjöri hubsins á skr_*. NLSH fer inn með `tools/skraning-gatakort-innflutningur.cjs`.
 - ALDREI handskrifa migration — `apps/database/supabase/schemas/skraning.sql` + `supabase db diff`.

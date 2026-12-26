@@ -3,6 +3,8 @@
 import { StationChrome } from "../../StationChrome";
 import { artcraftHubHref } from "../apps";
 import { AUTO_TOOLS, TOOL_CATEGORIES, type ToolCategory } from "../tol";
+import SafetyMark from "../SafetyMark";
+import { toolSafety } from "../safety";
 import "../artcraft.css";
 
 export default function TolHub() {
@@ -31,15 +33,19 @@ export default function TolHub() {
                   </div>
                 </header>
                 <div className="ac-grid">
-                  {tools.map((tool) => (
+                  {tools.map((tool) => {
+                    const safety = toolSafety(tool.id);
+                    return (
                     <a key={tool.id} className="ac-card" href={tool.href}>
                       <span className="ac-ico" aria-hidden="true">{tool.icon}</span>
                       <b>{tool.name}</b>
                       <span className="ac-role">{tool.role}</span>
+                      {safety ? <SafetyMark kind={safety} /> : null}
                       <p>{tool.desc}</p>
                       <span className="ac-meta">{tool.ready ? "Tilbúið" : "Í vinnslu"}</span>
                     </a>
-                  ))}
+                    );
+                  })}
                 </div>
               </section>
             );

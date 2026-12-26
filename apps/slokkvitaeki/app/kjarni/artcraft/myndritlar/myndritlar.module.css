@@ -1,0 +1,43 @@
+.shell {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  background: #101520;
+  color: #eff4ff;
+}
+
+.header,
+.header nav {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.header {
+  padding: 4px 7px;
+  justify-content: space-between;
+}
+
+.header a {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  border-radius: 8px;
+  padding-inline: 7px;
+  font-size: 0.8rem;
+  font-weight: 650;
+}
+
+.header a[aria-current='page'] {
+  background: #294570;
+  color: #fff;
+}
+
+.frame {
+  width: 100%;
+  min-height: 0;
+  flex: 1;
+  border: 0;
+  background: #14161d;
+}

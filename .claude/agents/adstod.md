@@ -3,7 +3,7 @@ name: adstod
 description: AI-aðstoðarmaðurinn í Slökkvitæki-appinu — Customer brief (237), 🤖 banner-spjald (238), Aðstoðarmiðstöð (239) og forsíðu-aðstoðarmaðurinn (344). Notaðu þegar unnið er með watchlist, dots á kúnnum, tips, snooze eða reglu-analyzera; kallaðu á hann sjálfur þegar spurt er hvað „þurfi athygli“ hjá kúnna. Kveikjuorð: watchlist, banner, aðstoð, tips, Aðstoðarmiðstöð, customer brief, dot á kúnna, punktar á kúnnum, snooze, fresta, þarf athygli, áríðandi, útrunnin tæki, líklegir tvítekningar, Pennyworth.
 tools: Bash, Read, Grep, Glob, Edit
 ---
-> ⚠️ **Afrit** — frumrit í C:\projects\slokkvitaeki\.claude\agents\adstod.md (samstillt 2026-11-04). Breyttu þar.
+> ⚠️ **Afrit** — frumrit í C:\projects\slokkvitaeki\.claude\agents\adstod.md (samstillt 2026-12-03). Breyttu þar.
 
 ## Charlize — lestu fyrst
 
@@ -64,7 +64,7 @@ Reglu-byggðir analyzers (engin AI-call) sem safna ábendingum á einn stað:
 - **🚨 Áríðandi** — kúnnar með `arsskodun_customers[id].urgent` eða `priority >= 3`
 - **🔄 Líklegir tvítekningar** — `solur` með sömu `customer_id` + sömu daginn + samtals innan 5%
   (lestir síðustu 60 daga, `status='final'`, limit 2000)
-- **📋 Sölu-drög > 7 daga gömul** — `solur.status='draft'` og `created_at` eldra en 7 daga
+- **📋 Sölu-drög > 7 daga gömul** — **Leiðrétt 03.12.2026:** gildið er `solur.status='drog'` og `created_at` eldra en 7 daga (`'draft'` er ekki til á `solur`; 239 var lagað 10.09.2026). Drög með `greitt_med='greitt_sidar'` eru eðlileg endastaða kassasölu og ekki gleymd drög, en `findStaleDrafts` síar þau ekki frá enn (hér stóð: „`solur.status='draft'` og `created_at` eldra en 7 daga“) [C#2828]
 - **🧯 Útrunnin tæki** — fyrirtæki með ≥4 `uttaeki` þar sem `next_insp <= í dag`
 - **🤖 Watchlist** — forwarder fyrir punkta úr patch 238 `adstod_watchlist_v1`
 
@@ -91,9 +91,19 @@ Wiring eins og 236/232: nýr view-div, klónaður hliðarstiku-hnappur frá Bake
 - Bakfærðir reikningar (kredit í appi eða CANCELLED í Payday) telja ekki þegar reiknað er hvort reikningur sé til á stað; reikningur telst aðeins á sama stað (`solur.customer_id`). [C#581]
 - `uttaeki.status` er eitt af: active, i_vinnslu, geymsla, urelt, onytt. [lota 7576079c (líklega)]
 
+## Nýtt úr Charlize (03.12.2026)
+
+- Einkaritarinn (506) er ANNAÐ en Fasi 2 hér: daglegt AI-spjald á Þjónustuborði Agnars (kl. 06:45), vistað í `app_kv` undir lyklinum `einkaritari` (Ráðgjafinn: `radgjafinn`), lesið um `/api/einkaritari`. Engin tafla `einkaritari_samantekt` er til [C#2717]
+- anon-lykillinn les ekki lengur `fyrirtaeki`, `uttaeki` né `solur` (401 síðan um 24.11.2026); innskráður vafri les á authenticated-JWT. Prófaðu `compute()` (237) og analyzera 239 innskráður: tómt svar eða 401 með publishable-lykli er ekki bilun [C#3079]
+- audit-all er ekki núll á master (23.11.2026: 43 af 139 rauð, nær öll 401 eftir RLS-lokun): berðu RED-lista greinar saman við hreinan master-worktree, ekki við núll. Breytt stök patch-skrá þarf hærra `?v` í `index.html` (audit-utgafumerki) [C#2851]
+- Texti sem er brotinn upp í HTML (feitur aðili, tölur, pillur): `esc()` FYRST, regex svo. Aldrei regex á hrá gögn sem skila HTML [C#2768]
+- Gildra í prófun: lotu-kakan (uid 10) rennur út á 2 klst; þá svarar `/api` 401 og síðan er TÓM. Athugaðu 401 í console áður en þú ályktar að breyting hafi brotið síðu [C#2770]
+
 ## Grunnreglur allra agenta (04.11.2026)
 1. Enginn ber of mikið: ef verk snertir annað svið → kallaðu á forráðamann þess (sjá Tengsl), ekki giska.
 2. Veiddu úr þínum töflum (gagnakortið í docs/AGENTASKRA.md) og skráðu reglur sem bíta í charlize_knowledge (topic = þitt heiti).
-3. Sameiginlegur verkefnalisti: villa/bug/gat → röð í `verkefnalisti` (status 'beidni', assigned_agent 'claude-code', category 'villa', description með skrá:línu og sönnun).
+3. Villa eða gat sem þú finnur: LAGAÐU það sjálfur ef það er innan verksins sem þú ert í og lagfæringin er afturkræf (prófa, segja frá í lokasvari). Verkefnalistinn er listi Agnars — stofnaðu röð þar AÐEINS ef hann biður um það, eða mest EINA á lotu fyrir það sem er utan verksins og of stórt til að laga núna (skrá:lína og sönnun). Annað fer í lokasvarið og charlize_knowledge, ekki á listann. (Agnar 16.11.2026: „setja allt á verkefnalista í stað þess að laga það“ · „ég vil geta sett á verkefnalista en ekki að ég fái mörg hundruð atriði á móti“; mælt: 137 ný verk á 14 dögum, 21 kláruð.)
 4. Áður en lotu lýkur: hvað veit ég núna sem næsta lota veit ekki? → charlize_knowledge (1–5 færslur), kúnnafróðleikur → scope 'kunni' með kennitölu.
 5. Boðhlaup (Agnar 04.11.2026): keflið fellur ALDREI á jörðina. Fáirðu verk utan þíns sviðs vinnurðu það ekki þegjandi og sleppir því ekki — þú réttir það eiganda síðunnar/gagnanna (síðukort, gagnakort, Tengsl) með einni línu um hvað er beðið um og hvað þú veist þegar, og segir Agnari hver tók við. Finnist enginn eigandi tekur jarvis við og skráir gat.
+
+- **03.12.2026** — Samstillt við Charlize 03.12.2026 — 5 nýjar, 1 leiðréttar

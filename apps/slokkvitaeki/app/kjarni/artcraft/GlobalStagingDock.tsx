@@ -25,6 +25,8 @@ type Destination = {
 
 const IMAGE_DESTINATIONS: Destination[] = [
   { id: "upplyfting", label: "Upplyfting", path: "/kjarni/artcraft/upplyfting" },
+  { id: "heilmynd", label: "Heilmynd", path: "/kjarni/artcraft/heilmynd" },
+  { id: "diffbir", label: "DiffBIR", path: "/kjarni/artcraft/diffbir" },
   { id: "endurljos", label: "Endurljós", path: "/kjarni/artcraft/endurljos" },
   { id: "breyta", label: "Breyta mynd", path: "/kjarni/artcraft/breyta" },
   { id: "innblastur", label: "Innblástur", path: "/kjarni/artcraft/innblastur" },
@@ -34,15 +36,23 @@ const IMAGE_DESTINATIONS: Destination[] = [
   { id: "dypt", label: "Dýpt", path: "/kjarni/artcraft/dypt" },
   { id: "kastljos", label: "Kastljós", path: "/kjarni/artcraft/kastljos" },
   { id: "mota", label: "Móta", path: "/kjarni/artcraft/mota" },
+  { id: "pusla", label: "Púsla", path: "/kjarni/artcraft/pusla" },
+  { id: "likami", label: "Líkamsmótun", path: "/kjarni/artcraft/likami" },
   { id: "vidgerd", label: "Ljósmyndaviðgerð", path: "/kjarni/artcraft/vidgerd" },
   { id: "bakgrunnur", label: "Fjarlægja bakgrunn", path: "/kjarni/artcraft/bakgrunnur" },
+  { id: "svidsmynd", label: "Sviðsmynd", path: "/kjarni/artcraft/svidsmynd" },
+  { id: "fjarlaegjahlut", label: "Fjarlægja hlut", path: "/kjarni/artcraft/fjarlaegjahlut" },
+  { id: "andlitsfegrun", label: "Andlitsfegrun", path: "/kjarni/artcraft/andlitsfegrun" },
+  { id: "himinn", label: "Himinn", path: "/kjarni/artcraft/himinn" },
   { id: "skyjahreyfimynd", label: "Skýjahreyfimynd", path: "/kjarni/artcraft/skyjahreyfimynd" },
+  { id: "skyjahreyfi-v2", label: "Skýjahreyfi V2", path: "/kjarni/artcraft/skyjahreyfi-v2" },
   { id: "myndband-andlit-face", label: "Myndband-andlit (andlits-tilvísun)", path: "/kjarni/artcraft/myndband-andlit" },
   { id: "myndband-portret-andlit-face", label: "Myndband-portret-andlit (andlits-tilvísun)", path: "/kjarni/artcraft/myndband-portret-andlit" },
 ];
 
 const VIDEO_DESTINATIONS: Destination[] = [
   { id: "video-upplyfting", label: "Myndbanda-upplyfting", path: "/kjarni/artcraft/video-upplyfting" },
+  { id: "heilmynd", label: "Heilmynd", path: "/kjarni/artcraft/heilmynd" },
   { id: "myndband-andlit", label: "Myndband-andlit", path: "/kjarni/artcraft/myndband-andlit" },
   { id: "myndband-portret-andlit", label: "Myndband-portret-andlit", path: "/kjarni/artcraft/myndband-portret-andlit" },
   { id: "myndband-framhald", label: "Myndband-framhald (teygja)", path: "/kjarni/artcraft/myndband-framhald" },

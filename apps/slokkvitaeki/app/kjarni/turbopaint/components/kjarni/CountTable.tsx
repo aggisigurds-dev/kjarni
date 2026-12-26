@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { formatM2, objectsOnDocument } from "../../lib/board/geometry";
 import { newId } from "../../lib/board/ids";
 import { LAYER_ALMENNT } from "../../lib/board/layers";
+import { rectAreaPx } from "../../lib/board/room-polygon";
 import { listRooms, roomAreaPx } from "../../lib/board/rooms";
 import { useBoardStore } from "../../lib/board/store";
 import { NOTKUNARFLOKKAR, greinaTharfir, type Notkunarflokkur } from "../../lib/board/krofur";
@@ -28,7 +29,8 @@ const GENERIC_LABELS: Record<string, string> = {
   measure: "Mælingar",
 };
 
-export function CountTable() {
+/** `simi`: heil breidd og 44 px línur — í Rými-hamnum stendur taflan ofan við botnstikuna, ekki inni í „Verkfæri". */
+export function CountTable({ simi }: { simi?: boolean } = {}) {
   const objects = useBoardStore((s) => s.objects);
   const selectedIds = useBoardStore((s) => s.selectedIds);
   const pixelsPerMeter = useBoardStore((s) => s.pixelsPerMeter);
@@ -142,7 +144,7 @@ export function CountTable() {
     let gross = roomList.reduce((s, r) => s + r.m2, 0);
     for (const o of onPlan) {
       if (o.type !== "rect" || o.isRoom || o.isCheckbox || o.fill !== "transparent") continue;
-      const a = (o.width / pixelsPerMeter) * (o.height / pixelsPerMeter);
+      const a = rectAreaPx(o) / ppm2;
       if (o.name.startsWith("Frádráttur")) {
         net -= a;
         gross -= a;
@@ -154,6 +156,8 @@ export function CountTable() {
     return { rooms: roomList, netM2: net, grossM2: gross, uncalibratedRooms: false };
   }, [plan, objects, pixelsPerMeter]);
   const areaM2 = netM2;
+  // Rými ein og sér (veggirnir faldir, engin tæki) eiga líka erindi í töfluna.
+  const hefurRymi = rooms.length > 0 || uncalibratedRooms;
 
   /* ÞARFAGREINING — hvað þarf húsnæðið (Agnar 28.08). Telur búnaðinn sem er á
    * borðinu og ber saman við reglukröfuna; sjá lib/board/krofur.ts. */
@@ -203,7 +207,7 @@ export function CountTable() {
   }
 
   const stamp = () => {
-    if (!rows.length) return;
+    if (!rows.length && !hefurRymi) return;
     const lines = [
       `MAGNTAFLA — ${plan.name}`,
       "".padEnd(24, "—"),
@@ -254,18 +258,18 @@ export function CountTable() {
   };
 
   return (
-    <div className="w-44 rounded-xl border border-white/10 bg-[#1a1d2e]/95 text-stone-100 shadow-2xl lg:w-[224px]">
+    <div className={`${simi ? "w-[min(100%,24rem)]" : "w-44 lg:w-[224px]"} rounded-xl border border-white/10 bg-[#1a1d2e]/95 text-stone-100 shadow-2xl`}>
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="flex min-h-9 w-full items-center justify-between px-3 py-2"
+        className={`flex ${simi ? "min-h-11" : "min-h-9"} w-full items-center justify-between px-3 py-2`}
         title={open ? "Fella saman" : "Opna magntöflu"}
       >
         <span className="text-[11px] font-semibold tracking-wide">MAGNTAFLA</span>
-        <span className="text-[11px] text-white/50">{open ? "−" : `· ${total}`}</span>
+        <span className="text-[11px] text-white/50">{open ? "−" : `· ${total || !netM2 ? total : formatM2(netM2)}`}</span>
       </button>
       {open ? (
-        <div className="px-3 pb-2.5">
+        <div className={`px-3 pb-2.5 ${simi ? "max-h-[45dvh] overflow-y-auto" : ""}`}>
           <div className="mb-1.5 truncate text-[10px] text-white/45" title={plan.name}>
             {plan.name}
           </div>
@@ -305,10 +309,10 @@ export function CountTable() {
                 </tbody>
               </table>
             </div>
-          ) : (
+          ) : hefurRymi ? null : (
             <div className="text-[11px] text-white/40">Ekkert á teikningunni enn</div>
           )}
-          {rows.length ? (
+          {rows.length || hefurRymi ? (
             <>
               <div className="mt-1.5 flex items-center justify-between border-t border-white/15 pt-1.5 text-[11px] font-semibold">
                 <span>Samtals búnaður</span>
@@ -319,10 +323,11 @@ export function CountTable() {
                   <div className="pb-0.5 text-[10px] font-medium tracking-wide text-white/35">
                     RÝMI — hak = telst í nettó
                   </div>
+                  <div className={simi ? "" : "max-h-[30vh] overflow-y-auto"} data-magntafla-rymi>
                   {rooms.map((r) => (
                     <label
                       key={r.id}
-                      className={`flex cursor-pointer items-center gap-1.5 py-0.5 text-[11px] ${r.excluded ? "text-white/40" : ""}`}
+                      className={`flex cursor-pointer items-center gap-1.5 ${simi ? "min-h-11" : "py-0.5"} text-[11px] ${r.excluded ? "text-white/40" : ""}`}
                     >
                       <input
                         type="checkbox"
@@ -335,6 +340,7 @@ export function CountTable() {
                       <span className="tabular-nums">{formatM2(r.m2)}</span>
                     </label>
                   ))}
+                  </div>
                 </div>
               ) : null}
               {uncalibratedRooms ? (
@@ -343,7 +349,7 @@ export function CountTable() {
               {areaM2 !== 0 || rooms.length ? (
                 <div className="flex items-center justify-between pt-1 text-[11px] font-semibold text-emerald-300">
                   <span>{Math.abs(grossM2 - netM2) > 0.05 ? "Nýtanlegt (nettó)" : "Nýtanlegt flatarmál"}</span>
-                  <span className="tabular-nums">{formatM2(netM2)}</span>
+                  <span className="tabular-nums" data-magntafla-netto>{formatM2(netM2)}</span>
                 </div>
               ) : null}
               {Math.abs(grossM2 - netM2) > 0.05 ? (

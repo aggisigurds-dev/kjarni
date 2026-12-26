@@ -275,7 +275,7 @@ export default function EndurljosClient() {
               placeholder="t.d. soft studio key light, warm rim, deep shadows, cinematic"
             />
             <div className="ac-settings">
-              <label title="Ur hvada att nyja ljosid kemur. Engin stefna letur modelid sjalft velja.">
+              <label title="Úr hvaða átt nýja ljósið kemur. Engin stefna lætur módelið sjálft velja.">
                 Stefna
                 <select
                   value={settings.lightSource}
@@ -410,7 +410,7 @@ export default function EndurljosClient() {
             </label>
             <label
               style={{ display: "flex", alignItems: "center", gap: 8 }}
-              title="A: Halda upprunalegum bakgrunni (notar ic-light-background module, endurlysir ad eins subject-id). AF: Byr til nyjan bakgrunn eftir prompt (venjulegt ic-light)."
+              title="Á: Halda upprunalegum bakgrunni (notar ic-light-background module, endurlýsir aðeins subject-ið). AF: Býr til nýjan bakgrunn eftir prompt (venjulegt ic-light)."
             >
               <input
                 type="checkbox"
@@ -421,7 +421,7 @@ export default function EndurljosClient() {
             </label>
             <label
               style={{ display: "flex", alignItems: "center", gap: 8 }}
-              title="A: Keyrir face-swap eftir Endurljós — setur upprunalega andlitid aftur a relit myndina. Pixel-perfect andlit. Tvofaldar kostnad og tima. AF: ekkert face-swap."
+              title="Á: Keyrir face-swap eftir Endurljós — setur upprunalega andlitið aftur á relit myndina. Pixel-perfect andlit. Tvöfaldar kostnað og tíma. AF: ekkert face-swap."
             >
               <input
                 type="checkbox"
@@ -432,7 +432,7 @@ export default function EndurljosClient() {
             </label>
             <label
               style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}
-              title="A: Keyrir topazlabs/image-upscale 2x i lokin — notandi fær fullgæða mynd án Upplyftingar. +~45s per output."
+              title="Á: Keyrir topazlabs/image-upscale 2x í lokin — notandi fær fullgæða mynd án Upplyftingar. +~45 s á hverja mynd."
             >
               <input
                 type="checkbox"

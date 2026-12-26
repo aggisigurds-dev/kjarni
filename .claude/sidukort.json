@@ -2,7 +2,7 @@
  "utgafa": 1,
  "vefur": "kjarni",
  "vefagent": "kjarni-vefur",
- "uppfaert": "2026-11-10",
+ "uppfaert": "2026-11-14",
  "_skyring": "Síðukort Kjarna (apps/slokkvitaeki → kjarni.vercel.app, apps/web → kjarni-3dwork.vercel.app). eigandi = agent sem ber ábyrgð; forskeyti sl:/bh: = agent sem býr í slokkvitaeki/brunaholf, skill: = skill. Án forskeytis = frumrit í kjarna/.claude/agents. Ný leið = ný færsla með eiganda í sama commit. Uppruni: tools/sidukort-fraedi.cjs-drög + greining 09-kjarni.md (Agentakerfið 2.0, fasi 2, 04.11.2026).",
  "svaedi": [
   {
@@ -548,6 +548,27 @@
    "kveikjuord": [
     "OfficeCraft",
     "skrifstofuforrit"
+   ],
+   "app": "slokkvitaeki"
+  },
+  {
+   "id": "slokkvitaeki:/kjarni/officecraft/skyrslur",
+   "titill": "Skýrslur — PDF-ritill",
+   "tegund": "sida",
+   "leid": "/kjarni/officecraft/skyrslur",
+   "skilgreind": [
+    "apps/slokkvitaeki/app/kjarni/officecraft/skyrslur/page.tsx"
+   ],
+   "yfir": "slokkvitaeki:/kjarni/officecraft",
+   "eigandi": "artcraft",
+   "undiragentar": [
+    "kjarni-vefur",
+    "skjol"
+   ],
+   "kveikjuord": [
+    "Skýrslur",
+    "PDF-ritill",
+    "úttektarskýrsla"
    ],
    "app": "slokkvitaeki"
   },
@@ -1113,6 +1134,53 @@
    "app": "slokkvitaeki"
   },
   {
+   "id": "slokkvitaeki:/kjarni/skraning/skyrsla",
+   "titill": "Skráning — stöðuskýrsla",
+   "tegund": "sida",
+   "leid": "/kjarni/skraning/skyrsla",
+   "skilgreind": [
+    "apps/slokkvitaeki/app/kjarni/skraning/skyrsla/page.tsx"
+   ],
+   "yfir": null,
+   "eigandi": "bh:gatakort",
+   "undiragentar": [
+    "skraning"
+   ],
+   "kveikjuord": [
+    "Stöðuskýrsla",
+    "skýrsla til Landspítalans",
+    "útboðsmagn",
+    "staða per deild",
+    "útboðssamanburður"
+   ],
+   "app": "slokkvitaeki"
+  },
+  {
+   "id": "slokkvitaeki:/kjarni/skraning/kort",
+   "titill": "Skráning — gatakort",
+   "tegund": "sida",
+   "leid": "/kjarni/skraning/kort",
+   "skilgreind": [
+    "apps/slokkvitaeki/app/kjarni/skraning/kort/page.tsx"
+   ],
+   "yfir": null,
+   "eigandi": "bh:gatakort",
+   "undiragentar": [
+    "skraning"
+   ],
+   "kveikjuord": [
+    "Gatakort",
+    "áætluð göt",
+    "lög á teikningu",
+    "brunayfirlit",
+    "kortleggja húsnæði",
+    "púsla saman teikningum",
+    "hinn endann vantar",
+    "nýja Ajour"
+   ],
+   "app": "slokkvitaeki"
+  },
+  {
    "id": "slokkvitaeki:/kjarni/skraning/greining",
    "titill": "Skráning — greining",
    "tegund": "sida",
@@ -1582,8 +1650,10 @@
     "apps/web/src/app/3dwork/page.tsx"
    ],
    "yfir": null,
-   "eigandi": "skill:3dJoker",
-   "undiragentar": [],
+   "eigandi": "3dwork",
+   "undiragentar": [
+    "skill:3dJoker"
+   ],
    "kveikjuord": [
     "3dwork",
     "STL",
@@ -1600,8 +1670,10 @@
     "apps/web/src/app/api/3dwork/github/geometry/[id]/route.ts"
    ],
    "yfir": null,
-   "eigandi": "skill:3dJoker",
-   "undiragentar": [],
+   "eigandi": "3dwork",
+   "undiragentar": [
+    "skill:3dJoker"
+   ],
    "kveikjuord": [],
    "app": "web"
   },
@@ -1614,8 +1686,10 @@
     "apps/web/src/app/api/3dwork/github/projects/[id]/route.ts"
    ],
    "yfir": null,
-   "eigandi": "skill:3dJoker",
-   "undiragentar": [],
+   "eigandi": "3dwork",
+   "undiragentar": [
+    "skill:3dJoker"
+   ],
    "kveikjuord": [],
    "app": "web"
   },
@@ -1628,8 +1702,10 @@
     "apps/web/src/app/api/3dwork/github/projects/route.ts"
    ],
    "yfir": null,
-   "eigandi": "skill:3dJoker",
-   "undiragentar": [],
+   "eigandi": "3dwork",
+   "undiragentar": [
+    "skill:3dJoker"
+   ],
    "kveikjuord": [],
    "app": "web"
   },
@@ -1642,8 +1718,10 @@
     "apps/web/src/app/api/3dwork/github/route.ts"
    ],
    "yfir": null,
-   "eigandi": "skill:3dJoker",
-   "undiragentar": [],
+   "eigandi": "3dwork",
+   "undiragentar": [
+    "skill:3dJoker"
+   ],
    "kveikjuord": [],
    "app": "web"
   },
@@ -1713,6 +1791,30 @@
     "ljósastýring",
     "Langamýri",
     "Hue"
+   ],
+   "app": "slokkvitaeki"
+  },
+  {
+   "id": "slokkvitaeki:/bio",
+   "titill": "Bíó — Plex-yfirlit: þættir sem fylgst er með, nýir þættir og nýjar myndir",
+   "tegund": "sida",
+   "leid": "/bio",
+   "skilgreind": [
+    "apps/slokkvitaeki/app/bio/page.tsx",
+    "apps/slokkvitaeki/app/bio/BioClient.tsx",
+    "apps/database/supabase/schemas/bio.sql",
+    "tools/bio-sync/sync.mjs"
+   ],
+   "yfir": null,
+   "eigandi": "kjarni-vefur",
+   "undiragentar": [
+    "oryggi"
+   ],
+   "kveikjuord": [
+    "Bíó",
+    "Plex",
+    "þættir",
+    "nýjar myndir"
    ],
    "app": "slokkvitaeki"
   }

@@ -19,6 +19,7 @@ export type Tool =
   | "hvitpensill"
   | "eydalinu"
   | "room"
+  | "roomPoly"
   | "checkbox"
   | "fjolcrop"
   | "gegnumtak";
@@ -56,6 +57,9 @@ interface BaseObject {
   groupId?: string;
   /** Named drawing / piping layer (`teikning`, `almennt`, `kalt`, …). */
   layerId?: string;
+  /** Hamurinn „Hús og breytingar" (lib/board/husgerd.ts): hluturinn er hús, brunahólf, milliloft, brunaveggur eða
+   * hurðarop með hæðum í metrum. Lifir aðeins á borðinu; „Vista í úttekt" skrifar hann aldrei. */
+  husgerd?: import("./husgerd").HusHlutur;
 }
 
 export interface ImageObject extends BaseObject {
@@ -127,6 +131,8 @@ export interface UttektTenging {
   stimpilStaerd?: number;
   /** `stimpilStaerd` hæðarinnar við opnun / síðustu vistun — vistun skrifar `stimpilStaerd` aðeins ef hún breyttist. */
   stimpilStaerdVid?: number;
+  /** Veggir borðsins eins og þeir komu úr hæðinni (eða fóru síðast í hana). Óbreyttir veggir eru ekki skrifaðir aftur. */
+  veggirVid?: string;
   /** Borðdílar á hvern skjádíl Teikning-gluggans (sett við opnun/tengingu: lengri hlið hússins ÷ 28 = 56 px). Geymt svo
    * stærðirnar haldist þótt skurður myndarinnar breytist síðar („Croppa teikningu"). */
   taknEining?: number;
@@ -165,6 +171,12 @@ export interface RectObject extends BaseObject {
   roomOpacity?: number;
   /** Leiðbeinandi fjöldi gata sem eftir eru í rýminu (heil tala ≥ 0). */
   roomGataCount?: number;
+  /** Fjölhyrningsrými (óreglulegt): hornin sem hlutföll af width × height, [x0, y0, x1, y1, …] — sjá
+   * room-polygon.ts. Vantar = venjulegur ferningur. */
+  horn?: number[];
+  /** Rýmið varð til úr veggjunum (holf.ts): ný leit má skipta því út. Merkið hverfur um leið og notandinn færir eða
+   * teygir rýmið — þá er það hans og aldrei snert. */
+  ur?: "veggir";
   /** Gátreitur: hakreitur með ✓-merki í horni sem grænkar þegar hakað er. */
   isCheckbox?: boolean;
   /** Veggbútur greindur úr teikningunni (lag „Veggir"). Endurgreining skiptir þeim út; handteiknaðir haldast. */
@@ -193,6 +205,7 @@ export interface LineObject extends BaseObject {
   veggur?: boolean;
   /** Tegund veggjar (leiðrétting): venjulegur veggur, glerveggur/gluggi, hurð, eldveggur EI-60 / EI-30, svalir (lágur
    * svalaveggur, 1,1 m) eða stigi (3D þrepastigi). Vantar = veggur. */
+  veggAfbrigdi?: "lagur" | "gluggi";
   veggTegund?: "veggur" | "gler" | "hurd" | "ei60" | "ei30" | "svalir" | "stigi";
   /** Veggurinn kom úr „Greina veggi" — auðkenni lotunnar (`g<tími36>`), svo hægt sé að eyða einni greiningu í heild. */
   greining?: string;
@@ -233,6 +246,9 @@ export interface SymbolObject extends BaseObject {
   /** Stærð táknsins (borðdílar) þegar það kom úr úttektinni eða var sett — breytist hún hefur notandinn stækkað/minnkað
    * táknið og ný `staerd` vistast í merkið. */
   uttektPx?: number;
+  /** Hvar merkið stóð í úttektinni þegar borðið fékk það (dílar frummyndar) og á hvaða hæð. Standi táknið þar enn við
+   * vistun hreyfði notandinn það ekki HÉR: þá ræður staðurinn sem appið hefur vistað síðan (uttekt.ts utbuaVistun). */
+  uttektVid?: { haedId: string; x: number; y: number };
   /** `color` merkisins í teikning_bord — plötuliturinn eins og Teikning-glugginn teiknar hann. */
   uttektLitur?: string;
   /** Tæki sem „SLT / BRSL af teikningu" setti: `slt` = slökkvitæki án ákveðinnar tegundar, `brsl` = brunaslanga.

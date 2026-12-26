@@ -19,10 +19,12 @@ import {
   officecraftHubHref,
 } from "./apps.ts";
 
-test("all thirteen Crafting Apps are installed in Kjarni", () => {
-  assert.equal(ARTCRAFT_APPS.length, 13);
+test("all sixteen Crafting Apps are installed in Kjarni", () => {
+  assert.equal(ARTCRAFT_APPS.length, 16);
   assert.deepEqual(ARTCRAFT_APP_IDS, [
     "photocraft",
+    "texturecraft",
+    "materialcraft",
     "vectorcraft",
     "filmcraft",
     "lightcraft",
@@ -35,6 +37,7 @@ test("all thirteen Crafting Apps are installed in Kjarni", () => {
     "deckcraft",
     "cadcraft",
     "gridcraft",
+    "craft-anything",
   ]);
 });
 
@@ -67,10 +70,13 @@ test("kjarni can open every ArtCraft interface from one list", () => {
       "hub",
       "vinnslur",
       "photocraft",
+      "texturecraft",
+      "materialcraft",
       "filmcraft",
       "lightcraft",
       "effectcraft",
       "designcraft",
+      "craft-anything",
       "tol",
       "bakgrunnur",
       "svidsmynd",
@@ -80,12 +86,16 @@ test("kjarni can open every ArtCraft interface from one list", () => {
       "studio",
       "kastljos",
       "vidgerd",
+      "heilmynd",
+      "diffbir",
       "mota",
+      "pusla",
       "likami",
       "comfy",
       "hreyfimynd",
       "skyjastudio",
       "skyjahreyfimynd",
+      "skyjahreyfi-v2",
       "video-upplyfting",
       "myndband-andlit",
       "myndband-framhald",
@@ -107,25 +117,35 @@ test("kjarni can open every ArtCraft interface from one list", () => {
   assert.equal(artcraftInterfaceFromPath("/kjarni/artcraft"), "hub");
   assert.equal(artcraftInterfaceFromPath("/kjarni/artcraft/"), "hub");
   assert.equal(artcraftInterfaceFromPath("/kjarni/artcraft/photocraft"), "photocraft");
+  assert.equal(artcraftInterfaceFromPath("/kjarni/artcraft/craft-anything"), "craft-anything");
   assert.equal(artcraftInterfaceFromPath("/kjarni/artcraft/tol"), "tol");
   assert.equal(artcraftInterfaceFromPath("/kjarni/artcraft/bakgrunnur"), "bakgrunnur");
   assert.equal(artcraftInterfaceFromPath("/kjarni/artcraft/studio?x=1"), "studio");
   assert.equal(artcraftInterfaceFromPath("/kjarni/artcraft/hreyfimynd"), "hreyfimynd");
   assert.equal(artcraftInterfaceFromPath("/kjarni/artcraft/skyjastudio"), "skyjastudio");
   assert.equal(artcraftInterfaceFromPath("/kjarni/artcraft/skyjahreyfimynd"), "skyjahreyfimynd");
+  assert.equal(artcraftInterfaceFromPath("/kjarni/artcraft/skyjahreyfi-v2"), "skyjahreyfi-v2");
+  assert.equal(artcraftInterfaceFromPath("/kjarni/artcraft/heilmynd"), "heilmynd");
+  assert.equal(artcraftInterfaceFromPath("/kjarni/artcraft/diffbir"), "diffbir");
   assert.equal(artcraftInterfaceFromPath("/kjarni/artcraft/upplyfting"), "upplyfting");
   assert.equal(artcraftInterfaceFromPath("/kjarni/artcraft/breyta"), "breyta");
   assert.equal(artcraftInterfaceFromPath("/kjarni/artcraft/tonsmid"), "tonsmid");
   assert.equal(artcraftInterfaceFromPath("/kjarni/artcraft/tonklippa"), "tonklippa");
   assert.equal(artcraftInterfaceFromPath("/kjarni/artcraft/vinnslur"), "vinnslur");
+  assert.equal(artcraftInterfaceFromPath("/kjarni/artcraft/pusla"), "pusla");
   assert.equal(artcraftInterfaceFromPath("/kjarni/artcraft/missing"), "hub");
 });
 
 test("lookup rejects unknown slugs", () => {
   assert.equal(isArtcraftAppId("photocraft"), true);
+  assert.equal(isArtcraftAppId("craft-anything"), true);
   assert.equal(isArtcraftAppId("photoshop"), false);
   assert.equal(getArtcraftApp("missing"), undefined);
   assert.equal(getArtcraftApp("pdfcraft")?.name, "PdfCraft");
+  assert.equal(getArtcraftApp("craft-anything")?.name, "Craft Anything");
+  assert.match(getArtcraftApp("craft-anything")!.desc, /borðtölvu-app/);
+  assert.equal(isOfficecraftApp("craft-anything"), false);
+  assert.equal(artcraftAppHref("craft-anything"), "/kjarni/artcraft/craft-anything");
 });
 
 test("office apps live in OfficeCraft, not ArtCraft", () => {
@@ -147,12 +167,12 @@ test("office apps live in OfficeCraft, not ArtCraft", () => {
   );
 });
 
-test("Stjórnstöð menu: OfficeCraft and Ajour-Craft groups, no office apps under ArtCraft", async () => {
+test("Stjórnstöð menu: OfficeCraft and Apex Ajour groups, no office apps under ArtCraft", async () => {
   const { QUICK_GROUPS } = await import("../data.ts");
   const { SYSTEMS } = await import("../stod-gogn.ts");
   const group = (t: string) => QUICK_GROUPS.find((g) => g.title === t);
   assert.deepEqual(
-    group("Ajour-Craft")?.items.slice(0, 2).map((i) => i.label),
+    group("Apex Ajour")?.items.slice(0, 2).map((i) => i.label),
     ["Skráning", "Yfirsýn þéttinga"],
   );
   assert.equal(group("OfficeCraft")?.items.length, OFFICECRAFT_APP_IDS.length);
@@ -162,8 +182,13 @@ test("Stjórnstöð menu: OfficeCraft and Ajour-Craft groups, no office apps und
   assert.equal(artLabels.includes("Yfirsýn þéttinga"), false);
   const names = SYSTEMS.map((s) => s.name);
   assert.ok(names.indexOf("OfficeCraft") === names.indexOf("Marks") + 1, "OfficeCraft right after Marks");
-  assert.ok(names.includes("Ajour-Craft"));
+  assert.ok(names.includes("Apex Ajour"));
   assert.ok(names.includes("Bakgrunnur"));
+  assert.ok(names.includes("Craft Anything"));
+  assert.ok(names.includes("Sími → tölva"));
   assert.ok(group("Kjarni")?.items.some((i) => i.label === "Bakgrunnur"));
+  assert.ok(group("Kjarni")?.items.some((i) => i.label === "Sími → tölva"));
+  assert.ok(group("Kjarni")?.items.some((i) => i.label === "Craft Anything"));
+  assert.ok(group("ArtCraft")?.items.some((i) => i.label === "Craft Anything"));
   assert.equal(artLabels.includes("Bakgrunnur"), false);
 });

@@ -1,0 +1,279 @@
+/* Gatakort — /kjarni/skraning/kort. Hliðarstika (teikning, lög, síur, samantekt) + strigi með teikningu og táknum. */
+.gk { display: grid; grid-template-columns: 330px minmax(0, 1fr); height: calc(100vh - 50px); min-height: 480px; font-size: 13px; color: var(--aj-ink); }
+.gk-hl { padding: 24px; color: var(--aj-dim); }
+.gk-hlid { overflow-y: auto; background: var(--aj-panel); border-right: 1px solid var(--aj-line); padding: 0 0 24px; }
+.gk-haus { padding: 12px 14px 10px; border-bottom: 1px solid var(--aj-line); background: var(--aj-head); }
+.gk-haus h1 { margin: 0; font-size: 15px; font-weight: 700; }
+.gk-haus p { margin: 3px 0 0; color: var(--aj-dim); font-size: 12px; font-variant-numeric: tabular-nums; }
+.gk-hlid section { padding: 12px 14px 4px; border-bottom: 1px solid var(--aj-line); }
+.gk-hlid h2 { margin: 0 0 8px; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--aj-dim); display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.gk-hlid h2 small { font-weight: 400; letter-spacing: 0; text-transform: none; font-variant-numeric: tabular-nums; }
+.gk-smatt { margin: 6px 0 8px; font-size: 11.5px; line-height: 1.45; color: var(--aj-dim); overflow-wrap: anywhere; }
+.gk-virkt { color: #92400e; background: #fef3c7; border-radius: 4px; padding: 6px 8px; }
+.gk select, .gk input[type="number"] { width: 100%; min-width: 0; font: inherit; font-size: 12.5px; padding: 5px 6px; border: 1px solid #b9bec4; border-radius: 4px; background: #fff; color: var(--aj-ink); }
+.gk button { font: inherit; font-size: 12.5px; cursor: pointer; }
+.gk-hnappar { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.gk-hnappar button { flex: 1 1 auto; padding: 6px 10px; border: 1px solid #b9bec4; border-radius: 4px; background: #fff; color: var(--aj-ink); font-weight: 600; }
+.gk-hnappar button.on { background: var(--aj-black); border-color: var(--aj-black); color: #fff; }
+.gk-rod { display: flex; flex-direction: column; gap: 3px; margin-bottom: 8px; font-size: 11.5px; color: var(--aj-dim); }
+.gk-tvo { flex-direction: row; gap: 8px; }
+.gk-tvo label { flex: 1; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.gk-lag { display: flex; align-items: center; gap: 7px; margin-bottom: 7px; font-size: 12.5px; }
+.gk-lag span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gk-lag small { color: var(--aj-dim); font-variant-numeric: tabular-nums; }
+.gk-lag-mynd { flex-direction: column; align-items: stretch; gap: 4px; padding: 6px 8px; border: 1px solid var(--aj-line); border-radius: 5px; }
+.gk-lag-mynd label { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.gk-lag-mynd i { width: 10px; height: 10px; border-radius: 2px; flex: none; }
+.gk-lag-mynd input[type="range"] { width: 100%; }
+.gk-lag-mynd summary { font-size: 11.5px; color: var(--aj-dim); cursor: pointer; }
+.gk-vorpun { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 6px; font-size: 11px; color: var(--aj-dim); }
+.gk-upp { flex-direction: row; gap: 6px; align-items: stretch; }
+.gk-upp select { flex: 0 0 42%; }
+.gk-skra { flex: 1; display: flex; align-items: center; justify-content: center; border: 1px dashed #8a9199; border-radius: 4px; padding: 5px 6px; cursor: pointer; color: var(--aj-ink); font-size: 12px; text-align: center; }
+.gk-skra { position: relative; }   /* falda skráarinntakið má ekki staðsetjast miðað við síðuna: það lengdi skjalið niður fyrir gluggann */
+.gk-skra input { position: absolute; left: 0; top: 0; width: 1px; height: 1px; opacity: 0; }
+.gk-skra:focus-within { outline: 2px solid var(--aj-teal); }
+.gk-takn { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 10px; }
+.gk-takn button { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--aj-line); background: #fff; color: var(--aj-ink); border-radius: 20px; padding: 3px 9px 3px 7px; line-height: 1.3; }
+.gk-takn button small { color: var(--aj-dim); font-variant-numeric: tabular-nums; font-size: 11px; }
+.gk-takn button.af { opacity: .38; text-decoration: line-through; }
+.gk-tafla { overflow-x: auto; }
+.gk-tafla table { border-collapse: collapse; width: 100%; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.gk-tafla th, .gk-tafla td { padding: 3px 4px; text-align: right; border-bottom: 1px solid var(--aj-line); white-space: nowrap; }
+.gk-tafla th { font-weight: 600; color: var(--aj-dim); }
+.gk-tafla th:first-child, .gk-tafla td:first-child { text-align: left; }
+.gk-tafla em { font-style: normal; color: #b91c1c; font-size: 10.5px; }
+
+.gk-kort { position: relative; min-width: 0; min-height: 0; background: #dfe2e5; }
+.gk-strigi { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: grab; }
+.gk-strigi:active { cursor: grabbing; }
+.gk-strigi.setja { cursor: crosshair; }
+.gk-strigi.faera, .gk-strigi.faera:active { cursor: move; }
+.gk-stjorn button.on { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
+.gk-stjorn button:disabled { opacity: .5; }
+.gk-faera { position: absolute; right: 12px; top: 54px; max-width: 300px; margin: 0; padding: 8px 10px; border-radius: 6px; background: rgba(255, 255, 255, .94); border: 1px solid #1d4ed8; color: #1e3a8a; font-size: 12.5px; line-height: 1.4; box-shadow: 0 1px 4px rgba(0, 0, 0, .15); pointer-events: none; }
+.gk-merki.gk-faerdur { background: #dbeafe; color: #1e3a8a; }
+.gk-merki.gk-faerdur button { margin-left: 6px; padding: 2px 8px; border: 1px solid #1d4ed8; border-radius: 4px; background: #fff; color: #1d4ed8; font: inherit; font-weight: 600; cursor: pointer; }
+.gk-strigi canvas { width: 100%; height: 100%; display: block; }
+.gk-stjorn { position: absolute; right: 12px; top: 12px; display: flex; gap: 6px; }
+/* Stærðarsleði merkja beint á kortinu (Agnar 15.11.2026); sami sleði og í Stillingum, vistast á verkið. */
+.gk-msledi { position: absolute; left: 8px; top: 12px; z-index: 1; display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 8px; border: 1px solid #8a9199; border-radius: 5px; background: rgba(255, 255, 255, .94); color: var(--aj-ink); font-size: 12px; font-weight: 700; box-shadow: 0 1px 4px rgba(0, 0, 0, .15); }
+.gk-msledi input { width: 92px; margin: 0; accent-color: #1d4ed8; }
+.gk-stjorn button { min-width: 34px; height: 34px; padding: 0 10px; border: 1px solid #8a9199; border-radius: 5px; background: #fff; color: var(--aj-ink); font-weight: 700; box-shadow: 0 1px 4px rgba(0, 0, 0, .15); }
+.gk-spjald { position: absolute; left: 12px; bottom: 12px; width: min(340px, calc(100% - 24px)); background: #fff; border: 1px solid #8a9199; border-radius: 8px; padding: 12px 14px; box-shadow: 0 4px 18px rgba(0, 0, 0, .22); }
+.gk-spjald h3 { margin: 0 0 8px; font-size: 16px; display: flex; align-items: baseline; gap: 10px; }
+.gk-spjald h3 span { font-size: 12px; font-weight: 600; }
+.gk-spjald h3 .g { color: #15803d; } .gk-spjald h3 .r { color: #b91c1c; }
+.gk-spjald dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 12px; margin: 0 0 8px; font-size: 12.5px; }
+.gk-spjald dt { color: var(--aj-dim); } .gk-spjald dd { margin: 0; overflow-wrap: anywhere; }
+.gk-merki { margin: 0 0 6px; font-size: 12px; background: #fef3c7; color: #92400e; border-radius: 4px; padding: 4px 8px; }
+.gk-lysing { margin: 0; font-size: 12.5px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; border-top: 1px solid var(--aj-line); padding-top: 8px; }
+.gk-spjald > button:not(.gk-x) { border: 1px solid #b91c1c; color: #b91c1c; background: #fff; border-radius: 4px; padding: 5px 10px; }
+.gk-x { position: absolute; right: 8px; top: 6px; border: 0; background: none; font-size: 20px; line-height: 1; color: var(--aj-dim); }
+
+/* ---- Snertiskjár og mjór gluggi (12.11.2026): sviðið (strigi + hnappar + spjald) ofan á, neðri stika með stórum hnöppum undir.
+ * .gk.snerti er sett af KortClient þegar bendillinn er grófur eða glugginn ≤ 860 px. Á borðtölvu er stikan falin og allt eins og áður. */
+.gk-kort { display: flex; flex-direction: column; }
+.gk-svid { position: relative; flex: 1 1 auto; min-height: 0; }
+.gk-bar, .gk-skuffuhaus { display: none; }
+.gk-kross { position: absolute; left: 50%; top: 50%; width: 64px; height: 64px; margin: -32px 0 0 -32px; pointer-events: none; }
+.gk-kross::before, .gk-kross::after { content: ""; position: absolute; background: #dc2626; box-shadow: 0 0 0 1px #fff; }
+.gk-kross::before { left: 50%; top: 0; width: 2px; height: 100%; margin-left: -1px; }
+.gk-kross::after { top: 50%; left: 0; height: 2px; width: 100%; margin-top: -1px; }
+.gk-kross i { position: absolute; left: 50%; top: 50%; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 50%; border: 2px solid #dc2626; background: rgba(255, 255, 255, .7); z-index: 1; }
+.gk.snerti .gk-bar { display: flex; flex-direction: column; gap: 6px; padding: 8px 8px calc(8px + env(safe-area-inset-bottom, 0px)); background: var(--aj-panel); border-top: 1px solid #8a9199; }
+/* Síðan sjálf má ekki stækka (klípa á hnappi eða haus stækkaði allt og neðri stikan hvarf af skjánum): kortið hefur eigin stækkun. */
+.gk.snerti { touch-action: pan-x pan-y; }
+.gk-bar-skyring { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 0; font-size: 12px; line-height: 1.5; color: var(--aj-ink); }
+.gk-bar-skyring span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.gk-bar-skyring i { display: inline-block; flex: none; width: 11px; height: 11px; border-radius: 50%; }
+.gk-bar-skyring i.tb { background: #39ff14; border: 2px solid #15803d; border-radius: 3px; }
+.gk-bar-skyring i.ot { width: 9px; height: 9px; background: #fff; border: 2.5px solid #475569; border-radius: 2px; }
+.gk-bar-skyring i.lf { background: #fff; border: 2px dashed #1f2937; border-radius: 3px; }
+.gk-bar-skyring i.hn { background: #facc15; border: 2px solid #a16207; border-radius: 3px; }
+.gk-bar-skyring i.op { background: #f87171; border: 2px solid #dc2626; border-radius: 3px; }
+.gk-bar-skyring i.ef { background: #dc2626; border: 1.5px solid #fff; box-shadow: 0 0 0 1px #dc2626; }
+.gk-bar-skyring i.st-g { background: #f97316; border: 1.5px solid #fff; box-shadow: 0 0 0 1px #f97316; }
+.gk-bar-skyring i.st-o { background: #94a3b8; border: 1.5px solid #fff; box-shadow: 0 0 0 1px #94a3b8; }
+.gk-bar-skyring i.st-h { background: #fff; border: 2px solid #dc2626; }
+.gk-merki.gk-hja { background: #eef2f7; color: #1f2937; }
+.gk-bar-skyring i.lg { width: 16px; height: 6px; border-radius: 2px; background: #5fd6c9; }
+.gk-bar-rod { display: flex; gap: 6px; align-items: stretch; min-width: 0; }
+.gk-bar-hopur { display: flex; flex: 1 1 0; min-width: 0; border: 1px solid #8a9199; border-radius: 8px; overflow: hidden; background: #fff; }
+.gk-bar-hopur:first-child { flex: 3 1 0; } .gk-bar-hopur + .gk-bar-hopur { flex: 4 1 0; }
+.gk .gk-bar-hopur button { flex: 1 1 0; min-width: 0; height: 44px; padding: 0; border: 0; border-left: 1px solid #c9ced3; background: #fff; color: var(--aj-ink); font-weight: 700; font-size: 14px; }
+.gk .gk-bar-hopur button:first-child { border-left: 0; }
+.gk .gk-bar-hopur button.on { background: var(--aj-black); color: #fff; }
+.gk .gk-bar-rod > button, .gk .gk-bar-rod > select { height: 44px; min-width: 0; padding: 0 10px; border: 1px solid #8a9199; border-radius: 8px; background: #fff; color: var(--aj-ink); font-weight: 600; font-size: 14px; white-space: nowrap; }
+.gk .gk-bar-rod > select { flex: 1 1 0; width: auto; padding: 0 4px 0 8px; }
+.gk .gk-bar-rod > button { flex: 0 0 auto; }
+.gk .gk-bar-rod > button.on, .gk .gk-bar-rod > select.on { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
+.gk .gk-bar-rod > button.on.raud { background: #dc2626; border-color: #dc2626; }
+.gk .gk-bar-rod > button:disabled { opacity: .45; }
+.gk-bar-setja { display: flex; flex-direction: column; gap: 6px; padding-bottom: 6px; border-bottom: 1px solid var(--aj-line); }
+.gk-bar-setja p { margin: 0; font-size: 12px; line-height: 1.35; color: #92400e; }
+.gk .gk-bar-rod > button.gk-bar-adal { flex: 1 1 auto; background: #dc2626; border-color: #dc2626; color: #fff; font-weight: 700; }
+.gk-bar-fj { flex: 0 0 76px; display: flex; flex-direction: column; justify-content: space-between; font-size: 10.5px; line-height: 1; color: var(--aj-dim); }
+.gk .gk-bar-fj input { height: 30px; padding: 2px 6px; font-size: 16px; }
+.gk.snerti .gk-stjorn { right: 8px; top: 8px; }
+.gk.snerti .gk-stjorn button { min-width: 44px; height: 44px; font-size: 14px; }
+.gk.snerti .gk-stjorn .gk-fh { display: none; }
+.gk.snerti .gk-faera { left: 8px; right: 8px; top: 60px; max-width: none; font-size: 13px; }
+.gk.snerti .gk-spjald { left: 8px; right: 8px; bottom: 8px; width: auto; max-height: 52%; overflow-y: auto; }
+/* færsluhamur á snertiskjá: spjald valda punktsins er aðeins fyrirsögn (og „Færður“-merkið), svo kortið og stækkunarglerið sjáist */
+.gk.snerti .gk-svid.faera .gk-spjald { padding: 8px 12px; }
+.gk.snerti .gk-svid.faera .gk-spjald > *:not(h3):not(.gk-x):not(.gk-faerdur) { display: none; }
+.gk.snerti .gk-svid.faera .gk-spjald h3 { margin: 0; min-height: 28px; align-items: center; }
+.gk.snerti .gk-svid.faera .gk-spjald .gk-faerdur { margin: 6px 0 0; }
+.gk.snerti .gk-x { width: 40px; height: 40px; right: 2px; top: 0; font-size: 24px; }
+
+/* ---- Mjótt útlit (.gk.mjor og .aj.gk-mjor, sett af KortClient): gluggi ≤ 860 px EÐA sími í „tölvuútgáfu“ vafrans. Í tölvuútgáfu hunsar vafrinn
+ * viewport-merkið og teiknar síðuna ~980 px breiða og smækkaða, svo @media (max-width) nær aldrei símanum (Agnar 13.11.2026: „allt voða skrítið“).
+ * KortClient stækkar þá .aj aftur með zoom og setur --gk-vh = sýnileg hæð gluggans (100vh er hærra en það sem sést í símavafra). */
+/* Hausinn má EKKI vera breiðari en skjárinn: annars stækkar útlitsglugginn í síma og fastsett skúffan lendir neðan við skjáinn. Valmyndin skrunar lárétt. */
+.aj.gk-mjor { overflow: hidden; touch-action: pan-x pan-y; }
+.aj.gk-mjor .aj-top { overflow: hidden; }
+.aj.gk-mjor .aj-logo { flex: none; }
+.aj.gk-mjor .aj-apex { padding: 0 8px; } .aj.gk-mjor .aj-apex .aj-apex-full { display: none; } .aj.gk-mjor .aj-apex .aj-apex-takn { display: block; }
+.aj.gk-mjor .aj-nav { flex: 1 1 0; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.aj.gk-mjor .aj-nav::-webkit-scrollbar { display: none; }
+.aj.gk-mjor .aj-nav a { flex: none; white-space: nowrap; }
+.aj.gk-mjor .aj-right { display: none; }
+/* snertiskjár í breiðu útliti (spjaldtölva): hæðin er sýnilegi glugginn, svo neðri stikan lendi ekki neðan við skjá */
+.gk.snerti { height: calc(var(--gk-vh, 100vh) - 50px); }
+/* kortið fyllir skjáinn; hliðarstikan verður skúffa að neðan sem opnast með „Lög og síur“ */
+.gk.mjor { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); height: calc(var(--gk-vh, 100dvh) - 50px); min-height: 0; }
+.gk.mjor .gk-kort { grid-row: 1; }
+.gk.mjor .gk-hlid { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; max-height: calc(var(--gk-vh, 100dvh) * 0.66); overflow-y: auto; overscroll-behavior: contain; border-right: 0; border-top: 1px solid #8a9199; border-radius: 14px 14px 0 0; box-shadow: 0 -6px 24px rgba(0, 0, 0, .28); padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px)); transform: translateY(105%); visibility: hidden; transition: transform .18s ease, visibility 0s linear .18s; font-size: 15px; }
+.gk.mjor.skuffa .gk-hlid { transform: none; visibility: visible; transition: transform .18s ease; }
+.gk.mjor .gk-skuffuhaus { display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 2; padding: 8px 8px 8px 14px; background: var(--aj-head); border-bottom: 1px solid var(--aj-line); border-radius: 14px 14px 0 0; font-size: 15px; }
+.gk.mjor .gk-skuffuhaus button { height: 40px; padding: 0 16px; border: 1px solid #8a9199; border-radius: 8px; background: #fff; color: var(--aj-ink); font-weight: 600; font-size: 14px; }
+.gk.mjor .gk-hlid .gk-haus { display: none; }
+.gk.mjor .gk-hlid select, .gk.mjor .gk-hlid input[type="number"], .gk.mjor .gk-hlid textarea { font-size: 16px; padding: 9px 8px; }
+.gk.mjor .gk-hlid .gk-rod { font-size: 13px; }
+.gk.mjor .gk-hlid .gk-hnappar button { min-height: 44px; font-size: 15px; }
+.gk.mjor .gk-hlid .gk-takn button { padding: 9px 13px 9px 10px; font-size: 14px; }
+.gk.mjor .gk-hlid .gk-lag { min-height: 40px; font-size: 15px; gap: 10px; }
+.gk.mjor .gk-hlid .gk-lag-mynd label { min-height: 36px; gap: 10px; }
+.gk.mjor .gk-hlid input[type="checkbox"] { width: 22px; height: 22px; flex: none; }
+.gk.mjor .gk-hlid .gk-lag-mynd input[type="range"] { height: 30px; }
+.gk.mjor .gk-hlid .gk-smatt { font-size: 13px; }
+.gk.mjor .gk-hlid .gk-skra { min-height: 44px; font-size: 14px; }
+.gk.mjor .gk-hlid .gk-tafla table { font-size: 13px; }
+@media (prefers-reduced-motion: reduce) { .gk-hlid { transition: none !important; } }
+
+/* spjald áætlaðs gats: stærð, stök verk og athugasemd breytanleg */
+.gk-spjald .gk-rod { margin-bottom: 8px; }
+.gk textarea { width: 100%; min-width: 0; font: inherit; font-size: 12.5px; padding: 5px 6px; border: 1px solid #b9bec4; border-radius: 4px; background: #fff; color: var(--aj-ink); resize: vertical; }
+/* stöðusía áætlaðra gata (pörun við skráningar) */
+.gk-takn button i { width: 10px; height: 10px; border-radius: 2px; border: 1px solid rgba(0, 0, 0, .25); flex: none; }
+.gk-takn button.af-val { opacity: .55; }
+.gk-takn button[aria-pressed="true"] { border-color: var(--aj-black); font-weight: 600; }
+/* stöðusía: teljarar í hnöppum og rauður punktur fyrir „Eftir" */
+.gk-hnappar button small { font-weight: 400; opacity: .75; font-variant-numeric: tabular-nums; margin-left: 2px; }
+.gk-raudur { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: #dc2626; border: 1.5px solid #fff; box-shadow: 0 0 0 1px #dc2626; margin-right: 5px; vertical-align: 0; }
+
+/* tillögur tóla (uppruni 'tillaga:…'): lögn í brunavegg án skráningar — staðfest með „Já, eftir að þétta“, hafnað með „Nei, ekki gat“ */
+.gk-tillaga { margin: 0 0 8px; padding: 8px 10px; border: 1px solid #fdba74; border-radius: 6px; background: #fff7ed; }
+.gk-tillaga p { margin: 0 0 8px; font-size: 12.5px; line-height: 1.4; color: #7c2d12; }
+.gk-tillaga div { display: flex; gap: 8px; }
+.gk .gk-tillaga button { flex: 1 1 0; min-height: 40px; padding: 0 10px; border: 1px solid #8a9199; border-radius: 6px; background: #fff; color: var(--aj-ink); font-weight: 600; }
+.gk .gk-tillaga button.ja { background: #dc2626; border-color: #dc2626; color: #fff; }
+.gk-bar-skyring i.ti { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; background: #fff; border: 1.6px solid #ea580c; color: #c2410c; font-style: normal; font-weight: 700; font-size: 10px; line-height: 1; }
+.gk.snerti .gk-svid.faera .gk-spjald .gk-tillaga { display: none; }
+
+/* hinn endinn: rautt ✕ í merki, lína í spjaldi og hnappur í skýringarlínu (pikk síar á þær skráningar) */
+.gk-merki.gk-endi { background: #fee2e2; color: #991b1b; font-weight: 600; }
+.gk .gk-bar-skyring button { display: inline-flex; align-items: center; gap: 5px; margin: -2px 0; padding: 2px 8px 2px 5px; border: 1px solid #fca5a5; border-radius: 12px; background: #fff; color: #991b1b; font-size: 12px; font-weight: 600; line-height: 1.4; white-space: nowrap; }
+.gk .gk-bar-skyring button.on { background: #dc2626; border-color: #dc2626; color: #fff; }
+.gk .gk-bar-skyring button.on svg path { stroke: #fff; }
+
+/* hinn endinn eftir hlið veggjar: grænt = brunaveggur milli Ajour-staðanna, gult = báðar sömu megin (veikt merki) */
+.gk-merki.gk-hinum { background: #dcfce7; color: #166534; }
+.gk-merki.gk-sama { background: #fef3c7; color: #92400e; font-weight: 600; }
+.gk .gk-bar-skyring button.sama { border-color: #fcd34d; color: #92400e; }
+.gk .gk-bar-skyring button.sama b { color: #d97706; font-weight: 800; font-size: 14px; line-height: 1; }
+.gk .gk-bar-skyring button.sama.on { background: #d97706; border-color: #d97706; color: #fff; }
+.gk .gk-bar-skyring button.sama.on b { color: #fff; }
+.gk .gk-bar-skyring button.ajour { border-color: #93c5fd; color: #1e40af; }
+.gk .gk-bar-skyring button.ajour i { width: 9px; height: 9px; background: #1d4ed8; }
+.gk .gk-bar-skyring button.ajour.on { background: #1d4ed8; border-color: #1d4ed8; color: #fff; }
+.gk .gk-bar-skyring button.ajour.on i { background: #fff; }
+
+/* Myndir skráningar í spjaldi valins punkts og ljósakassi (13.11.2026) */
+.gk-myndir { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; overflow-x: auto; }
+.gk .gk-myndir button { flex: none; width: 62px; height: 82px; padding: 0; border: 1px solid #8a9199; border-radius: 6px; overflow: hidden; background: #f3f4f6; cursor: zoom-in; }
+.gk-myndir img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.gk-myndir span { flex: none; font-size: 12px; font-weight: 600; color: var(--aj-dim); }
+.gk.snerti .gk-myndir button { width: 76px; height: 100px; }
+.gk.snerti .gk-svid.faera .gk-spjald .gk-myndir { display: none; }
+.gk-ljos { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 12px; background: rgba(1, 15, 36, .92); }
+.gk-ljos img { max-width: 100%; max-height: calc(100% - 64px); border-radius: 8px; box-shadow: 0 20px 60px rgba(0, 0, 0, .5); }
+.gk-ljos-stika { display: flex; align-items: center; gap: 10px; color: #fff; font-size: 14px; font-weight: 600; }
+.gk .gk-ljos-stika button { min-width: 44px; height: 44px; padding: 0 14px; border: 1px solid rgba(255, 255, 255, .35); border-radius: 10px; background: rgba(255, 255, 255, .1); color: #fff; font: inherit; font-size: 22px; }
+.gk .gk-ljos-stika button.l { font-size: 14px; font-weight: 600; background: #1d4ed8; border-color: #1d4ed8; }
+.gk-bar-skyring .gk-kerfi { gap: 8px; } .gk-bar-skyring .gk-kerfi b { display: inline-flex; align-items: center; gap: 4px; font-weight: 500; } .gk-bar-skyring .gk-kerfi i { width: 8px; height: 8px; border: 1px solid #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, .25); }
+
+/* Apex Ajour: handbreytingar á skráningu (14.11.2026). Sýnilegt aðeins þegar „Opna fyrir breytingar“ er á í Stillingum. */
+.gk-spjald select.gk-br { width: 100%; font: inherit; padding: 4px 6px; border: 1px solid #8a9199; border-radius: 4px; background: #fff; }
+.gk-breyta { border-top: 1px solid var(--aj-line); margin-top: 8px; padding-top: 8px; }
+.gk-breyta select, .gk-breyta textarea { font: inherit; font-size: 13px; color: var(--aj-ink); padding: 5px 6px; border: 1px solid #8a9199; border-radius: 4px; background: #fff; width: 100%; box-sizing: border-box; }
+.gk-breyta textarea { resize: vertical; min-height: 44px; }
+.gk-var { display: block; margin-top: 3px; font-size: 11.5px; color: #92400e; }
+.gk-var button { margin-left: 8px; border: 1px solid #92400e; color: #92400e; background: #fff; border-radius: 4px; padding: 1px 8px; font-size: 11.5px; }
+.gk-opna { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+.gk-opna input { width: 18px; height: 18px; }
+.gk.snerti .gk-breyta select, .gk.snerti .gk-breyta textarea, .gk.snerti .gk-spjald select.gk-br { font-size: 16px; min-height: 40px; }
+
+/* Apex Ajour: stærð og litir tákna í Stillingum (14.11.2026) */
+.gk-sledi > span { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--aj-ink); }
+.gk-sledi > span button { margin-left: auto; border: 1px solid #8a9199; background: #fff; border-radius: 4px; padding: 1px 8px; font-size: 11.5px; }
+.gk-sledi input[type="range"] { width: 100%; height: 28px; accent-color: var(--aj-teal); }
+.gk-litir { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px; margin: 6px 0 8px; font-size: 12.5px; }
+.gk-litir label { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.gk-litir input[type="color"] { width: 28px; height: 24px; padding: 0; border: 1px solid #8a9199; border-radius: 4px; background: #fff; flex: none; }
+.gk-litahaus { grid-column: 1 / -1; display: flex; align-items: center; font-size: 13px; font-weight: 600; }
+.gk-litahaus button { margin-left: auto; border: 1px solid #8a9199; background: #fff; border-radius: 4px; padding: 1px 8px; font-size: 11.5px; font-weight: 400; }
+.gk.snerti .gk-sledi input[type="range"] { height: 40px; }
+.gk.snerti .gk-litir input[type="color"] { width: 40px; height: 34px; }
+.gk.snerti .gk-litir { font-size: 14px; gap: 8px 12px; }
+
+/* Línutólið (18.11.2026): rauð lína = brunaveggur, blá = hurðaop/glerveggur, græn = valfrjáls festilína, strokleður eyðir. Situr ofan á striganum og tekur við smellum. */
+.gk-strigi.lina, .gk-strigi.lina:active { cursor: crosshair; }
+.gk-strigi.strok, .gk-strigi.strok:active { cursor: cell; }
+.gk-linutol { position: absolute; right: 12px; top: 54px; width: 300px; padding: 8px; border-radius: 8px; background: rgba(255, 255, 255, .96); border: 1px solid #8a9199; box-shadow: 0 1px 6px rgba(0, 0, 0, .18); display: flex; flex-direction: column; gap: 6px; z-index: 3; }
+.gk-linutol .gk-lt-rod { display: flex; flex-wrap: wrap; gap: 6px; }
+.gk-linutol button { flex: 1 1 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; padding: 4px 8px; border: 1px solid #8a9199; border-radius: 6px; background: #fff; color: #161513; font: inherit; font-size: 12.5px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.gk-linutol button i { width: 18px; height: 4px; border-radius: 2px; background: var(--lt); flex: 0 0 auto; }
+.gk-linutol button.on { background: var(--lt, #1d4ed8); border-color: var(--lt, #1d4ed8); color: #fff; }
+.gk-linutol button.on i { background: #fff; }
+.gk-linutol button:disabled { opacity: .45; cursor: default; }
+.gk-linutol p { margin: 0; font-size: 12px; line-height: 1.35; color: #374151; }
+.gk.snerti .gk-linutol { left: 8px; right: 8px; top: 60px; width: auto; }
+.gk.snerti .gk-linutol button { min-height: 44px; font-size: 14px; }
+.gk.snerti .gk-linutol p { font-size: 12.5px; }
+
+/* „Ekki brunaveggur“-hamur (11.12.2026) */
+.gk-ekkibv p { margin: 0 0 4px; font-size: 13px; line-height: 1.4; }
+.gk-ekkibv a { color: #1d4ed8; font-weight: 600; }
+.gk-ekki-inn, .gk-ekki-ut { display: inline-block; width: 13px; height: 13px; vertical-align: -2px; border: 2.5px solid #7e22ce; background: rgba(147,51,234,.42); }
+.gk-ekki-ut { border: 2.5px dashed #1d4ed8; background: none; }
+.gk-ekki-skil { font-weight: 600; color: #6b21a8; }
+.gk-lag-mynd label span { white-space: normal; overflow: visible; }   /* nafn lagsins brotnar í línur svo talan aftast sést (Agnar 11.12.2026: „I cant see the number“) */
+.gk-ekki-tal { color: #b91c1c; }
+/* Handfang á mörkum hliðarstiku og korts (Agnar 11.12.2026: „geta dregið þessa línu til“). */
+.gk-dragi { position: absolute; left: -5px; top: 0; bottom: 0; width: 10px; z-index: 30; cursor: col-resize; touch-action: none; }
+.gk-dragi::after { content: ""; position: absolute; left: 4px; top: 0; bottom: 0; width: 2px; background: transparent; transition: background .12s; }
+.gk-dragi:hover::after, .gk-dragi.dregid::after { background: #1d4ed8; }
+
+/* Litaskýring (Agnar 11.12.2026: „sýna hvað hver litur þýðir í hliðarstikunni“) */
+.gk-lag-mynd i.gk-hringur, .gk-lag-litir i.gk-hringur { width: 12px; height: 12px; border-radius: 50%; border: 3px solid; background: transparent; box-sizing: border-box; flex: none; display: inline-block; }
+.gk-lag-litir { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; color: var(--aj-dim); padding-left: 24px; }
+.gk-lag-litir span { display: inline-flex; align-items: center; gap: 5px; }
+.gk-skyring { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--aj-dim); margin: 2px 0 6px 24px; }
+.gk-skyring span { display: inline-flex; align-items: center; gap: 6px; }
+.gk-skyring i { display: inline-block; flex: none; }
+.gk-sk-bv { width: 18px; height: 7px; background: rgba(220,38,38,.5); }
+.gk-sk-hurd { width: 18px; height: 4px; background: #3b82f6; }
+.gk-sk-ekki { width: 12px; height: 12px; background: rgba(147,51,234,.42); border: 2px solid #7e22ce; box-sizing: border-box; }
+.gk-sk-ut { width: 12px; height: 12px; border: 2px dashed #1d4ed8; box-sizing: border-box; }

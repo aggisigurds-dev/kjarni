@@ -3,11 +3,14 @@
 Slökkvitæki/Kjarni vefurinn — Stjórnstöðin (`/kjarni`), TurboPaint
 (`/kjarni/turbopaint`), ArtCraft (`/kjarni/artcraft`), Kerfi, Skjalarinn o.fl.
 
-ArtCraft-öppin þrettán (PhotoCraft, VectorCraft, FilmCraft, LightCraft, PdfCraft,
+ArtCraft-öppin fjórtán (PhotoCraft, VectorCraft, FilmCraft, LightCraft, PdfCraft,
 EffectCraft, DesignCraft, FigCraft, WordCraft, SoundCraft, DeckCraft, CADCraft,
-GridCraft) eru opin WASM-útgáfur frá
+GridCraft, Craft Anything) eru opin WASM-útgáfur frá
 [getartcraft.com/apps](https://getartcraft.com/apps). Þau eru sótt við
 `pnpm artcraft:install` / `prebuild` og hýst undir `/artcraft/<app>/`.
+Craft Anything á `/kjarni/artcraft/craft-anything` opnar opinbera WASM-útgáfuna
+eins og hin Crafting Apps. Study → Build → Check (borðtölva, CLI, MCP) er sótt
+af GitHub-útgáfunni á Sækja-flipanum. Skoða vef / Smíða eru auka-flipar.
 
 Einkastúdíó (`/kjarni/artcraft/studio`) er skipt í þrjá hama við titilinn: Stakar
 (prompt og ein mynd), Videó (hreyfimynd og athafnir) og Persóna (prófíll, hringur,

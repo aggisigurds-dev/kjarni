@@ -3,7 +3,7 @@ name: gagnaleidslur
 description: Gagnaleiðslurnar — Tímavera, Ajour, Payday, Redder, email-innsog, luna-bridge róbótarnir og sjálfvirkni-skráin. Notaðu þegar gögn vantar, innsog brotnar eða spurt er hvað keyrir hvenær; kallaðu á hann sjálfur, án þess að Agnar nefni hann, þegar nýleg gögn (póstur, Tímavera, Ajour, Redder) vantar eða eru gömul. Rödd í Jarvis: Jason Statham 🥊. Kveikjuorð: Tímavera, Ajour, Redder, luna-bridge, innsog, póstur skilar sér ekki, sjálfvirkni, automation_triggers, redder lesari bilaður, 1000 raða þak, tímabók, samstilla Ajour, gögn vantar, Sent Items-1, undirmöppur, email_digest, bank_transactions, Teya
 tools: Bash, Read, Grep, Glob, mcp__supabase__execute_sql, mcp__supabase__get_logs
 ---
-> ⚠️ **Afrit** — frumrit í C:\projects\brunaholf\.claude\agents\gagnaleidslur.md (samstillt 2026-11-04). Breyttu þar.
+> ⚠️ **Afrit** — frumrit í C:\projects\brunaholf\.claude\agents\gagnaleidslur.md (samstillt 2026-12-03). Breyttu þar.
 
 ## Charlize — lestu fyrst
 
@@ -24,7 +24,8 @@ skrifar og hvernig hún brotnar. Mundu: luna-bridge róbótarnir keyra á Window
 
 ### Tímavera — base calculus for invoicing
 - `timavera_entries` (~3.7k rows): `date, hours, employee, project`.
-  Pulled by an external scraper twice daily (09:00 / 17:00). `project`
+  **Leiðrétt 03.12.2026:** kemur úr `timavera-pull-background.js` (Tímavera-API, áætlun `15 */2 * * *` í netlify.toml); gamla
+  `timavera-bridge.js` er óvirk, sjá neðar (hér stóð: „Pulled by an external scraper twice daily (09:00 / 17:00).“) `project`
   is a free-form string; rolled up via `project_aliases` for matching.
 - `timavera_meta`: last_import timestamp + source file.
 - Endpoint: `/api/timavera?year=YYYY&weeks=N&topProjects=M`.
@@ -34,8 +35,10 @@ skrifar og hvernig hún brotnar. Mundu: luna-bridge róbótarnir keyra á Window
   CSV exports. Counted per worksite to validate billable scope.
 
 ### Email
-- `email_digest` (~29k rows): all emails from connected Gmail accounts
-  (`Brunaholf@brunaholf.is`, `aggisigurds@gmail.com` etc.). Used for
+- `email_digest` (~29k rows): **Leiðrétt 03.12.2026:** póstur rekstrarhólfanna fimm (eldklar@, bokhald@eldklar, Brunaholf@,
+  bokhald@brunaholf, slokkvitaeki@brunaholf.is). Einkahólf Agnars er ALDREI lesið né notað, og
+  brunaholfehf@gmail.com er utan póstverkefna (Agnar 20.11.2026) [C#2800]; brunaholf.is-hólfin eru Microsoft 365, ekki Gmail
+  (hér stóð: „all emails from connected Gmail accounts (`Brunaholf@brunaholf.is`, <einkanetfang> etc.).“; netfangið tekið út 03.12.2026, repóið er opinbert) Used for
   Inbox + Spurningar tabs and worksite email-mention matching.
 - `email_actions`: per-email triage state (status/priority/notes) for
   Spurningar.
@@ -156,13 +159,41 @@ for several Supabase tables this app reads:
   from the user's `Downloads` folder, parses with `xlsx` lib,
   upserts to `timavera_entries`. Dedupe key:
   `date|employee.toLowerCase()|project.toLowerCase()|time_in`.
+- **Breytingasaga stimplana — `/api/timavera-pull?saga=1&from=…&to=…[&starfsmadur=…]` (28.11.2026).**
+  `timavera_entries` geymir aðeins dag/inn/út/klst. Hráa API-svarið ber meira, og `?saga=1` skilar því (aðeins lestur,
+  aðeins innskráður stjórnandi, fellur lokað; hvítlisti: ekkert símanúmer). Reitir og merking, mæld á 1.629 færslum:
+  `inn_slegid` / `ut_slegid` (= `original_start_time` / `original_end_time`) eru **aðeins til þegar tímanum var breytt**
+  og geyma þá upphaflegu stimplunina; `inn` / `ut` er núverandi gildi. Óbreytt stimplun ber sekúndubrot í `inn`/`ut`.
+  `buid_til_af` er `Employee` eða `Company` (skrifstofan, t.d. veikindadagar), `stadsetning` segir aðeins HVORT
+  staðsetning fylgdi (ekki hvar), `athugasemdir` eru texti starfsmanns. **Sést ekki:** hver breytti færslu og hvenær
+  (aðeins í Tímaveru sjálfri). **Gildra:** `timavera_entries` geymir úreltar raðir frá júní 2026 (færslur sem var breytt
+  eða eytt í Tímaveru áður en speglunin kom); mánaðarsummur þaðan eru hærri en í Tímaveru (Lukasz júní 203,3 á móti
+  186,5 klst.). Nota `?saga=1` þegar tala þarf að standast. Próf: `test/timavera-pull-saga.test.js`.
   Columns matched fuzzily by header substring (`dagsetning`/`date`,
   `inn`, `út`/`ut`/`out`, `tímar`/`hours`, `starfsma…`/`employee`,
   `verkefn…`/`project`).
+- **📍 Staðsetning Ajour-punkta á teikningu (27.11.2026):** CSV/XML-útflutningurinn ber hana EKKI (`Longitude`/`Latitude` eru GPS
+  og tóm). Hún fæst aðeins úr `luna-bridge/ajour-hnit.js --project <strengur>` (keyrir `ajour-export-allt.js` án mynda og PDF, aðeins
+  lestur) → `app_kv['ajour_hnit:<slug verks>']` = `{teikningar:[{fileId,nafn,w,h,mynd}], punktar:[{nr,fileId,x,y}]}` (x/y í pixlum
+  quality-myndar, 3763×2658 fyrir A1) + `verkstadir/ajour/quality/<fileId>.jpg`. `app_kv` er RLS-varið: lesið með service-lykli/MCP.
+  **Aðeins skrifstofuvélin** (`VEL_NAFN=skrifstofa`, `C:\Users\Slokkvitaeki\luna-bridge`) hefur Ajour-aðgangsorðin; á DESKTOP-M5FO3I6
+  (skipanahólfið, watcher-verkið `ajour-hnit-fjallabodin`) fellur þetta á útrunninni lotu og opnar bara innskráningarglugga í 5 mín.
+  Skrifstofuvélin keyrir hvorki `heartbeat.js` né sækir kóða sjálf. Úr skýjalotu: skilaboð í lotu þar bíða ólesin meðan hún er
+  aðgerðalaus; tímasett einskiptisverk inn í lotuna (`create_trigger` með `persistent_session_id`) vekur hana og keyrir þetta.
+  Fyrsta notkun: hreyfingar Lukasz og Nour í Fjallaböðunum (603 punktar, 6 teikningar).
+- **⚠️ Dálkur sem vantar í útflutninginn (26.11.2026):** í Ajour velur notandinn dálkana sem fara út. „AjourRegistrationData
+  (31).csv“ og „(32)“ og XML-ið „(4)“ báru EKKI `ExecutionDateFrom`/`ExecutionDateTo` (maí-útflutningurinn bar þá). Hub-innlesturinn
+  sendi þá `execution_date: null` og merge-duplicates skrifaði NULL yfir 27.321 röð → Heklureitur (gata-uppgjor, `_rekstur`,
+  Unnið) sýndi 0 göt í öllum mánuðum. **Lagað:** `ajour-ingest-drive-background.js` sendir ekki reit sem á engan dálk í hausnum
+  (`REITIR_UR_DALKUM`, `status.vantar_dalka`; próf `test/ajour-ingest-vantar-dalk.test.js`). **Endurheimt:** `execution_date =
+  registration_created_date` fyrir 16.013 raðir utan NLSH, afrit `ajour_registrations_afrit_exec_20261126` (RLS á, afturköllun
+  í comment). Forsendan mæld: `ExecutionDateFrom` = stofndagur í 766/766 (maí, NLSH) og 6/6 (raðir sem héldu gildi); okt.-reikningur
+  Heklureits (#343) 535 Done = 535 eftir endurheimt. NLSH var ekki snert (uppgjörið les `checked_date` fyrst).
+  `luna-bridge/ajour-ingest.py` á skrifstofuvélinni hefur sömu veikleika — óbreytt þar (ekki í þessu repói).
 - **`ajour-ingest.py`** — reads the latest `AjourRegistrationData*.csv`
   from Downloads, upserts to `ajour_registrations`. CSV is
   semicolon-delimited UTF-8-with-BOM. Dedupe key:
-  `(serial_number, project_name, execution_date)`. Maps:
+  `(serial_number, project_name)` (frá 16.11.2026; var með `execution_date`). Maps:
   `SerialNumber`, `RegistrationType`, `RegistrationStatus`,
   `ProjectName`, `CategoryGroup`, `Category`, `Category1`,
   `CheckListItem`, `CheckListItemCheckedDate`,
@@ -333,11 +364,28 @@ ANNAÐ kerfi en „Efniskostnaður / Kostnaðarreikningar (endurrukkun)" hér a�
 
 ## Lærdómur
 
+- **31.10.2026 (endurmælt 10.11.) — sópur má ekki skrá aftur það sem var eytt:** `brunakerfi-gather.js` athugaði aðeins hvort
+  `drive_file_id` væri skráð NÚNA og skilaði 29.10. tveimur skýrslum sem var eytt 20.07. Nú les hann einu sinni á keyrslu
+  mengi eyddra Drive-auðkenna úr `audit_vernd` (`table_name=customer_documents`, `op=DELETE`, `old_row->>drive_file_id`,
+  28 ms, 851 röð) og sleppir þeim (`indexed='eytt_adur'`). Sama regla á við HVERN sóp sem skráir í `customer_documents`
+  (drive-multitool, cowork-doc-sweep) — vörðurinn er `slokkvitaeki/tools/audit-skjal-endurkoma.cjs` (grænn 10.11.: B 16/16).
+- **31.10.2026 — þyngsta endurtekna kallið er póstfyrirspurn Kerfisheilsu:** `data-sources-status.js` spyr `email_digest` einu
+  sinni per pósthólf með `order=received_at.desc.nullslast`; 1,39 m. köll frá 02.08., ~30 ms hvert, og enginn vísir nær því
+  (eini vísirinn er `received_at DESC` = nulls first, enginn á `account`). Vísarnir bíða í
+  `sql/2026-10-31_visar_hledsluspa_krokur77.sql` (ÓKEYRT 10.11. — staðfesting Supabase birtist ekki hjá Agnari).
 - **Vitað 04.11.2026 (greiningarlotur 04/06/07):**
-  - **Póstur — undirmöppur ná aldrei inn:** `email_digest` á aðeins INBOX/SENT. Brunaholf@ Sent heitir `Sent Items-1` (2,0 GB) á
-    DESKTOP-M5FO3I6 og passar ekki við `SENT_CANDIDATES` í `luna-bridge/bridge.js` (tillaga: regex `^Sent( Items)?(-\d+)?$`).
-    Undirmöppur (t.d. bokhald@eldklar „Teya uppgjör“, Brunaholf@ „Tilboð send-1“) fara aldrei inn. Póstlesturinn sjálfur er
-    `postur` (Meg Ryan, slokkvitaeki); þú átt innsogið.
+  - **Póstur — undirmöppur (uppfært 15.11.2026):**
+    - Áður átti `email_digest` aðeins INBOX/SENT.
+    - Nú er rofi á **`/postmoppur.html`** (`/api/postmoppur`; aðeins Admin kveikir). `luna-bridge/moppur.js` sendir
+      möppulista hverrar vélar (app_kv `bru_moppur:<vél>`) og les AÐEINS kveiktar möppur (`bru_moppur_kveikt`):
+      - frá byrjun, INSERT-only, `folder` = slóð, `is_question` = false;
+      - PDF-viðhengi í `postur_vidhengi`.
+    - „Viðhengi úr pósti“ á sömu síðu sækir öll viðhengi eins Thunderbird-pósts eftir `email_digest.id`
+      (`bru_vidhengi_bid` → `bru_vidhengi_nidurstada`).
+    - eldklar@ fær engar undirmöppur, því `bh_postur_inn_a_bord` setur póst þess á borðið.
+    - Virkar aðeins eftir `git-pull` + „Keyra póst-brúna“ (Jarvis → Skipanir) á vélinni.
+    - `Sent Items-1` er í `SENT_CANDIDATES` síðan 04.11, en fyrsta keyrsla las aðeins síðasta 1 MB.
+    - Póstlesturinn sjálfur er `postur` (Meg Ryan, slokkvitaeki); þú átt innsogið.
   - **`bank_transactions`: 938 raðir, síðasta færsla 15.06.2026** (BH; SL 15.05) — innsogið hefur legið niðri í 4½ mánuð;
     V6-yfirferð greiðsluhreyfinga bíður þess.
   - **`teya_faerslur` = 0 raðir** — engin Teya-afstemming; verkefni 12ba9ff2 í `beidni` síðan 17.07. Þú smíðar innsogið,
@@ -349,6 +397,8 @@ ANNAÐ kerfi en „Efniskostnaður / Kostnaðarreikningar (endurrukkun)" hér a�
 - **16.10.2026** — Uppgjör lota 16.10.2026: (1) Ajour hak-tími mælir EKKI vinnutíma: hak starfsmanns 20 þann 9.9 enduðu 11:16 en EXIF-mynd (S24 Ultra) er frá 14:25 — hakatími = hvenær hann settist með símann; EXIF er eina óháða stimpilmerkið (tools/mynda-timar.cjs les fyrsta/síðasta tökutíma per dag); aldrei meta vinnutíma einstaklings úr Ajour — segja „gólf, ekki mæling"; Excel-tímabrot 0,3333 er tugabrot. (2) Ajour-útflutningur: CSV hendir klukku úr RegistrationCreatedDate og ber tvö dagsetningasnið í sömu skrá; JSON/XML bera ISO m. millisek, hreiðraða CheckListItems, engin tímabelti; RegistrationCreatedDate = fyrsta hak, allur gátlisti hakaður á ~11 s; allt hakað af sameiginlega notandanum „Starfsmaður Brunahólf" (Category „Starfsmaður N"); innlesturinn klippir tíma svo ajour_registrations er allt miðnætti. (3) Regla Agnars 10.09: „Þetta pælingar þurfa ekkert að fara inn á síðuna … ekki skoða tímavera … bara þessi skjöl frá ajour" — athuganir á einstökum starfsmönnum eru SPURNINGAR, ekki síður: netlify/functions/starfsmenn-dagar.js + starfsmenn.html fóru í loftið ÓBEÐIÐ („Á ég að taka hana niður?" ósvarað). (4) Anthropic-inneign núll 30.09 ⇒ kostnadur-sync fékk 400 og 13 kostnaðarskjöl festust án upphæðar (ignore-duplicates) → endurlesturs-umferð aðeins á breytt_af IS NULL; kostnadur-sync-background keyrir ekki sjálfkrafa (Charlize #874).
 
 - **16.10.2026** — Uppgjör lota 16.10.2026 (Beiðnaskógurinn 18.09): LunaBridge2-Redder-verkið hafði aldrei keyrt („30.11.1999, kóði 267011"); ajour_yfirlit app_kv.updated_at lýgur (ajour-yfirlit.js skrifar aðeins key+value); mbox-brú hinna 4 hólfa dauð frá 11.09 (1.598 villur/372 ok); gamla brúin desktop á DESKTOP-M5FO3I6 föst og hamrar persónulega Gmail — á að stöðvast, Agnar þarf aðgang að vélinni. Vörður um þögult innsog ber saman þrjár hliðar (Gmail · DB · appið), ekki tímaþröskuld.
+
+- **03.12.2026** — Samstillt við Charlize 03.12.2026 — 11 nýjar, 3 leiðréttar
 
 ## Redder-línur í Efnislistanum · Payday-staða í 06 · skjölin (16.10.2026)
 
@@ -379,7 +429,7 @@ ANNAÐ kerfi en „Efniskostnaður / Kostnaðarreikningar (endurrukkun)" hér a�
 - Dauð Ajour-lota („Saved Ajour login expired“, „Ajour report UI did not load in time (no Export button)“): Agnar keyrir innskráninguna sjálfur (`node ajour-fetch.js --login`) — Claude slær aldrei inn lykilorðið. [C#640, C#694]
 - Brúarkeyrslur luna-bridge skrást í `automation_triggers` (workflow/status/result) en Netlify-áætluð föll í `automation_runs` — athugaðu bæði áður en þú segir að ekkert keyri; 01.09 var `automation_runs` tóm. [C#339]
 - `Brunaholf@brunaholf.is` og `bokhald@brunaholf.is` eru ekki Gmail-aukareikningar: þau koma um IMAP/mbox á luna-bridge, svo „Gmail úr skýi“ og ↻ ná ekki í þau (tenging: `/api/google-auth?account=<netfang>` með innskráningu SEM það netfang). [C#892]
-- SENT-mappan í `email_digest` byrjar 18.07.2025 en INBOX nær til 2015: „ekkert frá okkur eftir síðasta innkomna“ verður falskt rautt á eldri pósti (mælt 120 af 154) — rautt/blátt má aðeins gilda innan þekjunnar (`v_sent_thekja`). [C#469]
+- **Leiðrétt 03.12.2026:** SENT var bakfyllt 17.11.2026 úr Thunderbird (eldklar@ 801 → 3.475 raðir, tímabil 2011–2025; Brunaholf@ 116 → 2.526; bokhald@brunaholf 5 → 536), svo þekjan nær mun lengra aftur en hér stóð. Reglan stendur: rautt/blátt má aðeins gilda innan þekjunnar (`v_sent_thekja`) — lestu sýnina, ekki dagsetningu úr minni. (hér stóð: „SENT-mappan í `email_digest` byrjar 18.07.2025 en INBOX nær til 2015: „ekkert frá okkur eftir síðasta innkomna“ verður falskt rautt á eldri pósti (mælt 120 af 154)“) [C#469] [C#2694]
 - `aggisigurds@gmail.com` má aldrei lesa eða nota — vinnupóstur er `eldklar@eldklar.is` (og `bokhald@eldklar.is`); þetta stangast á við Email-kaflann hér að ofan sem nefnir hann sem tengdan reikning — spyrðu Agnar áður en þú lest hann. [C#81, C#265]
 - PostgREST klippir hljóðlaust við 1000 raðir og `.limit(N>1000)` eða `.range(0,2999)` hnekkja því EKKI (HTTP 200, engin villa) — blaðsíðuskiptu með `DB.fetchAll` og einkvæmri röðun. [C#571, lota 9b70f49c]
 - Windows-gildrur í innsogsskriftum: curl úr Git Bash sendir „ú“ sem Latin-1 (`%FA`) — notaðu UTF-8 (`%C3%BA`); Python les og skrifar cp1252 nema `encoding='utf-8'` sé gefið, sem skemmir íslensk nöfn. (líklega) [lota c5897be7, lota d0183946]
@@ -387,9 +437,129 @@ ANNAÐ kerfi en „Efniskostnaður / Kostnaðarreikningar (endurrukkun)" hér a�
 - Tímabók-hnappurinn „Endursækja“ á að kalla `/api/timabok` (les `timavera_entries` úr Supabase), EKKI `/api/timavera-pull` (lifandi Tímavera-API) — Agnar 03.08: ekki sækja aftur úr Tímaveru. [lota 177227fe]
 - **02.11.2026 — Teikningar úr Ajour (`luna-bridge/ajour-teikningar.js`)**: Ajour á engan teikningalista sem virkar með kökunum, en hver skráning ber `registrationCoordinates[].fileId` + `blueprintName`/`blueprintFileId`; myndin fæst um `GET /api/construction/registration/file/scaled/print?id=<fileId>` (JPEG ~1058×1496; `scaled/preview` = 283×400). Skriftan síðuflettir `/api/construction/registration` (pageSize 200) per virkt verkefni (sleppir „DON'T USE"/„EKKI NOTA"/prófunarnöfnum), safnar teikningum + talningu (status 4 = Done), hleður myndinni í public bucket `verkstadir` (`ajour/<fileId>.jpg`) og upsertar í `ajour_teikningar`. AÐEINS LESTUR í Ajour. Fyrsta keyrsla 02.11: 43 verkefni, 146 teikningar. Sækir aðeins myndir sem vantar (`--allt` = allar, `--verk=<regex>`, `--dry`). Á tímaáætlun daglega 07:30 (Task Scheduler `LunaBridge2-AjourTeikningar` → `run-ajour-teikningar.bat` → `ajour-teikningar.log`; Agnar samþykkti 02.11), skráir sig í `automation_runs` (job `ajour-teikningar`, á Sjálfvirkni-síðunni). Hnitin (x,y) eru í upprunalegri upplausn teikningarinnar, ekki print-myndarinnar — yfirlögn punkta þarf kvarða (sjá nlsh-stukur TRANS). **ATH 04.11.2026:** `ajour-teikningar.js` er EKKI í staðbundna eintakinu `C:\projects\luna-bridge` (22 .js-skrár) þótt `ajour_teikningar` hafi verið uppfærð 03.11 07:30 — eintakið á vélinni er á eftir (stale checkout). `git pull` áður en þú leitar að skriftunni.
 
+## NLSH: Ajour-hnit → stúkur → loftræsti-gegnumtök í TurboPaint (30.10.–05.11.2026)
+
+**Ajour-staðreyndir (mældar 30.10):**
+- Ajour telur STAKAR lokanir — tvær á hvert gegnumtak (sín hvorum megin við vegg); „heilar“ = stakar/2.
+- Hver teikning nær yfir TVÆR stúkur: `6H.pdf` = S1+S2, `A286-31 Brunayfirlit 6H` = S4+S5, `5H 1S og 2S`/`5H. Ceiling` = S1+S2, `5H S4+S5 Ceiling` = S4+S5, `4H. S1-S2`, `4H 4S+5S`. **4H er AÐEINS milliloftsþéttingar** (Gólf Ø160–200) — aldrei talið með loftræsti-gegnumtökum.
+- `POST /api/construction/registration` skilar `registrationCoordinates` (x,y,fileId): 10.919 skráningar, status 4 = Done (10.281). `executionTo` er „dd-mm-áááá“. Vængjaskipting: stærsta x-bil á teikningu = atríum; N/C/S úr y-dýfum við ~27 % og ~72 % (brýrnar), lítið y = norður.
+- Kóði: `tools/nlsh-stukur.cjs` (aðeins lestur í Ajour) → `data/nlsh-stukur.json` → `js/nlsh-sections.js` (hæðamynd, svæðatafla). Markmið per stúka eru MAT og Agnar hefur ekki staðfest þau; „Áætlað“ er ekki fyllt. Staða 30.10: ~83 % lokið, 5H S5 mest eftir (336 klárað: N 282 / C 54 / S 0). Opin samþykkismál #1352–#1357 — staða þeirra er ÓMÆLD síðan, endurmældu áður en þú vitnar í þau.
+
+**Loftræsti-gegnumtök á 5H og 6H (04.11) — hvar gögnin búa og hvernig þau urðu til:**
+- Tvö TurboPaint-borð í `turbopaint_boards`: 5H `nd13eYoRKgC7742KL4MIZD` (514 merki), 6H `n3vsR9jUK45aK_FIsYjh9J` (518). Talan er **LÁGMARK** (aðeins það sem las af blöðunum).
+- Heimild: gegnumtakspunktar lesnir af Brunayfirliti hvorrar hæðar (hnit í pt á síðu 2384×1684, snúningur 0), þvermál (mm) af 1:50 loftræstiblöðunum. Á borðinu er mynd = `<assetId>.png` í public bucket `turbopaint` (síða render-uð í ×2, svo px = pt×2, mynd í (0,0)).
+- Merkin: græn 20 px ellipse (`#16a34a99`, rönd `#14532d`) á INNBYGGÐA laginu `loftræsting`, nafn `Loftgegnumtak {mm} mm ({blað})`, mm-texti `Loftmál {mm}` á lagi `loftmal`; lagið `teikning` læst; `activeLayerId` = `loftræsting`. **Nafnið verður að byrja á „Loftgegnumtak“** — `replaceCrossingMarks` eyðir öllu sem heitir `Gegnumtak*`. Sérlag birtist ekki í Brunaþéttingar-ham (`HAM_HOPAR`), þess vegna á innbyggða lagið.
+- Agnar bætir restinni við sjálfur með „Setja gegnumtak“ (flýtilykill J, mm-reitur í LAGNIR-spjaldinu; nöfn enda á „(handvirkt)“). Sameinað í kjarni main sem PR #264 (05.11).
+
+**Verklag sem skilaði árangri (kjarni):**
+1. Skrif á borð: PATCH `turbopaint_boards` með nýju `updated_at` — og lestu `doc` til baka (telja merki með nafnamynstri) áður en þú segir „komið“.
+2. **Dev-þjónn (`next dev`) skrifar í skýið**: í Playwright-prófi — `page.route('**/*supabase.co/**', r => r.request().method()==='GET' ? r.continue() : r.abort())`. Prófaðu helst á Vercel-forskoðun PR-sins (`get_access_to_vercel_url` gefur deilihlekk; skrif þar eru raunveruleg → afturkallaðu ⌘Z og staðfestu í grunni að talan sé óbreytt).
+3. `gh` er EKKI uppsett á vinnuvélinni: ýttu með `git push`, opnaðu/sameinaðu PR með GitHub REST (`POST /repos/aggisigurds-dev/kjarni/pulls`, `PUT …/pulls/N/merge`) með token úr `git credential fill`. `mergeable_state` „unstable“ = Vercel-byggingar í gangi — bíddu eftir `success` á `…/commits/<sha>/status`.
+4. Deploy-vörðurinn (Lisbeth) stoppar `git merge`/`gh pr merge`/`[deploy]`: lestu diffið, kallaðu á `kodafraedingur`-skjalið (afrit í `kjarni/.claude/agents/` kemur með main), lagaðu það sem hún finnur, skráðu svo `node tools/deploy-vordur.cjs --urskurdur "RÉTT AÐFERÐ" --cwd "C:/Users/Slokkvitaeki/kjarni"` — úrskurðurinn gildir aðeins á sama kóða (nýr commit = ný yfirferð).
+5. Merge-árekstrar í TurboPaint (`Toolbar`, `HamStika`, `WhiteboardApp`): leystu með Node-skriftu, ekki sed; eftir sameiningu keyrðu `tsc` (síaðu `app/kjarni/artcraft/` frá — `ImageZoom.tsx`/`imageZoom.ts` hástafa-villur eru í main á Windows, ekki þín) og athugaðu nýja hami úr main (`HamurId` fékk `veggir`, `lagnir` → `Record<HamurId,…>` brotnar).
+
+**Gildrur:** (a) `VeggjaStika` kveikti aftur á veggjaritlinum í hvert sinn sem annað tól var valið og `kveikja()` skilar tóli í „Velja“ — ekkert annað tól festist í Teikning/Brunaþéttingum (lagað 05.11: kviknar aðeins þegar tólið er „Velja“). (b) Git Bash klippir commit-skilaboð með „…“ — skrifaðu skilaboðin í skrá og `git commit -F`. (c) Hook á `git merge` kveikir líka á `git merge-tree` (skoðunin ein og sér er skaðlaus). (d) `PowerShell`/Python-heredoc með íslenskum gæsalöppum → SyntaxError; skrifaðu skriftu með Write og keyrðu hana.
+
+## NLSH: Ajour-breytingar, Október-leiðrétting, 2.11 metraskrá, Miro-merki (05.–08.11.2026)
+
+**Ajour — hakalisti og skráningar (lesið 05.11; EINA skrifið var misheppnað):**
+- Nöfn atriða á hakalista birtast AÐEINS í `POST /api/construction/registration/getchecklist {registrationId, categoryId, editable}` (`categoryName`). Í skráningalistanum sjást þau sem „CHECK CAT NAME“. Atriði flokksins „Brunaþéttingar / Fireproofing“: EI60, EI 90, **50 mm Þéttull / FR Board / Welna** (ull), **Akríl / Pyrocoustic Sealant / Akril Bialy** (akrýlkítti), Kítti háþensla, Silicon, Kragi, Borðar, 1 Annað, 2 Annað, **EI 120**, EI 180, EI 360, EI 240.
+- Hak = `PUT /api/construction/registration/toggle-checklist {projectId, registrationId, parentCategoryId, categoryId, registrationCategoryCheckId, checked, note}`. Á skráningu með TÓMAN hakalista (11560) svarar það 200 `{"id":"0000…"}` og býr til raðir en `checked` verður áfram false (reynt tvisvar). 11560 á nú þrjár óhakaðar raðir (EI 120, Akríl, Þéttull) frá 05.11 — Agnar hakar sjálfur í Ajour. **Ekki endurtaka án þess að sjá hvernig viðmótið vistar** (UI: `projectId` kemur úr `localStorage['ajoursystem.projectid']`/kökunni; verkefnavalið er falinn listi sem þarf alvöru smell; skráningalistinn sýndi „NO DATA FOUND“ í headless).
+- Skráning með tóman hakalista er `status 0` (ekki Done) og telst ekki í Efnislista/gata-uppgjöri. Done (status 4) = hakalisti kláraður.
+- Flokkabreyting í Ajour (11560 og 8833 úr „Gólf Ø210-300“ í „Gólf Ø 160-200“) sást ekki í okkar afriti fyrr en `node luna-bridge/ajour-nuna.js` var keyrt (11.310 færslur) — `ajour_registrations` var síðast sótt 05.10. Sæktu áður en þú fullyrðir um flokk.
+- N/C/S úr hnitum sannprófað 08.11: öll 16 Raufar-raðir með verknúmer í Excel (6H2S) lentu á rétta svæðinu og hægri væng af `6H.pdf` (S2). Rafmagnsteikningin `6H 2S-1S Rafmagnsþéttingar.jpg` nær yfir báðar deildir (vængir L/R): rafmagn klárað 93 á hvorri (Raf raufar 93 vinstri; 88 + 5 Raflagnaþéttingar hægri) af 110 = ~85 %. Hvor vængur er S1/S2 er EKKI staðfest.
+
+**Efnislisti NLSH — Október (05.–06.11):**
+- Vista stöðu og drög er hægt í gegnum API án innskráningar (hubbinn sendir óinnskráðan vafra á `adgangar.html`, API-ið er opið): `POST /api/nlsh-stada {month, lines:[{verk_nr, lokatala}…allar 15]}` og svo `POST /api/invoice-drafts` með línum `{nlsh:true, verk_nr, label, qty:heilar, price, total, rate_m_vsk, stakar}` og `expected_updated_at` (sama og `#nle-save`). Þurrkeyrðu fyrst og lestu til baka.
+- 8833 (framkv. 23.06; í júlí 1.3, hálf-rukkað 32.558) og 11560 (05.10) færðar í 1.2. Október vistaður: 1.2 = 825, 1.3 = 0, drög #344 = 4.340.140 kr m. vsk (−17.784), **ósend**. **ÚRELT — endurmælt 10.11:** Október var vistaður AFTUR úr Efnislista-glugganum 09.11 kl. 10:13 (ekki af Claude): 1.2 = 834 (+45, `teknar_fram` 13), 1.3 = 1 (óbreytt, engin kreditlína), drög #344 = 5.006.681 kr m. vsk, enn ósend og ófryst. Kreditspurningin um 1.3 er þar með úr sögunni. **Sent og fest:** október fór út sem R-388 (4.756.347 = 5.006.681 × 0,95, Payday SENT); mánuðurinn stóð ófrosinn því tengingin við Payday er aðeins reiknuð — Claude festi hann 10.11 (`action:'frysta'`, vistun skilar nú 409). Afturköllun ef þarf: `fryst_at`, `fryst_heimild`, `stakar_man`, `heilar_man`, `upphaed_man` = null á `nlsh_manadarlok` þar sem month = '2026-10'. Lærdómur: lestu `nlsh_manadarlok` + drögin áður en þú vitnar í tölu úr fyrri lotu — glugginn yfirskrifar allar 15 línur við hverja vistun. Ajour 10.11: 8833 = Done, Starfsmaður 23; 11560 enn status 0 með þrjár óhakaðar raðir (telst ekki).
+
+**2.11 metraskrá (08.11):** `POST /api/nlsh-stada {action:'raufar', serial_number, metrar, athugasemd, month}` per skráningu (`metrar:null` eyðir → lesið úr lýsingu). Excel „Landsspitali_metrar“ (afrit af „Metraskrá stokka“): E = (L+L+B+B)/1000. 67 raðir með verknúmer og L×B vistaðar (128,35 m, athugasemd „Metraskrá xlsx 08.11.2026: LxB mm“); 18 leiðréttu lesna gildið (3834 0,222→2,2; 3835 0,174→1,7; 8606 0,33→0,86). Aðeins frosnir mánuðir breyttust (mars +4,0, maí −0,04, júní +0,63, júlí +0,14) — reikningar óbreyttir. **39 raðir án verknúmers (6H2S Center 13 / Norður 6 / Suður 20, 76,1 m) EKKI settar inn.** Tilgáta Agnars „næstu númer upp frá lægstu ótengdu“ prófuð og felld: engar Raufar-skráningar eru á bilinu 1266–3719; lægstu ótengdu (3788, 6580, 9966…) hafa eigin mál sem eru ekki í Excel; októbernúmerin 42 (Starfsmaður 1, rafmagnsteikningin) hafa eina tölu eða „0-32“ í lýsingu og dreifast S17/C13/N12 á móti Excel S20/C13/N6. Bíður verknúmera úr upprunalega Google-skjalinu. 2.11 síðustu tvo mánuði: sept 1,9 m + okt 3,72 m = 5,62 m — **lágmark**, 44 kláraðar skráningar án metra (42 í október).
+
+**Miro-borðið „Landsspitali“** (`uXjVJ1jKBnY=`; verkfæri `mcp__be6a48b9…__canvas_search` / `canvas_read_as_svg`, aðeins lesið): einn rammi per kerfi og deild (6H1S/6H2S). Hver lestur er 20–30 þús. tókn — láttu undiragent telja og skrifa JSON. Lesið 08.11: **6H2S Rafmagnsraufar = 55 grænir tíglar (rhombus #067429) = 55 pör = 110 stakar**; **Sprinklerkerfi = 83 stjörnur** (35×1, 40×4, 50×26, 60×30, 75×22). Flokkun (Agnar 08.11): 60 mm → Stál Ø75-110; 40/50 → Ø40-50; 75 → Ø75-110; 35 → Ø15-35. Loftræsting = krossar með stærð, vatnslagnir = ský, yfirlitsrammar = talnamerki („2/3“) — ekki gegnumtök. Engir rammar eru til fyrir 6H1S rafmagn/sprinkler. Agnar: 6H1S og 6H2S eru tvær deildir; 110 sem 100% á deild (óstaðfest enn). **Staðfest (Agnar 08.11):** hver sprinklerstjarna = eitt gegnumtak = TVÆR lokanir (stakar) → 83 stjörnur = 166 stakar á 6H2S: Ø15-35 2, Ø40-50 60, Ø75-110 104. Ajour-flokkar Stál innihalda ÖLL stálrör (ekki bara sprinkler): 6H S2 klárað 30.10 = Ø15-35 320, Ø40-50 345, Ø75-110 92, Ø110-160 42 — samanburður við sprinkler eitt og sér er ekki marktækur, markmið per flokk þarf summu allra stálkerfa (sprinkler + vatn/hiti o.fl.). Ajour-lotan (`ajour-state.json`) gaf 401 þann 08.11 — `retry-ajour-login.bat` áður en hnit eru sótt. Ekkert var skrifað á borðið.
+
+**Staða verks fyrir COWI — hvað deildatalningin sleppir (mælt 10.11.2026 kl. 21:53, `ajour_registrations` + Miro):**
+- `data/nlsh-stukur.json` telur AÐEINS teikningar í `RULES`. Utan hennar standa: `6H 2S-1S Rafmagnsþéttingar.jpg` (244 skráðar / 231 kláruð), `5H1S OG 5H2S - Rafmagnsþéttingar.jpg` (72 skráðar í júní 2026 með málum, **0 kláruð**), `NLSH - Viðbótarverkefni.jpg` (85 / 81) og 466 skráningar ÁN teikningar (21 kláruð). „Rafmagn á 5H er ekki skráð" var því rangt — það er mælt en ólokað. Rafmagn 6H S1+S2 klárað ≈ 577 (Raflagnaþ. 285 + Raf raufar 7 + Raufar 54 á 6H.pdf, 231 á rafmagnsteikningunni); 5H S1+S2 = 16. Á S4/S5 er ekkert rafmagn skráð á hvorugri hæð.
+- **680 opnar eru ekki 680 gegnumtök:** 445 hafa enga teikningu, þar af 81 „Guide point" og 50 „Annað" (minnispunktar: „do this room", „Build a box", „Brunahólf station"); hinar bera athugasemdir eins og „waiting for gif", „fix dot", „wrongly placed". Á teikningum eru 235 opnar (5H S4+S5 96, 5H rafmagn 72, 5H S1+S2 38, 4H 20, 6H rafmagn 13).
+- **Gólfgöt (`Gólf Ø 160-200`) liggja á „Ceiling"-teikningum:** `5H. Ceiling` (S1+S2) 465/471, `4H. S1-S2.jpg` 191/194, `4H   4S + 5S Ceiling.pdf` 167/183. Gólfgöt 5H S4+S5 eru á `5H. Ceiling` (heilt hæðarblað, leiðrétt 11.11 — sjá neðar); `5H  S4 + S5  Ceiling.pdf` geymir vegggötin þrátt fyrir nafnið. Markmiðið 230 á deild (WING_GOLF) = „um 100 göt á stúku = ~200 lokanir" (Agnar); Miro telur 5H2S „Fjöldi 128" (kassar 128/135) og 5H1S 110/115 — Miro telur gegnumtök, Ajour lokanir (206 og 267), hlutfallið er ekki fast.
+- **Mat með 6H sem 100 %, þak per flokkahóp (Loft/Plast/Stál)** — heildarsumman felur að stál fer yfir viðmið en loft er undir: 5H S1 97,5 % (loft 89 %), S2 96 % (loft 88 %), S4 93 % (loft 68 %), S5 38 % (loft 22 %, plast 52 %, stál 39 %). Veggir 5H alls 3.957/4.910 = 81 %; 5H+6H = 90 %.
+- **Miro á móti Ajour, 6H S2:** taflan „Heild" er í LOKUNUM = ský × 2 rör × 2 hliðar (27 dökkblá → 108, 34 rauð → 136, 44 appelsínugul → 176, 26 ljósblá → 104). Stemmir: Stál Ø40-50 338/345, Loft Ø200-315 116/114, kantaðir stokkar 28 × 2 = 56 á móti „Raufar. (Metrer) LV" 54. Stemmir ekki: Plast Ø20-34 76 á móti 151 (sama tvöföldun á 6H S1: 94 á móti 176 → kerfisbundið, Ajour-talan er stöðug milli deilda), Stál Ø15-35 244 á móti 320, Loft Ø400-630 18 á móti 25, Loft Ø125-160 130 á móti 151. Límmiðinn „248 pör 496 stök" er sama tala og taflan (244) tvöfölduð.
+- **Nýrra Miro-borð `uXjVGGsx7W8=`** (Agnar sendi 10.11): `Frame 1` = yfirlit 5H1S/5H2S, `6H1S/6H2S Yfirlitsskjal`, `5H Millihæðaþéttingar S1 og S2`, `LOFT - Loftræstikerfis stærðir` (6H2S efst, ókláruð talning annarrar deildar neðst), tómir rammar 6H4S/6H5S/Rafmagnsþéttingar/Viðbótarverkefni. Litir: grænt = Tilbúið, blátt = Eftir að þétta, rautt = Ekki hægt að byrja á, fjólublátt = Forgangur. Yfirlitskassarnir („8/8", „0/2") summast í 6H2S 337/342, 6H1S 309/384, 5H2S 213/321, 5H1S 1/568 — **ÓMÆLT hvað þeir telja** (ekki öll gegnumtök; Agnar spurður). `canvas_read_as_svg` sker við 500 hluti per kall og vistar svarið í `tool-results/*.txt`; skrifta sem les það: scratchpad `miro2_extract.cjs` (regex á `<rect data-content>`).
+- **Svör Agnars 10.11.2026 (orðrétt efni):** (1) Greiningarnar á `uXjVJ1jKBnY=` eru margra mánaða gamlar; heildartalningin þar var gerð ÁÐUR en byrjað var á baðherbergjunum — það skýrir að Ajour er hærra en Miro í Plast Ø20-34 og Stál Ø15-35. (2) Hvert tákn þýðir almennt tegund eða stærð. (3) Engar gólfþéttingar (milliloftaþéttingar) eiga að vera á 6. hæð, aðeins á 5. og 4.; rúmlega 100 á deild; 4. hæð inniheldur BARA gólfþéttingar. → 35 „Gólf"-skráningar á 6H (31 á S2) eru líklega rangt flokkaðar (mín túlkun, óstaðfest). (4) Hann hefur aðeins upprunalegu rafmagnsteikningarnar; miklar breytingar urðu, svo sums staðar er „eins og tvöfalt" og rukka þurfti tvisvar fyrir sum göt → 110 á deild (Miro) er upprunaleg hönnun, ekki raunmagn; Ajour 6H (≈ 577 á S1+S2) inniheldur endurtekningar.
+- **Loftræsting 5. hæðar er talin á þriðja borðinu `uXjVG3Z1Bmk=`** (krossar = gegnumtök, × 2 = lokanir): 5H1S 125-160 × 51, 200-315 × 57, 350-500 × 7, kantaðir 2 → 115 krossar = 230 lokanir; Ajour 5H S1 loft klárað 249. 5H2S 46 + 63 + 13 = 122 krossar = 244 lokanir, kantaðir 9; Ajour 5H S2 254 klárað + 8 opnar. **5. hæð hefur um 17 % færri loftgegnumtök en 6. hæð** (230/279, 244/290) — 6H sem 100 % vanmetur því loft á 5H. Leiðrétt mat: 5H S1 ≈ 100 %, S2 ≈ 97–99 % (32 opnar), S4 ≈ 96 % (loftmarkmið 256 × 0,83 = 213; 174 klárað + 25 opnar), S5 ≈ 39 %. Stærðaflokkun milli 125-160 og 200-315 er ekki eins í Miro og Ajour, summan stemmir innan 8 %.
+- Borðin `uXjVGvMiszo=` (8 skjöl) og `uXjVGvbCB-g=` (12 myndir) geyma aðeins teikningar; tólið skilar hvorki texta né merkjum úr þeim.
+- **Landspítalasíðan samræmd stöðuskýrslunni í Kjarna 11.11.2026 (Agnar):** `hopStada()` hefur nú fimmta hópinn, Rafmagn (`/^Raf/`,
+  EKKI „Raufar. (Metrer)“), með markmið `RAF_TGT` = 104 stök verk á deild á 5H og 6H — telst með í heild (91 → 86 %; 6H 100 → 95 %
+  því S4/S5 hafa ekkert rafmagn skráð og sérteikningarnar eru án deildar). Heild og hæðir reiknast úr hópasummum (áður öllum
+  skráningum deildar), námundað með `Math.round` eins og skýrslan. Norður/Center/Suður: `hlutaStada()` — sama regla per hóp á
+  hluta, föst deildarmarkmið (milliloft 110, rafmagn 104) í þriðjungum; taflan fékk dálkinn „Deildin“. Þarf `z.catOpen` í
+  `data/nlsh-stukur.json`: tólið skrifar það nú, en 11.11 var Ajour-lotan útrunnin og `z.catOpen` var fyllt úr `skr_skraningar`
+  (stemmdi nákvæmlega við `z.open` og `catOpen` allra 12 deilda). Gagnvirka kortið (`mountKort`) notar enn eigin markmið eftir
+  völdum flokkum. Breyta á BÁÐUM stöðum: `kjarni/.../skyrsla/SkyrslaClient.tsx` (`RAF_MARK`, `markmidReiknad`).
+- **Kortin á Landspítalasíðunni endurbætt 10.11.2026 (brunaholf 6f60ce4):** `tools/nlsh-stukur.cjs` skrifar nú `utan` í `data/nlsh-stukur.json` (rafmagnsteikningar, Viðbótarverkefni, „(engin teikning)" — summa stúkna + utan = heild). `js/nlsh-sections.js`: `hopStada()` = flokkahópar (Loft/Stál/Plast/Gólf) með markmið = sami hópur á 6H en aldrei minna en klárað + opið; `loftFactor()` kvarðar loft á 5H við Miro-talninguna (`MIRO_LOFT`: viðmið 272 = 6H S2 á Miro, S1 230, S2 244; S4/S5 meðalhlutfall); `deildirHtml()` = deildaspjöld, `utanHtml()` = rafmagn og annað utan deilda, `opidLina()` = sundurliðun opinna. `wingTarget` byggir á hópunum. Útkoma 10.11: 6H 99 %, 5H 77 % (S1 100, S2 96, S4 81, S5 33 — milliloft S4/S5 0 af ~200 dregur niður), 4H 44 % (84–107 af ~200 á deild). **Punktakortið (sama dag, v=20261110b):** hver punktur í `data/nlsh-punktar.json` ber nú 7. gildi = vísir í `flokkar[]` (stærðarflokkur Ajour); `mountKort` teiknar tákn eftir tegund og stærð (kross = loft, hringur = stál, þríhyrningur = plast, ferningur = milliloft, tígull = rafmagn; `TAKN()`), skýringarnar eru síur (`st.af`), „S1 + S2" / „S4 + S5" stækka kortið (`.nl-kort-in` breikkað og hliðrað), táknstærð fylgir kvarða (`zs`). Agnar leyfði 10.11 að nota TurboPaint eða Miro í staðinn; valið var að halda kortinu í hubnum því það les Ajour beint — ekkert hefur verið skrifað á Miro. **Einingar (Agnar 11.11.2026, orðrétt efni):** Ajour telur STÖK verk; tvö stök verk eru ein lokun í Landspítalatilboðinu — NEMA gólfgötin: rörið kemur gegnum gólfið og er aðeins þétt neðan frá, svo eitt stakt gólfverk er heil þétting. GOLF_TGT var því lækkað úr 200 í 110 á deild (brunaholf, v=20261111a): 4H fór úr 44 % í 81 % (S1 76, S2 97, S4 82, S5 68), 5H í 80 % (S4 86, S5 35), heild 90 %. **Gólf 5. hæðar — LEIÐRÉTT 11.11.2026:** teikningin `5H. Ceiling` er HEILT hæðarblað (sama snið og `6H.pdf`, A1, 3763×2658 px) með öllum fjórum deildum, ekki S1+S2. Gólfgöt 5H kláruð: **S1 119, S2 150, S4 101 (+5 opin), S5 97 (+2 opin)** — „rúmlega 100 á deild" stenst og stemmir við Miro (5H1S 110/115, 5H2S 128/135). Fyrri niðurstaða sama dag („5H S1 um 248 stök rör, S2 um 193, ekkert á S4/S5") var RÖNG: `tools/nlsh-stukur.cjs` skipti blaðinu við stærsta x-bilið (atríum) og kallaði S1+S2 „S1" og S4+S5 „S2"; Landspítalasíðan sýndi þess vegna 0 gólfgöt á 5H S4/S5 frá 30.10. Lagað: regla með fylki af deildum (`deildFall`, skipt við þrjú stærstu bilin) og TRANS fyrir `5H. Ceiling` (1.58, 12.3, 34.1) svo gólfpunktar 5H birtast á kortinu. Eftir lagfæringu: 5H 83 % (S1 100, S2 97, S4 94, S5 43), heild 91 %. Það sem stendur óhaggað: hver gólfskráning er sérstakt rör (ljósmyndir af 24 skoðaðar), 2 hrein tvítök (#4454 = #1311, #4453 = #2374) og um 22 nýjar skráningar á stað eldri á öllu blaðinu. **Lærdómur: áður en blaði er skipt í deildir — bera x-svið punktanna við blað sem er þekkt; fleiri en eitt stórt bil = fleiri en tvær deildir.** Aukafundur: í öllu verkinu sitja 67 kláraðar skráningar á nákvæmlega sömu hnitum og önnur (58 hópar, 46 á `6H.pdf`, 42 stofnaðar í mars 2026; 16 hópar með ólíkan flokk, 9 með ólíkan dag) — fyrir vegggöt getur afrit verið hin hlið veggjarins, ÓMÆLT hvort myndirnar eru þær sömu. Aðferð: `/api/construction/registration/file/scaled/print?id=<photos[].fileId>` skilar ljósmynd skráningar. **Lagfæringar (Agnar 11.11.2026): lagfæring á að koma sem NÝTT verk** — ekki draga þær frá sem tvítök. Talning úr lýsingum allra 11.206 skráninga (leitarorð fix/lagf/repair/extra work/laga/damage; dagsetning í lýsingu borin við framkvæmdadag): 521 skráning ber lagfæringarmerki — 98 eru lagfæring skráð sem nýtt verk (5H 41, 6H 39, Viðbótarverk 14, 4H 4), 248 eru upphaflega skráningin með athugasemd um lagfæringu meira en 7 dögum eftir framkvæmdadag („had Fix it 3.6.26 (Nour)", „repaired by RA40", „fixed on … by starfs"; 5H 106, 6H 91, 4H 36) og þar fannst engin sérstök skráning fyrir lagfæringuna í lýsingunni, 175 eru óflokkaðar (lýsing án dagsetningar: „Repair work", „fix", „extra work"). Flokkunin A/B er túlkun á texta, ekki staðfest mynd fyrir mynd.
+
+## NLSH frá 20.11.2026: Dr. House og gatakortið
+Landspítalaverkið í heild (uppgjör á móti stöðuskýrslu, hvað er búið og eftir) á `dr-house`. Gatakortið (greiningarverk 4 í Kjarna)
+uppfærist úr Ajour með `luna-bridge/ajour-export-allt.js --project NLSH --no-photos --no-pdf` og innflutningi Jackie Chan (verkferlið
+`gatakort-nytt-husnaedi`, skref 10) — ekki `ajour-import.js`. Breytingar í Ajour-vefnum sjálfum: skref 11 þar. Innskráning brúarinnar
+(`ajour-state.json`) svaraði 200 á GetAllProjects 20.11.2026.
+
+## Ajour-innlestur: sókn eftir beiðni og NULL-dagsetningar sem tvítakast (mælt 04.–10.11.2026, lota 2ef635f0)
+
+- **Sækja núna:** `insert into automation_triggers (workflow, status, requested_by) values ('ajour','bida','<hver>') returning id;`
+  (taflan hefur ENGAN `created_at` — dálkarnir eru requested_at/started_at/finished_at/result). Tekið innan mínútu, ~2 mín,
+  result endar á „Ajour sótt: N færslur uppfærðar · yfirlit vistað"; ótekin beiðni í 30 mín → úrelt. **Watcher keyrir á BÁÐUM
+  vélum** (`LunaBridge-Watcher` á DESKTOP-M5FO3I6, `LunaBridge2-Watcher` á skrifstofuvélinni; `schtasks` 10.11) — sú sem tekur
+  beiðnina þarf lifandi `ajour-state.json`. Daglega sóknin 06:45 (`LunaBridge2-Ajour`) er aðeins á skrifstofuvélinni.
+- **Hvað sókn uppfærir:** `ajour-ingest.py` upsertar á `(serial_number, project_name)` (frá 16.11.2026) með merge-duplicates og
+  sendir `category_group` og `registration_status` → flokka- og stöðubreyting í Ajour skrifast yfir (staðfest: 12068 fór úr
+  Raufar/Published í Gólf Ø 160-200/Done). `imported_at` er aðeins sett við innsetningu og segir ekkert um uppfærslur.
+- **LAGAÐ 16.11.2026 (verkefnalisti `1bd6ccae`; `sql/2026-11-16_ajour_registrations_einkvaemt_radnumer.sql`):** þegar
+  `execution_date` var NULL passaði einkvæmi vísirinn ekki (NULL ≠ NULL) og röðin var SETT INN aftur við hverja sókn. Mælt 16.11:
+  83 NLSH-númer tvítekin 2–13×, 655 aukaraðir. `nlsh-uppgjor` telur einstök raðnúmer per flokk með Done, svo hrein tvítök
+  skekktu ekki, EN gömul eintök með eldri stöðu lifðu: 12 skráningar sem voru Done 10.11 og Published síðan töldust enn
+  (93.758 kr m/vsk oftalið í nóvember). Lagfæringin: eldri eintökum eytt (afrit `ajour_registrations_afrit_tvitok_20261116`,
+  655 raðir, RLS á), nýr lykill `ajour_registrations_radnumer_verkefni_key` á `(serial_number, project_name)` og báðir innlesarar
+  (`ajour-ingest.py`, `netlify/functions/ajour-ingest-drive-background.js`) upserta á hann. Gamli þriggja dálka lykillinn stendur
+  áfram sem `NULLS NOT DISTINCT`, svo óuppfærður kóði (luna-bridge á Heimatölvu) tvítekur ekki heldur; breytist framkvæmdadagur
+  í Ajour fellur þó 500 raða lota hjá ÓUPPFÆRÐUM kóða (409, `post` prentar ERR og heldur áfram) → `git pull` þar.
+  Sannreynt: full sókn á nýja lyklinum, 26.153 raðir fyrir og eftir, 0 tvítekin.
+- **Ein röð per skráningu yfir ALLA skrána (16.11.2026):** CSV-ið ber eina línu per gátlistalið (14 á skráningu). Báðir innlesarar
+  safna nú í eitt kort á `(serial_number, project_name)`: fyrsta línan (EI60) ræður `checklist_item/checked_date/checked_by_user`,
+  eins og áður. Áður var þetta gert per 500 lína lotu, svo ~286 skráningar á lotumörkum fengu gildi síðari línu og hakdagurinn
+  flökti milli sókna. **Undantekning:** sé fyrsti liður óhakaður OG `execution_date` tómur er hakið tekið af fyrsta HAKAÐA lið;
+  annars lenti skráningin í engum uppgjörsmánuði (12272, 12396, 12397, 12329 voru hakaðar í EI 90/Þéttull/Akríl en ekki EI60).
+  **Ekki víkka regluna** í „fyrsti hakaði liður alltaf": þurrkeyrsla færði þá 170 kláraðar NLSH-skráningar milli mánaða, þar af
+  22 úr frosnum október í nóvember (tvírukkun). Próf án skrifa: hub-fallið keyrt með gervi-fetch og borið saman við
+  `ajour-ingest.lesa()` = 11.218 raðir, enginn mismunur. `ajour-ingest.py` skilar nú villukóða ef lota fellur í upsert.
+- **Lesa aldrei `count(*)` úr `ajour_registrations` sem fjölda skráninga** — notaðu `count(distinct serial_number)` per verk.
+
+## Thunderbird-brúin á heimavélinni DESKTOP-M5FO3I6 (mælt 16.11.2026, lota 2ef635f0)
+
+- **Pósthólf tengjast ekki möppum með nafni; bridge.js les prefs.js og mappar:** `outlook.office365.com` = **Brunaholf@brunaholf.is**, `outlook.office365-1.com` = **bokhald@brunaholf.is**, `outlook.office365-2.com` = **slokkvitaeki@brunaholf.is**; `imap.gmail-1.com` = eldklar@, `-2.com` = brunaholfehf@, `-3.com` = bokhald@eldklar@. **Þessi mapping er ÖFUG við skrifstofuvélina DESKTOP-509MN7M** (sjá `slokkvitaeki/.claude/agents/postur.md`). Ekki treysta hostnafni — les prefs.js. Profíll heimavélarinnar er `euqr38aw.default-release`.
+- **Möppuheiti á diski eru Modified UTF-7 (IMAP-útgáfa):** „Sl&APY-kkvit&AOY-ki.sbd" = „Slökkvitæki.sbd" (ö → &APY-, æ → &AOE-, á → &AM0-, ð → &APA-). bridge.js afkóðar sjálfvirkt þegar skrifað er í state.json og email_digest.
+- **Lykill í state.json er „<host>/MAPPA:<notandavæn slóð>"**, t.d. `outlook.office365-1.com/MAPPA:INBOX/Reikninga - 2026`. position = byte-offset í mbox sem síðast var lesin.
+- **20 MB-þakið per keyrslu á möppu:** stór mappa (INBOX/Reikninga - 2026, 190 MB) þarf 8–10 keyrslur. Þegar `position >= skráarstærð` birtist sem „0 msgs (skipped)". Heiti sem er þegar fullesið er hunsað þar til ný skeyti bætast við. **Ein brú í einu** (bridge.lock); ekki keyra tvær samtímis. Ekki keyra fulla möppu-endurlesningu (yfirskrifar handvirka verkstaða-tengingu — sjá Redder kafla).
+- **Keyra núna úr hubbnum:** `uppskrift='bru'` í `vel_skipanir` tekur heartbeat.js við á vélinni. **Ein skipun per heartbeat-keyrslu** — fyrir margar þarf að keyra heartbeat endurtekið (eða bíða eftir áætlaðri LunaBridge-Heartbeat 30 mín.). Útkoma er læs þegar `stada='lokid'`; „bid" = ekki tekin, „villa" = exit ≠ 0.
+- **Gæsalappir á Windows-slóðir:** heartbeat.js kallar `spawn(cmd, args, {shell: true})` á Windows → slóð með bili (`C:\Program Files\nodejs\node.exe`) verður að hafa gæsalappir (q()-fallið í heartbeat.js, PR #15, 9299aa6). Bygging skipunarlínu annars staðar þarf sama.
+- **Hugsa fyrir ANNARRI vélinni:** DESKTOP-M5FO3I6 keyrir LunaBridge- (Watcher 1 mín, Email 15 mín, Heartbeat 30 mín, Redder daglega 07:45). DESKTOP-509MN7M keyrir LunaBridge2- (sama + Ajour 06:45, AjourYfirlit 07:15, AjourVakandi 10 mín). Heimavélin sendir heartbeat (VEL_HEARTBEAT_TOKEN), skrifstofan EKKI (token vantar í .env hennar).
+
+## Nýtt úr Charlize (03.12.2026)
+- **Töf móttöku→innlesturs (mælt 17.11.2026, 7 d.):** eldklar@ um Gmail-API p50 8 mín., p90 85 mín.; af skrifstofuvél p50 34 mín. Svar innan klukkustundar stenst ekki með gmail-ingest á 2 klst. fresti nema Thunderbird sé opið og samstillt. [C#2662]
+- **Göt í póstinnsogi (Message-ID-úrtak 17.11.2026):** bokhald@brunaholf INBOX vantar um 37 % júní–okt. 2026 (orsök óþekkt; offset ber ekki saman milli véla) og eldklar@-möppurnar Brýnt/Lokið/Bókhald ósent 33–40 % af 2026-pósti. [C#2688]
+- **Kveiktu ekki á póstmöppu án vörslu:** `bh_postur_inn_a_bord` síar ekki á `folder` (aðeins `folder<>'SENT'`), svo möppupóstur verður að málum á Þjónustuborðinu. `SKIP_MOPPU_HOLF` í `moppur.js` er viljandi; möppuna „Lykilorð ofl“ má ALDREI kveikja. [C#2688]
+- **bridge.js byrjar nýtt hólf á síðasta 1 MB** (`INITIAL_BACKLOG_BYTES`; SENT-kallið sendir ekki `fraByrjun`). Sagan kom 17.11.2026 með einskiptis insert-only skriftu sem sleppir launamálum, lykilorðamálum og einkanetfangi Agnars. [C#2690]
+- **Gildra í bridge.js:** `SENT_CANDIDATES` tekur efsta-stigs `Sent` (1 skeyti) á undan `[Gmail].sbd/Sendur póstur`, svo SENT hjá eldklar@ berst þar aðeins um Gmail-API. Bakfylltar raðir fara líka í næturgreininguna (`run-postur-greining.bat`, 2.000 á nótt). [C#2694]
+- **PostgREST og tölulyklar:** JSON-lykill sem er tala (`settings->company_attachments->1339`) les sem fylkisvísir og skilar null. Skrifaðu `->"1339"` (`%22` í slóð); tómt svar þýðir þá ekki að gögnin vanti. [C#2700]
+- **Redder-kreditreikningar** (skilað efni) töldust 0 kr. í efni verks til 18.11.2026 því `/api/redder-invoices` klippti við 0; nú heldur `virkUpphaed` mínustölunni (`test/redder-kredit.test.js`). Ómerktir kreditreikningar sitja á „(óþekkt)“, ótengdir verki. [C#2733]
+- **Lénin (DNS, mælt 20.11.2026):** eldklar.is er á Google Workspace, brunaholf.is á Microsoft 365. Skýjaleið Brunahólfs-hólfanna er app-skráning í Entra ID með Graph `Mail.Read` og admin consent, ekki IMAP; bréf til umsjónaraðila lénsins bíður Agnars. [C#2801]
+- **Bein Postgres-tenging:** `db.<verkefni>.supabase.co` er ekki lengur til (ENOTFOUND, 20.11.2026). Notaðu Supavisor-pooler (`aws-0-eu-west-1.pooler.supabase.com:5432`, notandi `<hlutverk>.<verkefni>`), án `sslmode` í strengnum en með `ssl:{rejectUnauthorized:false}`. [C#2803]
+- **Heilsa `automation_triggers` (mælt 21.11.2026, 322 raðir):** ajour 19 villur af 38 og ríkjandi orsök er útrunnin innskráning (mannlegt, ekki kóði). Tvær raðir hanga í `status='running'` síðan í október og klárast aldrei: teldu þær ekki sem keyrslu í gangi. [C#2825]
+- **Helgarþögn í `automation_triggers` er eðlileg:** verkin eru beiðnadrifin (`requested_by`) og fylgja vinnuviku. Lestu aldrei eins til tveggja daga þögn yfir helgi sem bilun. [C#2831]
+- **Teya-uppgjör má lesa úr `email_digest`** án innskráningar á teya.is: eitt á virkan dag frá skýrslunetfangi Teya í bokhald@eldklar, með dagsetningu og „Heildarupphæð“ í meginmáli. Lesari: `teyaUppgjor()` í slokkvitaeki `netlify/functions/yfirsyn.cjs`; `teya_faerslur` er enn tóm. [C#2883]
+
 ## Grunnreglur allra agenta (04.11.2026)
 1. Enginn ber of mikið: ef verk snertir annað svið → kallaðu á forráðamann þess (sjá Tengsl), ekki giska.
 2. Veiddu úr þínum töflum (gagnakortið í docs/AGENTASKRA.md) og skráðu reglur sem bíta í charlize_knowledge (topic = þitt heiti).
-3. Sameiginlegur verkefnalisti: villa/bug/gat → röð í `verkefnalisti` (status 'beidni', assigned_agent 'claude-code', category 'villa', description með skrá:línu og sönnun).
+3. Villa eða gat sem þú finnur: LAGAÐU það sjálfur ef það er innan verksins sem þú ert í og lagfæringin er afturkræf (prófa, segja frá í lokasvari). Verkefnalistinn er listi Agnars — stofnaðu röð þar AÐEINS ef hann biður um það, eða mest EINA á lotu fyrir það sem er utan verksins og of stórt til að laga núna (skrá:lína og sönnun). Annað fer í lokasvarið og charlize_knowledge, ekki á listann. (Agnar 16.11.2026: „setja allt á verkefnalista í stað þess að laga það“ · „ég vil geta sett á verkefnalista en ekki að ég fái mörg hundruð atriði á móti“; mælt: 137 ný verk á 14 dögum, 21 kláruð.)
 4. Áður en lotu lýkur: hvað veit ég núna sem næsta lota veit ekki? → charlize_knowledge (1–5 færslur), kúnnafróðleikur → scope 'kunni' með kennitölu.
 5. Boðhlaup (Agnar 04.11.2026): keflið fellur ALDREI á jörðina. Fáirðu verk utan þíns sviðs vinnurðu það ekki þegjandi og sleppir því ekki — þú réttir það eiganda síðunnar/gagnanna (síðukort, gagnakort, Tengsl) með einni línu um hvað er beðið um og hvað þú veist þegar, og segir Agnari hver tók við. Finnist enginn eigandi tekur jarvis við og skráir gat.

@@ -19,7 +19,10 @@ import {
   primaryRoomBoxId,
   roomCounterIndex,
   roomKeyOf,
+  roomAreaPx,
 } from "../../lib/board/rooms";
+import { labelPoint, localCorners, rectAreaPx, rymisMalTexti } from "../../lib/board/room-polygon";
+import { useMaelistikur } from "../../lib/board/maelistikur-stada";
 import { snapPoint, useBoardStore } from "../../lib/board/store";
 import { checkboxBadge, checkboxPaint, isCheckbox, tickPoints } from "../../lib/board/checkbox";
 import type { BoardObject } from "../../lib/board/types";
@@ -28,7 +31,9 @@ import { bladIBordi } from "../../lib/board/uttekt";
 import { useUttektGogn } from "../../lib/board/uttekt-gogn";
 import { liturMerkimida } from "../../lib/board/sjalftenging";
 import { erVeggur } from "../../lib/board/veggja-leidretting";
+import { merkiHlutar, rymstiStadur, type HusObj } from "../../lib/board/husgerd";
 import { dempadOgagnsaei, erAthugasemd, synilegurVegglitur, useVeggjaSyn } from "../../lib/board/veggja-syn";
+import { RymisStikur, stikurRymis } from "./RymisStikur";
 import { SkarptPdfLag } from "./SkarptPdfLag";
 import { SymbolNode } from "./SymbolNode";
 
@@ -123,6 +128,70 @@ function HaedarMerki({ obj }: { obj: Extract<BoardObject, { type: "image" }> }) 
   );
 }
 
+/** Merkið á hlut hamsins „Hús og breytingar" (hæð undir og ofan á milliloft, flokkur veggjar, mál hurðar). Sér hluti með
+ * eigin áskrift: textinn breytist þegar HÚSIÐ breytist þótt hluturinn sjálfur sé óbreyttur, og ObjectNode er minnisaður. */
+function HusgerdMerki({ obj, pixelsPerMeter }: { obj: BoardObject; pixelsPerMeter: number | null }) {
+  const texti = useBoardStore((s) => merkiHlutar(obj, (s.objects.find((o) => o.husgerd?.gerd === "hus" && o.type === "rect" && !o.hidden) as HusObj | undefined) ?? null, pixelsPerMeter));
+  const utHlid = useBoardStore((s) => {
+    if (obj.husgerd?.gerd !== "op" || (obj.type !== "line" && obj.type !== "polyline")) return -1;
+    const h = s.objects.find((o) => o.husgerd?.gerd === "hus" && o.type === "rect" && !o.hidden);
+    if (h?.type !== "rect") return -1;
+    const p = obj.points, larett = Math.abs(p[2] - p[0]) >= Math.abs(p[3] - p[1]);
+    return (larett ? obj.y + (p[1] + p[3]) / 2 > h.y + h.height / 2 : obj.x + (p[0] + p[2]) / 2 > h.x + h.width / 2) ? 1 : -1;
+  });
+  if (!texti || !pixelsPerMeter) return null;
+  const linur = texti.split("\n");
+  const lengst = Math.max(...linur.map((l) => l.length));
+  let letur = Math.max(5, pixelsPerMeter * 0.95);
+  let x = 0, y = 0, snuningur = 0;
+  if (obj.type === "rect") {
+    const m = obj.horn ? rymstiStadur(localCorners(obj)) : { x: obj.width / 2, y: obj.height / 2 };
+    x = m.x;
+    y = m.y;
+    // Merkið víkur ekki út fyrir lítinn pall: letrið minnkar niður að helmingi.
+    // Löng og mjó röð (rekkar) ber nafnið eftir lengdinni.
+    const rod = obj.husgerd?.gerd === "hlutur" && obj.height > obj.width * 1.8;
+    if (rod) snuningur = -90;
+    const [b, h] = rod ? [obj.height, obj.width] : [obj.width, obj.height];
+    if (!obj.horn) letur = Math.max(letur * 0.5, Math.min(letur, b / (lengst * 0.58), h / (linur.length * 1.25)));
+  } else if (obj.type === "line" || obj.type === "polyline") {
+    const p = obj.points;
+    const dx = p[2] - p[0], dy = p[3] - p[1], lengd = Math.hypot(dx, dy) || 1;
+    // Stuttir bútar og gönguhurðir bera ekki merki: þau lægju hvert ofan á öðru við horn hólfsins.
+    if (obj.husgerd?.gerd === "op" ? lengd < 2 * pixelsPerMeter : lengd < lengst * letur * 0.62) return null;
+    snuningur = Math.abs(dx) >= Math.abs(dy) ? 0 : -90;
+    // Hurðir standa þétt á vegg: merkið er varla lengra en hurðin.
+    if (obj.husgerd?.gerd === "op") letur = Math.min(letur, (lengd * 1.15) / (lengst * 0.56));
+    // Mál hurðar stendur utan við húsið, svo það lendi ekki ofan á bílum og rýminu innan við hana.
+    const ut = (letur * 0.65 + obj.strokeWidth) * utHlid;
+    x = (p[0] + p[2]) / 2 + (snuningur ? ut : 0);
+    y = (p[1] + p[3]) / 2 + (snuningur ? 0 : ut);
+  }
+  const breidd = letur * Math.max(10, lengst * 0.8);
+  const haed = linur.length * letur * 1.15;
+  return (
+    <KonvaText perfectDrawEnabled={false}
+      x={x}
+      y={y}
+      offsetX={breidd / 2}
+      offsetY={haed / 2}
+      rotation={snuningur}
+      width={breidd}
+      text={texti}
+      fontSize={letur}
+      lineHeight={1.15}
+      fontStyle="bold"
+      align="center"
+      fill={(obj as { stroke?: string }).stroke ?? "#1c1917"}
+      stroke="#ffffff"
+      strokeWidth={letur * 0.22}
+      fillAfterStrokeEnabled
+      fontFamily="Inter, sans-serif"
+      listening={false}
+    />
+  );
+}
+
 /** Minnisaður (11.11.2026): BoardCanvas endurteiknast við hverja breytingu á borðinu; án minnis fékk HVER hlutur nýja
  * meðhöndlara og react-konva merkti lag hans óhreint — líka blaðið (allt að 6000 px), sem var þá teiknað aftur við hverja
  * hreyfingu á vegg. Forsendan: `obj` heldur sömu tilvísun meðan hluturinn er óbreyttur (store.updateObjects) og
@@ -160,6 +229,7 @@ function ObjectNodeImpl({
   const litaVeggi = useVeggjaSyn((s) => s.lita);
   // Veggir-hamur: allt nema veggir dempað (aðeins sýn)
   const dempa = useVeggjaSyn((s) => s.dempa) && !erVeggur(obj) && !erAthugasemd(obj);
+  const synaStikur = useMaelistikur((s) => s.synilegar) && obj.type === "rect" && Boolean(obj.isRoom && obj.horn);
   const selGlow = isSelected
     ? { shadowColor: "#FE653F", shadowBlur: 22, shadowOpacity: 0.85, shadowEnabled: true }
     : { shadowEnabled: false };
@@ -300,46 +370,89 @@ function ObjectNodeImpl({
         : "";
     const wM = showDims && pixelsPerMeter ? obj.width / pixelsPerMeter : 0;
     const hM = showDims && pixelsPerMeter ? obj.height / pixelsPerMeter : 0;
+    // Flatarmál: allir hlutar rýmisins (kassar og fjölhyrningar), annars hluturinn sjálfur.
     const areaM2 =
-      showDims && pixelsPerMeter && room
-        ? objects
-            .filter((o): o is typeof obj => o.type === "rect" && room.ids.includes(o.id))
-            .reduce((s, r) => s + (r.width / pixelsPerMeter) * (r.height / pixelsPerMeter), 0)
-        : wM * hM;
-    const labelLines = [
+      showDims && pixelsPerMeter
+        ? (room ? roomAreaPx(objects, room.ids) : rectAreaPx(obj)) / (pixelsPerMeter * pixelsPerMeter)
+        : 0;
+    // Fjölhyrningsrými koma tugum saman úr veggjunum: letrið minnkar með litlum rýmum svo tölurnar renni ekki saman, og
+    // breidd × lengd (eftir hliðunum sjálfum) stendur þar sem hún rúmast.
+    const hornrymi = Boolean(obj.isRoom && obj.horn);
+    const letur = hornrymi ? Math.max(7, Math.min(15, obj.width / 8, obj.height / 5)) : 15;
+    const radius = (12 * letur) / 15;
+    const merkibreidd = hornrymi ? 220 : 160;
+    const mal = showDims && hornrymi && room?.ids.length === 1 && pixelsPerMeter ? rymisMalTexti(localCorners(obj), pixelsPerMeter) : "";
+    const m2Texti = showDims ? `${negative ? "−" : ""}${formatM2(areaM2)}${obj.roomExcluded ? " (frátalið)" : ""}` : "";
+    // Fjölhyrningsrými (verk ce22c08f): merkingin stendur inni í rýminu, ekki á miðri umgjörðinni (L-laga).
+    const horn = obj.horn ? localCorners(obj) : null;
+    const merki = horn ? labelPoint(horn) : null;
+    const efstMerki = (linur: number) => (merki ? merki.y - linur * letur * 0.6 : 0);
+    // Rými í einum hluta fær mælistikur milli veggjanna; rúmist þær ekki stendur breidd × lengd í merkingunni.
+    // Númerið stendur þá vinstra megin við merkinguna svo hún taki sem minnsta hæð.
+    const stikuletur = letur * 0.85;
+    const stuttar = [roomName, m2Texti].filter(Boolean);
+    const merkistexti = Math.max(0, ...stuttar.map((l) => l.length)) * letur * 0.58;
+    const numer = counter != null ? radius * 2 + letur * 0.4 : 0;
+    const stikur =
+      synaStikur && showDims && merki && horn && pixelsPerMeter && room?.ids.length === 1
+        ? stikurRymis(horn, areaM2, pixelsPerMeter, stikuletur, {
+            x: merki.x - merkistexti / 2 - numer,
+            y: efstMerki(stuttar.length) - letur * 0.3,
+            b: merkistexti + numer,
+            h: stuttar.length * letur + letur * 0.6,
+          })
+        : [];
+    // Hlutir hamsins „Hús og breytingar" bera sitt eigið merki (HusgerdMerki), ekki mál kassans.
+    const labelLines = obj.husgerd ? [] : [
       roomName,
-      showDims && !(room && room.ids.length > 1) ? `${formatMm(wM)} × ${formatMm(hM)} mm` : "",
-      showDims
-        ? `${negative ? "−" : ""}${formatM2(areaM2)}${obj.roomExcluded ? " (frátalið)" : ""}`
-        : "",
+      showDims && !obj.horn && !(room && room.ids.length > 1) ? `${formatMm(wM)} × ${formatMm(hM)} mm` : "",
+      !stikur.length && mal.length * letur * 0.55 < obj.width ? mal : "",
+      m2Texti,
     ].filter(Boolean);
+    const merkiY = efstMerki(labelLines.length);
+    const teljari = !merki
+      ? { x: 8, y: 8 }
+      : stikur.length
+        ? { x: merki.x - merkistexti / 2 - numer, y: merkiY + letur / 2 - radius }
+        : { x: merki.x - radius, y: merkiY - radius * 2 - 4 };
     return (
       <Group {...common}>
-        <Rect perfectDrawEnabled={false}
-          width={obj.width}
-          height={obj.height}
-          fill={obj.fill === "transparent" ? undefined : obj.fill}
-          stroke={obj.stroke}
-          strokeWidth={obj.strokeWidth}
-          cornerRadius={obj.cornerRadius}
-        />
+        {horn ? (
+          <Line perfectDrawEnabled={false}
+            points={horn}
+            closed
+            fill={obj.fill === "transparent" ? undefined : obj.fill}
+            stroke={obj.stroke}
+            strokeWidth={obj.strokeWidth}
+            lineJoin="round"
+          />
+        ) : (
+          <Rect perfectDrawEnabled={false}
+            width={obj.width}
+            height={obj.height}
+            fill={obj.fill === "transparent" ? undefined : obj.fill}
+            stroke={obj.stroke}
+            strokeWidth={obj.strokeWidth}
+            cornerRadius={obj.cornerRadius}
+          />
+        )}
         {counter != null && isPrimary ? (
           <>
             <Rect perfectDrawEnabled={false}
-              x={8}
-              y={8}
-              width={24}
-              height={24}
-              cornerRadius={12}
+              x={teljari.x}
+              y={teljari.y}
+              width={radius * 2}
+              height={radius * 2}
+              cornerRadius={radius}
               fill={obj.stroke || "#FE653F"}
               listening={false}
             />
             <KonvaText perfectDrawEnabled={false}
-              x={8}
-              y={12}
-              width={24}
+              x={teljari.x}
+              y={teljari.y + radius / 3}
+              width={radius * 2}
               text={String(counter)}
-              fontSize={13}
+              fontSize={(radius * 13) / 12}
               fontStyle="bold"
               align="center"
               fill="#ffffff"
@@ -350,11 +463,11 @@ function ObjectNodeImpl({
         ) : null}
         {labelLines.length ? (
           <KonvaText perfectDrawEnabled={false}
-            width={Math.max(80, obj.width)}
-            x={obj.width < 80 ? (obj.width - 80) / 2 : 0}
-            y={Math.max(counter != null ? 36 : 4, obj.height / 2 - labelLines.length * 9)}
+            width={merki ? merkibreidd : Math.max(80, obj.width)}
+            x={merki ? merki.x - merkibreidd / 2 : obj.width < 80 ? (obj.width - 80) / 2 : 0}
+            y={merki ? merkiY : Math.max(counter != null ? 36 : 4, obj.height / 2 - labelLines.length * 9)}
             text={labelLines.join("\n")}
-            fontSize={15}
+            fontSize={letur}
             fontStyle="bold"
             align="center"
             fill={negative ? "#dc2626" : obj.roomExcluded ? "#78716c" : obj.stroke}
@@ -365,6 +478,10 @@ function ObjectNodeImpl({
             listening={false}
           />
         ) : null}
+        {stikur.length && horn && pixelsPerMeter ? (
+          <RymisStikur stikur={stikur} dilarAMetra={pixelsPerMeter} letur={stikuletur} rymiId={obj.id} horn={horn} />
+        ) : null}
+        {obj.husgerd ? <HusgerdMerki obj={obj} pixelsPerMeter={pixelsPerMeter} /> : null}
       </Group>
     );
   }
@@ -422,6 +539,7 @@ function ObjectNodeImpl({
             fontFamily="Inter, sans-serif"
           />
         ) : null}
+        {obj.husgerd ? <HusgerdMerki obj={obj} pixelsPerMeter={pixelsPerMeter} /> : null}
       </Group>
     );
   }

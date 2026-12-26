@@ -52,6 +52,12 @@ samstillt aftur 2026-08-31 (níu eintök höfðu dregist aftur úr — joker van
 | QR-merki, miðaprentun (Brother PT-P750W), raðnúmer | `prentun` | slokkvitaeki |
 | Kort, Leaflet, mapfix, geocode/Nominatim | `kort` | slokkvitaeki |
 | Staðreyndayfirferð — kerfið segir eitt, gögnin annað (factcheck_bord) | `natalie` 🌸 | slokkvitaeki |
+| Hvar búnaður á að vera, lög og reglur brunavarna, byggingarlýsing, sameign í fjölbýli, búnaðargreining, TurboPaint — **yfirmaður Expendables** | agent+skill `arnold` 💪 | slokkvitaeki |
+| Tilboð í brunaviðvörunarkerfi (372 kúnnar, EN 54) — Arnolds Expendables | `dolph-lundgren` 🔫 | slokkvitaeki |
+| Tilboð í sprinkler / vatnsúðakerfi (246 kúnnar, EN 12845) — Arnolds Expendables | `terry-crews` 💪 | slokkvitaeki |
+| Tilboð í slökkvikerfi eldhús (79 kúnnar, EN 16282) — Arnolds Expendables | `wesley-snipes` 🗡️ | slokkvitaeki |
+| Teikning → tilboð, fjölkerfatilboð, v_stadur_kerfi tækifæri — Arnolds Expendables | `randy-couture` 🤼 | slokkvitaeki |
+| Landspítalaverkið (NLSH) í heild: hvernig allt reiknast, uppgjör á móti stöðuskýrslu, hvað er búið og eftir | `dr-house` 🩻 | brunaholf |
 
 `kunnaskra` er brunaholf-útgáfan (kúnna-líkanið sjálft — brunaholf á
 `customers_base`); app-hliðar útgáfa slokkvitaeki var ekki afrituð til að forðast
@@ -89,7 +95,13 @@ skrána beint. **Ekki afrita innihald þeirra hingað** — ein staðreynd á ei
   `--hreinsa` eyðir munaðarlausum afritum (t.d. `hype`, sameinað í `jarvis` 23.10 — eytt 04.11).
 - Heimild per agent: `C:\projects\brunaholf\data\agents-registry.json` (`heimili`), annars
   brunaholf ef skráin er til þar, annars slokkvitaeki. Taflan „HVER KANN HVAÐ" hér að ofan er
-  eldri en þetta — afritin eru nú 25 (rambo, rukkari, elon-musk, netvordur, samthykktir bættust við).
+  eldri en þetta — afritin eru nú 52 (03.12.2026: samstillt aftur, `arnold` 💪 og `odin` 👁️ bættust við; 15.11.2026: `tony-stark` 🦾 aðalráðgjafinn og Avengers-teymi hans —
+  `black-widow`, `hawkeye`, `captain-america`, `spider-man` — auk `heimaleiga` og `center-hotel` bættust við).
 - **Kjarna-frumrit** (engin afrit-merki, búa HÉR): `kjarni-vefur` 🕶️ (skelin, Vercel, Stjórnstöð,
-  Tólaskrá), `artcraft` 🎨 (`/kjarni/artcraft` + API), `skraning` 📚 (`/kjarni/skraning`, skr_*).
+  Tólaskrá), `artcraft` 🎨 (`/kjarni/artcraft` + API), `skraning` 📚 (`/kjarni/skraning`, skr_*),
+  `3dwork` 🔧 (`/3dwork` í apps/web, `work3d_projects`, Partasafnið; CAD á pörtum og merkjarafræði
+  í skill **3dJoker** á heimatölvunni).
+  **`gatakort` 🥋 (Jackie Chan)** á `/kjarni/skraning/kort` + `/skyrsla` og tólin `apps/slokkvitaeki/tools/skraning-gatakort-*`
+  (lög, vörpun, pörun), en BÝR í brunaholf (afrit hér): verkferlið `gatakort-nytt-husnaedi` og `NLSH-DAGBOK.md` eru í
+  `brunaholf/.claude/skills/gatakort-nytt-husnaedi/`.
   Síðukortið `.claude/sidukort.json` segir hver á hverja leið.

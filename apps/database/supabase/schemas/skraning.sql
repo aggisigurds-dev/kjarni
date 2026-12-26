@@ -252,3 +252,203 @@ where not exists (select 1 from public.skr_gatlisti g where g.verk_id is null an
 -- svo yfirlitið sæki EINA röð per verk í stað 25 þús. raða. Skilgreiningarnar eru í migration-skránni.
 -- 14.10 02:50: skr_yfirlit sleppir Ajour-röðum fyrir verk sem eiga innfluttar skráningar (skr_verk.ajour_nafn = project_name
 -- og skr_skraningar.ajour_registration_id ekki null) — migration skr_yfirlit_an_tvitekningar.
+
+-- ---------------------------------------------------------------- gatakort (11.11.2026, migration skr_gatakort_log_og_aaetlud)
+-- /kjarni/skraning/kort: skráningar á YFIRLITSTEIKNINGU (brunayfirlit með rauðum brunaveggjum) með lögum og síum.
+--   skr_teikningar.tegund   'teikning' (Ajour-blað / upphlaðin grunnmynd) | 'yfirlit' (sameiginlegt hæðarblað)
+--   skr_teikningar.yfirlit_id + vorpun {a,e,f}: pinnar blaðsins varpast á yfirlitið með X = a·x + e, Y = a·y + f (px yfirlitsmyndar)
+--   skr_teikningar.deildir  deildir blaðsins frá vinstri til hægri, t.d. ["S1","S2"] eða ["S1","S2","S4","S5"]
+--   skr_skraningar.ajour_gogn  greining úr tools/skraning-gatakort-innflutningur.cjs: deild, svaedi, lagf (A|B|?), lagf_dags,
+--                              a_stad, tvitak_af, upd, myndir[], teikning, radnr_tvitekid
+--   skr_log      lag á teikningu: fagteikning (loftræsting, sprinkler, vatn …) sem mynd með vörpun og gegnsæi
+--   skr_aaetlud  áætlað gat: þar sem lögn fer gegnum brunavegg (handvirkt eða sjálfvirkt), má para við skráningu síðar
+alter table public.skr_teikningar add column if not exists tegund text not null default 'teikning';
+alter table public.skr_teikningar add column if not exists yfirlit_id bigint references public.skr_teikningar(id);
+alter table public.skr_teikningar add column if not exists vorpun jsonb;
+alter table public.skr_teikningar add column if not exists deildir jsonb;
+alter table public.skr_skraningar add column if not exists ajour_gogn jsonb;
+
+create table if not exists public.skr_log (
+  id            bigint generated always as identity primary key,
+  verk_id       bigint not null references public.skr_verk(id),
+  teikning_id   bigint not null references public.skr_teikningar(id),
+  heiti         text not null,
+  fag           text not null default 'annad' check (fag in ('grunnur','loftraesting','sprinkler','vatn','fravatn','rafmagn','hiti','gas','annad')),
+  mynd_path     text,
+  pdf_path      text,
+  breidd_px     integer,
+  haed_px       integer,
+  vorpun        jsonb,                        -- {a,b,c,d,e,f}: px lagsins → px teikningarinnar (b,c valfrjálst; d = a ef vantar)
+  gegnsaei      numeric not null default 0.6,
+  litur         text,
+  synilegt      boolean not null default true,
+  rod           integer not null default 0,
+  uppruni       text,
+  eytt          boolean not null default false,
+  created_at    timestamptz not null default now(),
+  updated_at    timestamptz not null default now()
+);
+create index if not exists skr_log_teikning_idx on public.skr_log (teikning_id, eytt, rod);
+
+create table if not exists public.skr_aaetlud (
+  id            bigint generated always as identity primary key,
+  verk_id       bigint not null references public.skr_verk(id),
+  teikning_id   bigint not null references public.skr_teikningar(id),
+  lag_id        bigint references public.skr_log(id),
+  x_px          numeric not null,
+  y_px          numeric not null,
+  fag           text not null default 'annad' check (fag in ('loftraesting','sprinkler','vatn','fravatn','rafmagn','hiti','gas','golf','annad')),
+  flokkur_id    bigint references public.skr_flokkar(id),
+  fjoldi        integer not null default 1,
+  uppruni       text not null default 'handvirkt',
+  skraning_id   bigint references public.skr_skraningar(id),
+  athugasemd    text,
+  eytt          boolean not null default false,
+  created_at    timestamptz not null default now(),
+  updated_at    timestamptz not null default now()
+);
+create index if not exists skr_aaetlud_teikning_idx on public.skr_aaetlud (teikning_id, eytt);
+
+do $$
+declare t text;
+begin
+  foreach t in array array['skr_log','skr_aaetlud']
+  loop
+    execute format('alter table public.%I enable row level security', t);
+    execute format('drop policy if exists %I on public.%I', t || '_select', t);
+    execute format('create policy %I on public.%I for select using (true)', t || '_select', t);
+    execute format('drop policy if exists %I on public.%I', t || '_insert', t);
+    execute format('create policy %I on public.%I for insert with check (true)', t || '_insert', t);
+    execute format('drop policy if exists %I on public.%I', t || '_update', t);
+    execute format('create policy %I on public.%I for update using (true) with check (true)', t || '_update', t);
+    execute format('drop trigger if exists %I on public.%I', t || '_touch', t);
+    execute format('create trigger %I before update on public.%I for each row execute function public.skr_touch()', t || '_touch', t);
+    execute format('grant select, insert, update on public.%I to anon, authenticated', t);
+  end loop;
+end $$;
+
+-- ---------------------------------------------------------------- gatakort: pörun áætlaðra gata (11.11.2026, migration skr_aaetlud_parad)
+-- skr_aaetlud.parad  niðurstaða tools/skraning-gatakort-para.cjs: hvaða skráningar liggja við áætlaða gatið.
+--   {ids:[skr_skraningar.id], radnr:[…], n, stada: 'fullt' | 'hluti' | 'vantar', radius_px, reiknad}
+--   Endurreiknað í heild við hverja keyrslu; skráningum sjálfum er ekki breytt.
+alter table public.skr_aaetlud add column if not exists parad jsonb;
+
+-- ---------------------------------------------------------------- stöðuskýrsla (11.11.2026, migration skr_skyrslur)
+-- /kjarni/skraning/skyrsla: staða per hæð og deild + samanburður við útboð, reiknað úr skráningum; handleiðréttingar og textar í gogn:
+--   {heiti, dags, inngangur, lok, stada:{"<hæð>|<deild>|<hópur>":{markmid,klarad,ath}}, utbod:{"<liður>":{magn,per,lokid,ath}}}
+create table if not exists public.skr_skyrslur (
+  id          bigint generated always as identity primary key,
+  verk_id     bigint not null references public.skr_verk(id),
+  heiti       text not null default 'Stöðuskýrsla',
+  gogn        jsonb not null default '{}'::jsonb,
+  eytt        boolean not null default false,
+  created_at  timestamptz not null default now(),
+  updated_at  timestamptz not null default now()
+);
+create index if not exists skr_skyrslur_verk_idx on public.skr_skyrslur (verk_id, eytt);
+alter table public.skr_skyrslur enable row level security;
+drop policy if exists skr_skyrslur_select on public.skr_skyrslur;
+create policy skr_skyrslur_select on public.skr_skyrslur for select using (true);
+drop policy if exists skr_skyrslur_insert on public.skr_skyrslur;
+create policy skr_skyrslur_insert on public.skr_skyrslur for insert with check (true);
+drop policy if exists skr_skyrslur_update on public.skr_skyrslur;
+create policy skr_skyrslur_update on public.skr_skyrslur for update using (true) with check (true);
+drop trigger if exists skr_skyrslur_touch on public.skr_skyrslur;
+create trigger skr_skyrslur_touch before update on public.skr_skyrslur for each row execute function public.skr_touch();
+grant select, insert, update on public.skr_skyrslur to anon, authenticated;
+
+-- ---------------------------------------------------------------- gatakort: skarpar flísar (11.11.2026, migration skr_gatakort_flisar)
+-- flisar = {kvardi, bx, by, dalkar, radir, slod, ending, til:["d_r",…]}: flísar í kvardi × upplausn grunnmyndar, hlaðnar af kortinu
+-- aðeins fyrir sýnilegt svæði þegar stækkað er inn (tools/skraning-gatakort-flisar.py og -flisar-upp.cjs).
+alter table public.skr_teikningar add column if not exists flisar jsonb;
+alter table public.skr_log add column if not exists flisar jsonb;
+
+-- ---------------------------------------------------------------- gatakort: færðir punktar (11.11.2026, migration skr_faerslur)
+-- skr_faerslur  leiðrétt staðsetning skráningar Á YFIRLITSBLAÐI gatakortsins (punktar voru oft settir ónákvæmt í síma).
+--               Skráningin sjálf (x_px/y_px á Ajour-teikningu) er óbreytt, svo innflutningur úr Ajour yfirskrifar þetta ekki.
+--               Ein virk röð per skráningu og yfirlitsblað; afturköllun = eytt. uppruni: handvirkt | sjalfvirkt.
+create table if not exists public.skr_faerslur (
+  id            bigint generated always as identity primary key,
+  verk_id       bigint not null references public.skr_verk(id),
+  skraning_id   bigint not null references public.skr_skraningar(id),
+  teikning_id   bigint not null references public.skr_teikningar(id),
+  x_px          numeric not null,
+  y_px          numeric not null,
+  fra_x         numeric,
+  fra_y         numeric,
+  uppruni       text not null default 'handvirkt',
+  eytt          boolean not null default false,
+  created_at    timestamptz not null default now(),
+  updated_at    timestamptz not null default now()
+);
+create unique index if not exists skr_faerslur_ein_virk on public.skr_faerslur (skraning_id, teikning_id) where not eytt;
+create index if not exists skr_faerslur_verk_idx on public.skr_faerslur (verk_id, teikning_id, eytt);
+alter table public.skr_faerslur enable row level security;
+drop policy if exists skr_faerslur_select on public.skr_faerslur;
+create policy skr_faerslur_select on public.skr_faerslur for select using (true);
+drop policy if exists skr_faerslur_insert on public.skr_faerslur;
+create policy skr_faerslur_insert on public.skr_faerslur for insert with check (true);
+drop policy if exists skr_faerslur_update on public.skr_faerslur;
+create policy skr_faerslur_update on public.skr_faerslur for update using (true) with check (true);
+drop trigger if exists skr_faerslur_touch on public.skr_faerslur;
+create trigger skr_faerslur_touch before update on public.skr_faerslur for each row execute function public.skr_touch();
+grant select, insert, update on public.skr_faerslur to anon, authenticated;
+
+-- ---------------------------------------------------------------- gatakort: hæðarhnit (11.11.2026, migration skr_haedarhnit)
+-- skr_haedarhnit  staða hverrar skráningar á yfirlitsblaði hæðarinnar, óháð því á hvaða Ajour-teikningu punkturinn var settur:
+--                 vörpun teikningar (vorpun: full affín X = a·x + c·y + e, Y = b·x + d·y + f, með hlutum fyrir samsett blöð) og
+--                 færður punktur (skr_faerslur) ráða.
+--                 deild og hluti reiknast úr stöðunni sjálfri (x-/y-hlutfall af blaðinu), svo færður punktur fylgir nýja staðnum.
+create or replace view public.skr_haedarhnit with (security_invoker = true) as
+select s.id as skraning_id, s.verk_id, s.teikning_id, y.id as yfirlit_id, y.haed,
+       round(coalesce(f.x_px, (v.h->>'a')::numeric * s.x_px + coalesce((v.h->>'c')::numeric, 0) * s.y_px + (v.h->>'e')::numeric), 1) as x_px,
+       round(coalesce(f.y_px, coalesce((v.h->>'b')::numeric, 0) * s.x_px + coalesce((v.h->>'d')::numeric, (v.h->>'a')::numeric) * s.y_px + (v.h->>'f')::numeric), 1) as y_px,
+       (f.id is not null) as faerdur,
+       case when p.fx < 0.179 then 'S1' when p.fx < 0.5 then 'S2' when p.fx < 0.812 then 'S4' else 'S5' end as deild,
+       case when p.fy < 0.288 then 'N' when p.fy < 0.7116 then 'C' else 'S' end as hluti
+from public.skr_skraningar s
+join public.skr_teikningar t on t.id = s.teikning_id and t.yfirlit_id is not null and t.vorpun is not null and not t.eytt
+join public.skr_teikningar y on y.id = t.yfirlit_id
+left join public.skr_faerslur f on f.skraning_id = s.id and f.teikning_id = y.id and not f.eytt
+cross join lateral (
+  select coalesce((select q from jsonb_array_elements(coalesce(t.vorpun->'hlutar', '[]'::jsonb)) q
+                   where s.x_px >= (q->>'fra_x')::numeric order by (q->>'fra_x')::numeric desc limit 1), t.vorpun) as h
+) v
+cross join lateral (
+  select coalesce(f.x_px, (v.h->>'a')::numeric * s.x_px + coalesce((v.h->>'c')::numeric, 0) * s.y_px + (v.h->>'e')::numeric) / nullif(y.breidd_px, 0) as fx,
+         coalesce(f.y_px, coalesce((v.h->>'b')::numeric, 0) * s.x_px + coalesce((v.h->>'d')::numeric, (v.h->>'a')::numeric) * s.y_px + (v.h->>'f')::numeric) / nullif(y.haed_px, 0) as fy
+) p
+where not s.eytt and s.x_px is not null and s.y_px is not null;
+grant select on public.skr_haedarhnit to anon, authenticated;
+
+-- ---------------------------------------------------------------- gatakort: lagnakerfi stálröraþéttinga (12.11.2026, migration skr_kerfi)
+-- skr_kerfi  kerfið sem stálröraþétting tilheyrir, LESIÐ AF LAGNATEIKNINGUM eftir nálægð (tools/skraning-gatakort-kerfi.cjs):
+--            'udi' úðakerfi · 'vatn' vatn og hiti · 'lyfjaloft' · 'oflokkad'. Ajour flokkar stálrör aðeins eftir stærð.
+--            Þetta er ÁÆTLUN: vafi = true ef tvö kerfi liggja jafn nærri eða næsta lögn er fjarri. Skráningum er ekki breytt.
+--            Biðlarar lesa aðeins (engin insert/update-policy); tólið skrifar með þjónustulykli.
+create table if not exists public.skr_kerfi (
+  skraning_id   bigint primary key references public.skr_skraningar(id) on delete cascade,
+  verk_id       bigint not null references public.skr_verk(id),
+  kerfi         text not null check (kerfi in ('udi','vatn','lyfjaloft','oflokkad')),
+  fjarlaegd_px  numeric,                        -- fjarlægð að næstu lögn kerfisins á yfirlitsblaðinu (1 px ≈ 29 mm)
+  naest         text,                           -- næstnæsta kerfi og fjarlægð, til rýni
+  vafi          boolean not null default false,
+  uppruni       text not null default 'teikning',
+  updated_at    timestamptz not null default now()
+);
+create index if not exists skr_kerfi_verk_idx on public.skr_kerfi (verk_id, kerfi);
+alter table public.skr_kerfi enable row level security;
+drop policy if exists skr_kerfi_select on public.skr_kerfi;
+create policy skr_kerfi_select on public.skr_kerfi for select using (true);
+grant select on public.skr_kerfi to anon, authenticated;
+-- skr_kerfi.rautt (12.11.2026, migration skr_kerfi_rautt): hlutfall rauðra díla í miðju ljósmyndar skráningarinnar (0–1), hæsta gildi yfir myndir.
+-- Úðalagnir á NLSH eru rauðmálaðar: rautt ≥ 0,01 → kerfi 'udi' með uppruni 'mynd' (tools/skraning-gatakort-myndlitur.cjs + -kerfi.cjs).
+alter table public.skr_kerfi add column if not exists rautt numeric;
+
+-- ---------------------------------------------------------------- Apex Ajour: handbreytingar og stillingar verks (14.11.2026, migration skr_handvirkt_stillingar)
+-- Agnar: „í stillingum … opna á sem flesta hluti … breyta, skrifa, stærðir, flokka, texta“. Gatakortið leyfir þá að breyta flokki, stöðu, lýsingu og
+-- athugasemd skráningar. Gildið fer í dálkinn sjálfan; handvirkt geymir upprunalega gildið per svið: { <svið>: { fra, hvenaer } }. NULL = óbreytt.
+-- tools/skraning-gatakort-innflutningur.cjs yfirskrifar ekki svið sem eru talin í handvirkt. Ajour sjálft breytist aldrei.
+alter table public.skr_skraningar add column if not exists handvirkt jsonb;
+-- skr_verk.stillingar: stillingar verks, á þjóni svo þær séu eins á öllum tækjum. { breytingar: true } = opið fyrir handbreytingar á gatakortinu.
+alter table public.skr_verk add column if not exists stillingar jsonb not null default '{}'::jsonb;

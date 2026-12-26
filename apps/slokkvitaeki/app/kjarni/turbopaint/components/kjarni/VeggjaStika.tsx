@@ -6,11 +6,10 @@
 // Veggjaritillinn bætti við: þykkt valinna veggja, Sameina (samlínu → einn), Lengja að (tveir valdir) og Hurð í bil.
 
 import { AppWindow, BrickWall, DoorOpen, Fence, Flame, Link2, Merge, MoveHorizontal, Trash2 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { isDrawnLocked, isDrawnVisible } from "../../lib/board/layers";
-import { HAMIR, useHamur, type HamurId } from "../../lib/board/hamir";
-import { ChevronDown } from "lucide-react";
+import { useHamur, type HamurId } from "../../lib/board/hamir";
 import { useEffect } from "react";
 import { useBoardStore } from "../../lib/board/store";
 import type { VeggTegund } from "../../lib/board/teikning-veggir";
@@ -244,6 +243,23 @@ export function VeggjaTegundSimaStika() {
   const nyTegund = useVeggjaRitill((s) => s.tegund);
   const nyThykkt = useVeggjaRitill((s) => s.thykktCm);
   const [thykktOpin, setThykktOpin] = useState(false);
+  // Þykktarlistinn lokast við smell utan hans og Esc — áður stóð hann opinn undir næsta spjaldi eða valmynd.
+  const thykktRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!thykktOpin) return;
+    const utan = (e: PointerEvent) => {
+      if (!thykktRef.current?.contains(e.target as Node)) setThykktOpin(false);
+    };
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setThykktOpin(false);
+    };
+    document.addEventListener("pointerdown", utan, true);
+    window.addEventListener("keydown", esc, true); // á window: Esc-hlustari ritilsins stöðvar atburðinn þar
+    return () => {
+      document.removeEventListener("pointerdown", utan, true);
+      window.removeEventListener("keydown", esc, true);
+    };
+  }, [thykktOpin]);
   const veggjaHamur = SIMA_VEGGJA_HAMIR.includes(hamur);
   const ritillVirkur = useVeggjaRitill((s) => s.virkur);
   const virktTol = useBoardStore((s) => s.tool);
@@ -322,7 +338,7 @@ export function VeggjaTegundSimaStika() {
         ))}
       </div>
       <span className="mx-0.5 h-5 w-px shrink-0 bg-white/15" />
-      <div className="relative shrink-0">
+      <div ref={thykktRef} className="relative shrink-0">
         <button
           type="button"
           title={veggir.length ? "Þykkt valinna veggja — smelltu til að breyta" : "Þykkt nýrra veggja — smelltu til að breyta"}
@@ -357,63 +373,6 @@ export function VeggjaTegundSimaStika() {
           </div>
         ) : null}
       </div>
-    </div>
-  );
-}
-
-/** Hamur í síma — dropdown efst til hægri undir „Vista" (Agnar 04.11.2026: „view, hamar efst … kannski hamar í dropdown").
- * Veggjahamur (Teikning / Brunaþéttingar) kveikir á þétta ritlinum, aðrir hamir slökkva á honum. */
-export function HamValSimi() {
-  const hamur = useHamur((s) => s.hamur);
-  const setHamur = useHamur((s) => s.setHamur);
-  const [opid, setOpid] = useState(false);
-  const h = HAMIR.find((x) => x.id === hamur) ?? HAMIR[0];
-  useEffect(() => {
-    // Hamur valinn annars staðar (⋮-valmynd): utan veggjahams á þétti ritillinn ekki að standa eftir neðst.
-    if (SIMA_VEGGJA_HAMIR.includes(hamur)) return;
-    const r = useVeggjaRitill.getState();
-    if (r.virkur) r.slokkva();
-  }, [hamur]);
-  const velja = (id: HamurId) => {
-    setOpid(false);
-    setHamur(id);
-    const r = useVeggjaRitill.getState();
-    if (SIMA_VEGGJA_HAMIR.includes(id)) {
-      if (!r.virkur) r.kveikja("velja");
-      r.setThett(true);
-    } else if (r.virkur) r.slokkva();
-  };
-  return (
-    <div className="pointer-events-auto relative">
-      <button
-        type="button"
-        aria-haspopup="listbox"
-        aria-expanded={opid}
-        data-hamval-simi
-        title={h.lysing}
-        onClick={() => setOpid(!opid)}
-        className="flex items-center gap-1 rounded-full border border-white/10 bg-[#1a1d2e]/95 py-1.5 pr-2.5 pl-3 text-[12px] font-semibold whitespace-nowrap text-stone-100 shadow-xl shadow-black/40 active:translate-y-px"
-      >
-        {h.stutt}
-        <ChevronDown className="size-3.5 text-white/60" />
-      </button>
-      {opid ? (
-        <div role="listbox" aria-label="Hamur" className="absolute top-full right-0 z-30 mt-1.5 flex flex-col gap-0.5 rounded-xl border border-white/10 bg-[#1a1d2e] p-1 shadow-2xl shadow-black/50">
-          {HAMIR.map((x) => (
-            <button
-              key={x.id}
-              type="button"
-              role="option"
-              aria-selected={x.id === hamur}
-              title={x.lysing}
-              onClick={() => velja(x.id)}
-              className={`rounded-lg px-3 py-1.5 text-left text-[12px] font-semibold whitespace-nowrap ${x.id === hamur ? "bg-[#FE653F] text-white" : "text-stone-200 hover:bg-white/10"}`}
-            >
-              {x.stutt}
-            </button>
-          ))}
-        </div>
-      ) : null}
     </div>
   );
 }

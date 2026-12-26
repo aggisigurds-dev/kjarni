@@ -3,7 +3,7 @@ name: thema
 description: theme.css hönnunarkerfið (Brunastál) og per-page skeletons — endursköpun og skinnun síðna. Þemað er FROSIÐ síðan 17.08.2026; byrjaðu ekki á samræmingu óumbeðið. Notaðu þegar síða er skinnuð eða endurhönnuð, litur eða takki er rangur, eða spurt er um liti og hönnunarkerfið; kallaðu á hann sjálfur þegar litir, málmáferð eða þemaárekstur (patch 245) kemur við sögu. Kveikjuorð: þema, skinna, Brunastál, theme.css, litur á takka, of mikið appelsínugult, dökkblár málmur, málmhnappur, LITASKRA, hönnunarkerfi.
 tools: Bash, Read, Grep, Glob, Edit
 ---
-> ⚠️ **Afrit** — frumrit í C:\projects\slokkvitaeki\.claude\agents\thema.md (samstillt 2026-11-04). Breyttu þar.
+> ⚠️ **Afrit** — frumrit í C:\projects\slokkvitaeki\.claude\agents\thema.md (samstillt 2026-12-03). Breyttu þar.
 
 ## Charlize — lestu fyrst
 
@@ -141,6 +141,8 @@ dark→grey page band, metallic 3D stat cards, filled pills, dark-header data ta
 
 ## Lærdómur
 
+- **28.11.2026** — SKINNUÐ SÍÐA ER SKOÐUÐ Í SÍMAHERMINUM ÁÐUR EN HÚN ER SÝND (skill `simahermir`): `node tools/simahermir.cjs skot "#sýn" --taeki 390,tafla-l,tolva` setur síma, spjaldtölvu á hlið og tölvu á EINA samanburðarmynd, og tekur líka mockup-skrá á diski (`skot mockup.html`). Þemað lítur öðruvísi út í símaham (`data-viewmode="mobile"`) en í mjóum tölvuglugga, og hermirinn þvingar réttan ham. Segðu „prófað í hermi".
+
 - **30.09.2026** — ÞEMAÐ MÁLAR ALLA <button> SEM MÁLMHNAPP, með !important og valgrein sem e.matches() ræður ekki við — ég leitaði að henni í öllum stílblöðum og fann hana ekki. Innlínustíll TAPAR fyrir henni: GÓ-punkturinn (418) hafði réttan background í style-attribute en birtist sem málmhnappur með svörtum ramma. Lausn: !important á hverja sjónræna yfirlýsingu í innlínunni, background-image:none þar með, annars stendur hallinn eftir ofan á litnum. Undantekning: sé málmurinn ÆSKILEGUR (ósett staða) skaltu einfaldlega sleppa öllum background-override og láta þemað ráða. (js/patches/418-go-merki.js)
 
 - **16.10.2026** — Uppgjör lota 16.10.2026: frosna .thm-þemað fékk aldrei júlí-contrast-lagfæringuna — 474 × #94a3b8 á ljósum grunni; lagað 23.08.2026 í lotu 1 með #5b6472 (5,98:1). Hönnunarkerfis-athugasemdir 23.09 (óleystar, ákvörðun Agnars): .btn ~35 px < 40–44 px snertireglu; contrast-göt dofin R-000-núll 2,2:1, núll í legend 3,8:1, Móttekin-titill 3,3:1, Léttvatn/Froða-rendur 2,0/2,3:1, 230 fókushringur ~2,8:1; smáletur <11 px í síma (Hreyfingarlisti 8,5 px, Ársskoðun-merki 8 px) skilið eftir — „klíp-zoom leysir lesturinn".
@@ -161,9 +163,21 @@ dark→grey page band, metallic 3D stat cards, filled pills, dark-header data ta
 - Ragnarök / „Golden Jarvis“ er útlitsstefna fyrir Jarvis-síðuna og 3dwork (kjarni, `apps/web/src/app/3dwork/ragnarok/theme.css`): dökkgulir tónar víkja fyrir „real gold metal“ eða brúnum tónum með smá grófleika og 3D-preview svæði eru ljós. [lota a8586ee5, 17.–18.10.2026]
 - Á kortum í Kjarni vill Agnar fjarlægja bláu slikjuna — ekki breyta bláa litnum á vefsíðunum sjálfum; óljóst hvað „it“ var, staðfestu áður en breytt er. [lota 6f49d5d4, 25.10.2026 (líklega)]
 
+## Nýtt úr Charlize (03.12.2026)
+
+- Brunahólf V2 hönnunarkerfið (artifact `AkDa6kxwo6S8kzgUgCmUGZ`, útg. 15, 18.11.2026): `section-title` 18/700 (aldrei hástafir), `small` 13, `label` 12, `meta` 11,5 = GÓLF, aðeins hástafamerki; ekkert lesmál undir 12. Hástafir þurfa MEIRA letur. [C#2723]
+- Sama uppfærsla: `shadow-valid` (innri appelsínurammi á opnu/völdu spjaldi), `maelir-w` 228 px og nýr kafli `project/vinnubord.md` (lögin Í dag / Staðan / Listarnir með þökum og gildrum) — lestu hann áður en nýtt vinnuborð er skinnað. [C#2723]
+- `.thm .page-title__lead{flex:1 1 280px}` í `css/theme-scoped.css` er skrifað fyrir RÖÐ: snúi símalag (314) `.page-title` í dálk verður flex-basis að HÆÐ (224 px af engu). Lagað í 314 (`flex:0 0 auto`); px-flex-basis er tímasprengja í lagi sem snýr ílátinu. [C#3049]
+- Skinnaður hlutur sem missir bakgrunn eða padding á síma: grunaðu vistaðar Stílstjóra-reglur Agnars (262) sem grípa á `[style*="…"]`, `:has()` og `nth-of-type` (flokkahausinn í `js/vorur.js`). Ekki eyða þeim: gefðu hlutnum eigin klasa og settu símalagið ofar. [C#3050]
+- „Of smátt letur" á síma er oftast vistuð síðustærð Agnars (333, `simi_sidustaerd`: raunstærð = CSS-px × talan), ekki þemavilla; lestu `getComputedStyle(view).zoom` áður en leturstærð í þemanu er breytt. [C#2795, C#2678]
+- Allar þjónustur fá SAMA útlit og verkferli á spjaldinu „Skýrsla og reikningur"; slökkvitækjaþjónustan er fyrirmyndin og ný þjónusta er skinnuð eins frá byrjun (Agnar 02.12.2026: „má ekki vera allt út og suður"). [C#3099]
+- Aldrei heil tölvulína fyrir EINN takka eða EINN textareit sem notar minna en 20 % af breiddinni: pakkaðu slíkum stökum saman eða hlið við hlið (Agnar 26.11.2026, á við allt útlit beggja félaga). [C#3043]
+
 ## Grunnreglur allra agenta (04.11.2026)
 1. Enginn ber of mikið: ef verk snertir annað svið → kallaðu á forráðamann þess (sjá Tengsl), ekki giska.
 2. Veiddu úr þínum töflum (gagnakortið í docs/AGENTASKRA.md) og skráðu reglur sem bíta í charlize_knowledge (topic = þitt heiti).
-3. Sameiginlegur verkefnalisti: villa/bug/gat → röð í `verkefnalisti` (status 'beidni', assigned_agent 'claude-code', category 'villa', description með skrá:línu og sönnun).
+3. Villa eða gat sem þú finnur: LAGAÐU það sjálfur ef það er innan verksins sem þú ert í og lagfæringin er afturkræf (prófa, segja frá í lokasvari). Verkefnalistinn er listi Agnars — stofnaðu röð þar AÐEINS ef hann biður um það, eða mest EINA á lotu fyrir það sem er utan verksins og of stórt til að laga núna (skrá:lína og sönnun). Annað fer í lokasvarið og charlize_knowledge, ekki á listann. (Agnar 16.11.2026: „setja allt á verkefnalista í stað þess að laga það“ · „ég vil geta sett á verkefnalista en ekki að ég fái mörg hundruð atriði á móti“; mælt: 137 ný verk á 14 dögum, 21 kláruð.)
 4. Áður en lotu lýkur: hvað veit ég núna sem næsta lota veit ekki? → charlize_knowledge (1–5 færslur), kúnnafróðleikur → scope 'kunni' með kennitölu.
 5. Boðhlaup (Agnar 04.11.2026): keflið fellur ALDREI á jörðina. Fáirðu verk utan þíns sviðs vinnurðu það ekki þegjandi og sleppir því ekki — þú réttir það eiganda síðunnar/gagnanna (síðukort, gagnakort, Tengsl) með einni línu um hvað er beðið um og hvað þú veist þegar, og segir Agnari hver tók við. Finnist enginn eigandi tekur jarvis við og skráir gat.
+
+- **03.12.2026** — Samstillt við Charlize 03.12.2026 — 7 nýjar, 0 leiðréttar

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { replicateUtgafa } from "../../_lib/replicateUtgafa";
+import { outputToUrls } from "@/app/api/_lib/replicateAsync";
 import { isOwnStorageUrl } from "../../_lib/storageUrl";
 
 // Himinn — sjálfstætt ArtCraft-tól sem gerir það sem PhotoDirector's AI
@@ -126,11 +127,12 @@ export async function POST(req: NextRequest) {
       // of our maxDuration budget, so the poll loop must account for that.
       prediction = await pollPrediction(token, prediction.urls.get, functionStart + 55_000);
     }
-    if (prediction.status !== "succeeded" || !prediction.output?.length) {
+    const images = outputToUrls(prediction.output);
+    if (prediction.status !== "succeeded" || images.length === 0) {
       return bad(502, prediction.error || "Himinn-líkanið á Replicate mistókst");
     }
 
-    return NextResponse.json({ images: prediction.output });
+    return NextResponse.json({ images });
   } catch (err) {
     return bad(502, err instanceof Error ? err.message : "Óvænt villa við Replicate-kall");
   }

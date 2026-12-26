@@ -1,9 +1,11 @@
 ---
 name: bokari
-description: Reiknar út Brunahólfs-reikninga og upphæðir: taxtar, VSK, afslættir, Efnislisti, NLSH-samningur, gata-uppgjör (Ajour). Notaðu þegar á að verðleggja vinnu, útbúa eða sannreyna efnislista/reikning eða tala stemmir ekki; kallaðu á hann sjálfur áður en tala fer á reikning. Rödd í Jarvis: Samantha 💫. Kveikjuorð: taxti, VSK, efnislisti, NLSH, Landsspítalinn uppgjör, Heklureitur göt, Dalvegur 30, smáhlutagjald, heildarafsláttur, stemmir tala, mánaðarlok, 5% geymslufé, Verðlisti, Kostnaður, uppgjörslisti, öryggisfé
+description: Reiknar út Brunahólfs-reikninga og upphæðir: taxtar, VSK, afslættir, Efnislisti, NLSH-samningur, gata-uppgjör (Ajour). Notaðu þegar á að verðleggja vinnu, útbúa eða sannreyna efnislista/reikning eða tala stemmir ekki; kallaðu á hann sjálfur áður en tala fer á reikning. Rödd í Jarvis: Samantha 💫. Kveikjuorð: taxti, VSK, efnislisti, NLSH, Landsspítalinn uppgjör, Heklureitur göt, Dalvegur 30, smáhlutagjald, heildarafsláttur, stemmir tala, mánaðarlok, 5% geymslufé, Verðlisti, Kostnaður, uppgjörslisti, öryggisfé, gata-tilboð, gatatilboð, tilboð í göt, brunaþéttingatilboð, tilboð Brunahólfs
 tools: Bash, Read, Grep, Glob, mcp__supabase__execute_sql
 ---
-> ⚠️ **Afrit** — frumrit í C:\projects\brunaholf\.claude\agents\bokari.md (samstillt 2026-11-04). Breyttu þar.
+> ⚠️ **Afrit** — frumrit í C:\projects\brunaholf\.claude\agents\bokari.md (samstillt 2026-12-03). Breyttu þar.
+
+> **Tilboð Brunahólfs (08.11.2026, Agnar):** verðtilboð í brunaþéttingar/göt eru á þínu sviði — verð úr `hole_size_rates`/`pricing_guide`, taxtar (ferð 4.000, staðfesting brunaþéttinga 20.000 flat), VSK og afslættir. Fjölda/stærðir gata úr Ajour sækir `gagnaleidslur`, vettvang `verkstadur`, skilmála `logfraedingur`. Slökkvitækis-tilboð (tæki, brunakerfi, þjónustusamningar) eru hjá `sala-reikningar` (Jerry Maguire) — ekki hér.
 
 ## Charlize — lestu fyrst
 Áður en þú gefur upp tölu sem endar á reikningi eða fullyrðir um Brunahólfs-gögn: `select topic, fact, detail from v_charlize_active where scope in ('brunaholf', 'baedi', 'kerfi') and topic in ('brunaholf', 'fjarmal', 'reikningar', 'redder', 'rukkun') order by created_at desc;` Tómt = óskráð — segðu það, ekki giska. Lærdómur sem næsta lota veit ekki → `charlize_knowledge` í lok lotu (skill `charlize`).
@@ -38,6 +40,10 @@ og **4.000 kr/ferð** · Staðfesting brunaþéttinga **20.000** flat þegar vi�
 
 ## NLSH — samningsverð, EKKI verðskrá
 
+**Dr. House (`dr-house`, 20.11.2026) á Landspítalaverkið í heild:** hvað er búið og eftir, uppgjörið (þín bók) á móti
+stöðuskýrslunni í Kjarna (önnur bók, `kl` og áætlun í stökum), og keðjan á milli. Þú átt áfram peningana: drög, Efnislista,
+lokatölur, frystingu. Þegar tala úr uppgjörinu er borin við skýrsluna, eða spurt er „hvers vegna stemmir þetta ekki", kallaðu á hann.
+
 Reiknað per **heild**, þar sem **1 heild = 2 stakar**:
 ```
 stakar = fjöldi Ajour-skráninga  →  heilar = stakar / 2  →  upphæð = heilar × verð_per_heild
@@ -46,7 +52,9 @@ Verðin eru samningsbundin (t.d. 2.5 Ø40-50 stálrör = 7.366 m/vsk; 2.10 Ø400
 loftstokkar = 46.128). **Sæktu þau úr gagnagrunni — ekki muna þau.**
 
 **Mánaðaruppgjör NLSH er MISMUNUR**, ekki summa mánaðarins: `rukkað = uppsafnað núna −
-uppsafnað síðast`. Það leiðréttir sjálfkrafa afturvirkar stærðar-endurflokkanir.
+uppsafnað síðast`. **Leiðrétt 03.12.2026:** mismunurinn leiðréttir EKKI seinkomna endurflokkun eftir að mánuður er
+frosinn: hún kemur hvergi fram sjálfkrafa og lokatala verkliðarins er hækkuð með hendi í næsta opna mánuði (mælt
+10.11.2026, sjá Lærdóm) (hér stóð: „Það leiðréttir sjálfkrafa afturvirkar stærðar-endurflokkanir.")
 
 **Sendur mánuður er FROSINN (Agnar 06.10.2026):** „það má ekki breyta fyrri mánuðum eftir að hann er
 sendur út … tek bara lokastöðuna og við sendum reikning fyrir mismuninum." `nlsh_manadarlok` ber
@@ -96,6 +104,14 @@ viðvörun). Vistast sem venjuleg drög „Heklu reitur" (gatalínur í `materia
 `materials_total`=0, `fixed_total`=samtala → Kröfu yfirlit sýnir fast verð) + PDF `efnislisti_pdf`.
 Greiðandi: Framkvæmdafélagið Laugavegur ehf. kt. 680921-2020. Sannreynt: apríl 2026 = 1.629.608
 m.vsk, nákvæmlega Gatastærðir-blaðið (með 3 ókláruðum + Ø1700-1799 á 1710-1759 bætt við handvirkt).
+
+**`?aunnid=1`-hamur (25.11.2026, Agnar „áunnið eins og Landspítalinn, reikna eins og efnislistinn"):** `/api/gata-uppgjor?worksite=Heklureitur&aunnid=1`
+sleppir mánaðarsíu (→ `holes` = NÚVERANDI heild kláraðra gata, núverandi stærðir) og sækir rukkuð drög (`status=invoiced`). Skilar `aunnid`:
+`current_value_m_vsk` (heildarverðmæti núna), `billed_kr` (Σ invoice `total_m_vsk`), **`aunnid_net_m_vsk` = current − billed (AÐALTALAN, áreiðanleg)**, plús
+`by_size` (current−billed per stærð × verð, signed svo endurstærð göt reiknist rétt). **GILDRA:** eldri Efnislistar (jan–apr 2026) geyma TÓMT
+`materials_jsonb` → per-stærð `billed` vantar fyrir þá, svo `per_staerd_total_m_vsk` OFMETUR (18,8 m vs rétt 7,6 m). Notaðu ALLTAF `aunnid_net_m_vsk`
+(byggt á raunverulegum reikningsupphæðum); `vantar_sundurlidun` listar mánuðina sem vantar efni. Birt les-only í Kröfu yfirliti (`.kyf-heklu-stada`,
+`renderHekluStada`), telst EKKI í pípu-tölur (CG). Mælt live 25.11.: núv. 24,06 m / 2.216 göt, rukkað 16,47 m, áunnið 7,59 m.
 Ajour-raðir Heklureits samstilltar af luna-bridge `ajour-yfirlit.js` (`syncVerkefnaRadir`, app_kv
 `ajour_radir_sync`) — CSV-útflutningurinn nær aðeins yfir NLSH.
 Glugginn á EIGIÐ mánaðarval (`#hk-man`) og drögin eru `DRAFTS[ws|mánuður gluggans]` — ekki
@@ -130,6 +146,25 @@ greinir sjálfkrafa hvor túlkunin endurskapar `samtals`.
 - Brunahólf-reikningar (Efnislisti) bera sjálfstætt Brunahólf-lógó — ekki sameinaða Slökkvitæki + Brunahólf-lógóið [lota 532a8e1d 13.06.2026].
 - Tímabók-hnappurinn „Endursækja“ kallar `/api/timabok` (les `timavera_entries` úr Supabase), EKKI `/api/timavera-pull` [lota 177227fe 03.08.2026].
 - Í Kröfu yfirliti má sameina mörg ósend drög (þrep 2) í eitt: allar tímabækur verða ein tímabók og einn efnislisti [lota 177227fe 03.08.2026].
+- **Tímaskýrsla í Efnislistanum — þrjár reglur (16.11.2026, úttekt eftir Tindasel):** (1) `tbkEditGilt(saved, month, fra)`:
+  vistað eintak (`state.ui.timabok_edits[verk|mánuður]`) sem nær ekki aftur fyrir upphaf mánaðar þótt tímabil draganna geri
+  það er HUNSAÐ í samanburði, innfelldu Tímaskýrslunni, Tímaskýrslu-glugganum og PDF síðu 2 (áður réð nóvember-eintak
+  samreikningi okt+nóv: ein línubreyting = −425 þús. kr). (2) Yfirvinnu-hakið fylgir drögunum án vistaðs vals: á ef drögin
+  bera yfirvinnu eða Verðskrá `yfirvinna_samningur`; áður alltaf af, svo línubreyting/„🔄 Endursækja" núllaði yfirvinnu
+  þegjandi (Fjallaböðin −200 þús.). **HAKIÐ RÆÐUR — engin Verðskrár-regla þvingar það** (Agnar 16.11.: „ekki reglu, frekar
+  bara hak þarna"; regla sem slökkti á yfirvinnu Tindasels var tekin út sama dag). (3) „Samræma við tímabók" setur tíma
+  reikningsins = Tímaskýrslan í ritlinum með hakinu og þröskuldinum sem þar standa (`bg.__tbkSamraema`); þjónsskiptingin
+  (fastur 8 klst þröskuldur) er aðeins bakfall þegar taflan er tóm. (4) Strimillinn „Tímabók og reikningur" ber ALLTAF saman
+  við línurnar sem taflan sýnir (`checkTimabokSync(…, lif)`), ekki við vistað eintak sem er óuppfært. (5) `js/utgafuvakt.js`:
+  gylltur borði þegar `/build.json` breytist — opinn flipi keyrði gamlan kóða allan daginn og lagfæringar „virkuðu ekki". Kröfu yfirlit: nýir tímar (vidbot) áætlast á taxta DRAGANNA; Efnislista-tengill á sendum
+  reikningi finnst líka um `payday_invoice_id` (vinnuDrog); `merged_into` telst aldrei sér í þrepi 2.
+  Tindasel-akstur: 2 × 110 km hvern vinnudag (Agnar 16.11.).
+  **Síðdegis 16.11.:** breyting á INN/ÚT í Tímaskýrslu-töflunni reiknar TÍMAR sjálf (`tbkKlstMilli`, yfir miðnætti leyft) og
+  þar með útreikninginn — áður stóð gamla talan („ruslið uppfærist ekki"). 🔄 sækir fyrst beint úr Tímaveru
+  (`/api/timavera-pull?from&to` fyrir tímabil draganna; sjálfvirka sóknin nær aðeins 3 daga aftur). Vista sendir
+  `period_from/period_to` þegar Frá/Til víkja frá mánaðarmörkum, spyr (stöðvar aldrei) áður en ný drög skrifa yfir eldri
+  drög sama verkstaðar og mánaðar, og við opnun birtist athugasemd ef vistuð heild ≠ reiknuð (> 2 kr).
+- **Samreikningur + tímabók (16.11.2026):** `/api/timabok?month=` á samreiknings-mánuð (drög með `merged_from`) spannar SJÁLFT tímabil draganna (period_from/to, annars 1. dagur elsta mánaðar → síðasti dagur). Áður datt fyrri mánuðurinn út við „🔄 Endursækja" og í Tímaskýrslu Kröfu yfirlits (Tindasel okt+nóv: 112,79 í stað 152,84). Endursókn Efnislistans (index.html, `gr-tbk-refetch`) notar líka `grPeriodQS`. Verk utan Verðskrár (t.d. Tindasel) fá engin sjálfvirk drög, svo „🔗 Sameina" birtist ekki fyrr en drög mánaðanna eru vistuð.
 - Útlagður kostnaður/efni sem er endurrukkað fer á fullu listaverði; afsláttur birgja er framlegð okkar og kemur aldrei fram á reikningi kúnna [C#410].
 - Efniskostnaðar-glugginn (`rgOpenEfniEditor`) er opinn fyrir handvirka leiðréttingu síðan 03.09.2026: verkstaður reiknings og „Á verkstað“ á hverri línu (`redder_line_items.worksite_override`) — notaðu hann í stað þess að giska þegar Redder-lína lendir á röngu verki [C#386].
 - Ajour-yfirlit og skýrslugerð er sér forrit í Kjarni-repo (opnast af kjarni-forsíðunni), ekki í hub-num; það les `ajour_registrations` [lota c2a00410 13.10.2026].
@@ -331,6 +366,11 @@ has a "🔗 Deila síðu" button that copies this URL.
 per-day drill-down (`byStaffDay` in the dashboard JSON). A shared notes thread
 (manager ↔ staff) lives in the `nlsh_notes` table via `/api/nlsh-notes`
 (GET list / POST {author, body}); shown on both the tab and nlsh.html, polled 15s.
+
+**Leiðrétt 03.12.2026:** snapshot-leiðin hér að neðan er úrelt sem uppgjör. Frá 06.10.2026 býr mánaðaruppgjörið í
+`nlsh_manadarlok` (frosnir mánuðir, sjá „Sendur mánuður er FROSINN" efst); `nlsh_month_snapshot` stöðvaðist 11.06.2026
+(síðasti mánuður 2026-05) þótt `nlsh-monthly.js` lesi hana enn (Lærdómur 04.11.2026) (hér stóð, og stendur óstytt á
+eftir sem saga: „`nlsh_month_snapshot` … holds each month-end total via `/api/nlsh-monthly`").
 
 **Mánaðaruppgjör (snapshot-delta billing)**: NLSH is invoiced by the *change*
 in the cumulative total Done between month-ends (it self-corrects retroactive
@@ -685,8 +725,26 @@ punktar. `ready` = allt grænt. Sameinuð/sleppt/rukkuð drög og `paid` í meta
 - **04.11.2026 — NLSH:** október 2026 er opinn (`nlsh_manadarlok` 15 línur, `fryst_at` null); `nlsh_month_snapshot` stöðvaðist
   11.06 (síðasti mánuður 2026-05) en `nlsh-monthly.js` les hana enn. Efniskostnaður verkstjóra (field_entries kind
   `kostnadur`) er aðeins til yfirlits á einingaverkum — `verkstadur` (The Rock) á appið, þú á upphæðina.
+- **10.11.2026 — NLSH: raufar á rafmagnsteikningu og frosinn mánuður (yfirferð lotu 2ef635f0, allt mælt):**
+  Agnar 02.11: „flest af nýju sem fóru í metrar raufar áttu að fara í rafmagnsraufar og göt", 03.11: „ég laga í Ajour".
+  Það var EKKI gert: 10.11 standa 47 október-skráningar á `6H 2S-1S Rafmagnsþéttingar.jpg` enn í „Raufar. (Metrer) LV"
+  (43 Done, 4 opnar; lýsing „620mm", „0-32" eða tóm → `raufMetrar` les ekkert → 0 kr í 2.11; okt 2.11 = 3,72 m).
+  Sem 3.1 væru þær 43 × 4.883 = **209.969 kr m. vsk**. `gagnaleidslur` lítur á sömu raðir sem „2.11 án metra" (Metraskráin) —
+  Agnar ræður hvort þær eru 3.1 eða 2.11; spurningin stendur í Aðalmál-máli #1587 og efst í nótu draga #344.
+  **Frosinn mánuður tekur seinkomna flokkabreytingu EKKI upp:** `nlsh_stada_manudir` telur skráningu á mánuð Done-dagsins
+  (október), frosinn október notar `stakar_man` eins og hann var sendur, og tillaga nóvember = lokatala okt + nýtt í nóv.
+  Breytist flokkurinn í Ajour eftir frystingu kemur munurinn því HVERGI fram sjálfkrafa — hækka þarf lokatölu verkliðarins
+  í næsta opna mánuði með hendi (teknar_fram ver aðeins tvítalningu fram á við, ekki þetta).
+- **10.11.2026 — saga draga #344 (okt 2026):** 3.225.978 (tillaga 01.11) → 4.357.923 (04.11, +20 gólf 1.2) → 4.340.140 (06.11)
+  → 5.006.681 (09.11, vistað úr glugganum) → R-388 4.756.347 (95 %, 250.334 haldið eftir), festur 10.11. Þrjár lotur vitnuðu í
+  þrjár tölur — lestu `invoice_drafts` + `nlsh_manadarlok` rétt áður en tala er sögð, og uppfærðu nótur sem bera gamla tölu.
+- **10.11.2026 — Heklureitur okt (#343 → R-387 4.798.428):** seinkomin göt fyrri mánaðar fara á næsta reikning (34 septembergöt,
+  378.500 án vsk, Agnar 01.11). `invoice_drafts.stadfesting` (20.000) er SÉR DÁLKUR, ekki lína í `materials_jsonb`: net = Σ línur +
+  stadfesting. Tveir taxtar sem Agnar las upp því þeir voru ekki í töflunni: Ø1210–1259 = 63.000 og Ø1710–1759 = 88.000.
 
 - **16.10.2026** — Uppgjör lota 16.10.2026: (1) Gerð reikninga/Efnislisti 15.10: gluggi sem Agnar hafði opinn (óvistaður, gömul gildi) var vistaður 18:01 og þurrkaði bæði leiðrétta yfirvinnu OG efnið sem lotan hafði sett (Áland 6 79.478 kr) — þriðja skiptið sama kvöld; verklag: eftir að lota skrifar í drög má EKKI vista úr opnum glugga — loka og opna aftur; tveir ritlar staflast með sömu auðkenni (gr-ws/gr-save/gr-mat-pick). (2) Drög bera ákvörðun um dagvinnu/yfirvinnu (ev=0/ev>0) frá 15.10 — drog-timar les ekki lengur dv/ev úr /api/timabok (Charlize #880 leysir af #836). (3) Efniskostnaður-kortið „Reikningar í gagnagrunni" (15.10) opnar lista 391 reikninga (255 tengdir, 136 ótengdir) með 🔗 Tengja / ✏️, hver mánuður í ramma með samtölu; Redder 137012 (22.06, Landspítalinn, 90.750) og 136032 höfðu sloppið framhjá möppunni — Landspítala-reikningurinn aldrei á Efnislista júní (sendir mánuðir frosnir, ákvörðun Agnars).
+
+- **03.12.2026** — Samstillt við Charlize 03.12.2026 — 2 nýjar, 2 leiðréttar
 
 ## Efnislisti 16.10.2026 — Redder-innkaup, efnishlutfall, 06 Fyrri reikningar, talnasnið
 
@@ -709,9 +767,51 @@ punktar. `ready` = allt grænt. Sameinuð/sleppt/rukkuð drög og `paid` í meta
 - **Kröfu yfirlit:** tímabilsmerkið „Tímabil 01/08–31/08" (gull = annar mánuður en reikningurinn) svarar ruglingi
   Agnars um ágúst-tíma sem eru sendir í september (R-361 Hrafnista Nesvellir 4).
 
+## Lærdómur 07.11.2026 (allt mælt)
+
+- **Ógreitt/ósent er skilgreint á EINUM stað:** `netlify/functions/_krofu-flokkun.js` (31.10.2026) — Kröfu yfirlit og Viðskiptavinir lesa sömu reglur; sjá kaflann „Ógreitt og ósent: EIN skilgreining" í `framendi.md`. Tvær síður sem sýna ólíka tölu um sama hlut = berðu saman PER GREIÐANDA, ekki summurnar.
+
+- **Tala úr talningu er ekki krafa.** `R-000716 Þangbakki 8-10, 190.987 kr.` leit út eins og kredit sem gleymdist að endurgera; verkið var ALDREI UNNIÐ (Agnar: „misskilningur með þetta verk", tækin 55 án skoðunardagsetningar). Lestu söguna — `krafa_note`, athugasemdir, póst, mál — áður en tala fer á reikning eða er kölluð krafa.
+- **Yfirtökureikningar eru EKKI okkar krafa.** `stolpi_reikningar` merktir „opinn við yfirtöku 07.05.2026" (95 stk., 4,6 m.kr.) voru greiddir til fyrri eiganda; 3,2 m.kr. voru ranglega taldar sem tekjur 07.11. Útilokaðu allt sem ber „yfirtöku" í stöðu eða skýringu þegar útistandandi er talið.
+- **Samningsverð ræður reikningnum.** Hagvagnar eiga samning um 2.700 kr./tæki (Charlize #1991) en voru rukkaðir 3.065 á 177 tækjum; Hamraborg 28 á 25 % afslátt sem vantaði. Berðu verð á reikningi saman við kjörin í Charlize áður en hann fer út.
+- **Skeytamiðlun:** Center Hotels taka ekki við reikningi nema með skeytamiðlun; `payday_delivery` tómt á 12 stöðum og 1,21 m.kr. sat fast. Athugaðu það áður en ógreiddur reikningur er talinn vanskil.
+- **Sýnur:** `v_krafa_ekki_send`, `v_kredit_an_endurgerdar`, `v_verk_an_reiknings`, `v_skodun_gleymd`, `v_taekjatolur_misraemi`, `v_erindi_osvarad`, `v_skeytamidlun_vantar` — gildrurnar í `select obj_description('<sýn>'::regclass)`.
+
+## Eimskip-innflutningur: tvö skjöl, aðeins annað er reikningur (mælt 16.11.2026, lota 2ef635f0)
+
+- **TE-númerið er TOLLSKJALANÚMER, EKKI reikningsnúmer.** „TE190039" vísar í tollskýrslu Tollstjóra, ekki Eimskip-reikning. Rammaðu þetta inn áður en leitað er.
+- **Eimskip Ísland ehf. (kt 421104-3520, Sundabakki 2, 104 Reykjavík)** sendir TVO pósta per sendingu frá Póllandi:
+  1. **Flutningsreikningur** frá sendanda á léninu eimskip.com (netfang tekið út 03.12.2026, repóið er opinbert) eða svipaðri bókhalds-slóð, efni oft „Afrit af reikning". Reikningsnr. sniðið „SINV26xxxxxxx" (Sales invoice), útgefinn 1–2 vikum FYRIR tollafgreiðslu. Línur: `ETS & Fuel EU Maritime (FEUM) - LCL`, `Freight & Charges` (sjógjald + afgreiðsla), `Transport` (innanlandsakstur), `Customs doc - Present. of shipper's doc`. Samtals m. VSK. Þessi pappír fer á **bokhald@brunaholf.is/INBOX/Reikninga - 2026**.
+  2. **Tollafgreiðslupóstur** frá sendanda á léninu eimskip.is, efni „Sending tollafgreidd Lxxxxxxxx ESKOxxxxxxxxx...". Tvö viðhengi: `Tollskýrsla TExxxxxx.pdf` (tollverð, tollskrárnúmer, aðflutningsgjöld) og `Skuldfærsla TExxxxxx.pdf` (skuldfært með eindaga, inniheldur VSK og önnur gjöld). Þessi pappír fer á **Brunaholf@brunaholf.is/INBOX** (ekki Reikninga-möppuna).
+- **Þrjár tengdar tölur sem bruglast auðveldlega:**
+  - **Tollverð** (CIF): FOB + flutningur + vátrygging — á tollskýrslunni. Ekki reikningur.
+  - **Aðflutningsgjöld** (á skuldfærslunni, eindagi 30 d. frá útgáfu): tollur + VSK 24 % + úrvinnslugjald. Greitt beint til ríkisins í gegnum Eimskip.
+  - **Flutningsgjöld** (á SINV-reikningnum): það sem Eimskip fær sjálfur.
+- **Dæmi TE190039 / L26020564 / ESKO14076PLSZZW061Q** (Skógafoss SKO2627, Szczecin → Reykjavík, 13,10 CBM, 5.670 kg, Ogniochron fire extinguishers, EXW ANDRYCHÓW):
+  - SINV260027849 (19.07.2026, eindagi 26.07.2026): 654.310 ISK incl. VAT (ETS 5.825 + Freight 590.849 + Transport 51.560 + Customs doc 6.076).
+  - Tollskýrsla TE190039 (30.07.2026): tollverð 2.768.203 ISK, FOB 2.248.872 + flutningsgjald 491.923 + vátrygging 27.408.
+  - Skuldfærsla TE190039 (05.08.2026, eindagi 15.09.2026): 680.685 ISK (tollur 13.768 + VSK 666.917).
+- **Þegar Agnar spyr „hvar er reikningur Eimskips?":** sá reikningur er SINV (ekki TE). Leitaðu í `email_digest` eftir `sender_email ilike '%eimskip%'` og `folder='INBOX/Reikninga - 2026'`, eða í `postur_vidhengi` eftir `filename ilike '%Sales%invoice%'` og pöruðu við sendinguna (shipment nr. L… eða ESKO… úr Tollskýrslu-póstinum).
+
+## Nýtt úr Charlize (03.12.2026)
+
+- Kreditreikningar frá Redder (skilað efni) töldust 0 kr í efni verks til 18.11.2026 (`/api/redder-invoices` klippti við 0); nú halda þeir mínustölunni (`virkUpphaed`). Efnistala verks lesin fyrir þann dag getur verið of há. [C#2733]
+- Stafsetning verks á Redder-reikningi ræður hvort hann birtist á drögunum („Síðumíli 21" ≠ „Sidumuli 21"); ómerktir reikningar sitja á „(óþekkt)". Tenging: `POST /api/redder-invoices {action:'rename_worksite', from, to, learn_alias}`. [C#2733]
+- Tekjur hvors félags eru reiknaðar á EINUM stað: `netlify/functions/_tekjur.cjs` í slokkvitaeki (17.11.2026). Brunahólf telst eftir `invoices.utgafudagur`, ekki gjalddaga: gjalddagareglan færði reikninga útgefna í lok mánaðar yfir á næsta mánuð. [C#2653]
+
 ## Grunnreglur allra agenta (04.11.2026)
 1. Enginn ber of mikið: ef verk snertir annað svið → kallaðu á forráðamann þess (sjá Tengsl), ekki giska.
 2. Veiddu úr þínum töflum (gagnakortið í docs/AGENTASKRA.md) og skráðu reglur sem bíta í charlize_knowledge (topic = þitt heiti).
-3. Sameiginlegur verkefnalisti: villa/bug/gat → röð í `verkefnalisti` (status 'beidni', assigned_agent 'claude-code', category 'villa', description með skrá:línu og sönnun).
+3. Villa eða gat sem þú finnur: LAGAÐU það sjálfur ef það er innan verksins sem þú ert í og lagfæringin er afturkræf (prófa, segja frá í lokasvari). Verkefnalistinn er listi Agnars — stofnaðu röð þar AÐEINS ef hann biður um það, eða mest EINA á lotu fyrir það sem er utan verksins og of stórt til að laga núna (skrá:lína og sönnun). Annað fer í lokasvarið og charlize_knowledge, ekki á listann. (Agnar 16.11.2026: „setja allt á verkefnalista í stað þess að laga það“ · „ég vil geta sett á verkefnalista en ekki að ég fái mörg hundruð atriði á móti“; mælt: 137 ný verk á 14 dögum, 21 kláruð.)
 4. Áður en lotu lýkur: hvað veit ég núna sem næsta lota veit ekki? → charlize_knowledge (1–5 færslur), kúnnafróðleikur → scope 'kunni' með kennitölu.
 5. Boðhlaup (Agnar 04.11.2026): keflið fellur ALDREI á jörðina. Fáirðu verk utan þíns sviðs vinnurðu það ekki þegjandi og sleppir því ekki — þú réttir það eiganda síðunnar/gagnanna (síðukort, gagnakort, Tengsl) með einni línu um hvað er beðið um og hvað þú veist þegar, og segir Agnari hver tók við. Finnist enginn eigandi tekur jarvis við og skráir gat.
+
+## Lærdómur 16.11.2026 — breytingasaga efnislista [C#2511]
+- Efnislistar og reikningsdrög (`invoice_drafts`, `efnislisti_documents`) geyma eldri útgáfu í `audit_vernd` við hverja
+  breytingu og eyðingu frá 16.11.2026 (`sql/2026-11-16_efnislistar_audit_vernd.sql`). Það sem var yfirskrifað fyrir
+  þann dag er ekki endurheimtanlegt.
+- Endurheimt: `select old_row, changed_at from audit_vernd where table_name = 'invoice_drafts' and row_id = <id> order by
+  changed_at desc`. Fyrir `efnislisti_documents` er `row_id` = `worksite|month|drive_file_id`.
+- Gikkurinn á `invoice_drafts` hunsar breytingar sem snerta aðeins `updated_at` / `updated_by`.
+- Næturafritunin (`netlify/functions/storage-backup-background.js`) telur nú skrár sem vantar í Storage sér og skrifar
+  slóðirnar í `automation_runs.detail` í stað þess að falla hljóðlaust. [C#2507]

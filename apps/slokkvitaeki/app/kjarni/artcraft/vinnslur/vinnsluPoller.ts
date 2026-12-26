@@ -29,6 +29,16 @@ const KINDS: Record<string, JobKind> = {
     outputField: "videos",
     mediaType: "video",
   },
+  "skyjahreyfi-v2:wan": {
+    statusUrl: (id) => `/api/skyjahreyfi-v2/status?id=${encodeURIComponent(id)}`,
+    outputField: "videos",
+    mediaType: "video",
+  },
+  "skyjahreyfi-v2:kling": {
+    statusUrl: (id) => `/api/skyjahreyfimynd/kling/status?id=${encodeURIComponent(id)}`,
+    outputField: "videos",
+    mediaType: "video",
+  },
   "upplyfting:clarity": {
     statusUrl: (id) => `/api/upplyfting/clarity/status?id=${encodeURIComponent(id)}`,
     outputField: "images",
@@ -44,6 +54,9 @@ const KINDS: Record<string, JobKind> = {
 function kindFor(pending: PendingPrediction): JobKind | null {
   if (pending.key === "skyjahreyfimynd") {
     return KINDS[`skyjahreyfimynd:${pending.mode || "wan"}`] || null;
+  }
+  if (pending.key === "skyjahreyfi-v2") {
+    return KINDS[`skyjahreyfi-v2:${pending.mode || "wan"}`] || null;
   }
   if (pending.key === "upplyfting") {
     return KINDS[`upplyfting:${pending.mode || "clarity"}`] || null;

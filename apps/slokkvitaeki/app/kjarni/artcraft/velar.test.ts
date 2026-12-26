@@ -17,17 +17,26 @@ function tsSkrar(mappa: string): string[] {
 
 const stutt = (slod: string) => path.relative(API, slod).split(path.sep).join("/");
 
-/** Öll `eigandi/heiti` sem skráin kallar á, hvort sem hún sendir þau til
- * runReplicate/submitReplicate (`owner:` + `name:`) eða geymir í föstum. */
+/** Strengir línu, að frátöldum þeim sem aðeins er borið saman við (`=== "quality"`). */
+function strengir(lina: string): string[] {
+  return [...lina.replace(/[!=]==?\s*"[^"]*"/g, "").matchAll(/"([^"]+)"/g)].map((m) => m[1]);
+}
+
+/** Öll `eigandi/heiti` sem skráin kallar á: `owner:` + `name:` (á sömu línu eða
+ * næstu línum, líka þegar þríliða velur á milli líkana) eða fastarnir MODEL_OWNER/MODEL_NAME. */
 function likonISkra(texti: string): string[] {
   const likon: string[] = [];
   const linur = texti.split("\n");
   linur.forEach((lina, i) => {
-    const eigandi = lina.match(/^\s*owner:\s*"([^"]+)"/)?.[1];
-    if (!eigandi) return;
-    const heitalina = linur.slice(i + 1, i + 3).find((l) => /^\s*name:/.test(l)) ?? "";
-    // `name:` getur valið á milli tveggja líkana (Endurljós), svo allir strengir línunnar teljast.
-    for (const m of heitalina.matchAll(/"([^"]+)"/g)) likon.push(`${eigandi}/${m[1]}`);
+    const eftir = lina.match(/\bowner:(.*)$/)?.[1];
+    if (eftir === undefined) return;
+    const samaLina = eftir.match(/^(.*?)\bname:(.*)$/);
+    const eigendur = strengir(samaLina ? samaLina[1] : eftir);
+    const heiti = samaLina
+      ? strengir(samaLina[2].split(/\binput\b/)[0])
+      : strengir(linur.slice(i + 1, i + 3).find((l) => /^\s*name:/.test(l)) ?? "");
+    if (eigendur.length === heiti.length) eigendur.forEach((e, k) => likon.push(`${e}/${heiti[k]}`));
+    else for (const e of eigendur) for (const h of heiti) likon.push(`${e}/${h}`);
   });
   const fastiEigandi = texti.match(/const MODEL_OWNER = "([^"]+)"/)?.[1];
   const fastaHeiti = texti.match(/const MODEL_NAME = "([^"]+)"/)?.[1];
