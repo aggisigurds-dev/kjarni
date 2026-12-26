@@ -352,8 +352,10 @@ export default function SkyjahreyfiV3Client() {
     }
     // Með handvirku vali er gerður einn bútur í einu, svo notandi velji rammann fyrir þann næsta.
     const alls = upphaf.length + (settings.velja ? Math.min(1, vantar) : vantar);
-    // Lýsingunum er skipt á ALLA áætlaða búta, líka þegar einn er gerður í einu.
-    const aaetladir = upphaf.length + vantar;
+    // Lýsingunum er skipt eftir áætluninni sem lengdarsleðinn sýnir, ekki eftir mældri lengd:
+    // klipping við valinn ramma styttir keðjuna og bætti annars við bút sem hliðraði skiptingunni.
+    // Bútar umfram áætlun fá síðustu lýsinguna.
+    const aaetladir = kedjuAaetlun(settings.markSek, rammarFyrir(settings.wanEngine), FPS).butar;
     const notadar: string[] = [];
     if (halda && vantar === 0) {
       sleppa("Keðjan er þegar orðin jafn löng og markið. Hækkaðu lengdina til að bæta við.");
