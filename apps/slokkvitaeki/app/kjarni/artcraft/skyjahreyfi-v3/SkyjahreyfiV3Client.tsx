@@ -7,6 +7,7 @@ import "../artcraft.css";
 import SafetyMark from "../SafetyMark";
 import StagingPicker from "../StagingPicker";
 import { uploadForReplicate } from "../uploadToStorage";
+import { addToStaging } from "../artcraftStaging";
 import { useStagedSource } from "../useStagedSource";
 import { clearResult, formatSavedTime, loadResult, saveResult } from "../savedResults";
 import { formatEta } from "../replicateProgress";
@@ -28,9 +29,11 @@ import {
   type WanResolution,
   type WanSettings,
 } from "../skyjahreyfi-v2/wan";
+import { LORA_PRESETS, loraPreset, type LoraPresetId } from "../skyjahreyfi-v2/lora";
 import Lysingar from "./Lysingar";
 import {
   butarEftir,
+  gildBreyting,
   gildRod,
   LYSINGAR_FJOLDI,
   lysingFyrirBut,
@@ -47,8 +50,15 @@ const SAVED_KEY = "skyjahreyfi-v3";
 const SETTINGS_KEY = "kjarni_private_skyjahreyfi_v3_settings";
 /** Klippipunktar vistaðra búta (sek, null = til enda), í sömu röð og bútarnir. */
 const KLIPP_KEY = "kjarni_private_skyjahreyfi_v3_klipp";
+/** Minnismiði um ramma sem er í Myndvinnslu og á að koma til baka sem framhald keðjunnar. */
+const BREYTA_KEY = "kjarni_private_skyjahreyfi_v3_breyta";
+const MYNDVINNSLA = "/kjarni/myndvinnsla";
 const PHOTO_ACCEPT = "image/jpeg,image/png,image/webp";
 const FPS = 16;
+
+/** Tilbúnu pörin úr V2; sérsniðin slóð er aðeins í V2. */
+type V3Lora = Exclude<LoraPresetId, "custom">;
+const V3_LORA = LORA_PRESETS.filter((p) => p.id !== "custom");
 
 type V3Settings = {
   /** Lýsingareitirnir sex. */
@@ -61,6 +71,11 @@ type V3Settings = {
   resolution: WanResolution;
   aspectRatio: WanAspectRatio;
   disableSafetyChecker: boolean;
+  /** LoRA-par úr V2 (aðeins hraðlíkanið); sama par og styrkur á alla búta keðjunnar. */
+  loraPreset: V3Lora;
+  loraScale: number;
+  /** Hámarkslengd búts í stað 5 sek: færri greidd köll, en hreyfingin snýr oftar til baka. */
+  langirButar: boolean;
   /** Stöðva eftir hvern bút svo notandi velji rammann sem næsti bútur byrjar á. */
   velja: boolean;
 };
@@ -74,6 +89,9 @@ const DEFAULT_V3: V3Settings = {
   resolution: "720p",
   aspectRatio: "9:16",
   disableSafetyChecker: false,
+  loraPreset: "none",
+  loraScale: 1,
+  langirButar: false,
   velja: false,
 };
 
@@ -103,6 +121,12 @@ function readSettings(): V3Settings {
         ? (raw.aspectRatio as WanAspectRatio)
         : DEFAULT_V3.aspectRatio,
       disableSafetyChecker: raw.disableSafetyChecker === true,
+      loraPreset: V3_LORA.some((p) => p.id === (raw.loraPreset as unknown)) ? (raw.loraPreset as V3Lora) : "none",
+      loraScale:
+        typeof raw.loraScale === "number" && Number.isFinite(raw.loraScale)
+          ? Math.min(1.5, Math.max(0.2, raw.loraScale))
+          : 1,
+      langirButar: raw.langirButar === true,
       velja: raw.velja === true,
     };
   } catch {
@@ -110,8 +134,13 @@ function readSettings(): V3Settings {
   }
 }
 
-function rammarFyrir(engine: WanEngine): number {
-  return engine === "a14b" ? WAN_A14B_MAX_FRAMES : WAN_MAX_FRAMES;
+/** Wan 2.2 er þjálfað á 81 ramma (um 5 sek). Lengri bútar hneigjast til að enda aftur í
+ * upphafsstöðunni („búmerang“), sem festir keðju í sama stað. */
+const RAMMAR_STUTT = 81;
+
+function rammarFyrir(s: Pick<V3Settings, "wanEngine" | "langirButar">): number {
+  if (!s.langirButar) return RAMMAR_STUTT;
+  return s.wanEngine === "a14b" ? WAN_A14B_MAX_FRAMES : WAN_MAX_FRAMES;
 }
 
 function wanSettings(s: V3Settings, prompt: string): WanSettings {
@@ -120,12 +149,15 @@ function wanSettings(s: V3Settings, prompt: string): WanSettings {
     ...DEFAULT_WAN_SETTINGS,
     prompt,
     negativePrompt: s.negativePrompt,
-    numFrames: rammarFyrir(s.wanEngine),
+    numFrames: rammarFyrir(s),
     framesPerSecond: FPS,
     resolution: s.resolution,
     aspectRatio: s.aspectRatio,
     wanEngine: s.wanEngine,
     disableSafetyChecker: fast && s.disableSafetyChecker,
+    loraPreset: fast ? s.loraPreset : "none",
+    loraScale: s.loraScale,
+    loraScale2: s.loraScale,
     sampleShift: fast ? 12 : 5,
   };
 }
@@ -133,6 +165,13 @@ function wanSettings(s: V3Settings, prompt: string): WanSettings {
 /** Íslensk tala: komma sem aukastafamerki. */
 function tala(n: number, aukastafir: number): string {
   return n.toFixed(aukastafir).replace(".", ",");
+}
+
+/** Tímastimpill í skráarnöfn (ÁÁÁÁMMDD-KKMMSS), svo niðurhal úr tveimur keðjum skrifi ekki hvort yfir annað. */
+function nafnStimpill(ms: number): string {
+  const d = new Date(ms);
+  const tvo = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}${tvo(d.getMonth() + 1)}${tvo(d.getDate())}-${tvo(d.getHours())}${tvo(d.getMinutes())}${tvo(d.getSeconds())}`;
 }
 
 function downloadBlob(url: string, name: string) {
@@ -190,6 +229,10 @@ export default function SkyjahreyfiV3Client() {
   /** Lengd síðasta búts og ramminn sem næsti bútur á að byrja á (handvirkt val). */
   const [sidastaLengd, setSidastaLengd] = useState(0);
   const [takaVid, setTakaVid] = useState(0);
+  /** Bútur sem verið er að velja ramma úr til að laga í Myndvinnslu. */
+  const [laga, setLaga] = useState<{ i: number; t: number; duration: number } | null>(null);
+  /** Rammi sem kom lagaður úr Myndvinnslu: næsti bútur byrjar á honum. */
+  const [breyttur, setBreyttur] = useState<{ butur: number; outT: number; blob: Blob; url: string } | null>(null);
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [stada, setStada] = useState<Stada | null>(null);
@@ -278,12 +321,64 @@ export default function SkyjahreyfiV3Client() {
     }
   }
 
+  function gleymaBreytingu() {
+    try {
+      localStorage.removeItem(BREYTA_KEY);
+    } catch {
+      // einkahamur: ekkert að hreinsa
+    }
+    setBreyttur((prev) => {
+      if (prev) URL.revokeObjectURL(prev.url);
+      return null;
+    });
+  }
+
+  /** Sendir valinn ramma í Myndvinnslu. Þegar hann kemur til baka („Senda í… Skýjahreyfi V3“)
+   * er búturinn klipptur þar og allt á eftir teiknað upp á nýtt frá lagaða rammanum. */
+  async function opnaIMyndvinnslu(i: number, t: number) {
+    setError("");
+    try {
+      const clip = clipsRef.current[i];
+      const { duration } = await loadVideoMeta(clip.blob);
+      const rammi = await extractFrameAt(clip.blob, Math.min(t, Math.max(0, duration - 0.01)), "image/png");
+      const id = await addToStaging(rammi, {
+        mediaType: "image",
+        sourceTool: "skyjahreyfi-v3",
+        sourceToolName: "Skýjahreyfi V3",
+        name: `rammi-butur-${i + 1}.png`,
+      });
+      localStorage.setItem(BREYTA_KEY, JSON.stringify({ butur: i, outT: t, kedja: savedAt, timi: Date.now() }));
+      window.location.href = `${MYNDVINNSLA}?use=${encodeURIComponent(id)}`;
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Gat ekki sent rammann í Myndvinnslu.");
+    }
+  }
+
   useStagedSource(async (blob, item) => {
+    // Mynd úr Myndvinnslu er lagaður rammi ef minnismiðinn á við keðjuna sem er vistuð;
+    // annars er hún venjuleg upphafsmynd.
+    let midi: unknown = null;
+    try {
+      midi = JSON.parse(localStorage.getItem(BREYTA_KEY) ?? "null");
+      localStorage.removeItem(BREYTA_KEY);
+    } catch {
+      midi = null;
+    }
+    if (midi && item.sourceTool === "myndvinnsla") {
+      const saved = await loadResult(SAVED_KEY);
+      const gild = gildBreyting(midi, saved?.blobs.length ?? 0, saved?.timestamp ?? null, Date.now());
+      if (gild) {
+        setBreyttur({ ...gild, blob, url: URL.createObjectURL(blob) });
+        return;
+      }
+    }
     await addFile(new File([blob], item.name || `from-${item.sourceTool}.png`, { type: blob.type || "image/png" }));
   });
 
-  const aaetlun = kedjuAaetlun(settings.markSek, rammarFyrir(settings.wanEngine), FPS);
-  const baseName = source?.name?.replace(/\.[^.]+$/, "") || "myndband";
+  const aaetlun = kedjuAaetlun(settings.markSek, rammarFyrir(settings), FPS);
+  // Eftir endurhleðslu er upphafsmyndin ekki til og nafnið yrði alltaf „myndband“: stimpill
+  // síðustu vistunar gerir nafnið einkvæmt fyrir hverja keðju.
+  const baseName = `${source?.name?.replace(/\.[^.]+$/, "") || "myndband"}-${nafnStimpill(savedAt ?? Date.now())}`;
 
   async function sauma(list: Clip[]) {
     hreinsaSaum();
@@ -313,8 +408,11 @@ export default function SkyjahreyfiV3Client() {
 
   /** Keyrir keðjuna. `halda` = bæta við þá búta sem þegar eru komnir; `fra` = ramminn (sek) í
    * síðasta bút sem næsti bútur byrjar á, þegar notandi velur hann sjálfur. */
-  async function run(halda: boolean, fra?: number) {
-    const upphaf: Clip[] = halda
+  async function run(halda: boolean, fra?: number, breytt?: { butur: number; outT: number; blob: Blob; adeinsEinn?: boolean }) {
+    // Með „aðeins næsta bút“ haldast bútarnir þar á eftir og nýi búturinn er teiknaður að þeim.
+    const hali: Clip[] =
+      breytt?.adeinsEinn && settings.wanEngine === "fast" ? clipsRef.current.slice(breytt.butur + 2) : [];
+    let upphaf: Clip[] = halda
       ? clipsRef.current.map((c, i, all) => (fra != null && i === all.length - 1 ? { ...c, outT: fra } : c))
       : [];
     if (!halda && !sourceUploadRef.current) {
@@ -339,11 +437,18 @@ export default function SkyjahreyfiV3Client() {
     };
     let vantar: number;
     try {
+      if (breytt) {
+        // Keðjan er klippt við lagaða rammann; bútarnir á eftir eru teiknaðir upp á nýtt.
+        const haldid = clipsRef.current.slice(0, breytt.butur + 1);
+        const { duration } = await loadVideoMeta(haldid[haldid.length - 1].blob);
+        const outT = breytt.outT >= duration - 0.5 / FPS ? undefined : breytt.outT;
+        upphaf = haldid.map((c, i) => (i === haldid.length - 1 ? { ...c, outT } : c));
+      }
       vantar = butarEftir(
         settings.markSek,
         await maelaLengd(upphaf),
         upphaf.length,
-        rammarFyrir(settings.wanEngine),
+        rammarFyrir(settings),
         FPS,
       );
     } catch (err) {
@@ -351,11 +456,15 @@ export default function SkyjahreyfiV3Client() {
       return;
     }
     // Með handvirku vali er gerður einn bútur í einu, svo notandi velji rammann fyrir þann næsta.
-    const alls = upphaf.length + (settings.velja ? Math.min(1, vantar) : vantar);
-    // Lýsingunum er skipt á ALLA áætlaða búta, líka þegar einn er gerður í einu.
-    const aaetladir = upphaf.length + vantar;
+    const teiknaTil = upphaf.length + (hali.length > 0 ? 1 : settings.velja ? Math.min(1, vantar) : vantar);
+    // Talan sem sést telur líka bútana sem haldið er aftan við nýja bútinn.
+    const alls = teiknaTil + hali.length;
+    // Lýsingunum er skipt eftir áætluninni sem lengdarsleðinn sýnir, ekki eftir mældri lengd:
+    // klipping við valinn ramma styttir keðjuna og bætti annars við bút sem hliðraði skiptingunni.
+    // Bútar umfram áætlun fá síðustu lýsinguna.
+    const aaetladir = kedjuAaetlun(settings.markSek, rammarFyrir(settings), FPS).butar;
     const notadar: string[] = [];
-    if (halda && vantar === 0) {
+    if (halda && vantar === 0 && hali.length === 0) {
       sleppa("Keðjan er þegar orðin jafn löng og markið. Hækkaðu lengdina til að bæta við.");
       return;
     }
@@ -363,18 +472,32 @@ export default function SkyjahreyfiV3Client() {
     if (!halda) {
       clipsRef.current.forEach((c) => URL.revokeObjectURL(c.url));
       setClips([]);
+      gleymaBreytingu();
     }
+    // Eldri bútarnir sem víkja standa á síðunni þar til nýr bútur er kominn: bregðist
+    // teikningin hefur engu verið hent.
+    const hent = breytt ? clipsRef.current.slice(upphaf.length).filter((c) => !hali.includes(c)) : [];
+    if (breytt) setLaga(null);
     const abort = new AbortController();
     abortRef.current = abort;
     let list = [...upphaf];
     try {
-      for (let i = list.length; i < alls; i++) {
+      for (let i = list.length; i < teiknaTil; i++) {
         const nr = lysingFyrirBut(rod, i, aaetladir);
         const merki = rod.length > 1 ? ` · lýsing ${nr + 1}` : "";
         const wan = wanSettings(settings, settings.lysingar[nr]);
         if (!notadar.includes(settings.lysingar[nr])) notadar.push(settings.lysingar[nr]);
         let image = sourceUploadRef.current;
-        if (i > 0) {
+        let lastImage: string | undefined;
+        if (hali.length > 0) {
+          // Nýi búturinn endar á fyrsta ramma bútsins sem haldið er, svo skeytin gangi upp.
+          const endi = await extractFrameAt(hali[0].blob, 0, "image/png");
+          lastImage = await uploadForReplicate(endi, "reference-images");
+        }
+        if (breytt && i === upphaf.length) {
+          setStada({ butur: i + 1, alls, texti: `sendi lagaða rammann…${merki}` });
+          image = await uploadForReplicate(breytt.blob, "reference-images");
+        } else if (i > 0) {
           setStada({ butur: i + 1, alls, texti: `sæki síðasta ramma…${merki}` });
           const fyrri = list[i - 1];
           const { duration } = await loadVideoMeta(fyrri.blob);
@@ -391,6 +514,7 @@ export default function SkyjahreyfiV3Client() {
         setStada({ butur: i + 1, alls, texti: `ræsing${merki}` });
         const blob = await generateWanVideo(wan, image, {
           signal: abort.signal,
+          lastImage,
           onStatus: (p) =>
             setStada({
               butur: i + 1,
@@ -403,8 +527,14 @@ export default function SkyjahreyfiV3Client() {
             }),
         });
         list = [...list, { blob, url: URL.createObjectURL(blob) }];
-        setClips(list);
-        vistaKlipp(list);
+        const heild = [...list, ...hali];
+        setClips(heild);
+        // Lagaði ramminn er kominn inn í keðjuna: hann á ekki að ræsa aðra endurteikningu.
+        if (breytt && i === upphaf.length) {
+          gleymaBreytingu();
+          hent.forEach((c) => URL.revokeObjectURL(c.url));
+        }
+        vistaKlipp(heild);
         // Vistað eftir HVERN bút: greiddur bútur tapast ekki þótt næsti bregðist.
         const now = Date.now();
         setSavedAt(now);
@@ -412,13 +542,13 @@ export default function SkyjahreyfiV3Client() {
           key: SAVED_KEY,
           timestamp: now,
           mediaType: "video",
-          blobs: list.map((c) => c.blob),
+          blobs: heild.map((c) => c.blob),
           prompt: notadar.join(" | "),
           mode: "wan",
           sourceName: source?.name,
         });
       }
-      await sauma(list);
+      await sauma([...list, ...hali]);
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Skýjahreyfi V3 mistókst.";
       const stodvad = abort.signal.aborted;
@@ -458,6 +588,8 @@ export default function SkyjahreyfiV3Client() {
     vistaKlipp([]);
     hreinsaSaum();
     setSavedAt(null);
+    setLaga(null);
+    gleymaBreytingu();
     await clearResult(SAVED_KEY);
   }
 
@@ -474,7 +606,7 @@ export default function SkyjahreyfiV3Client() {
   const fast = settings.wanEngine === "fast";
   const vantarButa =
     clips.length > 0 && komidSek !== null
-      ? butarEftir(settings.markSek, komidSek, clips.length, rammarFyrir(settings.wanEngine), FPS)
+      ? butarEftir(settings.markSek, komidSek, clips.length, rammarFyrir(settings), FPS)
       : 0;
   const maHalda = vantarButa > 0;
   const rodGild = gildRod(settings.rod, settings.lysingar);
@@ -573,9 +705,9 @@ export default function SkyjahreyfiV3Client() {
                   type="button"
                   className="ac-btn ghost"
                   disabled={busy}
-                  onClick={() => update({ markSek: markFyrirButa(rodGild.length, rammarFyrir(settings.wanEngine), FPS) })}
+                  onClick={() => update({ markSek: markFyrirButa(rodGild.length, rammarFyrir(settings), FPS) })}
                 >
-                  Lengja í {markFyrirButa(rodGild.length, rammarFyrir(settings.wanEngine), FPS)} sek
+                  Lengja í {markFyrirButa(rodGild.length, rammarFyrir(settings), FPS)} sek
                 </button>
               </p>
             )}
@@ -632,8 +764,24 @@ export default function SkyjahreyfiV3Client() {
             </div>
             <p className="ac-hint">
               {fast
-                ? "Hraðlíkanið gerir 7,6 sek í einu og er eina vélin þar sem slökkva má á öryggissíunni."
-                : "A14B er fullt Wan 2.2: betri gæði, 6,3 sek í einu, hægara, og öryggissían er alltaf á."}
+                ? "Hraðlíkanið er eina vélin þar sem slökkva má á öryggissíunni."
+                : "A14B er fullt Wan 2.2: betri gæði, hægara, og öryggissían er alltaf á."}
+            </p>
+            <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <input
+                type="checkbox"
+                checked={settings.langirButar}
+                disabled={busy}
+                onChange={(e) => update({ langirButar: e.target.checked })}
+              />
+              <span>
+                Langir bútar ({tala((fast ? WAN_MAX_FRAMES : WAN_A14B_MAX_FRAMES) / FPS, 1)} sek í stað{" "}
+                {tala(RAMMAR_STUTT / FPS, 1)} sek)
+              </span>
+            </label>
+            <p className="ac-hint">
+              Mælt: af. Wan 2.2 er þjálfað á 5 sek bútum; í lengri bútum snýr hreyfingin oft aftur í
+              upphafsstöðuna, svo myndbandið kemst ekki áfram. Langir bútar eru færri greidd köll fyrir sömu lengd.
             </p>
             <div className="ac-settings">
               <label>
@@ -667,6 +815,43 @@ export default function SkyjahreyfiV3Client() {
                 </label>
               )}
             </div>
+            {fast && (
+              <label>
+                <span>Aukalíkan (LoRA)</span>
+                <select
+                  value={settings.loraPreset}
+                  disabled={busy}
+                  onChange={(e) => {
+                    const id = e.target.value as V3Lora;
+                    update({ loraPreset: id, loraScale: loraPreset(id).defaultScale });
+                  }}
+                >
+                  {V3_LORA.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.label}
+                    </option>
+                  ))}
+                </select>
+                <small className="ac-rec">
+                  {loraPreset(settings.loraPreset).hint}
+                  {settings.loraPreset !== "none" ? " Sama par er notað á alla búta." : ""}
+                </small>
+              </label>
+            )}
+            {fast && settings.loraPreset !== "none" && (
+              <label>
+                <span>Styrkur LoRA: {tala(settings.loraScale, 2)}</span>
+                <input
+                  type="range"
+                  min={0.2}
+                  max={1.5}
+                  step={0.05}
+                  value={settings.loraScale}
+                  disabled={busy}
+                  onChange={(e) => update({ loraScale: Number(e.target.value) })}
+                />
+              </label>
+            )}
             {fast && (
               <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 <input
@@ -719,6 +904,43 @@ export default function SkyjahreyfiV3Client() {
               )}
             </div>
           </section>
+
+          {breyttur && breyttur.butur < clips.length && !busy && (
+            <section className="ac-panel">
+              <h2>Lagaður rammi tilbúinn</h2>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={breyttur.url} alt="Lagaður rammi úr Myndvinnslu" style={{ maxWidth: 360, width: "100%", borderRadius: 8 }} />
+              <p className="ac-hint">
+                Bútur {breyttur.butur + 1} er klipptur við {formatSeconds(breyttur.outT)} s og næsti bútur byrjar á
+                lagaða rammanum.
+                {clips.length > breyttur.butur + 1
+                  ? ` ${clips.length - breyttur.butur - 1 === 1 ? `Bútur ${breyttur.butur + 2} verður teiknaður` : `Bútar ${breyttur.butur + 2}–${clips.length} verða teiknaðir`} upp á nýtt og eldri útgáfu hent.`
+                  : ""}{" "}
+                Skilin sjást í myndbandinu: ramminn á undan er ólagaður.
+                {fast && clips.length > breyttur.butur + 2
+                  ? ` „Endurgera aðeins bút ${breyttur.butur + 2}“ heldur bútunum þar á eftir og teiknar nýja bútinn að þeim; þeir eru ólagaðir, svo breyting á vexti gengur þá til baka í lok bútsins.`
+                  : ""}
+              </p>
+              <div className="ac-row">
+                <button type="button" className="ac-btn" onClick={() => void run(true, undefined, breyttur)}>
+                  Teikna áfram frá lagaða rammanum
+                </button>
+                {/* Aðeins hraðlíkanið tekur lokaramma; án hans næði nýi búturinn ekki að bútunum sem haldið er. */}
+                {fast && clips.length > breyttur.butur + 2 && (
+                  <button
+                    type="button"
+                    className="ac-btn ghost"
+                    onClick={() => void run(true, undefined, { ...breyttur, adeinsEinn: true })}
+                  >
+                    Endurgera aðeins bút {breyttur.butur + 2}
+                  </button>
+                )}
+                <button type="button" className="ac-btn ghost" onClick={gleymaBreytingu}>
+                  Hætta við
+                </button>
+              </div>
+            </section>
+          )}
 
           {settings.velja && maHalda && !busy && sidastaLengd > 0 && (
             <section className="ac-panel">
@@ -790,7 +1012,38 @@ export default function SkyjahreyfiV3Client() {
                     >
                       Sækja bút {i + 1} ({formatMediaBytes(clip.blob.size)})
                     </button>
+                    <button
+                      type="button"
+                      className="ac-btn ghost"
+                      disabled={busy}
+                      onClick={() => {
+                        if (laga?.i === i) return setLaga(null);
+                        void loadVideoMeta(clip.blob).then(({ duration }) => setLaga({ i, t: duration, duration }));
+                      }}
+                    >
+                      {laga?.i === i ? "Loka" : "Laga ramma og teikna áfram héðan"}
+                    </button>
                   </div>
+                  {laga?.i === i && (
+                    <div style={{ margin: "8px 0 12px" }}>
+                      <p className="ac-hint">
+                        Veldu rammann og opnaðu hann í Myndvinnslu. Lagaðu þar (t.d. Líkami) og veldu „Senda í…
+                        Skýjahreyfi V3“. Þá er þessi bútur klipptur við rammann og allt á eftir teiknað upp á nýtt.
+                      </p>
+                      <FramePicker
+                        blob={clip.blob}
+                        duration={laga.duration}
+                        value={laga.t}
+                        onChange={(t) => setLaga((prev) => (prev && prev.i === i ? { ...prev, t } : prev))}
+                        fps={FPS}
+                      />
+                      <div className="ac-row">
+                        <button type="button" className="ac-btn" onClick={() => void opnaIMyndvinnslu(i, laga.t)}>
+                          Opna rammann við {formatSeconds(laga.t)} s í Myndvinnslu
+                        </button>
+                      </div>
+                    </div>
+                  )}
                   <FrameSave
                     blob={clip.blob}
                     fps={FPS}
