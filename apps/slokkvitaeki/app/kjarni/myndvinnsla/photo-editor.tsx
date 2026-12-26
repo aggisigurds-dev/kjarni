@@ -104,6 +104,7 @@ const destinations = [
   ['Sviðsmynd', '/kjarni/artcraft/svidsmynd'],
   ['Breyta mynd', '/kjarni/artcraft/breyta'],
   ['Útvíkka', '/kjarni/artcraft/utvikka'],
+  ['Skýjahreyfi V3 (mynd í myndband, keðja)', '/kjarni/artcraft/skyjahreyfi-v3'],
   ['Skýjahreyfi V2 (mynd í myndband)', '/kjarni/artcraft/skyjahreyfi-v2'],
   ['Skýjahreyfimynd (mynd í myndband)', '/kjarni/artcraft/skyjahreyfimynd'],
   ['Móta (ritill)', '/kjarni/artcraft/mota'],
