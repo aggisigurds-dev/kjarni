@@ -598,3 +598,408 @@
     transition: none !important;
   }
 }
+
+/* --- Sleðinn í einni línu: heiti, braut, gildi og núllstilling --- */
+.slider {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+
+.slider[data-bare] {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.sliderName {
+  color: #40506e;
+  font-size: 0.8rem;
+}
+
+.sliderValue {
+  gap: 4px;
+}
+
+.slider output {
+  min-width: 2.4ch;
+  text-align: right;
+  font-weight: 650;
+}
+
+.editor button.zero {
+  min-width: 30px;
+  min-height: 30px;
+  padding: 0;
+  border-color: transparent;
+  background: transparent;
+  color: #40506e;
+}
+
+.editor button.zero:disabled {
+  visibility: hidden;
+}
+
+/* Tveir sleðar hlið við hlið: heitið fer upp fyrir brautina. */
+.pairedSliders .slider {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.pairedSliders .sliderName {
+  grid-column: 1;
+}
+
+.pairedSliders .sliderValue {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.pairedSliders .slider input {
+  grid-column: 1 / -1;
+}
+
+.tip {
+  margin: 0;
+  color: #4d5a73;
+  font-size: 0.8rem;
+}
+
+/* --- Sími: myndin fær plássið, stýringarnar eru þéttar --- */
+@media (max-width: 680px) {
+  .editor {
+    padding: 4px 4px max(8px, env(safe-area-inset-bottom));
+  }
+
+  .header {
+    gap: 6px;
+    margin-bottom: 4px;
+    padding-inline: 2px;
+  }
+
+  .header h1 {
+    font-size: 1rem;
+  }
+
+  .editor button,
+  .toolLink,
+  .iconButton,
+  .send,
+  .editor .send select {
+    min-height: 36px;
+    padding-block: 4px;
+    border-radius: 10px;
+  }
+
+  .iconButton {
+    width: 36px;
+  }
+
+  .workspace {
+    gap: 4px;
+  }
+
+  .preview,
+  .controls {
+    padding: 4px;
+    border-radius: 12px;
+    box-shadow: none;
+  }
+
+  .stage {
+    border-radius: 9px;
+  }
+
+  .stage canvas {
+    max-height: 50dvh;
+  }
+
+  .actions {
+    gap: 5px;
+    margin-top: 4px;
+  }
+
+  .send {
+    flex: 1;
+  }
+
+  .send {
+    padding-block: 0;
+    justify-content: flex-start;
+  }
+
+  .send svg {
+    flex: none;
+  }
+
+  .editor .send select {
+    flex: 1;
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+    min-height: 34px;
+    padding-block: 0;
+    text-overflow: ellipsis;
+  }
+
+  /* Stærð myndarinnar og skýringartextar taka pláss frá myndinni. */
+  .dimensions,
+  .tip {
+    display: none;
+  }
+
+  .controls,
+  .panel {
+    gap: 4px;
+  }
+
+  .switcher:not(.header .switcher) {
+    padding: 2px;
+    border-radius: 10px;
+  }
+
+  .editor .controls .switcher > button {
+    min-height: 34px;
+    border-radius: 8px;
+  }
+
+  .editor .choices button {
+    min-height: 32px;
+    padding-inline: 11px;
+  }
+
+  .choices {
+    margin-inline: -4px;
+    padding-inline: 4px;
+  }
+
+  .slider input {
+    height: 34px;
+  }
+
+  .editor button.foldHead {
+    min-height: 32px;
+  }
+
+  .brushes button {
+    min-height: 44px;
+  }
+}
+
+/* --- Sími: myndin fyllir skjáinn; neðst eru aðeins sleði, tólaræma og flipar --- */
+@media (max-width: 680px) {
+  .editor {
+    padding: 0;
+    background: #fff;
+  }
+
+  .shell:has(.workspace) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    height: 100dvh;
+  }
+
+  .workspace,
+  .preview {
+    display: contents;
+  }
+
+  .header {
+    grid-area: 1 / 1;
+    margin: 0;
+    padding: 4px 0 4px 6px;
+    gap: 4px;
+  }
+
+  .header h1,
+  .shell:has(.workspace) .toolLink span {
+    display: none;
+  }
+
+  .shell:not(:has(.workspace)) {
+    padding: 6px;
+  }
+
+  .shell:not(:has(.workspace)) .header h1 {
+    display: block;
+  }
+
+  .shell:has(.workspace) .toolLink {
+    width: 36px;
+    padding-inline: 0;
+  }
+
+  .notice {
+    grid-column: 1 / -1;
+    margin: 0 6px 4px;
+  }
+
+  .actions {
+    grid-area: 1 / 2;
+    justify-content: flex-end;
+    margin: 0;
+    padding: 4px 6px 4px 4px;
+    gap: 4px;
+  }
+
+  .actions .primary {
+    margin-left: 0;
+    padding-inline: 12px;
+  }
+
+  .send {
+    flex: 0 1 8.5rem;
+  }
+
+  .stage {
+    grid-area: 2 / 1 / 3 / -1;
+    min-height: 0;
+    border-radius: 0;
+  }
+
+  .stage canvas {
+    max-width: 100%;
+    max-height: 100%;
+  }
+
+  .controls {
+    grid-area: 3 / 1 / 4 / -1;
+    max-height: 46dvh;
+    overflow-y: auto;
+    padding: 2px 6px max(4px, env(safe-area-inset-bottom));
+    border: 0;
+    border-radius: 0;
+    gap: 0;
+  }
+
+  .panel {
+    gap: 2px;
+  }
+
+  /* Röðin neðan við myndina: undirval, sleði, tólaræma, annað, og fliparnir neðst. */
+  .controls > .switcher {
+    order: 2;
+    margin-top: 2px;
+    padding: 3px 0 0;
+    border-top: 1px solid #e3e8f1;
+    border-radius: 0;
+    background: transparent;
+  }
+
+  .panel > .switcher {
+    order: -3;
+  }
+
+  .panel > .slider {
+    order: -2;
+  }
+
+  .panel > .choices {
+    order: -1;
+  }
+
+  .editor .controls > .switcher > button {
+    min-height: 38px;
+    box-shadow: none;
+    border-color: transparent;
+  }
+
+  .editor .controls > .switcher > button[aria-pressed='true'] {
+    background: #e4ecff;
+    color: #123a94;
+  }
+
+  .editor .panel > .switcher > button {
+    min-height: 30px;
+    font-size: 0.8rem;
+  }
+
+  /* Tólaræman: aðeins heiti, ekki takkar. */
+  .editor .choices button {
+    min-height: 36px;
+    padding-inline: 10px;
+    border-color: transparent;
+    background: transparent;
+    color: #40506e;
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  .editor .choices button[aria-pressed='true'] {
+    border-color: transparent;
+    background: transparent;
+    color: #1f55c4;
+    font-weight: 750;
+  }
+
+  .slider {
+    padding-inline: 4px;
+  }
+
+  .slider input {
+    height: 36px;
+  }
+
+  .fold {
+    border-top: 0;
+  }
+
+  .editor button.foldHead {
+    min-height: 28px;
+    font-size: 0.8rem;
+    color: #5a6884;
+  }
+}
+
+@media (max-width: 680px) {
+  /* Andlitaskipti er á upphafsskjánum; efsta línan er fyrir myndina sem er opin. */
+  .shell:has(.workspace) .toolLink {
+    display: none;
+  }
+
+  /* „Val og núllstilling“ er tákn í sleðalínunni; innihaldið opnast undir tólaræmunni. */
+  .panel {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  .panel > * {
+    grid-column: 1 / -1;
+  }
+
+  .panel > .slider {
+    grid-column: 1;
+  }
+
+  .panel > .fold {
+    display: contents;
+  }
+
+  .editor button.foldHead {
+    order: -2;
+    grid-column: 2;
+    width: 36px;
+    min-height: 36px;
+    justify-content: center;
+    padding: 0;
+    border-radius: 10px;
+    color: #40506e;
+  }
+
+  .foldHead > span {
+    display: none;
+  }
+
+  .editor button.foldHead[aria-expanded='true'] {
+    background: #e4ecff;
+    color: #123a94;
+  }
+
+  .editor button.foldHead[data-edited] {
+    color: #d81b77;
+  }
+
+  .foldBody {
+    order: 1;
+    grid-column: 1 / -1;
+    padding: 4px 0;
+  }
+}
