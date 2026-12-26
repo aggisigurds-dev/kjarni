@@ -96,6 +96,9 @@ export function RoomGataOverlays({ width, height }: { width: number; height: num
         const primaryId = primaryRoomBoxId(objects, room.ids);
         const box = objects.find((o) => o.id === primaryId);
         if (!box || box.type !== "rect" || !isDrawnVisible(box, layers)) return null;
+        const valid = selectedIds.some((id) => room.ids.includes(id));
+        // Rými úr veggjum koma tugum saman: takkarnir birtast þegar rýmið er valið eða göt eru skráð, annars hyldu þeir allt.
+        if (box.ur === "veggir" && !valid && !room.gataCount) return null;
         const origin = screenFromWorld({ x: box.x, y: box.y }, camera);
         const w = Math.abs(box.width) * camera.scale;
         const h = Math.abs(box.height) * camera.scale;
@@ -105,7 +108,6 @@ export function RoomGataOverlays({ width, height }: { width: number; height: num
         const left = origin.x + (midja ? midja.x * camera.scale : w / 2);
         const top = origin.y + (midja ? midja.y * camera.scale + 18 * camera.scale + 14 : h / 2);
         if (left < -60 || top < -30 || left > width + 60 || top > height + 30) return null;
-        const selected = selectedIds.some((id) => room.ids.includes(id));
         return (
           <div
             key={room.key}
@@ -114,7 +116,7 @@ export function RoomGataOverlays({ width, height }: { width: number; height: num
           >
             <RoomGataStepper
               variant="canvas"
-              muted={!selected}
+              muted={!valid}
               value={room.gataCount}
               onChange={(n) => useBoardStore.getState().setRoomGataCount(room.key, n)}
             />

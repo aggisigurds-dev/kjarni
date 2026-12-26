@@ -29,6 +29,132 @@ export function localCorners(obj: { width: number; height: number; horn?: number
   return horn.map((v, i) => v * (i % 2 === 0 ? obj.width : obj.height));
 }
 
+type Rymiskassi = { c: number; s: number; u0: number; u1: number; v0: number; v1: number };
+
+/** Minnsti rétthyrningurinn utan um hornin, lagður að hliðunum svo skakkt hús mælist rétt. (c, s) er stefna u-ássins. */
+function rymiskassi(points: number[]): Rymiskassi | null {
+  const n = points.length / 2;
+  let best: Rymiskassi | null = null;
+  for (let i = 0; i < n; i += 1) {
+    const a = hornNr(points, i);
+    const b = hornNr(points, (i + 1) % n);
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    if (len < 1e-9) continue;
+    const [c, s] = [(b.x - a.x) / len, (b.y - a.y) / len];
+    let [u0, u1, v0, v1] = [Infinity, -Infinity, Infinity, -Infinity];
+    for (let j = 0; j < n; j += 1) {
+      const p = hornNr(points, j);
+      const u = c * p.x + s * p.y;
+      const v = c * p.y - s * p.x;
+      u0 = Math.min(u0, u);
+      u1 = Math.max(u1, u);
+      v0 = Math.min(v0, v);
+      v1 = Math.max(v1, v);
+    }
+    if (!best || (u1 - u0) * (v1 - v0) < (best.u1 - best.u0) * (best.v1 - best.v0)) best = { c, s, u0, u1, v0, v1 };
+  }
+  return best;
+}
+
+/** Breidd og lengd rýmisins. `hornrett` = rýmið fyllir rétthyrninginn (≥ 97 %); annars eru tölurnar MESTA breidd og
+ * lengd (L-laga rými). */
+export function rymisMal(points: number[]): { breidd: number; lengd: number; hornrett: boolean } | null {
+  const flotur = shoelaceArea(points);
+  if (points.length < 6 || flotur <= 0) return null;
+  const k = rymiskassi(points);
+  if (!k) return null;
+  const [h1, h2] = [k.u1 - k.u0, k.v1 - k.v0];
+  return { breidd: Math.min(h1, h2), lengd: Math.max(h1, h2), hornrett: flotur >= 0.97 * h1 * h2 };
+}
+
+const malTala = (dilar: number, dilarAMetra: number) => (Math.round((dilar / dilarAMetra) * 20) / 20).toFixed(2).replace(".", ",");
+
+/** Mælistika milli gagnstæðra veggja rýmisins, í sömu hnitum og hornin. (tx, ty) = miðja tölunnar. */
+export type Maelistika = { ax: number; ay: number; bx: number; by: number; lengd: number; tx: number; ty: number };
+
+/** Það sem stikurnar mega ekki leggjast yfir: merking rýmisins (nafn, m², númer), og stærð tölunnar á stikunni. */
+export type Stikurymi = { merki: { x: number; y: number; b: number; h: number } | null; tala: { b: number; h: number } };
+
+type Reitur = { p0: number; p1: number; q0: number; q1: number };
+const reitirSkarast = (a: Reitur, b: Reitur) => a.p0 < b.p1 && b.p0 < a.p1 && a.q0 < b.q1 && b.q0 < a.q1;
+
+/** Stikurnar tvær: strik milli veggja í hvora átt hússins þar sem rýmið er breiðast, til hliðar við merkinguna.
+ * Mælt á hornunum sjálfum, svo talan og m² geta ekki sagt sitthvað. Rúmist þær ekki án þess að hylja merkinguna eða
+ * hvor aðra kemur engin: þá stendur breidd × lengd í merkingunni. */
+export function maelistikur(points: number[], rymi: Stikurymi = { merki: null, tala: { b: 0, h: 0 } }): Maelistika[] {
+  if (points.length < 6 || shoelaceArea(points) <= 0) return [];
+  const k = rymiskassi(points);
+  if (!k) return [];
+  const n = points.length / 2;
+  const { c, s } = k;
+  const iUv = (x: number, y: number) => [c * x + s * y, c * y - s * x] as const;
+  const ur = (u: number, v: number): Punktur => ({ x: c * u - s * v, y: s * u + c * v });
+  const uv = Array.from({ length: n }, (_, i) => iUv(hornNr(points, i).x, hornNr(points, i).y));
+  // Reitir sem þegar eru teknir, í (u, v). `lina` = strik fyrri stikunnar: talan má ekki liggja á því.
+  const tekid: Reitur[] = [];
+  let lina: Reitur | null = null;
+  if (rymi.merki) {
+    const { x, y, b, h } = rymi.merki;
+    const horn = [iUv(x, y), iUv(x + b, y), iUv(x + b, y + h), iUv(x, y + h)];
+    const [us, vs] = [horn.map((p) => p[0]), horn.map((p) => p[1])];
+    tekid.push({ p0: Math.min(...us), p1: Math.max(...us), q0: Math.min(...vs), q1: Math.max(...vs) });
+  }
+  const nidur: Maelistika[] = [];
+  for (const as of [0, 1] as const) {
+    // `as` = ásinn sem stikan liggur eftir; `t` = staða hennar á hinum ásnum.
+    const [t0, t1] = as === 0 ? [k.v0, k.v1] : [k.u0, k.u1];
+    const reitur = (p0: number, p1: number, t: number, h: number): Reitur =>
+      as === 0 ? { p0, p1, q0: t - h / 2, q1: t + h / 2 } : { p0: t - h / 2, p1: t + h / 2, q0: p0, q1: p1 };
+    const bil: { fra: number; til: number; t: number }[] = [];
+    for (let i = 0; i <= 40; i += 1) {
+      const t = t0 + (t1 - t0) * (0.08 + (0.84 * i) / 40);
+      const skurdir: number[] = [];
+      for (let j = 0; j < n; j += 1) {
+        const [p, q] = [uv[j]!, uv[(j + 1) % n]!];
+        const [pt, qt] = [p[1 - as]!, q[1 - as]!];
+        if (pt > t !== qt > t) skurdir.push(p[as]! + ((q[as]! - p[as]!) * (t - pt)) / (qt - pt));
+      }
+      skurdir.sort((a, b) => a - b);
+      for (let j = 0; j + 1 < skurdir.length; j += 2) bil.push({ fra: skurdir[j]!, til: skurdir[j + 1]!, t });
+    }
+    const lengst = Math.max(0, ...bil.map((b) => b.til - b.fra));
+    let best: { fra: number; til: number; t: number; m: number; verd: number } | null = null;
+    for (const b of bil) {
+      const l = b.til - b.fra;
+      if (!(l > 0) || l < lengst * 0.96 || l < rymi.tala.b * 1.25) continue;
+      const strik = reitur(b.fra, b.til, b.t, 0);
+      if (tekid.some((r) => reitirSkarast(strik, r))) continue;
+      // Helst þar sem rýmið er breiðast, nálægt vegg, og talan á miðju strikinu.
+      const jadar = Math.min(b.t - t0, t1 - b.t) / (t1 - t0);
+      for (const hl of [0.5, 0.38, 0.62, 0.28, 0.72]) {
+        const m = b.fra + l * hl;
+        if (Math.min(m - b.fra, b.til - m) < rymi.tala.b * 0.6) continue;
+        const tala = reitur(m - rymi.tala.b / 2, m + rymi.tala.b / 2, b.t, rymi.tala.h);
+        if (tekid.some((r) => reitirSkarast(tala, r)) || (lina && reitirSkarast(tala, lina))) continue;
+        const verd = (1 - l / lengst) * 12 + Math.abs(jadar - 0.16) + (b.t - t0 > t1 - b.t ? 0.03 : 0) + Math.abs(hl - 0.5) * 0.4;
+        if (!best || verd < best.verd) best = { ...b, m, verd };
+      }
+    }
+    if (!best) return [];
+    const stadur = (p: number) => (as === 0 ? ur(p, best!.t) : ur(best!.t, p));
+    const [a, b, t] = [stadur(best.fra), stadur(best.til), stadur(best.m)];
+    nidur.push({ ax: a.x, ay: a.y, bx: b.x, by: b.y, lengd: best.til - best.fra, tx: t.x, ty: t.y });
+    tekid.push(reitur(best.m - rymi.tala.b / 2, best.m + rymi.tala.b / 2, best.t, rymi.tala.h));
+    lina = reitur(best.fra, best.til, best.t, 0);
+  }
+  return nidur;
+}
+
+/** Talan á stikunni, námunduð eins og `rymisMalTexti`. */
+export const stikuTexti = (lengd: number, dilarAMetra: number): string => (dilarAMetra > 0 ? `${malTala(lengd, dilarAMetra)} m` : "");
+
+/** „3,20 × 4,45 m" — námundað að 5 cm, sem er upplausn hólfavélarinnar. L-laga rými: „mest 3,20 × 4,45 m". */
+export function rymisMalTexti(points: number[], dilarAMetra: number): string {
+  const m = dilarAMetra > 0 ? rymisMal(points) : null;
+  if (!m) return "";
+  return `${m.hornrett ? "" : "mest "}${malTala(m.breidd, dilarAMetra)} × ${malTala(m.lengd, dilarAMetra)} m`;
+}
+
 /** Umgjörð hornanna + hlutföllin innan hennar. null = ekki nothæft rými (færri en 3 horn eða ekkert flatarmál). */
 export function polygonBox(points: number[]) {
   if (points.length < 6) return null;
@@ -118,7 +244,8 @@ export function addCorner(
   return { kind: "added", points: [...points, p.x, p.y] };
 }
 
-function innan(points: number[], p: Punktur) {
+/** Er punkturinn inni í fjölhyrningnum? */
+export function innan(points: number[], p: Punktur): boolean {
   const n = points.length / 2;
   let inni = false;
   for (let i = 0, j = n - 1; i < n; j = i, i += 1) {

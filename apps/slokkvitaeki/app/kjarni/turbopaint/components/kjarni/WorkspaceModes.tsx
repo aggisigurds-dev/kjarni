@@ -54,7 +54,8 @@ export function WorkspaceModes({ onAction, analysis }: {
       <div className="tp-workspace-actions">
         <div className="tp-action-list" role="group" aria-label="Verkfæri vinnuhams">
           {(actions[mode] ?? getHamur(mode).adgerdir).map((id) => (
-            <button key={id} type="button" className="tp-action-button" title={ADGERDIR[id].titill}
+            <button key={id} type="button" className={`tp-action-button ${id === "finna-rymi" ? "min-h-11!" : ""}`} title={ADGERDIR[id].titill}
+              data-adgerd={id}
               onClick={() => onAction(id)}>
               {ADGERDIR[id].takn}
               {id === "croppa-oft" ? "Skera til" : id === "teikna-ei60" ? "EI-60" : id === "ei" ? "Lesa EI" : ADGERDIR[id].texti}

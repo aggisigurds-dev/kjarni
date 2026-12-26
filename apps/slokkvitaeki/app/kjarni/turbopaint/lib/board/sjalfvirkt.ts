@@ -860,7 +860,8 @@ export async function keyraSjalfvirkt(planId: string, deps: SjalfvirktDeps): Pro
     let haedir = gogn?.haedir ?? [];
     try {
       const u = await saekjaUttekt(cid);
-      taeki = u.taeki;
+      // Náðist listinn ekki er eldri listinn notaður, annars enginn: tóm skrá myndi segja „ekkert skráð“ og öll tækin yrðu Nýtt
+      taeki = u.taekiThekkt ? u.taeki : gogn?.taekiThekkt === false ? null : taeki;
       haedir = u.haedir;
     } catch {
       /* eldri listinn */

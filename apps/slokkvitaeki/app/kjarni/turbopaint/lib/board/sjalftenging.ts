@@ -12,7 +12,7 @@
  *     sjálfkrafa við næstu vistun (sama regla).
  * Hreinar aðgerðir — engin skrif. */
 
-import { erNyttLykill, erStimpilMerki, fjold, lykillTakns, type TaekjaLykill } from "./merkjasafn";
+import { erNyttLykill, erStimpilMerki, erTillagaArnolds, fjold, lykillTakns, type TaekjaLykill } from "./merkjasafn";
 import type { BoardObject, SymbolObject } from "./types";
 
 export type TaekjaTegund = TaekjaLykill;
@@ -190,6 +190,7 @@ export function takaFraFyrirTegund(objects: BoardObject[], sjodur: TaekjaSjodur)
     if (o.type !== "symbol" || o.hidden || erLesturTakn(o)) continue;
     if (String(o.name || "").startsWith("165.BR1")) continue;
     if (!erOtengtTaekjaTakn(o) && !erNyttTakn(o)) continue;
+    if (erTillagaArnolds(o.uttektUnitId)) continue; // vistunin tengir hana ekki heldur
     const k = tegundTakns(o.symbolId);
     if (k && sjodur.taka([k])) n++;
   }

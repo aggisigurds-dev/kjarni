@@ -425,6 +425,7 @@ export function TopBar({
       {submission}
       <Button
         size="sm"
+        variant="ghost"
         className="hidden text-stone-200 hover:bg-white/10 hover:text-white sm:inline-flex"
         title="Flytja út PNG / PDF / JSON"
         onClick={onExport}

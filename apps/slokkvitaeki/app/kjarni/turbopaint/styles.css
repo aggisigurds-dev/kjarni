@@ -274,7 +274,7 @@ body:has(.tp-root),
 
 .tp-mode-button:hover,
 .tp-action-button:hover,
-.tp-linked-floor button:hover {
+.tp-tengi:hover {
   background: #233e60;
   color: #fff;
 }
@@ -295,8 +295,7 @@ body:has(.tp-root),
   display: none;
 }
 
-.tp-workspace-actions,
-.tp-linked-floor {
+.tp-workspace-actions {
   display: flex;
   min-width: 0;
   align-items: center;
@@ -317,7 +316,7 @@ body:has(.tp-root),
 
 .tp-action-button,
 .tp-save-action,
-.tp-linked-floor button {
+.tp-tengi {
   display: inline-flex;
   flex: none;
   align-items: center;
@@ -350,19 +349,42 @@ body:has(.tp-root),
 
 .tp-workspace button:focus-visible,
 .tp-save-action:focus-visible,
-.tp-linked-floor button:focus-visible {
+.tp-tengi:focus-visible {
   outline: 2px solid #ffc29e;
   outline-offset: -2px;
 }
 
-.tp-linked-floor {
-  justify-content: space-between;
-  color: #bbcee5;
-  font-size: 0.75rem;
+/* Ein lína: „← Slökkvitæki", samantekt veggjanna, staða tengingar og „Staður og hæð" (VeggjaYfirlit) */
+.tp-samantekt-lina {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.15rem 0.6rem;
 }
 
-.tp-linked-floor button {
-  min-height: 1.55rem;
+.tp-tengi {
+  min-height: 1.75rem;
+  border: 1px solid #3b5271;
+}
+
+/* „← Slökkvitæki" (TilBakaIApp): alltaf fremst og aldrei klippt, textinn við hliðina víkur í síma */
+.tp-til-baka {
+  background: #233e60;
+}
+.tp-tenging-texti {
+  min-width: 0;
+  color: #bbcee5;
+  font-size: 0.75rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (pointer: coarse) {
+  .tp-tengi {
+    min-height: 2.75rem;
+    padding-inline: 0.75rem;
+  }
 }
 
 .tp-root .tp-drawing-surface {
@@ -430,6 +452,45 @@ body:has(.tp-root),
   .tp-analysis-sheet {
     border-radius: 0.9rem 0.9rem 0 0;
   }
+}
+
+/* Sími í „Tölvusíðu" með stækkaðar stikur: skjárinn er 980 px en stikan aðeins ~560 px eftir stækkun, svo sm:-brotin í
+   Tailwind miða við ranga breidd. Sömu styttingar og á mjóum síma; það sem hverfur af stikunni er í valmyndinni (⋮). */
+[data-tp-throngt] .tp-mode-full {
+  display: none;
+}
+[data-tp-throngt] .tp-mode-short {
+  display: inline;
+}
+[data-tp-throngt] .tp-topbar :is(.sm\:inline-flex, .sm\:inline, .sm\:flex, .sm\:block, .md\:flex, .md\:block, .md\:inline, .lg\:inline, .xl\:inline) {
+  display: none;
+}
+/* „Vista í úttekt" sést alltaf: heitið og leitin gefa eftir */
+[data-tp-throngt] .tp-topbar > * {
+  min-width: 0;
+}
+[data-tp-throngt] .tp-topbar > :is(button, a) {
+  flex: none;
+}
+[data-tp-throngt] .tp-topbar [data-tp-board-name] {
+  flex: 1 1 6rem;
+  width: 6rem;
+}
+[data-tp-throngt] .tp-topbar > div:has(input[placeholder]) {
+  flex: 1 1 5rem;
+}
+[data-tp-throngt] .tp-topbar > div input {
+  width: 100%;
+  min-width: 0;
+}
+.tp-tenging-ein {
+  flex: 1;
+}
+[data-tp-throngt] .tp-tenging-texti:not(.tp-tenging-ein) {
+  display: none;
+}
+.tp-root :is(.tp-workspace, .tp-mobile-dock) {
+  zoom: var(--tp-ui, 1);
 }
 
 .tp-projects {

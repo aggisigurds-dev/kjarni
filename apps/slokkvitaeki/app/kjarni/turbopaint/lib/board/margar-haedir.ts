@@ -404,7 +404,7 @@ export function tengjaVidHaed(
       for (const m of markers) {
         const k = merkiLykill(m.unitId);
         if (aBordi.has(k) || !innanSvaedis(m, svaedi)) continue;
-        nyTakn.push(taknFyrirMerki(m, opts.taeki ?? [], mynd, frum, opts.staerd, opts.grunnT ?? grunnStaerdHaedar(til), svaedi));
+        nyTakn.push(taknFyrirMerki(m, opts.taeki ?? [], mynd, frum, opts.staerd, opts.grunnT ?? grunnStaerdHaedar(til), svaedi, til.id));
         merki.push(k);
       }
       const veggirAMynd = objects.some((o) => erVeggur(o) && o.parentId === mynd.id);

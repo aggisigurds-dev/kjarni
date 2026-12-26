@@ -252,3 +252,139 @@
   --wb-field-bg: inherit;
   --wb-focus: inherit;
 }
+
+/* Gallery polish: visual presentation only, with distinct empty preview states.
+   Never substitute an unrelated model image for an unavailable thumbnail. */
+.wb-dashboard {
+  scrollbar-color: #5b5650 #1a1b1d;
+}
+.wb-dashboard * {
+  scrollbar-color: #5b5650 #1f2022;
+}
+.wb-dashboard input::placeholder,
+.wb-dashboard textarea::placeholder {
+  color: #aaa49b;
+  opacity: 1;
+}
+.wb-dashboard .dw-project-card {
+  background: linear-gradient(165deg, #292827, #202123 66%);
+  border-color: #43413c;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 4%), 0 3px 14px rgb(0 0 0 / 16%);
+}
+.wb-dashboard .dw-project-card:hover {
+  border-color: #b69a66;
+}
+.wb-dashboard .dw-project-image {
+  background: radial-gradient(ellipse at 50% 35%, #4b4134, #252527 75%);
+  border-bottom: 1px solid #403a32;
+}
+.wb-dashboard .dw-project-image-empty {
+  aspect-ratio: 2 / 1;
+  background:
+    linear-gradient(0deg, rgb(21 22 24 / 10%), rgb(21 22 24 / 65%)),
+    linear-gradient(90deg, rgb(199 166 105 / 6%) 1px, transparent 1px),
+    linear-gradient(0deg, rgb(199 166 105 / 6%) 1px, transparent 1px),
+    radial-gradient(ellipse at 50% 40%, #3b3428, #242527 82%);
+  background-size: auto, 22px 22px, 22px 22px, auto;
+}
+.wb-dashboard .dw-project-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  color: #aaa08e;
+  font-size: 11px;
+  font-weight: 500;
+}
+.wb-dashboard .dw-project-placeholder-icon {
+  display: grid;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border: 1px solid #615443;
+  border-radius: 11px;
+  color: #d4b77d;
+  background: #292822;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 5%);
+}
+.wb-dashboard .dw-project-caption {
+  border-top: 1px solid rgb(255 255 255 / 3%);
+}
+@media (width < 640px) {
+  .wb-dashboard .dw-project-placeholder {
+    gap: 4px;
+    font-size: 10px;
+  }
+  .wb-dashboard .dw-project-placeholder-icon {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+  }
+}
+
+/* Phone move dock — a light work surface (readable slate-ink text, per the
+   rule at the top of this file) in the bench's own materials: cream panel,
+   the same satin-gold edge as the chrome, bronze only for the main action. */
+.wb-theme .wb-dock {
+  background: var(--wb-panel);
+  border-top: 1px solid var(--wb-panel-border);
+  box-shadow: 0 -10px 28px rgb(20 18 15 / 16%);
+}
+.wb-theme .wb-dock::before {
+  content: '';
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  top: 0;
+  height: 1px;
+  pointer-events: none;
+  background: linear-gradient(90deg, transparent, #b79556 25%, #d8bd86 50%, #977543 75%, transparent);
+}
+/* A finger-sized key: field white on cream, tool border, pressed = tool hover. */
+.wb-theme .wb-key {
+  border: 1px solid var(--wb-tool-border);
+  border-radius: 10px;
+  background: var(--wb-field-bg);
+  color: var(--wb-ink);
+}
+.wb-theme .wb-key:active {
+  background: var(--wb-tool-hover);
+}
+/* Secondary gold: outlined, never filled — the fill belongs to the bronze button. */
+.wb-theme .wb-key-gold {
+  border: 1px solid #a88547;
+  border-radius: 10px;
+  background: var(--wb-field-bg);
+  color: var(--wb-label);
+}
+.wb-theme .wb-key-gold:active {
+  background: var(--wb-tool-hover);
+}
+/* A recessed tray that groups related keys (align, each nudge axis). */
+.wb-theme .wb-well {
+  border: 1px solid var(--wb-tool-border);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--wb-tool-hover) 55%, transparent);
+}
+/* Material 3 asks for 48 dp touch targets: this grows the hit area 4 px each
+   way without growing the key (chips stay 40 px to the eye, 48 px to a finger). */
+.wb-theme .wb-hit {
+  position: relative;
+}
+.wb-theme .wb-hit::after {
+  content: '';
+  position: absolute;
+  inset: -4px;
+}
+/* The M3 bottom-sheet drag handle: 32 × 4, on-surface-variant at low strength. */
+.wb-theme .wb-handle {
+  position: absolute;
+  left: 50%;
+  top: 6px;
+  width: 32px;
+  height: 4px;
+  border-radius: 999px;
+  transform: translateX(-50%);
+  background: color-mix(in srgb, var(--wb-ink-mute) 45%, transparent);
+  pointer-events: none;
+}

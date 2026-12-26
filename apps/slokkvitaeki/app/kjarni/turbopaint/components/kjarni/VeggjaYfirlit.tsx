@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { BrickWall, ChevronDown, ChevronRight } from "lucide-react";
 import { useBoardStore } from "../../lib/board/store";
 import { VEGG_HEITI, VEGG_LITIR } from "../../lib/board/veggja-leidretting";
@@ -9,19 +9,25 @@ import { VEGG_TEGUNDIR, veggjaSamantekt } from "../../lib/board/veggja-samantekt
 /* Samantekt veggjagreiningarinnar — ein stika undir efsta banner, samanfellanleg (Agnar 26.10.2026: „betri automatic
  * samantekt, auka stiku fyrir neðan efsta bannerinn, collapsable, með helstu hjálpargreiningartölunum fyrir veggina").
  * Samanfelld: ein lína með helstu tölunum. Opin: tegundir veggja (fjöldi + metrar), rými, tæki og athugasemdir um kvarða
- * og óflokkaða búta. Les aðeins borðið (lib/board/veggja-samantekt.ts) — skrifar ekkert, kemur því aldrei í veg fyrir vistun. */
+ * og óflokkaða búta. 25.12.2026: leiðin til baka í appið og „Staður og hæð" standa í sömu línu (voru sér stika undir
+ * þessari) svo teikningin fái hæðina. Les aðeins borðið (lib/board/veggja-samantekt.ts) — skrifar ekkert, kemur því aldrei í veg fyrir vistun. */
 
 const tala = (n: number) => n.toLocaleString("is-IS", { maximumFractionDigits: 1 });
 const metrar = (m: number | null) => (m == null ? "—" : `${tala(m)} m`);
 
-export function VeggjaYfirlit() {
+export function VeggjaYfirlit({ fremst, tenging, aftast }: {
+  /** „← Slökkvitæki" */ fremst?: ReactNode;
+  /** staða tengingar við úttektina í orðum */ tenging?: string;
+  /** „Staður og hæð" */ aftast?: ReactNode;
+} = {}) {
   const objects = useBoardStore((s) => s.objects);
   const pixelsPerMeter = useBoardStore((s) => s.pixelsPerMeter);
   // Samanfelld sjálfgefið alls staðar — ein lína með helstu tölunum; teikningin fær plássið (sama hugsun og Magntaflan á síma).
   const [opin, setOpin] = useState(false);
   const s = useMemo(() => veggjaSamantekt(objects, pixelsPerMeter), [objects, pixelsPerMeter]);
 
-  if (!s.veggir && !s.rymi) return null;
+  const samantekt = !!(s.veggir || s.rymi);
+  if (!samantekt && !fremst && !aftast) return null;
 
   const t = s.eftirTegund;
   const taekiAlls = s.taeki.slokkvitaeki + s.taeki.slanga + s.taeki.ut;
@@ -34,6 +40,7 @@ export function VeggjaYfirlit() {
   if (t.hurd.n) linur.push({ k: "hurd", texti: `Hurðir ${t.hurd.n}`, litur: VEGG_LITIR.hurd });
   if (s.rymi) linur.push({ k: "rymi", texti: `Rými ${s.rymi}${s.rymiM2 != null ? ` · ${tala(s.rymiM2)} m²` : ""}` });
   if (taekiAlls) linur.push({ k: "taeki", texti: `SLT ${s.taeki.slokkvitaeki} · BRSL ${s.taeki.slanga} · ÚT ${s.taeki.ut}` });
+  if (s.tillogur) linur.push({ k: "tillogur", texti: `Tillögur ${s.tillogur}` });
 
   return (
     <section
@@ -41,12 +48,15 @@ export function VeggjaYfirlit() {
       aria-label="Samantekt veggjagreiningar"
       className="tp-ui-scale shrink-0 border-b border-white/8 bg-[#171a29] text-[11.5px] text-stone-200"
     >
+      <div className="tp-samantekt-lina">
+      {fremst}
+      {samantekt ? (
       <button
         type="button"
         aria-expanded={opin}
         onClick={() => setOpin((v) => !v)}
         title={opin ? "Fella samantektina saman" : "Opna samantekt veggjagreiningar"}
-        className="flex min-h-8 w-full items-center gap-2 px-2.5 py-1 text-left hover:bg-white/5 sm:px-3"
+        className="flex min-h-8 min-w-0 flex-1 items-center gap-2 px-2 py-1 text-left hover:bg-white/5"
       >
         <BrickWall className="size-3.5 shrink-0 text-[#FE653F]" aria-hidden />
         <span className="shrink-0 font-semibold tracking-wide text-stone-100">SAMANTEKT</span>
@@ -64,7 +74,11 @@ export function VeggjaYfirlit() {
         )}
         {opin ? <ChevronDown className="size-3.5 shrink-0 text-white/50" /> : <ChevronRight className="size-3.5 shrink-0 text-white/50" />}
       </button>
-      {opin ? (
+      ) : null}
+      {tenging ? <span className={samantekt ? "tp-tenging-texti" : "tp-tenging-texti tp-tenging-ein"}>{tenging}</span> : null}
+      {aftast}
+      </div>
+      {samantekt && opin ? (
         <div className="flex max-h-[45vh] flex-wrap items-start gap-x-4 gap-y-2 overflow-y-auto px-3 pt-0.5 pb-2.5">
           <div className="min-w-[min(100%,18rem)] flex-[2_1_20rem]">
             <div className="mb-1 text-[10px] font-semibold tracking-wide text-white/45">VEGGIR EFTIR TEGUND</div>
@@ -88,6 +102,7 @@ export function VeggjaYfirlit() {
             <div className="flex justify-between"><span>Slökkvitæki</span><span className="tabular-nums">{s.taeki.slokkvitaeki}</span></div>
             <div className="flex justify-between"><span>Brunaslöngur</span><span className="tabular-nums">{s.taeki.slanga}</span></div>
             <div className="flex justify-between"><span>ÚT-merki</span><span className="tabular-nums">{s.taeki.ut}</span></div>
+            {s.tillogur ? <div className="flex justify-between"><span>Tillögur að tækjum</span><span className="tabular-nums">{s.tillogur}</span></div> : null}
           </div>
           <div className="w-full space-y-0.5 text-[11px] text-white/55">
             {s.oflokkadir > 0 ? (

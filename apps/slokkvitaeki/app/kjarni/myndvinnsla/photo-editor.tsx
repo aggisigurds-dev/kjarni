@@ -1,13 +1,19 @@
 'use client';
 
-import { ArrowLeft, ArrowRightLeft, ImagePlus, ScanFace, PersonStanding, Pipette, Undo2, Download, ScanLine, Move, Minimize2, Maximize2, Eraser } from 'lucide-react';
-import { type ChangeEvent, type PointerEvent, useEffect, useMemo, useRef, useState } from 'react';
-import { bodyDisplacementField, tuneIsIdentity, type BodyFrame } from '../artcraft/likami/bodyWarp';
+import { ArrowLeft, ArrowRightLeft, ImagePlus, ScanFace, PersonStanding, Pipette, Undo2, Download, ScanLine, Move, Minimize2, Maximize2, Eraser, SlidersHorizontal, Eye, Plus, Minus, RotateCcw, Send, ChevronDown } from 'lucide-react';
+import { type ChangeEvent, type CSSProperties, type PointerEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { addToStaging } from '../artcraft/artcraftStaging';
+import { bodyDisplacementField, normalizeTune, tuneIsIdentity, type BodyFrame, type BodyTune, type BustStyle, type SilhouetteMask } from '../artcraft/likami/bodyWarp';
 import { ZERO_BODY, bodyTuneFromValues, type BodyValues } from '../artcraft/mota/tools';
+import { useStagedSource } from '../artcraft/useStagedSource';
 import { createBodyDetector } from './body-detector';
+import { guidesFor, manualFrame, moveHandle } from './body-guides';
 import { createFaceDetector } from './face-detector';
+import { GuideOverlay } from './guide-overlay';
 import { exportFullResolutionPng } from './png-export';
-import { addWarp, applyBrush, type Brush, type Color, createRenderer, emptyWarp, faceControls, faceRegions, type FaceSettings, initialFace, initialSkin, type Point, skinControls, type SkinSettings } from './reshape';
+import { emptyMask, maskFromSilhouette, paintMask } from './regions';
+import { addWarp, applyBrush, type Brush, type Color, createRenderer, emptyWarp, faceControls, faceRegions, type FaceSettings, initialFace, initialLook, initialSkin, type Look, lookControls, type LookSettings, type Point, type RegionMask, skinControls, type SkinSettings, WARP_GRID } from './reshape';
+import { createSegmenter } from './segmenter';
 import styles from './photo-editor.module.css';
 
 const brushes: Record<Brush, string> = {
@@ -42,6 +48,26 @@ function bodyTune(edits: Record<BodyControl, number>) {
   return bodyTuneFromValues({ ...ZERO_BODY, ...edits } as BodyValues);
 }
 
+const peak = (field: Float32Array) => field.reduce((most, value) => Math.max(most, Math.abs(value)), 0);
+
+/** Sameiginlega vélin ver handleggi svo þeir dragist ekki með búknum. Liggi hendur
+ *  við mittið (hendur á mjöðmum) eða við axlir kæfir vörnin sleðann alveg; þá er
+ *  það band reiknað án varnarinnar svo Mitti og Axlir geri alltaf eitthvað. */
+function poseWarp(frame: BodyFrame, tune: BodyTune, aspect: number) {
+  const none = normalizeTune({});
+  const rest = { ...tune, waist: 0, shoulders: 0 };
+  const bare = { ...frame, arms: undefined };
+  let field = tuneIsIdentity(rest) ? emptyWarp() : bodyDisplacementField(frame, rest, aspect);
+  if (tune.shoulders) field = addWarp(field, bodyDisplacementField(bare, { ...none, shoulders: tune.shoulders }, aspect));
+  if (tune.waist) {
+    const only = { ...none, waist: tune.waist };
+    const guarded = bodyDisplacementField(frame, only, aspect);
+    const open = bodyDisplacementField(bare, only, aspect);
+    field = addWarp(field, peak(guarded) < 0.5 * peak(open) ? open : guarded);
+  }
+  return field;
+}
+
 function bodyToolDisabled(id: BodyControl, frame: BodyFrame) {
   return (
     (id === 'legs' && !frame.legs) ||
@@ -54,6 +80,36 @@ function bodyToolDisabled(id: BodyControl, frame: BodyFrame) {
 type FaceStatus = 'idle' | 'loading' | 'ready' | 'empty' | 'error';
 type BodyStatus = FaceStatus;
 type BodyPanel = 'sliders' | 'brush';
+type Mode = 'body' | 'face' | 'skin' | 'look';
+type LookTarget = 'all' | 'person' | 'surround';
+type MaskTool = 'add' | 'remove' | null;
+
+const lookTargets: Record<LookTarget, string> = { all: 'Öll myndin', person: 'Manneskjan', surround: 'Umhverfið' };
+const bustStyles: Record<BustStyle, string> = { lite: 'Létt', normal: 'Venjulegt', plus: 'Plús' };
+const guideHints: Partial<Record<BodyControl, string>> = {
+  bust: 'Dragðu hringina á brjóstin og litla punktinn til að stilla stærðina.',
+  head: 'Dragðu hringinn á höfuðið og litla punktinn til að stilla stærðina.',
+  arms: 'Dragðu punktana á öxl, olnboga og úlnlið.',
+  legs: 'Dragðu efri línuna að klofi og þá neðri að ökklum.',
+};
+/** Næstu skref í ArtCraft: unnin mynd fer beint áfram, án þess að vista og sækja aftur. */
+const destinations = [
+  ['Upplyfting (skerpa og stækka með gervigreind)', '/kjarni/artcraft/upplyfting'],
+  ['Andlitsfegrun', '/kjarni/artcraft/andlitsfegrun'],
+  ['Endurljós', '/kjarni/artcraft/endurljos'],
+  ['Fjarlægja bakgrunn', '/kjarni/artcraft/bakgrunnur'],
+  ['Fjarlægja hlut', '/kjarni/artcraft/fjarlaegjahlut'],
+  ['Sviðsmynd', '/kjarni/artcraft/svidsmynd'],
+  ['Breyta mynd', '/kjarni/artcraft/breyta'],
+  ['Útvíkka', '/kjarni/artcraft/utvikka'],
+  ['Skýjahreyfi V2 (mynd í myndband)', '/kjarni/artcraft/skyjahreyfi-v2'],
+  ['Skýjahreyfimynd (mynd í myndband)', '/kjarni/artcraft/skyjahreyfimynd'],
+  ['Móta (ritill)', '/kjarni/artcraft/mota'],
+] as const;
+
+function cloneMask(mask: RegionMask): RegionMask {
+  return { ...mask, data: mask.data.slice() };
+}
 
 export function PhotoEditor() {
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -66,18 +122,38 @@ export function PhotoEditor() {
   const warp = useRef(originalWarp);
   const bodyField = useRef<Float32Array>(emptyWarp());
   const history = useRef<ReturnType<typeof emptyWarp>[]>([]);
-  const activeStroke = useRef<{ id: number; point: Point; started: boolean } | null>(null);
+  const activeStroke = useRef<{ id: number; point: Point; last: Point; started: boolean; time: number } | null>(null);
+  const strokeLoop = useRef(0);
+  const segmenter = useRef<ReturnType<typeof createSegmenter> | null>(null);
+  const silhouette = useRef<SilhouetteMask | null>(null);
+  const mask = useRef<RegionMask | null>(null);
+  const detectedMask = useRef<RegionMask | null>(null);
+  const lastField = useRef<Float32Array>(emptyWarp());
   const loadId = useRef(0);
   const selectionId = useRef(0);
   const animation = useRef(0);
 
   const [image, setImage] = useState<HTMLImageElement | null>(null);
   const [filename, setFilename] = useState('');
-  const [mode, setMode] = useState<'body' | 'face' | 'skin'>('body');
+  const [mode, setMode] = useState<Mode>('body');
   const [bodyPanel, setBodyPanel] = useState<BodyPanel>('sliders');
   const [bodyControl, setBodyControl] = useState<BodyControl>('waist');
   const [bodyEdits, setBodyEdits] = useState(initialBody);
   const [bodyFrame, setBodyFrame] = useState<BodyFrame | null>(null);
+  const [detectedFrame, setDetectedFrame] = useState<BodyFrame | null>(null);
+  const [manualBody, setManualBody] = useState(false);
+  const [showGuides, setShowGuides] = useState(true);
+  const [draggingGuide, setDraggingGuide] = useState(false);
+  const [box, setBox] = useState({ left: 0, top: 0, width: 0, height: 0 });
+  const [look, setLook] = useState<Look>({ person: initialLook, surround: initialLook });
+  const [lookTarget, setLookTarget] = useState<LookTarget>('all');
+  const [lookControl, setLookControl] = useState<keyof LookSettings>('sharp');
+  const [segmentStatus, setSegmentStatus] = useState<'idle' | 'loading' | 'done' | 'failed'>('idle');
+  const [maskState, setMaskState] = useState({ person: false, skin: false, edited: false });
+  const [autoSkin, setAutoSkin] = useState<Color | null>(null);
+  const [showSelection, setShowSelection] = useState(false);
+  const [maskTool, setMaskTool] = useState<MaskTool>(null);
+  const [sending, setSending] = useState(false);
   const [bodyStatus, setBodyStatus] = useState<BodyStatus>('idle');
   const [faceControl, setFaceControl] = useState<keyof FaceSettings>('eyes');
   const [skinControl, setSkinControl] = useState<keyof SkinSettings>('tan');
@@ -86,6 +162,7 @@ export function PhotoEditor() {
   const [strength, setStrength] = useState(40);
   const [undoCount, setUndoCount] = useState(0);
   const [before, setBefore] = useState(false);
+  const compare = useRef<{ was: boolean; at: number } | null>(null);
   const [faces, setFaces] = useState<Point[][]>([]);
   const [person, setPerson] = useState(0);
   const [faceEdits, setFaceEdits] = useState<FaceSettings[]>([]);
@@ -97,13 +174,27 @@ export function PhotoEditor() {
   const [saving, setSaving] = useState(false);
 
   const faceSettings = faceEdits[person] ?? initialFace;
+  const aspect = image ? image.naturalWidth / image.naturalHeight : 1;
+  const skinReference = skinSample ?? autoSkin;
+  const painting = mode === 'body' ? bodyPanel === 'brush' : (mode === 'skin' || mode === 'look') && maskTool !== null;
+  const show: 0 | 1 | 2 = (showSelection || maskTool) && !before ? (mode === 'skin' ? 1 : mode === 'look' ? 2 : 0) : 0;
   const poseField = useMemo((): Float32Array => {
-    if (!bodyFrame || !image) return emptyWarp();
-    const tune = bodyTune(bodyEdits);
-    if (tuneIsIdentity(tune)) return emptyWarp();
-    return bodyDisplacementField(bodyFrame, tune, image.naturalWidth / image.naturalHeight);
-  }, [bodyFrame, bodyEdits, image]);
-  const currentDraw = useRef({ before, faces, faceEdits, skinSample, skinSettings });
+    // Meðan punktur er dreginn sést upprunalega myndin; sviðið er reiknað þegar sleppt er.
+    if (draggingGuide) return lastField.current;
+    let field = emptyWarp();
+    if (bodyFrame && image) {
+      const tune = bodyTune(bodyEdits);
+      if (!tuneIsIdentity(tune)) field = poseWarp(bodyFrame, tune, image.naturalWidth / image.naturalHeight);
+    }
+    lastField.current = field;
+    return field;
+  }, [bodyFrame, bodyEdits, image, draggingGuide]);
+  const guides = useMemo(() => {
+    if (!bodyFrame || !image) return null;
+    return guidesFor(bodyControl, bodyFrame, image.naturalWidth / image.naturalHeight);
+  }, [bodyFrame, bodyControl, image]);
+  const drawState = { before: before || draggingGuide, faces, faceEdits, skinReference, skinSettings, look, show };
+  const currentDraw = useRef(drawState);
 
   function liveWarp() {
     return addWarp(warp.current, bodyField.current);
@@ -114,9 +205,17 @@ export function PhotoEditor() {
     animation.current = requestAnimationFrame(() => {
       animation.current = 0;
       const settings = currentDraw.current;
-      const skin = settings.skinSample ? { sample: settings.skinSample, settings: settings.skinSettings } : undefined;
-      renderer.current?.draw(liveWarp(), getRegions(settings.faces, settings.faceEdits), settings.before, skin);
+      const skin = settings.skinReference ? { sample: settings.skinReference, settings: settings.skinSettings } : undefined;
+      renderer.current?.draw(liveWarp(), getRegions(settings.faces, settings.faceEdits), settings.before, skin, settings.look, settings.show);
     });
+  }
+
+  function applyMask(next: RegionMask | null, detected = false) {
+    mask.current = next;
+    if (detected) detectedMask.current = next ? cloneMask(next) : null;
+    renderer.current?.setMask(next);
+    setMaskState({ person: !!next?.person, skin: !!next?.skin, edited: !detected && !!next });
+    scheduleDraw();
   }
 
   useEffect(() => {
@@ -125,9 +224,21 @@ export function PhotoEditor() {
   }, [poseField]);
 
   useEffect(() => {
-    currentDraw.current = { before, faces, faceEdits, skinSample, skinSettings };
+    currentDraw.current = drawState;
     scheduleDraw();
-  }, [before, faceEdits, faces, skinSample, skinSettings]);
+  }, [before, draggingGuide, faceEdits, faces, skinReference, skinSettings, look, show]);
+
+  // Punktalagið fylgir striganum sjálfum, því myndin fyllir ekki alltaf sviðið.
+  useEffect(() => {
+    const target = canvas.current;
+    if (!image || !target) return;
+    const measure = () => setBox({ left: target.offsetLeft, top: target.offsetTop, width: target.clientWidth, height: target.clientHeight });
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(target);
+    if (target.parentElement) observer.observe(target.parentElement);
+    return () => observer.disconnect();
+  }, [image]);
 
   useEffect(() => {
     if (!image || !canvas.current) return;
@@ -138,6 +249,7 @@ export function PhotoEditor() {
       target.height = Math.max(1, Math.round(image.naturalHeight * scale));
       const preview = createRenderer(target, image);
       renderer.current = preview;
+      preview.setMask(mask.current);
       scheduleDraw();
       return () => {
         preview.destroy();
@@ -145,7 +257,8 @@ export function PhotoEditor() {
         cancelAnimationFrame(animation.current);
         animation.current = 0;
       };
-    } catch {
+    } catch (problem) {
+      console.error(problem);
       setError('Vafrinn gat ekki birt myndina. Prófaðu minni mynd eða annan vafra með WebGL.');
     }
   }, [image]);
@@ -159,7 +272,34 @@ export function PhotoEditor() {
     const bodyPending = bodyDetector.current;
     bodyDetector.current = null;
     void bodyPending?.then((instance) => instance.close()).catch(() => {});
+    const segmentPending = segmenter.current;
+    segmenter.current = null;
+    void segmentPending?.then((instance) => instance.close()).catch(() => {});
+    cancelAnimationFrame(strokeLoop.current);
   }, []);
+
+  // Húð og manneskjur: stýrir hvar húð- og myndstillingar lenda.
+  useEffect(() => {
+    if (!image || segmentStatus !== 'idle') return;
+    setSegmentStatus('loading');
+    const requestId = loadId.current;
+    const pending = segmenter.current ?? createSegmenter();
+    segmenter.current = pending;
+    void pending.then((instance) => {
+      if (requestId !== loadId.current) return;
+      const found = instance.segment(image);
+      if (!found) throw new Error('no segmentation');
+      applyMask(found.mask, true);
+      setAutoSkin(found.skinColor);
+      setSegmentStatus('done');
+    }).catch(() => {
+      if (segmenter.current === pending) segmenter.current = null;
+      if (requestId !== loadId.current) return;
+      // Varaleið: persónugríman úr líkamsgreiningunni (engin húðflokkun).
+      if (!mask.current && silhouette.current) applyMask(maskFromSilhouette(silhouette.current), true);
+      setSegmentStatus('failed');
+    });
+  }, [image, segmentStatus]);
 
   useEffect(() => {
     if (mode !== 'face' || !image || faceStatus !== 'idle') return;
@@ -192,8 +332,11 @@ export function PhotoEditor() {
     void pending.then((instance) => {
       if (requestId !== loadId.current) return;
       const detected = instance.detect(image);
-      setBodyFrame(detected);
-      setBodyStatus(detected ? 'ready' : 'empty');
+      silhouette.current = detected.silhouette;
+      if (detected.silhouette && !mask.current && segmentStatus === 'failed') applyMask(maskFromSilhouette(detected.silhouette), true);
+      setBodyFrame(detected.frame);
+      setDetectedFrame(detected.frame);
+      setBodyStatus(detected.frame ? 'ready' : 'empty');
     }).catch(() => {
       if (bodyDetector.current === pending) {
         bodyDetector.current = null;
@@ -201,13 +344,17 @@ export function PhotoEditor() {
       }
       if (requestId === loadId.current) setBodyStatus('error');
     });
-  }, [image, bodyStatus]);
+  }, [image, bodyStatus, segmentStatus]);
 
-  async function openPhoto(event: ChangeEvent<HTMLInputElement>) {
+  useStagedSource((blob, item) => loadPhoto(blob, item.name || 'mynd'));
+
+  function openPhoto(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
     event.target.value = '';
-    if (!file) return;
+    if (file) void loadPhoto(file, file.name);
+  }
 
+  async function loadPhoto(file: Blob, name: string) {
     const request = ++selectionId.current;
     const objectUrl = URL.createObjectURL(file);
     const photo = new Image();
@@ -227,6 +374,18 @@ export function PhotoEditor() {
       setFaceEdits([]);
       setBodyEdits(initialBody);
       setBodyFrame(null);
+      setDetectedFrame(null);
+      setManualBody(false);
+      setDraggingGuide(false);
+      silhouette.current = null;
+      mask.current = null;
+      detectedMask.current = null;
+      setMaskState({ person: false, skin: false, edited: false });
+      setAutoSkin(null);
+      setSegmentStatus('idle');
+      setLook({ person: initialLook, surround: initialLook });
+      setShowSelection(false);
+      setMaskTool(null);
       setBodyStatus('idle');
       setBodyPanel('sliders');
       setBodyControl('waist');
@@ -235,7 +394,7 @@ export function PhotoEditor() {
       setSkinSettings(initialSkin);
       setPickingSkin(false);
       setBefore(false);
-      setFilename(file.name.replace(/\.[^.]+$/, ''));
+      setFilename(name.replace(/\.[^.]+$/, ''));
       setImage(photo);
     } catch {
       if (request === selectionId.current) setError('Ekki tókst að opna þessa mynd. Prófaðu JPG, PNG eða WebP.');
@@ -252,11 +411,26 @@ export function PhotoEditor() {
     };
   }
 
-  function drawStroke(from: Point, to: Point) {
-    if (!image) return;
-    const aspect = image.naturalWidth / image.naturalHeight;
-    applyBrush(warp.current, from, to, size / 200 * Math.min(1, aspect), strength / 100, brush, aspect);
-    scheduleDraw();
+  function brushRadius() {
+    return size / 200 * Math.min(1, aspect);
+  }
+
+  /** Bendillinn er á unnu myndinni; gríman er í hnitum upprunamyndar. */
+  function toSource(point: Point): Point {
+    const field = liveWarp();
+    const i = (Math.round(point.y * WARP_GRID) * (WARP_GRID + 1) + Math.round(point.x * WARP_GRID)) * 2;
+    return { x: point.x + field[i], y: point.y + field[i + 1] };
+  }
+
+  function paintSelection(from: Point, to: Point) {
+    if (!maskTool) return;
+    const target = mask.current ?? emptyMask(aspect);
+    if (!paintMask(target, toSource(from), toSource(to), brushRadius(), aspect, mode === 'skin' ? 'skin' : 'person', maskTool === 'add')) return;
+    applyMask(target);
+  }
+
+  function resetSelection() {
+    applyMask(detectedMask.current ? cloneMask(detectedMask.current) : null, true);
   }
 
   function showBrush(event: PointerEvent<HTMLCanvasElement>) {
@@ -288,6 +462,24 @@ export function PhotoEditor() {
     if (brushRing.current) brushRing.current.hidden = true;
   }
 
+  function remember() {
+    history.current = [...history.current.slice(-24), warp.current.slice()];
+    setUndoCount(history.current.length);
+  }
+
+  /** Minnka, Stækka og Laga til baka vinna meðan haldið er niðri, líka á kyrrum bendli. */
+  function timedStroke() {
+    const stroke = activeStroke.current;
+    if (!stroke) return;
+    const now = performance.now();
+    const seconds = Math.min(0.1, (now - stroke.time) / 1000);
+    stroke.time = now;
+    applyBrush(warp.current, stroke.last, stroke.point, brushRadius(), strength / 100, brush, aspect, seconds);
+    stroke.last = stroke.point;
+    scheduleDraw();
+    strokeLoop.current = requestAnimationFrame(timedStroke);
+  }
+
   function startStroke(event: PointerEvent<HTMLCanvasElement>) {
     if (mode === 'skin' && pickingSkin && renderer.current) {
       renderer.current.draw(liveWarp(), getRegions(faces, faceEdits), false);
@@ -299,31 +491,52 @@ export function PhotoEditor() {
       scheduleDraw();
       return;
     }
-    if (mode !== 'body' || bodyPanel !== 'brush' || before || event.button !== 0 || activeStroke.current || !renderer.current) return;
+    if (!painting || before || event.button !== 0 || activeStroke.current || !renderer.current) return;
     showBrush(event);
     const point = pointerPoint(event);
-    event.currentTarget.setPointerCapture(event.pointerId);
-    activeStroke.current = { id: event.pointerId, point, started: false };
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // Bendillinn er þegar farinn (t.d. snerting sem hætti strax); strokið virkar samt.
+    }
+    activeStroke.current = { id: event.pointerId, point, last: point, started: false, time: performance.now() };
+    if (mode !== 'body') {
+      paintSelection(point, point);
+    } else if (brush !== 'push') {
+      remember();
+      activeStroke.current.started = true;
+      strokeLoop.current = requestAnimationFrame(timedStroke);
+    }
   }
 
   function moveStroke(event: PointerEvent<HTMLCanvasElement>) {
-    if (mode === 'body' && bodyPanel === 'brush' && !before && (event.pointerType === 'mouse' || activeStroke.current?.id === event.pointerId)) showBrush(event);
+    if (painting && !before && (event.pointerType === 'mouse' || activeStroke.current?.id === event.pointerId)) showBrush(event);
     const stroke = activeStroke.current;
     if (!stroke || stroke.id !== event.pointerId) return;
     const point = pointerPoint(event);
+    if (mode !== 'body') {
+      paintSelection(stroke.point, point);
+      stroke.point = point;
+      return;
+    }
+    if (brush !== 'push') {
+      stroke.point = point;
+      return;
+    }
     if (!stroke.started) {
       if (Math.hypot(point.x - stroke.point.x, point.y - stroke.point.y) < 0.003) return;
-      history.current = [...history.current.slice(-24), warp.current.slice()];
-      setUndoCount(history.current.length);
+      remember();
       stroke.started = true;
     }
-    drawStroke(stroke.point, point);
+    applyBrush(warp.current, stroke.point, point, brushRadius(), strength / 100, brush, aspect);
+    scheduleDraw();
     stroke.point = point;
   }
 
   function finishStroke(event: PointerEvent<HTMLCanvasElement>) {
     if (activeStroke.current?.id === event.pointerId) {
       activeStroke.current = null;
+      cancelAnimationFrame(strokeLoop.current);
       hideBrush();
     }
   }
@@ -344,13 +557,45 @@ export function PhotoEditor() {
     });
   }
 
+  function changeLook(value: number) {
+    setLook((previous) => ({
+      person: lookTarget === 'surround' ? previous.person : { ...previous.person, [lookControl]: value },
+      surround: lookTarget === 'person' ? previous.surround : { ...previous.surround, [lookControl]: value },
+    }));
+  }
+
+  function changeMode(next: Mode) {
+    setMode(next);
+    setBefore(false);
+    setMaskTool(null);
+    setPickingSkin(false);
+    hideBrush();
+  }
+
+  function renderPhoto() {
+    const skin = skinReference ? { sample: skinReference, settings: skinSettings } : undefined;
+    return exportFullResolutionPng(image!, liveWarp(), getRegions(faces, faceEdits), skin, look, mask.current);
+  }
+
+  async function sendPhoto(path: string) {
+    if (!image || !path) return;
+    setSending(true);
+    setError('');
+    try {
+      const id = await addToStaging(await renderPhoto(), { mediaType: 'image', sourceTool: 'myndvinnsla', sourceToolName: 'Myndvinnsla', name: `${filename || 'mynd'}-kjarni.png` });
+      window.location.href = `${path}?use=${encodeURIComponent(id)}`;
+    } catch {
+      setError('Ekki tókst að senda myndina áfram. Prófaðu að vista hana og opna í hinu tólinu.');
+      setSending(false);
+    }
+  }
+
   async function savePhoto() {
     if (!image || !renderer.current) return;
     setSaving(true);
     setError('');
     try {
-      const skin = skinSample ? { sample: skinSample, settings: skinSettings } : undefined;
-      const blob = await exportFullResolutionPng(image, liveWarp(), getRegions(faces, faceEdits), skin);
+      const blob = await renderPhoto();
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
@@ -366,13 +611,15 @@ export function PhotoEditor() {
     }
   }
 
+  const guidesVisible = mode === 'body' && bodyPanel === 'sliders' && bodyStatus === 'ready' && showGuides && !before;
+
   return (
     <main className={styles.editor} lang="is">
       <div className={styles.shell}>
         <header className={styles.header}>
           <a className={styles.iconButton} href="/kjarni/artcraft" aria-label="Til baka í ArtCraft"><ArrowLeft size={19} /></a>
           <h1>Myndvinnsla</h1>
-          <a className={styles.toolLink} href="/kjarni/myndvinnsla/andlitaskipti"><ArrowRightLeft size={16} /> Andlitaskipti</a>
+          <a className={styles.toolLink} href="/kjarni/myndvinnsla/andlitaskipti" aria-label="Andlitaskipti"><ArrowRightLeft size={16} aria-hidden="true" /> <span>Andlitaskipti</span></a>
           <input ref={picker} type="file" accept="image/*" onChange={openPhoto} hidden />
         </header>
         {error && <p className={styles.notice} role="alert">{error}</p>}
@@ -388,7 +635,7 @@ export function PhotoEditor() {
               <div className={styles.stage}>
                 <canvas
                   ref={canvas}
-                  className={((mode === 'body' && bodyPanel === 'brush' && !before) || (mode === 'skin' && pickingSkin)) ? styles.paint : undefined}
+                  className={((painting && !before) || (mode === 'skin' && pickingSkin)) ? styles.paint : undefined}
                   aria-label="Forskoðun myndar"
                   onPointerDown={startStroke}
                   onPointerMove={moveStroke}
@@ -397,17 +644,55 @@ export function PhotoEditor() {
                   onPointerCancel={finishStroke}
                   onLostPointerCapture={finishStroke}
                 />
+                {guidesVisible && guides && box.width > 0 && (
+                  <GuideOverlay
+                    guides={guides}
+                    box={box}
+                    onStart={() => setDraggingGuide(true)}
+                    onMove={(id, point) => setBodyFrame((frame) => frame && moveHandle(frame, id, point, aspect))}
+                    onEnd={() => setDraggingGuide(false)}
+                  />
+                )}
                 <span ref={brushRing} className={styles.brushRing} aria-hidden="true" hidden />
                 {before && <span className={styles.previewLabel}>Upprunaleg mynd</span>}
+                {draggingGuide && <span className={styles.previewLabel}>Upprunaleg mynd — settu punktinn á réttan stað</span>}
                 {mode === 'skin' && pickingSkin && <span className={styles.previewLabel}>Snertu húð á myndinni</span>}
+                {show > 0 && !pickingSkin && <span className={styles.previewLabel}>Bleikt = {show === 1 ? 'húðin sem breytist' : 'manneskjan'}</span>}
               </div>
               <div className={styles.actions}>
                 <button type="button" className={styles.iconButton} aria-label="Velja aðra mynd" onClick={() => picker.current?.click()}><ImagePlus size={18} /></button>
-                <button type="button" aria-pressed={before} onClick={() => { hideBrush(); setBefore(!before); }}>
-                  <ScanLine size={16} aria-hidden="true" /> {before ? 'Eftir' : 'Fyrir'}
+                <button
+                  type="button"
+                  aria-pressed={before}
+                  title="Ýttu til að skipta, eða haltu niðri til að sjá upprunalegu myndina á meðan"
+                  onPointerDown={(event) => {
+                    if (event.button !== 0) return;
+                    hideBrush();
+                    compare.current = { was: before, at: performance.now() };
+                    setBefore(true);
+                  }}
+                  onPointerUp={() => {
+                    const held = compare.current;
+                    if (!held) return;
+                    compare.current = null;
+                    // Stutt snerting skiptir eins og áður; sé haldið niðri kemur breytta myndin aftur þegar sleppt er.
+                    setBefore(performance.now() - held.at > 350 ? false : !held.was);
+                  }}
+                  onPointerCancel={() => { if (compare.current) setBefore(compare.current.was); compare.current = null; }}
+                  onPointerLeave={() => { if (compare.current) setBefore(compare.current.was); compare.current = null; }}
+                  onClick={(event) => { if (event.detail === 0) { hideBrush(); setBefore(!before); } }}
+                >
+                  <ScanLine size={16} aria-hidden="true" /> <span>{before ? 'Eftir' : 'Fyrir'}</span>
                 </button>
-                <button type="button" className={styles.primary} disabled={saving} onClick={savePhoto}>
-                  <Download size={16} aria-hidden="true" /> {saving ? 'Vista…' : 'Vista PNG'}
+                <label className={styles.send}>
+                  <Send size={16} aria-hidden="true" />
+                  <select aria-label="Senda unnu myndina í annað tól" value="" disabled={sending || saving} onChange={(event) => void sendPhoto(event.target.value)}>
+                    <option value="">{sending ? 'Sendi…' : 'Senda í…'}</option>
+                    {destinations.map(([label, path]) => <option key={path} value={path}>{label}</option>)}
+                  </select>
+                </label>
+                <button type="button" className={styles.primary} disabled={saving || sending} onClick={savePhoto}>
+                  <Download size={16} aria-hidden="true" /> {saving ? 'Vista…' : 'Vista'}
                 </button>
               </div>
               <p className={styles.dimensions}>{image.naturalWidth} × {image.naturalHeight} px</p>
@@ -415,11 +700,13 @@ export function PhotoEditor() {
 
             <section className={styles.controls} aria-label="Verkfæri">
               <div className={styles.switcher}>
-                <button type="button" aria-pressed={mode === 'body'} onClick={() => { setMode('body'); setBefore(false); }}><PersonStanding size={18} aria-hidden="true" /> Líkami</button>
-                <button type="button" aria-pressed={mode === 'face'} onClick={() => { setMode('face'); setBefore(false); hideBrush(); }}><ScanFace size={18} aria-hidden="true" /> Andlit</button>
-                <button type="button" aria-pressed={mode === 'skin'} onClick={() => { setMode('skin'); setBefore(false); hideBrush(); }}><Pipette size={18} aria-hidden="true" /> Húð</button>
+                <button type="button" aria-pressed={mode === 'body'} onClick={() => changeMode('body')}><PersonStanding size={18} aria-hidden="true" /> Líkami</button>
+                <button type="button" aria-pressed={mode === 'face'} onClick={() => changeMode('face')}><ScanFace size={18} aria-hidden="true" /> Andlit</button>
+                <button type="button" aria-pressed={mode === 'skin'} onClick={() => changeMode('skin')}><Pipette size={18} aria-hidden="true" /> Húð</button>
+                <button type="button" aria-pressed={mode === 'look'} onClick={() => changeMode('look')}><SlidersHorizontal size={18} aria-hidden="true" /> Mynd</button>
               </div>
 
+              <div key={mode} className={styles.panel}>
               {mode === 'body' ? (
                 <>
                   <div className={styles.switcher}>
@@ -429,7 +716,20 @@ export function PhotoEditor() {
                   {bodyPanel === 'sliders' ? (
                     <>
                       {bodyStatus === 'loading' && <p role="status">Greini líkama…</p>}
-                      {bodyStatus === 'empty' && <p role="status">Enginn búkur fannst. Prófaðu heildarmynd þar sem axlir og mjaðmir sjást, eða notaðu pensilinn.</p>}
+                      {bodyStatus === 'empty' && (
+                        <>
+                          <p role="status">Enginn búkur fannst. Þú getur sett punktana sjálfur eða notað pensilinn.</p>
+                          <button type="button" onClick={() => {
+                            const frame = manualFrame(aspect);
+                            setBodyFrame(frame);
+                            setDetectedFrame(frame);
+                            setManualBody(true);
+                            setShowGuides(true);
+                            setBodyControl('slim');
+                            setBodyStatus(frame ? 'ready' : 'empty');
+                          }}>Setja punkta sjálfur</button>
+                        </>
+                      )}
                       {bodyStatus === 'error' && (
                         <>
                           <p role="status">Ekki tókst að hlaða líkamsgreiningu.</p>
@@ -438,11 +738,11 @@ export function PhotoEditor() {
                       )}
                       {bodyStatus === 'ready' && bodyFrame && (
                         <>
-                          <p className={styles.hint}>Finnur líkamann og breytir mitti, mjöðmum, brjóstum og fótleggjum — eins og Airbrush.</p>
                           <ControlChoices
                             controls={bodyControls}
                             selected={bodyControl}
                             onSelect={setBodyControl}
+                            edited={bodyEdits}
                             disabled={{
                               legs: bodyToolDisabled('legs', bodyFrame),
                               head: bodyToolDisabled('head', bodyFrame),
@@ -451,13 +751,36 @@ export function PhotoEditor() {
                             }}
                           />
                           <Slider
+                            bare
                             label={bodyControls[bodyControl]}
                             min={bodyControl === 'legs' ? 0 : -100}
                             max={100}
                             value={bodyEdits[bodyControl]}
                             onChange={(value) => setBodyEdits((previous) => ({ ...previous, [bodyControl]: value }))}
                           />
-                          <button type="button" disabled={Object.values(bodyEdits).every((value) => value === 0)} onClick={() => setBodyEdits(initialBody)}>Núllstilla líkama</button>
+                          {bodyControl === 'bust' && (
+                            <div className={styles.switcher} role="group" aria-label="Gerð brjóstamótunar">
+                              {(Object.keys(bustStyles) as BustStyle[]).map((style) => (
+                                <button type="button" key={style} aria-pressed={(bodyFrame.bustStyle ?? 'normal') === style} onClick={() => setBodyFrame({ ...bodyFrame, bustStyle: style })}>{bustStyles[style]}</button>
+                              ))}
+                            </div>
+                          )}
+                          <Fold title="Punktar og núllstilling" mark={bodyFrame !== detectedFrame}>
+                          <div className={styles.toggles}>
+                            <button type="button" aria-pressed={showGuides} onClick={() => setShowGuides(!showGuides)}><Eye size={16} aria-hidden="true" /> Punktar</button>
+                            <button type="button" aria-pressed={bodyFrame.lockBackground !== false} onClick={() => setBodyFrame({ ...bodyFrame, lockBackground: bodyFrame.lockBackground === false })}>Læsa bakgrunni</button>
+                          </div>
+                          {showGuides && (
+                            <p className={styles.hint}>
+                              {manualBody ? 'Engin manneskja fannst, svo punktarnir eru ágiskun. ' : 'Punktarnir sýna hvar kerfið heldur að svæðið sé. '}
+                              {guideHints[bodyControl] ?? 'Dragðu stóra punktinn á réttan stað og litlu punktana að brúnum líkamans.'}
+                            </p>
+                          )}
+                          <div className={styles.toggles}>
+                            <button type="button" disabled={bodyFrame === detectedFrame} onClick={() => setBodyFrame(detectedFrame)}><RotateCcw size={16} aria-hidden="true" /> Punktar til baka</button>
+                            <button type="button" disabled={Object.values(bodyEdits).every((value) => value === 0)} onClick={() => setBodyEdits(initialBody)}>Núllstilla líkama</button>
+                          </div>
+                          </Fold>
                         </>
                       )}
                     </>
@@ -469,6 +792,7 @@ export function PhotoEditor() {
                           return <button type="button" key={tool} aria-pressed={brush === tool} onClick={() => setBrush(tool)}><Icon size={17} aria-hidden="true" />{brushes[tool]}</button>;
                         })}
                       </div>
+                      <p className={styles.tip}>{brush === 'push' ? 'Dragðu til að ýta myndinni til.' : 'Haltu niðri á staðnum — áhrifin aukast meðan haldið er.'}</p>
                       <div className={styles.pairedSliders}>
                         <Slider label="Stærð" min={6} max={60} value={size} onChange={updateBrushSize} />
                         <Slider label="Styrkur" min={5} max={100} value={strength} onChange={setStrength} />
@@ -497,31 +821,77 @@ export function PhotoEditor() {
                           </select>
                         </label>
                       )}
-                      <ControlChoices controls={faceControls} selected={faceControl} onSelect={setFaceControl} />
-                      <Slider label={faceControls[faceControl]} min={-70} max={70} value={faceSettings[faceControl]} onChange={(value) => changeFace(faceControl, value)} />
+                      <ControlChoices controls={faceControls} selected={faceControl} onSelect={setFaceControl} edited={faceSettings} />
+                      <Slider bare label={faceControls[faceControl]} min={-70} max={70} value={faceSettings[faceControl]} onChange={(value) => changeFace(faceControl, value)} />
                       <button type="button" disabled={Object.values(faceSettings).every((value) => value === 0)} onClick={() => {
                         setFaceEdits((previous) => previous.map((settings, index) => index === person ? initialFace : settings));
                       }}>Núllstilla andlit</button>
                     </>
                   )}
                 </>
-              ) : (
+              ) : mode === 'skin' ? (
                 <>
-                  <button type="button" aria-pressed={pickingSkin} onClick={() => {
-                    setBefore(false);
-                    setPickingSkin(!pickingSkin);
-                    if (!pickingSkin) canvas.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-                  }}>{skinSample ? 'Velja nýtt húðviðmið' : 'Velja húðviðmið'}</button>
-                  {(pickingSkin || !skinSample) && <p className={styles.hint}>Veldu húðviðmið og snertu svo svæði með húðlitnum sem þú vilt miða við.</p>}
-                  {skinSample && (
+                  {segmentStatus === 'loading' && <p role="status">Greini húð…</p>}
+                  {!skinReference && segmentStatus !== 'loading' && <p className={styles.hint}>Engin húð fannst sjálfkrafa. Veldu húðviðmið og snertu svo húð á myndinni.</p>}
+                  {skinReference && (
                     <>
-                      <ControlChoices controls={skinControls} selected={skinControl} onSelect={setSkinControl} />
-                      <Slider label={skinControls[skinControl]} min={skinControl === 'even' ? 0 : -100} max={100} value={skinSettings[skinControl]} onChange={(value) => setSkinSettings({ ...skinSettings, [skinControl]: value })} />
-                      <button type="button" disabled={Object.values(skinSettings).every((value) => value === 0)} onClick={() => setSkinSettings(initialSkin)}>Núllstilla húðlit</button>
+                      <ControlChoices controls={skinControls} selected={skinControl} onSelect={setSkinControl} edited={skinSettings} />
+                      <Slider bare label={skinControls[skinControl]} min={skinControl === 'even' ? 0 : -100} max={100} value={skinSettings[skinControl]} onChange={(value) => setSkinSettings({ ...skinSettings, [skinControl]: value })} />
+                      {skinControl === 'texture' && <p className={styles.tip}>Til vinstri sléttir húðina, til hægri dregur fram áferðina.</p>}
+                      {skinControl === 'range' && <p className={styles.tip}>Hversu ólíkur húðviðmiðinu liturinn má vera. Kveiktu á „Sýna val“ til að sjá muninn.</p>}
                     </>
                   )}
+                  <Fold title="Val, húðviðmið og núllstilling" mark={maskState.edited} forceOpen={maskTool !== null || pickingSkin || showSelection}>
+                  <SelectionTools
+                    shown={showSelection}
+                    onShow={setShowSelection}
+                    tool={maskTool}
+                    onTool={(tool) => { setMaskTool(tool); setPickingSkin(false); setBefore(false); }}
+                    size={size}
+                    onSize={updateBrushSize}
+                    edited={maskState.edited}
+                    onReset={resetSelection}
+                  />
+                  <div className={styles.toggles}>
+                    <button type="button" aria-pressed={pickingSkin} onClick={() => {
+                      setBefore(false);
+                      setMaskTool(null);
+                      setPickingSkin(!pickingSkin);
+                      if (!pickingSkin) canvas.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+                    }}><Pipette size={16} aria-hidden="true" /> {skinSample ? 'Nýtt húðviðmið' : 'Velja húðviðmið'}</button>
+                    <button type="button" disabled={Object.values(skinSettings).every((value) => value === 0)} onClick={() => setSkinSettings(initialSkin)}>Núllstilla húð</button>
+                  </div>
+                  </Fold>
+                </>
+              ) : (
+                <>
+                  <div className={styles.switcher} role="group" aria-label="Hvað á að stilla">
+                    {(Object.keys(lookTargets) as LookTarget[]).map((target) => (
+                      <button type="button" key={target} aria-pressed={lookTarget === target} onClick={() => setLookTarget(target)}>{lookTargets[target]}</button>
+                    ))}
+                  </div>
+                  {lookTarget !== 'all' && !maskState.person && (
+                    <p className={styles.hint}>{segmentStatus === 'loading' ? 'Greini manneskjur…' : 'Engin manneskja fannst. Málaðu hana inn með „Bæta við“ hér að neðan.'}</p>
+                  )}
+                  <ControlChoices controls={lookControls} selected={lookControl} onSelect={setLookControl} edited={look[lookTarget === 'surround' ? 'surround' : 'person']} />
+                  <Slider bare label={lookControls[lookControl]} min={-100} max={100} value={look[lookTarget === 'surround' ? 'surround' : 'person'][lookControl]} onChange={changeLook} />
+                  {lookControl === 'sharp' && <p className={styles.tip}>Til hægri skerpir, til vinstri mýkir — t.d. umhverfið á bak við manneskjuna.</p>}
+                  <Fold title="Val og núllstilling" mark={maskState.edited} forceOpen={maskTool !== null || showSelection}>
+                  <SelectionTools
+                    shown={showSelection}
+                    onShow={setShowSelection}
+                    tool={maskTool}
+                    onTool={(tool) => { setMaskTool(tool); setBefore(false); }}
+                    size={size}
+                    onSize={updateBrushSize}
+                    edited={maskState.edited}
+                    onReset={resetSelection}
+                  />
+                  <button type="button" disabled={[look.person, look.surround].every((part) => Object.values(part).every((value) => value === 0))} onClick={() => setLook({ person: initialLook, surround: initialLook })}>Núllstilla mynd</button>
+                  </Fold>
                 </>
               )}
+              </div>
             </section>
           </div>
         )}
@@ -530,39 +900,106 @@ export function PhotoEditor() {
   );
 }
 
+/** Sýna hvað stillingarnar ná til, og laga valið með pensli ef greiningin hitti ekki. */
+function SelectionTools({ shown, onShow, tool, onTool, size, onSize, edited, onReset }: {
+  shown: boolean;
+  onShow: (shown: boolean) => void;
+  tool: MaskTool;
+  onTool: (tool: MaskTool) => void;
+  size: number;
+  onSize: (size: number) => void;
+  edited: boolean;
+  onReset: () => void;
+}) {
+  return (
+    <>
+      <div className={styles.toggles}>
+        <button type="button" aria-pressed={shown || tool !== null} disabled={tool !== null} onClick={() => onShow(!shown)}><Eye size={16} aria-hidden="true" /> Sýna val</button>
+        <button type="button" aria-pressed={tool === 'add'} onClick={() => onTool(tool === 'add' ? null : 'add')}><Plus size={16} aria-hidden="true" /> Bæta við</button>
+        <button type="button" aria-pressed={tool === 'remove'} onClick={() => onTool(tool === 'remove' ? null : 'remove')}><Minus size={16} aria-hidden="true" /> Taka af</button>
+      </div>
+      {tool && (
+        <>
+          <p className={styles.tip}>Málaðu á myndina til að {tool === 'add' ? 'bæta svæði við valið' : 'taka svæði úr valinu'}.</p>
+          <Slider label="Stærð pensils" min={4} max={60} value={size} onChange={onSize} />
+        </>
+      )}
+      {edited && <button type="button" onClick={onReset}><RotateCcw size={16} aria-hidden="true" /> Val til baka</button>}
+    </>
+  );
+}
+
+/** Samanbrjótanlegur hluti: sjaldnar notaðir takkar taka ekki pláss fyrr en beðið er um þá. */
+function Fold({ title, mark, forceOpen, children }: { title: string; mark?: boolean; forceOpen?: boolean; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const shown = open || !!forceOpen;
+  return (
+    <div className={styles.fold}>
+      <button type="button" className={styles.foldHead} aria-expanded={shown} aria-label={title} data-edited={mark ? '' : undefined} onClick={() => setOpen(!shown)}>
+        <span>{title}</span>
+        <ChevronDown size={16} aria-hidden="true" />
+      </button>
+      {shown && <div className={styles.foldBody}>{children}</div>}
+    </div>
+  );
+}
+
 function getRegions(faces: Point[][], edits: FaceSettings[]) {
   return faces.flatMap((face, index) => edits[index] ? faceRegions(face, edits[index]) : []);
 }
 
-function Slider({ label, min, max, value, onChange }: {
+function Slider({ label, min, max, value, onChange, bare }: {
   label: string;
+  /** Heitið stendur þegar á valda flipanum: sleðinn fær alla línuna. */
+  bare?: boolean;
   min: number;
   max: number;
   value: number;
   onChange: (value: number) => void;
 }) {
+  // Sleði með núll í miðju fyllist frá núllinu, ekki frá vinstri brún.
+  const span = max - min || 1;
+  const zero = min < 0 ? -min / span : 0;
+  const at = (value - min) / span;
+  const fill = { '--lo': Math.min(zero, at), '--hi': Math.max(zero, at), '--zero': zero } as CSSProperties;
   return (
-    <label className={styles.slider}>
-      <span>{label} <output aria-hidden="true">{value}</output></span>
-      <input aria-label={label} type="range" min={min} max={max} value={value} onChange={(event) => onChange(event.target.valueAsNumber)} />
+    <label className={styles.slider} data-bare={bare ? '' : undefined}>
+      {!bare && <span className={styles.sliderName}>{label}</span>}
+      <input aria-label={label} type="range" min={min} max={max} value={value} style={fill} data-centered={min < 0 ? '' : undefined} onChange={(event) => onChange(event.target.valueAsNumber)} />
+      <span className={styles.sliderValue}>
+        <output aria-hidden="true">{value}</output>
+        {min < 0 && <button type="button" className={styles.zero} disabled={value === 0} aria-label={`Núllstilla ${label}`} onClick={(event) => { event.preventDefault(); onChange(0); }}><RotateCcw size={14} aria-hidden="true" /></button>}
+      </span>
     </label>
   );
 }
 
-function ControlChoices<Key extends string>({ controls, selected, onSelect, disabled }: {
+function ControlChoices<Key extends string>({ controls, selected, onSelect, disabled, edited }: {
   controls: Record<Key, string>;
   selected: Key;
   onSelect: (key: Key) => void;
   disabled?: Partial<Record<Key, boolean>>;
+  /** Gildi hvers sleða — þeir sem eru ekki á núlli fá merki. */
+  edited?: Partial<Record<Key, number>>;
 }) {
+  // Á síma er valið ein flettilína: valinn sleði rennur alltaf í sjón.
+  const row = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const list = row.current;
+    const chosen = list?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (!list || !chosen || list.scrollWidth <= list.clientWidth) return;
+    const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    list.scrollTo({ left: chosen.offsetLeft - (list.clientWidth - chosen.offsetWidth) / 2, behavior: smooth ? 'smooth' : 'auto' });
+  }, [selected]);
   return (
-    <div className={styles.choices}>
+    <div className={styles.choices} ref={row}>
       {(Object.keys(controls) as Key[]).map((key) => (
         <button
           key={key}
           type="button"
           aria-pressed={selected === key}
           disabled={disabled?.[key]}
+          data-edited={edited?.[key] ? '' : undefined}
           onClick={() => onSelect(key)}
         >
           {controls[key]}

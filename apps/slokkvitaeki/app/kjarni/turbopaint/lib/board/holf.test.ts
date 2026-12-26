@@ -18,7 +18,7 @@ const kassi = (x: number, y: number, b: number, h: number) => [
   v([x + b, y + h, x, y + h]),
   v([x, y + h, x, y]),
 ];
-const holf = (veggir: HolfVeggur[], st: { framlengingM?: number } = {}) => finnaHolf(veggir, { dpm: DPM, ...st });
+const holf = (veggir: HolfVeggur[], st: { framlengingM?: number; opM?: number } = {}) => finnaHolf(veggir, { dpm: DPM, ...st });
 const naerri = (a: number, b: number, hlutfall: number) => assert.ok(Math.abs(a - b) <= b * hlutfall, `${a.toFixed(2)} ≠ ${b}`);
 
 test("eitt herbergi: flöturinn er innanmál, hornin fjögur", () => {
@@ -34,11 +34,13 @@ test("eitt herbergi: flöturinn er innanmál, hornin fjögur", () => {
 // Norðurveggurinn rofinn um `bil` metra.
 const medGati = (bil: number) => [v([0, 0, 2, 0]), v([2 + bil, 0, 5, 0]), v([5, 0, 5, 4]), v([5, 4, 0, 4]), v([0, 4, 0, 0])];
 
-test("op: framlenging lokar litlu gati en ekki breiðu; hurðarlína lokar því", () => {
+test("op: dyr án hurðarlínu lokast, breitt op ekki; hurðarlína lokar því", () => {
   assert.equal(holf(medGati(0.7)).length, 1);
-  assert.equal(holf(medGati(0.7), { framlengingM: 0 }).length, 0);
-  assert.equal(holf(medGati(1.2)).length, 0);
-  const med = holf([...medGati(1.2), v([2, 0, 3.2, 0], "hurd", 0.1)]);
+  assert.equal(holf(medGati(1.2)).length, 1);
+  assert.equal(holf(medGati(1.2), { opM: 0 }).length, 0);
+  assert.equal(holf(medGati(0.7), { framlengingM: 0, opM: 0 }).length, 0);
+  assert.equal(holf(medGati(2)).length, 0);
+  const med = holf([...medGati(2), v([2, 0, 4, 0], "hurd", 0.1)]);
   assert.equal(med.length, 1);
   naerri(med[0]!.m2, 4.8 * 3.8, 0.03);
 });
@@ -61,6 +63,23 @@ test("eyja inni í stóru rými (lyftustokkur) er skorin úr — enginn fermetri
   const [stort, stokkur] = [...h].sort((a, b) => b.m2 - a.m2);
   naerri(stokkur!.m2, 4, 0.04);
   naerri(stort!.m2, 9.8 * 7.8 - 2.4 * 2.4, 0.02);
+});
+
+test("dyraleitin er bein: endi sem veit út í opið rými lengist ekki um 1,4 m þótt veggur sé til hliðar", () => {
+  // Stubbur niður í herbergið endar 1 m frá austurveggnum, en stefnir ekki á hann.
+  const [h, ...fleiri] = holf([...kassi(0, 0, 6.2, 5.2), v([5.1, 0, 5.1, 2.5])]);
+  assert.equal(fleiri.length, 0);
+  naerri(h!.m2, 6 * 5 - 0.2 * 2.4, 0.02);
+  // Stefni hann á vegginn á móti og opið sé 1,2 m verða herbergin tvö, og opið sjálft skiptist á milli þeirra.
+  const tvo = holf([...kassi(0, 0, 6.2, 5.2), v([3.1, 0, 3.1, 3.9])]);
+  assert.equal(tvo.length, 2);
+  naerri(tvo[0]!.m2 + tvo[1]!.m2, 6 * 5 - 0.2 * 3.8, 0.02);
+});
+
+test("framvindan er vaxandi og endar undir 1", () => {
+  const f: number[] = [];
+  finnaHolf([...kassi(0, 0, 8, 4), v([3, 0, 3, 4])], { dpm: DPM }, (h) => f.push(h));
+  assert.ok(f.length >= 4 && f.every((h, i) => h > (f[i - 1] ?? 0) && h <= 1), JSON.stringify(f));
 });
 
 test("laus veggstubbur: framlengingin skilur ekki eftir fleyg inn í herbergið", () => {
@@ -101,11 +120,13 @@ test("borðveggir → rými: falinn veggur sleppt, Magntaflan fær sömu fermetr
   naerri(roomAreaPx(rymi, skra[0]!.ids) / DPM ** 2, h[0]!.m2, 0.001);
 });
 
-// Leiðréttir veggir Agnars af fjórum raunteikningum. Mörkin eru MÆLDAR niðurstöður (16.12.2026) með svigrúmi, ekki
-// samþykktarprófið í planinu — herbergin hafa ekki verið talin í höndunum.
+// Leiðréttir veggir Agnars af fjórum raunteikningum. Mörkin eru MÆLDAR niðurstöður (25.12.2026) með svigrúmi.
+// Þær segja til um breytingar á vélinni, ekki hittni: samanburðurinn við talin herbergi er í docs/turbopaint-rymi-v3.md.
 const lesa = (id: string) => {
-  const d = JSON.parse(readFileSync(join(__dirname, "fixtures", "veggjamaeling", `${id}.json`), "utf8")) as { dpm: number; linur: HolfVeggur[] };
-  return { dpm: d.dpm, holf: finnaHolf(d.linur, { dpm: d.dpm }) };
+  const d = JSON.parse(readFileSync(join(__dirname, "fixtures", "veggjamaeling", `${id}.json`), "utf8")) as { dpm: number; dpmMaelt?: number; linur: HolfVeggur[] };
+  // dpmMaelt: kvarðinn mældur á máli sem stendur á teikningunni, þar sem `dpm` (ágiskun um A1 í 1:100) reyndist rangur.
+  const dpm = d.dpmMaelt ?? d.dpm;
+  return { dpm, holf: finnaHolf(d.linur, { dpm }) };
 };
 const innan = (p: number[], x: number, y: number) => {
   let inni = false;
@@ -116,10 +137,10 @@ const innan = (p: number[], x: number, y: number) => {
 };
 
 for (const [id, lagm, hám, m2Lagm, m2Hám] of [
-  ["R1", 17, 25, 1800, 2400],
-  ["R2", 34, 46, 1100, 1400],
-  ["R3", 12, 20, 2200, 2700],
-  ["R4", 3, 9, 70, 120],
+  ["R1", 25, 31, 2050, 2400],
+  ["R2", 44, 52, 620, 740],
+  ["R3", 17, 20, 3300, 3650],
+  ["R4", 6, 9, 90, 120],
 ] as const) {
   test(`${id}: hólfin af raunteikningu`, (t) => {
     const { holf: h } = lesa(id);
@@ -144,3 +165,16 @@ for (const [id, lagm, hám, m2Lagm, m2Hám] of [
     assert.ok(tvisvar <= inni * 0.002, `${tvisvar} af ${inni} punktum í tveimur hólfum`);
   });
 }
+
+test("málin eru nákvæm milli veggflata, óháð því hvar netið lendir og líka í skökku húsi", () => {
+  for (const horn of [0, 0.15]) {
+    for (let i = 0; i < 12; i += 1) {
+      const [b, h] = [3 + ((i * 0.137) % 0.5), 4 + ((i * 0.031) % 0.09)];
+      const [c, s] = [Math.cos(horn), Math.sin(horn)];
+      const sn = (x: number, y: number) => [(c * x - s * y + 10 + i * 0.013) * 100, (s * x + c * y + 5) * 100];
+      const veggir = [[0, 0, b, 0], [b, 0, b, h], [b, h, 0, h], [0, h, 0, 0]].map((p) => ({ p: [...sn(p[0]!, p[1]!), ...sn(p[2]!, p[3]!)], t: 20 }));
+      const [herbergi] = finnaHolf(veggir, { dpm: 100 });
+      assert.ok(Math.abs(herbergi!.m2 - (b - 0.2) * (h - 0.2)) < 0.005, `${horn} ${i}: ${herbergi!.m2} / ${(b - 0.2) * (h - 0.2)}`);
+    }
+  }
+});

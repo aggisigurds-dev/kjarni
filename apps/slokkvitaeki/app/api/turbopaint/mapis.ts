@@ -39,6 +39,11 @@ export const MAPIS_TEIKNINGA_HOSTS = [
   "teikningar.hafnarfjordur.is",
   "teikningar.gardabaer.is",
   "gagnasja.kopavogur.is",
+  // 24.12.2026: söfnin sem Teikning-glugginn í appinu sýnir líka — 28 hæðir opnuðust þar en ekki í TurboPaint
+  "luks.seltjarnarnes.is",
+  "luks.mos.is",
+  "teikningar.rnb.is",
+  "snorri.borgarbyggd.is",
 ];
 
 export function mapisFyrirPostnr(postnr: number | null): MapisSveitarfelag | null {

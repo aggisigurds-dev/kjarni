@@ -55,3 +55,15 @@ test("veggjaSamantekt: falið og ekki-veggir teljast ekki; rými, m² og tæki t
   assert.equal(s.rymiM2, 20, "500×400 dílar = 5×4 m = 20 m²; r2 (útilokað) ekki með");
   assert.deepEqual(s.taeki, { slokkvitaeki: 2, slanga: 1, ut: 1 });
 });
+
+test("veggjaSamantekt: tæki og merki úr úttektinni (teikn:…) teljast; skilti og skynjarar ekki", () => {
+  const obj = ["lettvatn", "duft", "co2", "slanga", "ut", "neydarutgangur", "skilti_slt", "skilti_slanga", "reykskynjari", "annad"].map((l, i) => tákn("u" + i, "teikn:" + l));
+  assert.deepEqual(veggjaSamantekt(obj, 100).taeki, { slokkvitaeki: 3, slanga: 1, ut: 2 });
+});
+
+test("veggjaSamantekt: tillögur Arnolds teljast sér, ekki sem tæki; Nýtt-tæki og slöngumerki teljast (sama regla og Sían í appinu)", () => {
+  const ur = (id: string, lykill: string, unitId: string | number): SymbolObject => ({ ...tákn(id, "teikn:" + lykill), uttektUnitId: unitId });
+  const s = veggjaSamantekt([ur("a", "lettvatn", 12), ur("b", "lettvatn", "n:lettvatn:k3x"), ur("c", "hose", "s:hose:1"), ur("d", "lettvatn", "n:lettvatn:gt1"), ur("e", "slanga", "n:slanga:gt2")], 100);
+  assert.deepEqual(s.taeki, { slokkvitaeki: 2, slanga: 1, ut: 0 });
+  assert.equal(s.tillogur, 2);
+});

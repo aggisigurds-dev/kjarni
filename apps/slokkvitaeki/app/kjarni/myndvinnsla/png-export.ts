@@ -1,4 +1,4 @@
-import { createRenderer, type faceRegions, type SkinEdit } from './reshape';
+import { createRenderer, type faceRegions, type Look, type RegionMask, type SkinEdit } from './reshape';
 
 const crcTable = Uint32Array.from({ length: 256 }, (_, byte) => {
   let crc = byte;
@@ -25,6 +25,8 @@ export async function exportFullResolutionPng(
   warp: Float32Array,
   regions: ReturnType<typeof faceRegions>,
   skin?: SkinEdit,
+  look?: Look,
+  mask?: RegionMask | null,
 ) {
   const width = image.naturalWidth;
   const height = image.naturalHeight;
@@ -37,7 +39,8 @@ export async function exportFullResolutionPng(
   try {
     const active = createRenderer(surface, image, true);
     renderer = active;
-    active.prepare(warp, regions, false, skin);
+    active.setMask(mask ?? null);
+    active.prepare(warp, regions, false, skin, look);
     return await encodePngTiles(width, height, active.readTile, true);
   } finally {
     renderer?.destroy();

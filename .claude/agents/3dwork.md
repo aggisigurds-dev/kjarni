@@ -60,6 +60,11 @@ Appið **vistar sjálft** í þetta sameiginlega ský — líka af staðbundnum 
   en þú kallar það bilun. Frá Node 25 skyggir innbyggt `localStorage` á jsdom; `vitest.config.ts`
   slekkur á því með `--no-webstorage`.
 - Tegundir: `npx tsc --noEmit -p .` · lint: `npx oxlint <skrár>`.
+- **Símaviðmótið, án skrifa:** `NODE_PATH=/opt/node22/lib/node_modules node tools/3dwork-simi-vidmot.cjs
+  http://localhost:3100 <skjáskotamappa>` (í apps/web). 32 athuganir á 412×892 snertingu + 1400×900:
+  Align to, fellanleg dokk, Back, strok, þumalsvæði. Grípur öll skrif og prentar skrif-listann.
+  Strok verða að vera CDP-snerting (`Input.dispatchTouchEvent`) — músardráttur í farsímaham verður
+  `pointercancel`. Fela `nextjs-portal` (dev-merkið situr þar sem símatakkarnir eru, neðst til vinstri).
 
 ## Útgáfa
 Grein af `origin/main` í vinnutré (`C:\projects\kjarni-*`, aðalútsjekkið er sameiginlegt) → PR →
@@ -74,6 +79,14 @@ fjölval, hópar, ribbon (#116, #130–135) · skipta í tvennt með stýripinnu
 einangra (#136–137) · þétt færslu-/stærðarstika (#138, #140) · saumbursti (#142–144) ·
 Prufukeyrsla með útkeyrslu í J/fps og „Hlaða: Iron wolf" (#246, #248, #252, #260) · „Raða":
 mælihamur (#259) og „Miðja"-rofi — nýir partar bíða í bakka (#261).
+
+**Sími (#389, 25.12.2026 — bíður „Merge"):** hausinn ein lína (⋮), ribbon fellur (pikk á virka flipann,
+sjálfkrafa meðan fært er), Move = dokk neðst í efni bekksins (`wb-dock`, `wb-key`, `wb-well` í
+`ragnarok/theme.css`) með fellanlegum hlutum Align to / Nudge / Size and pipe sem bekkurinn man,
+Inspector/Parts á hálfum skjá, Parts/Inspector/Prufukeyrsla neðst til vinstri, eitt lag í einu.
+**Align to** (sími og tölva, `lib/3dwork/align.ts`): Coaxial / Inside / End to end án fjölvals +
+fit-lína („⌀20 fits the ⌀25 bore"). Android: Back lokar efsta laginu (`lib/3dwork/back-close.ts`),
+M3-dragstrik og strok (`lib/3dwork/swipe.ts`), 48 dp, toast efst í síma.
 
 ## Vitað 10.11.2026 (úttekt)
 - Öll 29 PR lotunnar 11.9.–1.11. eru sameinuð og í loftinu; 432 af 432 möskvum í skýinu eru til og

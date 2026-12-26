@@ -50,7 +50,7 @@ export const useStadurOgHaed = create<{
   loka: () => set({ opid: false, myndId: null }),
 }));
 
-type UttektStadar = { companyId: number; nafn: string; haedir: UttektHaed[]; taeki: UttektTaeki[]; anRadar: boolean };
+type UttektStadar = { companyId: number; nafn: string; haedir: UttektHaed[]; taeki: UttektTaeki[]; anRadar: boolean; taekiThekkt?: boolean; taekiVilla?: string | null };
 
 /** Staður myndarinnar (tenging, blaðhluti) eða borðsins (opnuð úttekt). */
 function stadurMyndar(m: ImageObject | null, gognCid: number | null): number | null {
@@ -154,6 +154,15 @@ function StadurOgHaedSpjald() {
     return () => window.removeEventListener("keydown", esc, true);
   }, [loka]);
 
+  // Fókusinn fer í gluggann og til baka á takkann. Án þess voru lyklarnir enn hjá veggjaritlinum: Esc lokaði ekki og Delete eyddi
+  // völdum vegg á bak við gluggann.
+  const gluggi = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const adur = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    gluggi.current?.focus();
+    return () => adur?.focus?.({ preventScroll: true });
+  }, []);
+
   const leitRef = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (leitOpin) leitRef.current?.focus();
@@ -215,7 +224,7 @@ function StadurOgHaedSpjald() {
         st.commitHistory();
         useBoardStore.setState({ objects: r.objects });
       }
-      useUttektGogn.getState().setGogn({ companyId: cid, nafn: rett.nafn, haedir: rett.haedir, taeki: rett.taeki });
+      useUttektGogn.getState().setGogn({ companyId: cid, nafn: rett.nafn, haedir: rett.haedir, taeki: rett.taeki, taekiThekkt: rett.taekiThekkt, taekiVilla: rett.taekiVilla });
       toast.success(
         `Tengt: ${rett.nafn} · „${nafnHaedar}“${nafnNyrrar ? " (ný)" : ""}` +
           (r.sett ? ` · ${r.sett} merki hæðarinnar sett á teikninguna` : "") +
@@ -249,10 +258,12 @@ function StadurOgHaedSpjald() {
   return (
     <div className="fixed inset-0 z-[60] flex items-start justify-center bg-stone-900/25 px-3 pt-24 backdrop-blur-[1px]" onPointerDown={(e) => e.target === e.currentTarget && loka()}>
       <section
+        ref={gluggi}
+        tabIndex={-1}
         role="dialog"
         aria-label="Staður og hæð"
         data-stadur-og-haed
-        className="flex max-h-[calc(100dvh-7rem)] w-full max-w-[30rem] flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white text-stone-800 shadow-2xl"
+        className="flex outline-none max-h-[calc(100dvh-7rem)] w-full max-w-[30rem] flex-col overflow-hidden rounded-2xl border border-stone-200 bg-white text-stone-800 shadow-2xl"
       >
         <header className="flex items-start gap-3 border-b border-stone-100 px-4 py-3">
           <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-[#FE653F]/12 text-[#e2532f]">
