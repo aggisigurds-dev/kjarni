@@ -112,7 +112,7 @@ export function wrapPosePrompt(prompt: string, medBeinagrind = false): string {
   const text = prompt.trim().replace(/[.\s]+$/, "");
   if (!text) return text;
   const halda =
-    "Keep everything else the same: the same person with an identical face, hair, skin tone, body shape and clothing, in the same room with the same background, lighting and colours. Photorealistic.";
+    "Keep everything else the same: the same person with an identical face, hair, skin tone, body shape and clothing, in the same room with the same background, lighting and colours. Keep the same framing, camera distance and crop as the first image: body parts outside the frame stay outside it. Photorealistic.";
   const beinagrind = medBeinagrind
     ? " The second image is a stick-figure skeleton of the target pose: place the limbs of the person from the first image as in the skeleton. Do not draw the skeleton itself."
     : "";
