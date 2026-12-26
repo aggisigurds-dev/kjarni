@@ -80,3 +80,22 @@ export function markFyrirButa(fjoldi: number, rammar: number, fps: number): numb
   const n = Math.max(1, Math.min(KEDJA_MAX_BUTAR, Math.floor(fjoldi)));
   return clampKedjuLengd(Math.floor((n * rammar) / fps));
 }
+
+/** Hve lengi rammi sem sendur var í Myndvinnslu má koma til baka sem framhald keðjunnar. */
+export const BREYTING_GILDIR_MS = 6 * 60 * 60 * 1000;
+
+/** Minnismiði um ramma sem var sendur í Myndvinnslu til að laga og teikna áfram frá. */
+export type Breyting = { butur: number; outT: number };
+
+/** Les minnismiðann og skilar honum aðeins ef hann á við keðjuna sem er opin: sami
+ * vistunarstimpill, búturinn til og miðinn ekki orðinn gamall. Annars er mynd sem kemur
+ * úr Myndvinnslu venjuleg upphafsmynd. */
+export function gildBreyting(raw: unknown, fjoldiButa: number, kedja: number | null, nu: number): Breyting | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as { butur?: unknown; outT?: unknown; kedja?: unknown; timi?: unknown };
+  if (typeof r.butur !== "number" || !Number.isInteger(r.butur) || r.butur < 0 || r.butur >= fjoldiButa) return null;
+  if (typeof r.outT !== "number" || !Number.isFinite(r.outT) || r.outT < 0) return null;
+  if (kedja == null || r.kedja !== kedja) return null;
+  if (typeof r.timi !== "number" || nu < r.timi || nu - r.timi > BREYTING_GILDIR_MS) return null;
+  return { butur: r.butur, outT: r.outT };
+}

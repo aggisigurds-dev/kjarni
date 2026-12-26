@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   butarEftir,
+  BREYTING_GILDIR_MS,
+  gildBreyting,
   clampKedjuLengd,
   gildRod,
   kedjuAaetlun,
@@ -84,4 +86,18 @@ test("markFyrirButa gefur nákvæmlega þann fjölda búta", () => {
       assert.equal(kedjuAaetlun(markFyrirButa(n, rammar, 16), rammar, 16).butar, n, `${rammar} rammar, ${n} bútar`);
     }
   }
+});
+
+test("breyttur rammi: gildir aðeins fyrir sömu keðju, bút sem er til og nýlegan miða", () => {
+  const nu = 1_000_000_000;
+  const midi = { butur: 1, outT: 2.5, kedja: 42, timi: nu - 60_000 };
+  assert.deepEqual(gildBreyting(midi, 3, 42, nu), { butur: 1, outT: 2.5 });
+  assert.equal(gildBreyting(midi, 3, 43, nu), null); // önnur keðja
+  assert.equal(gildBreyting(midi, 3, null, nu), null); // engin keðja vistuð
+  assert.equal(gildBreyting(midi, 1, 42, nu), null); // búturinn er ekki til
+  assert.equal(gildBreyting({ ...midi, timi: nu - BREYTING_GILDIR_MS - 1 }, 3, 42, nu), null); // of gamall
+  assert.equal(gildBreyting({ ...midi, outT: -1 }, 3, 42, nu), null);
+  assert.equal(gildBreyting({ ...midi, butur: 1.5 }, 3, 42, nu), null);
+  assert.equal(gildBreyting(null, 3, 42, nu), null);
+  assert.equal(gildBreyting("rusl", 3, 42, nu), null);
 });
