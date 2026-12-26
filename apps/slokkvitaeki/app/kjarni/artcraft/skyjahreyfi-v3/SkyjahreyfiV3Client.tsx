@@ -28,8 +28,13 @@ import {
   type WanResolution,
   type WanSettings,
 } from "../skyjahreyfi-v2/wan";
+import Lysingar from "./Lysingar";
 import {
   butarEftir,
+  gildRod,
+  LYSINGAR_FJOLDI,
+  lysingFyrirBut,
+  markFyrirButa,
   clampKedjuLengd,
   KEDJA_MAX_SEK,
   KEDJA_MIN_SEK,
@@ -46,7 +51,10 @@ const PHOTO_ACCEPT = "image/jpeg,image/png,image/webp";
 const FPS = 16;
 
 type V3Settings = {
-  prompt: string;
+  /** Lýsingareitirnir sex. */
+  lysingar: string[];
+  /** Röð lýsinga í myndbandinu (vísar í reitina); ein lýsing = sama lýsing á alla búta. */
+  rod: number[];
   negativePrompt: string;
   markSek: number;
   wanEngine: WanEngine;
@@ -58,7 +66,8 @@ type V3Settings = {
 };
 
 const DEFAULT_V3: V3Settings = {
-  prompt: DEFAULT_WAN_PROMPT,
+  lysingar: Array.from({ length: LYSINGAR_FJOLDI }, (_, i) => (i === 0 ? DEFAULT_WAN_PROMPT : "")),
+  rod: [0],
   negativePrompt: DEFAULT_WAN_SETTINGS.negativePrompt,
   markSek: 15,
   wanEngine: "fast",
@@ -70,10 +79,22 @@ const DEFAULT_V3: V3Settings = {
 
 function readSettings(): V3Settings {
   try {
-    const raw = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "null") as Partial<V3Settings> | null;
+    const raw = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "null") as
+      | (Partial<V3Settings> & { prompt?: unknown })
+      | null;
     if (!raw) return DEFAULT_V3;
+    // Eldri vistun hafði eina lýsingu (`prompt`): hún fer í reit 1.
+    const gomul = typeof raw.prompt === "string" ? raw.prompt : DEFAULT_WAN_PROMPT;
+    const vistadar = Array.isArray(raw.lysingar) ? raw.lysingar : [];
+    const lysingar = Array.from({ length: LYSINGAR_FJOLDI }, (_, i) =>
+      typeof vistadar[i] === "string" ? (vistadar[i] as string) : i === 0 ? gomul : "",
+    );
+    const rod = Array.isArray(raw.rod)
+      ? raw.rod.filter((n): n is number => Number.isInteger(n) && n >= 0 && n < LYSINGAR_FJOLDI).slice(0, 24)
+      : [0];
     return {
-      prompt: typeof raw.prompt === "string" ? raw.prompt : DEFAULT_V3.prompt,
+      lysingar,
+      rod,
       negativePrompt: typeof raw.negativePrompt === "string" ? raw.negativePrompt : DEFAULT_V3.negativePrompt,
       markSek: clampKedjuLengd(Number(raw.markSek)),
       wanEngine: raw.wanEngine === "a14b" ? "a14b" : "fast",
@@ -93,11 +114,11 @@ function rammarFyrir(engine: WanEngine): number {
   return engine === "a14b" ? WAN_A14B_MAX_FRAMES : WAN_MAX_FRAMES;
 }
 
-function wanSettings(s: V3Settings): WanSettings {
+function wanSettings(s: V3Settings, prompt: string): WanSettings {
   const fast = s.wanEngine === "fast";
   return {
     ...DEFAULT_WAN_SETTINGS,
-    prompt: s.prompt,
+    prompt,
     negativePrompt: s.negativePrompt,
     numFrames: rammarFyrir(s.wanEngine),
     framesPerSecond: FPS,
@@ -300,8 +321,9 @@ export default function SkyjahreyfiV3Client() {
       setError("Hladdu upp mynd fyrst.");
       return;
     }
-    if (!settings.prompt.trim()) {
-      setError("Skrifaðu lýsingu á hreyfingu fyrst.");
+    const rod = gildRod(settings.rod, settings.lysingar);
+    if (rod.length === 0) {
+      setError("Skrifaðu lýsingu á hreyfingu og bættu henni við röðina með + fyrst.");
       return;
     }
     // Lásinn er tekinn ÁÐUR en nokkuð er beðið eftir: annar smellur á meðan lengdin er mæld
@@ -330,6 +352,9 @@ export default function SkyjahreyfiV3Client() {
     }
     // Með handvirku vali er gerður einn bútur í einu, svo notandi velji rammann fyrir þann næsta.
     const alls = upphaf.length + (settings.velja ? Math.min(1, vantar) : vantar);
+    // Lýsingunum er skipt á ALLA áætlaða búta, líka þegar einn er gerður í einu.
+    const aaetladir = upphaf.length + vantar;
+    const notadar: string[] = [];
     if (halda && vantar === 0) {
       sleppa("Keðjan er þegar orðin jafn löng og markið. Hækkaðu lengdina til að bæta við.");
       return;
@@ -341,13 +366,16 @@ export default function SkyjahreyfiV3Client() {
     }
     const abort = new AbortController();
     abortRef.current = abort;
-    const wan = wanSettings(settings);
     let list = [...upphaf];
     try {
       for (let i = list.length; i < alls; i++) {
+        const nr = lysingFyrirBut(rod, i, aaetladir);
+        const merki = rod.length > 1 ? ` · lýsing ${nr + 1}` : "";
+        const wan = wanSettings(settings, settings.lysingar[nr]);
+        if (!notadar.includes(settings.lysingar[nr])) notadar.push(settings.lysingar[nr]);
         let image = sourceUploadRef.current;
         if (i > 0) {
-          setStada({ butur: i + 1, alls, texti: "sæki síðasta ramma…" });
+          setStada({ butur: i + 1, alls, texti: `sæki síðasta ramma…${merki}` });
           const fyrri = list[i - 1];
           const { duration } = await loadVideoMeta(fyrri.blob);
           // PNG: ramminn fer óþjappaður inn í næsta bút, annars safnast JPEG-suð upp í keðjunni.
@@ -360,7 +388,7 @@ export default function SkyjahreyfiV3Client() {
           );
           image = await uploadForReplicate(rammi, "reference-images");
         }
-        setStada({ butur: i + 1, alls, texti: "ræsing" });
+        setStada({ butur: i + 1, alls, texti: `ræsing${merki}` });
         const blob = await generateWanVideo(wan, image, {
           signal: abort.signal,
           onStatus: (p) =>
@@ -368,9 +396,10 @@ export default function SkyjahreyfiV3Client() {
               butur: i + 1,
               alls,
               texti:
-                typeof p.percent === "number"
+                (typeof p.percent === "number"
                   ? `${p.percent}%${p.etaSeconds ? ` · ~${formatEta(p.etaSeconds)} eftir` : ""}`
-                  : `${p.status === "starting" ? "ræsing" : p.status === "processing" ? "vinnsla" : p.status} · ${p.elapsedSeconds}s`,
+                  : `${p.status === "starting" ? "ræsing" : p.status === "processing" ? "vinnsla" : p.status} · ${p.elapsedSeconds}s`) +
+                merki,
             }),
         });
         list = [...list, { blob, url: URL.createObjectURL(blob) }];
@@ -384,7 +413,7 @@ export default function SkyjahreyfiV3Client() {
           timestamp: now,
           mediaType: "video",
           blobs: list.map((c) => c.blob),
-          prompt: settings.prompt,
+          prompt: notadar.join(" | "),
           mode: "wan",
           sourceName: source?.name,
         });
@@ -448,6 +477,8 @@ export default function SkyjahreyfiV3Client() {
       ? butarEftir(settings.markSek, komidSek, clips.length, rammarFyrir(settings.wanEngine), FPS)
       : 0;
   const maHalda = vantarButa > 0;
+  const rodGild = gildRod(settings.rod, settings.lysingar);
+  const skipting = Array.from({ length: aaetlun.butar }, (_, i) => lysingFyrirBut(rodGild, i, aaetlun.butar));
 
   return (
     <StationChrome tool="artcraft">
@@ -525,17 +556,29 @@ export default function SkyjahreyfiV3Client() {
 
           <section className="ac-panel">
             <h2>Lýsing á hreyfingu</h2>
-            <textarea
-              rows={3}
-              value={settings.prompt}
-              disabled={busy}
-              onChange={(e) => update({ prompt: e.target.value })}
-              aria-label="Lýsing á hreyfingu"
-            />
+            <Lysingar lysingar={settings.lysingar} rod={settings.rod} disabled={busy} onChange={(n) => update(n)} />
             <p className="ac-hint">
-              Sama lýsing er notuð á alla búta. Lýstu hreyfingu sem má halda áfram (ganga, snúast,
-              myndavél sem færist), ekki einu atviki sem klárast.
+              {rodGild.length <= 1
+                ? "Ein lýsing í röðinni er notuð á alla búta. Bættu fleiri við með + til að skipta um lýsingu á leiðinni."
+                : `Bútarnir skiptast á milli lýsinganna í þessari röð: ${skipting.map((n) => n + 1).join(" · ")}.`}
+              {" Lýstu hreyfingu sem má halda áfram (ganga, snúast, myndavél sem færist), ekki einu atviki sem klárast."}
             </p>
+            {rodGild.length > aaetlun.butar && (
+              <p className="ac-hint" role="note">
+                <b>
+                  {rodGild.length} lýsingar en aðeins {aaetlun.butar} {aaetlun.butar === 1 ? "bútur" : "bútar"}:
+                </b>{" "}
+                þær síðustu komast ekki að.{" "}
+                <button
+                  type="button"
+                  className="ac-btn ghost"
+                  disabled={busy}
+                  onClick={() => update({ markSek: markFyrirButa(rodGild.length, rammarFyrir(settings.wanEngine), FPS) })}
+                >
+                  Lengja í {markFyrirButa(rodGild.length, rammarFyrir(settings.wanEngine), FPS)} sek
+                </button>
+              </p>
+            )}
             {fast && (
               <label>
                 <span>Forðast (negative prompt)</span>

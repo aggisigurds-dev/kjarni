@@ -56,3 +56,27 @@ export function saumaPunktar(fjoldi: number, fps: number): Array<{ inT: number; 
     outT: Number.POSITIVE_INFINITY,
   }));
 }
+
+/** Fjöldi lýsingareita í V3. */
+export const LYSINGAR_FJOLDI = 6;
+
+/** Röðin sem má nota: aðeins vísar á reiti sem eru til og hafa texta. Sami reitur má koma oftar en einu sinni. */
+export function gildRod(rod: readonly number[], lysingar: readonly string[]): number[] {
+  return rod.filter((i) => Number.isInteger(i) && i >= 0 && i < lysingar.length && lysingar[i].trim() !== "");
+}
+
+/** Hvaða lýsingu (vísir í reitina) bútur númer `butur` (frá 0) af `alls` fær.
+ * Röðinni er skipt í jafna kafla: 3 lýsingar á 6 búta gefa 2 búta hverri. Séu bútarnir
+ * færri en lýsingarnar komast aðeins þær fyrstu að. Skilar -1 þegar röðin er tóm. */
+export function lysingFyrirBut(rod: readonly number[], butur: number, alls: number): number {
+  const n = rod.length;
+  if (n === 0) return -1;
+  const saeti = alls <= n ? butur : Math.floor((butur * n) / alls);
+  return rod[Math.max(0, Math.min(n - 1, saeti))];
+}
+
+/** Lengdarmark (heilar sek) sem gefur nákvæmlega `fjoldi` búta, eða eins nálægt og þakið leyfir. */
+export function markFyrirButa(fjoldi: number, rammar: number, fps: number): number {
+  const n = Math.max(1, Math.min(KEDJA_MAX_BUTAR, Math.floor(fjoldi)));
+  return clampKedjuLengd(Math.floor((n * rammar) / fps));
+}
