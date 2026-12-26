@@ -162,6 +162,7 @@ export function PhotoEditor() {
   const [strength, setStrength] = useState(40);
   const [undoCount, setUndoCount] = useState(0);
   const [before, setBefore] = useState(false);
+  const compare = useRef<{ was: boolean; at: number } | null>(null);
   const [faces, setFaces] = useState<Point[][]>([]);
   const [person, setPerson] = useState(0);
   const [faceEdits, setFaceEdits] = useState<FaceSettings[]>([]);
@@ -660,7 +661,27 @@ export function PhotoEditor() {
               </div>
               <div className={styles.actions}>
                 <button type="button" className={styles.iconButton} aria-label="Velja aðra mynd" onClick={() => picker.current?.click()}><ImagePlus size={18} /></button>
-                <button type="button" aria-pressed={before} onClick={() => { hideBrush(); setBefore(!before); }}>
+                <button
+                  type="button"
+                  aria-pressed={before}
+                  title="Ýttu til að skipta, eða haltu niðri til að sjá upprunalegu myndina á meðan"
+                  onPointerDown={(event) => {
+                    if (event.button !== 0) return;
+                    hideBrush();
+                    compare.current = { was: before, at: performance.now() };
+                    setBefore(true);
+                  }}
+                  onPointerUp={() => {
+                    const held = compare.current;
+                    if (!held) return;
+                    compare.current = null;
+                    // Stutt snerting skiptir eins og áður; sé haldið niðri kemur breytta myndin aftur þegar sleppt er.
+                    setBefore(performance.now() - held.at > 350 ? false : !held.was);
+                  }}
+                  onPointerCancel={() => { if (compare.current) setBefore(compare.current.was); compare.current = null; }}
+                  onPointerLeave={() => { if (compare.current) setBefore(compare.current.was); compare.current = null; }}
+                  onClick={(event) => { if (event.detail === 0) { hideBrush(); setBefore(!before); } }}
+                >
                   <ScanLine size={16} aria-hidden="true" /> {before ? 'Eftir' : 'Fyrir'}
                 </button>
                 <label className={styles.send}>
@@ -685,6 +706,7 @@ export function PhotoEditor() {
                 <button type="button" aria-pressed={mode === 'look'} onClick={() => changeMode('look')}><SlidersHorizontal size={18} aria-hidden="true" /> Mynd</button>
               </div>
 
+              <div key={mode} className={styles.panel}>
               {mode === 'body' ? (
                 <>
                   <div className={styles.switcher}>
@@ -868,6 +890,7 @@ export function PhotoEditor() {
                   </Fold>
                 </>
               )}
+              </div>
             </section>
           </div>
         )}
