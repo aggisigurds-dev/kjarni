@@ -12,7 +12,7 @@ test("lengra mark bætir við bútum og heildarlengdin nær markinu", () => {
   for (const mark of [10, 15, 20, 30, 45]) {
     const a = kedjuAaetlun(mark, 121, 16);
     assert.ok(a.heildarLengd >= mark, `${mark}: ${a.heildarLengd}`);
-    const einumFaerri = a.butLengd + (a.butar - 2) * (a.butLengd - 1 / 16);
+    const einumFaerri = a.butLengd * (a.butar - 1);
     assert.ok(a.butar === 1 || einumFaerri < mark, `${mark}: einum bút of mikið`);
   }
 });
@@ -35,10 +35,10 @@ test("mark er klemmt og saumapunktar sleppa tvítekna rammanum", () => {
 
 test("framhald miðar við mælda lengd bútanna, ekki valda vél", () => {
   // Einn A14B-bútur (6,25 sek) til, markið 15 sek, haldið áfram á hraðlíkani (121 rammi).
-  const komid = kedjuLengd([100 / 16], 16);
+  const komid = kedjuLengd([100 / 16]);
   assert.equal(butarEftir(15, komid, 1, 121, 16), 2);
   // Tveir hraðlíkansbútar ná 15 sek: ekkert vantar.
-  assert.equal(butarEftir(15, kedjuLengd([121 / 16, 121 / 16], 16), 2, 121, 16), 0);
+  assert.equal(butarEftir(15, kedjuLengd([121 / 16, 121 / 16]), 2, 121, 16), 0);
   // Engir bútar: sama og full áætlun.
   assert.equal(butarEftir(15, 0, 0, 121, 16), kedjuAaetlun(15, 121, 16).butar);
   // Þakið telur þá sem þegar eru til.
