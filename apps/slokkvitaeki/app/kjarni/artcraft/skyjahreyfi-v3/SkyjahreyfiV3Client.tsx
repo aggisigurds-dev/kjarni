@@ -30,7 +30,13 @@ import {
   type WanSettings,
 } from "../skyjahreyfi-v2/wan";
 import { LORA_PRESETS, loraPreset, type LoraPresetId } from "../skyjahreyfi-v2/lora";
+import { createBodyDetector } from "../../myndvinnsla/body-detector";
+import { DEFAULT_POSU_VEL, isPosuVel, POSU_VEL_LABELS, POSU_VELAR, type PosuVel } from "../breyta/editQuality";
 import Lysingar from "./Lysingar";
+import PosuGalleri, { type PosuGreining } from "./PosuGalleri";
+import { fraMediapipe, radaEftirNaelgd, type PosuSamsvorun } from "./posuMatcher";
+import { buaTilPosumynd } from "./posuMynd";
+import { gildPosurod, lysingMedPosu, posaFyrirBut, POSUR } from "./posur";
 import {
   butarEftir,
   gildBreyting,
@@ -78,6 +84,10 @@ type V3Settings = {
   langirButar: boolean;
   /** Stöðva eftir hvern bút svo notandi velji rammann sem næsti bútur byrjar á. */
   velja: boolean;
+  /** Pósuröðin (auðkenni úr galleríinu): bútur i endar í i-tu pósunni. Aðeins hraðlíkanið. */
+  posur: string[];
+  /** Líkanið sem býr til kyrrmyndina af pósunni (lokaramma bútsins). */
+  posuVel: PosuVel;
 };
 
 const DEFAULT_V3: V3Settings = {
@@ -93,6 +103,8 @@ const DEFAULT_V3: V3Settings = {
   loraScale: 1,
   langirButar: false,
   velja: false,
+  posur: [],
+  posuVel: DEFAULT_POSU_VEL,
 };
 
 function readSettings(): V3Settings {
@@ -128,6 +140,8 @@ function readSettings(): V3Settings {
           : 1,
       langirButar: raw.langirButar === true,
       velja: raw.velja === true,
+      posur: gildPosurod(raw.posur),
+      posuVel: isPosuVel(raw.posuVel) ? raw.posuVel : DEFAULT_POSU_VEL,
     };
   } catch {
     return DEFAULT_V3;
@@ -214,6 +228,21 @@ async function maelaLengd(list: readonly Clip[]): Promise<number> {
 }
 type Stada = { butur: number; alls: number; texti: string };
 
+/** Pósumynd sem búið er að greiða fyrir í þessari lotu (aðeins í minni vafrans). */
+type PosuMynd = { lykill: string; butur: number; nafn: string; blob: Blob; url: string };
+
+/** Númer á hvern Blob, svo pósumynd þekkist á rammanum sem hún var gerð úr. */
+const blobNumer = new WeakMap<Blob, number>();
+let naestaBlobNumer = 1;
+function blobId(blob: Blob): number {
+  let n = blobNumer.get(blob);
+  if (!n) {
+    n = naestaBlobNumer++;
+    blobNumer.set(blob, n);
+  }
+  return n;
+}
+
 export default function SkyjahreyfiV3Client() {
   const [ready, setReady] = useState(false);
   const [settings, setSettings] = useState<V3Settings>(DEFAULT_V3);
@@ -241,6 +270,15 @@ export default function SkyjahreyfiV3Client() {
   /** Mæld lengd bútanna sem til eru (sek); null á meðan hún er mæld. */
   const [komidSek, setKomidSek] = useState<number | null>(null);
   const sourceUploadRef = useRef("");
+  /** Upphafsmyndin sjálf: pósumynd fyrsta búts er gerð úr henni. */
+  const sourceBlobRef = useRef<Blob | null>(null);
+  /** Stellingin á upphafsmyndinni borin saman við galleríið (greint í vafranum, ókeypis). */
+  const [greining, setGreining] = useState<PosuGreining>("engin");
+  const [naelgd, setNaelgd] = useState<PosuSamsvorun[]>([]);
+  const greinirRef = useRef<ReturnType<typeof createBodyDetector> | null>(null);
+  /** Pósumyndir sem þegar er greitt fyrir: „Halda áfram“ eftir bilun borgar ekki aftur. */
+  const [posuMyndir, setPosuMyndir] = useState<PosuMynd[]>([]);
+  const posuMyndirRef = useRef<PosuMynd[]>([]);
   const clipsRef = useRef<Clip[]>([]);
   const mergedUrlRef = useRef("");
   const abortRef = useRef<AbortController | null>(null);
@@ -286,8 +324,45 @@ export default function SkyjahreyfiV3Client() {
       abortRef.current?.abort();
       clipsRef.current.forEach((c) => URL.revokeObjectURL(c.url));
       if (mergedUrlRef.current) URL.revokeObjectURL(mergedUrlRef.current);
+      posuMyndirRef.current.forEach((m) => URL.revokeObjectURL(m.url));
+      void greinirRef.current?.then((g) => g.close()).catch(() => {});
     };
   }, []);
+
+  useEffect(() => {
+    posuMyndirRef.current = posuMyndir;
+  }, [posuMyndir]);
+
+  // Stellingin á upphafsmyndinni: liðamót fundin í vafranum (MediaPipe), engin mynd send neitt.
+  useEffect(() => {
+    if (!source) {
+      setGreining("engin");
+      setNaelgd([]);
+      return;
+    }
+    let virkt = true;
+    setGreining("greini");
+    setNaelgd([]);
+    void (async () => {
+      try {
+        const img = new Image();
+        img.src = source.url;
+        await img.decode();
+        const greinir = await (greinirRef.current ??= createBodyDetector());
+        const { landmarks } = greinir.detect(img);
+        if (!virkt) return;
+        const rod = landmarks ? radaEftirNaelgd(fraMediapipe(landmarks, img.naturalWidth, img.naturalHeight), POSUR) : [];
+        setNaelgd(rod);
+        setGreining(rod.length > 0 ? "tokst" : "fannst-ekki");
+      } catch {
+        greinirRef.current = null;
+        if (virkt) setGreining("villa");
+      }
+    })();
+    return () => {
+      virkt = false;
+    };
+  }, [source]);
 
   function update(next: Partial<V3Settings>) {
     setSettings((prev) => {
@@ -312,6 +387,7 @@ export default function SkyjahreyfiV3Client() {
     try {
       const url = URL.createObjectURL(file);
       sourceUploadRef.current = await uploadForReplicate(file, "reference-images");
+      sourceBlobRef.current = file;
       setSource((prev) => {
         if (prev) URL.revokeObjectURL(prev.url);
         return { url, name: file.name };
@@ -420,8 +496,10 @@ export default function SkyjahreyfiV3Client() {
       return;
     }
     const rod = gildRod(settings.rod, settings.lysingar);
-    if (rod.length === 0) {
-      setError("Skrifaðu lýsingu á hreyfingu og bættu henni við röðina með + fyrst.");
+    // Aðeins hraðlíkanið tekur lokaramma, svo pósur gilda ekki með A14B.
+    const posurod = settings.wanEngine === "fast" ? gildPosurod(settings.posur) : [];
+    if (rod.length === 0 && posurod.length === 0) {
+      setError("Skrifaðu lýsingu á hreyfingu og bættu henni við röðina með +, eða veldu pósu.");
       return;
     }
     // Lásinn er tekinn ÁÐUR en nokkuð er beðið eftir: annar smellur á meðan lengdin er mæld
@@ -473,6 +551,12 @@ export default function SkyjahreyfiV3Client() {
       clipsRef.current.forEach((c) => URL.revokeObjectURL(c.url));
       setClips([]);
       gleymaBreytingu();
+      // Pósumyndir gerðar úr römmum bútanna sem nú er hent nýtast ekki aftur; þær sem voru
+      // gerðar úr upphafsmyndinni sjálfri gera það.
+      const urelt = posuMyndirRef.current.filter((m) => !m.lykill.startsWith("mynd"));
+      urelt.forEach((m) => URL.revokeObjectURL(m.url));
+      posuMyndirRef.current = posuMyndirRef.current.filter((m) => m.lykill.startsWith("mynd"));
+      setPosuMyndir(posuMyndirRef.current);
     }
     // Eldri bútarnir sem víkja standa á síðunni þar til nýr bútur er kominn: bregðist
     // teikningin hefur engu verið hent.
@@ -484,10 +568,17 @@ export default function SkyjahreyfiV3Client() {
     try {
       for (let i = list.length; i < teiknaTil; i++) {
         const nr = lysingFyrirBut(rod, i, aaetladir);
-        const merki = rod.length > 1 ? ` · lýsing ${nr + 1}` : "";
-        const wan = wanSettings(settings, settings.lysingar[nr]);
-        if (!notadar.includes(settings.lysingar[nr])) notadar.push(settings.lysingar[nr]);
+        // Bútur sem á að tengjast bútunum sem haldið er endar á ramma þeirra, ekki í pósu.
+        const posa = hali.length > 0 ? null : posaFyrirBut(posurod, i);
+        const lysing = nr >= 0 ? settings.lysingar[nr] : "";
+        const texti = posa ? lysingMedPosu(lysing, posa) : lysing || DEFAULT_WAN_PROMPT;
+        const merki = `${rod.length > 1 ? ` · lýsing ${nr + 1}` : ""}${posa ? ` · pósa: ${posa.nafn}` : ""}`;
+        const wan = wanSettings(settings, texti);
+        if (!notadar.includes(texti)) notadar.push(texti);
         let image = sourceUploadRef.current;
+        // Ramminn sem búturinn byrjar á, og auðkenni hans: pósumyndin er gerð úr honum.
+        let byrjun: Blob | null = sourceBlobRef.current;
+        let byrjunLykill = byrjun ? `mynd${blobId(byrjun)}` : "";
         let lastImage: string | undefined;
         if (hali.length > 0) {
           // Nýi búturinn endar á fyrsta ramma bútsins sem haldið er, svo skeytin gangi upp.
@@ -497,6 +588,8 @@ export default function SkyjahreyfiV3Client() {
         if (breytt && i === upphaf.length) {
           setStada({ butur: i + 1, alls, texti: `sendi lagaða rammann…${merki}` });
           image = await uploadForReplicate(breytt.blob, "reference-images");
+          byrjun = breytt.blob;
+          byrjunLykill = `lagad${blobId(breytt.blob)}`;
         } else if (i > 0) {
           setStada({ butur: i + 1, alls, texti: `sæki síðasta ramma…${merki}` });
           const fyrri = list[i - 1];
@@ -510,6 +603,32 @@ export default function SkyjahreyfiV3Client() {
             "image/png",
           );
           image = await uploadForReplicate(rammi, "reference-images");
+          byrjun = rammi;
+          byrjunLykill = `butur${blobId(fyrri.blob)}@${fyrri.outT ?? "endi"}`;
+        }
+        if (posa) {
+          if (!byrjun) throw new Error("Upphafsramma vantar fyrir pósumyndina. Hladdu upphafsmyndinni upp aftur.");
+          // Pósan verður að kyrrmynd af sömu manneskju (eitt greitt kall) og hún er lokarammi bútsins.
+          const oryggi = settings.disableSafetyChecker ? "an-siu" : "sia";
+          const lykill = `${byrjunLykill}|${posa.id}|${settings.posuVel}|${oryggi}`;
+          let mynd = posuMyndirRef.current.find((m) => m.lykill === lykill)?.blob;
+          if (!mynd) {
+            setStada({ butur: i + 1, alls, texti: `bý til pósumynd…${merki}` });
+            mynd = await buaTilPosumynd({
+              upphaf: byrjun,
+              upphafUrl: image,
+              posa,
+              vel: settings.posuVel,
+              disableSafetyChecker: settings.disableSafetyChecker,
+              signal: abort.signal,
+            });
+            const ny: PosuMynd = { lykill, butur: i, nafn: posa.nafn, blob: mynd, url: URL.createObjectURL(mynd) };
+            // Ref-ið er uppfært strax: næsta umferð lykkjunnar les það áður en React teiknar.
+            posuMyndirRef.current = [...posuMyndirRef.current, ny];
+            setPosuMyndir(posuMyndirRef.current);
+          }
+          // Wan tekur aðeins lokaramma úr eigin geymslu: slóð frá Replicate væri hljóðlaust sleppt.
+          lastImage = await uploadForReplicate(mynd, "reference-images");
         }
         setStada({ butur: i + 1, alls, texti: `ræsing${merki}` });
         const blob = await generateWanVideo(wan, image, {
@@ -590,7 +709,18 @@ export default function SkyjahreyfiV3Client() {
     setSavedAt(null);
     setLaga(null);
     gleymaBreytingu();
+    posuMyndirRef.current.forEach((m) => URL.revokeObjectURL(m.url));
+    posuMyndirRef.current = [];
+    setPosuMyndir([]);
     await clearResult(SAVED_KEY);
+  }
+
+  /** Hendir pósumynd sem tókst illa: næsta keyrsla býr til nýja (nýtt greitt kall). */
+  function hendaPosumynd(lykill: string) {
+    const mynd = posuMyndirRef.current.find((m) => m.lykill === lykill);
+    if (mynd) URL.revokeObjectURL(mynd.url);
+    posuMyndirRef.current = posuMyndirRef.current.filter((m) => m.lykill !== lykill);
+    setPosuMyndir(posuMyndirRef.current);
   }
 
   if (!ready) {
@@ -611,6 +741,10 @@ export default function SkyjahreyfiV3Client() {
   const maHalda = vantarButa > 0;
   const rodGild = gildRod(settings.rod, settings.lysingar);
   const skipting = Array.from({ length: aaetlun.butar }, (_, i) => lysingFyrirBut(rodGild, i, aaetlun.butar));
+  const posurod = gildPosurod(settings.posur);
+  /** Pósumyndir sem keðjan þarf: ein á hvern bút sem endar í pósu. */
+  const posuKoll = fast ? Math.min(posurod.length, aaetlun.butar) : 0;
+  const posuVerd = POSU_VEL_LABELS[settings.posuVel].verd;
 
   return (
     <StationChrome tool="artcraft">
@@ -690,7 +824,9 @@ export default function SkyjahreyfiV3Client() {
             <h2>Lýsing á hreyfingu</h2>
             <Lysingar lysingar={settings.lysingar} rod={settings.rod} disabled={busy} onChange={(n) => update(n)} />
             <p className="ac-hint">
-              {rodGild.length <= 1
+              {rodGild.length === 0 && posurod.length > 0 && fast
+                ? "Engin lýsing í röðinni: pósurnar einar stýra hreyfingunni."
+                : rodGild.length <= 1
                 ? "Ein lýsing í röðinni er notuð á alla búta. Bættu fleiri við með + til að skipta um lýsingu á leiðinni."
                 : `Bútarnir skiptast á milli lýsinganna í þessari röð: ${skipting.map((n) => n + 1).join(" · ")}.`}
               {" Lýstu hreyfingu sem má halda áfram (ganga, snúast, myndavél sem færist), ekki einu atviki sem klárast."}
@@ -721,6 +857,108 @@ export default function SkyjahreyfiV3Client() {
                   onChange={(e) => update({ negativePrompt: e.target.value })}
                 />
               </label>
+            )}
+          </section>
+
+          <section className="ac-panel">
+            <h2>Pósur</h2>
+            <p className="ac-hint" style={{ marginTop: 0 }}>
+              Veldu pósur og manneskjan tekur þær í röð: hver bútur endar í næstu pósu. Fyrir hvern bút er
+              búin til kyrrmynd af sömu manneskju í pósunni (eitt greitt kall) og búturinn teiknaður að henni.
+            </p>
+            {!fast && (
+              <p className="ac-hint" role="note">
+                <b>Pósur þurfa hraðlíkanið.</b> A14B tekur ekki lokaramma, svo pósuröðin er ekki notuð með því.
+              </p>
+            )}
+            <PosuGalleri
+              rod={posurod}
+              disabled={busy || !fast}
+              greining={greining}
+              naelgd={naelgd}
+              onChange={(posur) => update({ posur })}
+            />
+            {fast && posurod.length > 0 && (
+              <>
+                <p className="ac-hint">
+                  {posurod.length > aaetlun.butar ? (
+                    <>
+                      <b>
+                        {posurod.length} pósur en aðeins {aaetlun.butar} {aaetlun.butar === 1 ? "bútur" : "bútar"}:
+                      </b>{" "}
+                      þær síðustu komast ekki að.{" "}
+                      <button
+                        type="button"
+                        className="ac-btn ghost"
+                        disabled={busy}
+                        onClick={() => update({ markSek: markFyrirButa(posurod.length, rammarFyrir(settings), FPS) })}
+                      >
+                        Lengja í {markFyrirButa(posurod.length, rammarFyrir(settings), FPS)} sek
+                      </button>
+                    </>
+                  ) : posurod.length < aaetlun.butar ? (
+                    aaetlun.butar - posurod.length === 1 ? (
+                      `Bútur ${aaetlun.butar} kemur á eftir síðustu pósunni og er teiknaður frjálst eftir lýsingunni.`
+                    ) : (
+                      `Bútar ${posurod.length + 1}–${aaetlun.butar} koma á eftir síðustu pósunni og eru teiknaðir frjálst eftir lýsingunni.`
+                    )
+                  ) : (
+                    "Ein pósa á hvern bút."
+                  )}
+                </p>
+                <label>
+                  <span>Líkan fyrir pósumyndina</span>
+                  <select
+                    value={settings.posuVel}
+                    disabled={busy}
+                    onChange={(e) => update({ posuVel: e.target.value as PosuVel })}
+                  >
+                    {POSU_VELAR.map((v) => (
+                      <option key={v} value={v}>
+                        {POSU_VEL_LABELS[v].label}
+                      </option>
+                    ))}
+                  </select>
+                  <small className="ac-rec">
+                    {POSU_VEL_LABELS[settings.posuVel].hint} Um {tala(posuVerd, 3)} $ á mynd.
+                  </small>
+                </label>
+              </>
+            )}
+            {posuMyndir.length > 0 && (
+              <>
+                <p className="ac-prompt-slots-label" style={{ marginTop: 10 }}>
+                  Pósumyndir í þessari lotu
+                </p>
+                <div className="ac-row" style={{ flexWrap: "wrap", alignItems: "flex-start" }}>
+                  {posuMyndir.map((m) => (
+                    <figure key={m.lykill} style={{ margin: 0, width: 132 }}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={m.url}
+                        alt={`Pósumynd: ${m.nafn}, bútur ${m.butur + 1}`}
+                        style={{ width: "100%", borderRadius: 8 }}
+                      />
+                      <figcaption className="ac-hint" style={{ marginTop: 4 }}>
+                        Bútur {m.butur + 1}: {m.nafn}
+                      </figcaption>
+                      <button
+                        type="button"
+                        className="ac-btn ghost"
+                        disabled={busy}
+                        onClick={() => hendaPosumynd(m.lykill)}
+                        title="Næsta keyrsla býr til nýja pósumynd (nýtt greitt kall)"
+                      >
+                        Henda
+                      </button>
+                    </figure>
+                  ))}
+                </div>
+                <p className="ac-hint">
+                  Pósumynd sem er til er notuð aftur án nýs kalls ef sami bútur er teiknaður aftur frá sama
+                  ramma. Hentu mynd sem tókst illa til að fá nýja. Myndirnar eru aðeins í minni síðunnar.
+                </p>
+              </>
             )}
           </section>
 
@@ -869,6 +1107,9 @@ export default function SkyjahreyfiV3Client() {
               </b>
               {". Hver bútur er eitt greitt kall á Replicate"}
               {fast ? `, um 0,05–0,11 $ hver (alls um ${tala(aaetlun.butar * 0.05, 2)}–${tala(aaetlun.butar * 0.11, 2)} $).` : "."}
+              {posuKoll > 0
+                ? ` Við bætast ${posuKoll} ${posuKoll === 1 ? "pósumynd" : "pósumyndir"}, um ${tala(posuKoll * posuVerd, 2)} $.`
+                : ""}
               {" Hafðu síðuna opna á meðan keðjan keyrir."}
             </p>
 

@@ -2177,6 +2177,96 @@
   color: #1a1004;
 }
 
+/* ===== Pósugallerí (Skýjahreyfi V3) — beinagrindarsmámyndir og pósuröð ===== */
+.ac-posur {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+  gap: 8px;
+  margin: 6px 0 12px;
+}
+
+.ac-posa {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding: 8px 6px;
+  border: 2px solid var(--m-line, #d5dee8);
+  border-radius: 12px;
+  background: var(--m-card, #fff);
+  color: var(--m-ink, #141822);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.25;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 150ms, background 150ms;
+}
+
+.ac-posa:hover:not(:disabled) {
+  border-color: var(--m-navy, #102038);
+}
+
+.ac-posa:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.ac-posa.on {
+  border-color: var(--m-navy, #102038);
+  background: color-mix(in srgb, var(--m-navy, #102038) 6%, var(--m-card, #fff));
+}
+
+.ac-posa-merki {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  min-width: 20px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--m-navy, #102038);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.ac-posa-merki.nuna {
+  right: auto;
+  left: 4px;
+}
+
+.ac-posurod {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.ac-posurod .ac-btn {
+  gap: 6px;
+  padding: 4px 12px 4px 6px;
+}
+
+.stn[data-skin="ragnarok"] .ac-posa {
+  background: #0a0a0a;
+  border-color: rgba(201, 152, 47, 0.35);
+  border-radius: 0;
+  color: var(--rg-text, #f3e4bf);
+}
+
+.stn[data-skin="ragnarok"] .ac-posa:hover:not(:disabled),
+.stn[data-skin="ragnarok"] .ac-posa.on {
+  border-color: var(--rg-gold-fill, #c9982f);
+  background: rgba(201, 152, 47, 0.08);
+}
+
+.stn[data-skin="ragnarok"] .ac-posa-merki {
+  background: var(--rg-gold-fill, #c9982f);
+  color: #1a1004;
+}
+
 /* ===== SavedPresets — vistaðir bakgrunnar o.fl. ===== */
 .ac-saved-save-row {
   display: flex;
