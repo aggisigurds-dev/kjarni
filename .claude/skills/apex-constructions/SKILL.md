@@ -30,13 +30,16 @@ Agentinn **Johnny** (`.claude/agents/johnny.md`) á verkið og reglurnar. Lestu 
 ## Gifsveggir: það sem er skjalfest (lesið hjá framleiðendum 26.12.2026)
 | Hvorum megin | Grind | Flokkur | Hæð | Heimild |
 |---|---|---|---|---|
-| 2 × 13 mm venjulegt | einföld, 70–120 mm | EI 60 | 6 m | Gyproc ER, Norgips W112 |
+| 2 × 13 mm venjulegt, með eða án ullar | einföld, 95 mm | EI 60 | 6 m | Gyproc ER 95/95 |
+| 2 × 13 mm venjulegt, með eða án ullar | einföld | EI 60 | 5 m | Norgips W112 (6 m þar er fyrir EI 30) |
 | 3 × 13 mm venjulegt | einföld | **F30** | 5 m | Knauf W113.de |
 | 3 × 13 mm venjulegt | **tvöföld**, með ull | EI 90 | 3,75–4 m | Gyproc ER, Norgips W115 |
 | 13 mm venjulegt + 15 mm eldvarnargifs | einföld, fyllt af ull | EI 90 | 5 m | Norgips W112 |
+| 2 × 15 mm eldvarnargifs, án ullar | einföld | EI 120 | 5 m | Norgips W112 |
 | 2 × 12,5 mm eldvarnargifs | einföld, 100 mm eða breiðari | F90 | 7 m | Knauf W112.de |
 
-- F-flokkar eru þýskir og EI norrænir: hvorugt er íslenskt samþykki. Brunahönnuður staðfestir alltaf vegginn sem á að standa.
+- F-flokkar eru þýskir og EI norrænir: hvorugt er íslenskt samþykki. Brunahönnuður staðfestir alltaf vegginn sem á að standa. Berðu aldrei F30 saman við EI 60 í svari.
+- EI 60 merking á teikningu þýðir ekki tvöfalda grind. Þykktin sker úr: 12 til 15 cm með tvöföldu gifsi er einföld grind, 19 cm eða meira líklega tvöföld. Mældu í hurðarkarmi.
 - Tvöfalt venjulegt gifs er EI 60. Þriðja venjulega platan breytir því ekki skjalfest á einfaldri grind, eldvarnarplata utan á gerir það nærri því.
 - Ullin og hæðin ráða jafn miklu og plöturnar. Spurðu um hvort tveggja áður en þú berð saman verð.
 
