@@ -265,7 +265,7 @@ export const AUTO_TOOLS = [
     id: "skyjahreyfimynd",
     name: "Skýjahreyfimynd",
     role: "Mynd → myndband",
-    desc: "Mynd → myndband með Wan 2.2 eða Kling 2.1 á Replicate — opin uppspretta úr Alibaba (ódýr) eða Kuaishou (dýrari). 3-slot prompt UI.",
+    desc: "Mynd → myndband með Wan 2.2, Kling 2.1 eða Kling 4.0 á Replicate — opin uppspretta úr Alibaba (ódýr) eða Kuaishou (dýrari). 5-slot prompt UI.",
     icon: "🌥️",
     href: "/kjarni/artcraft/skyjahreyfimynd",
     ready: true,
