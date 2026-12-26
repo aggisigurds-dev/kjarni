@@ -22,6 +22,7 @@ const PRIMARY_IDS: ReadonlyArray<ArtcraftInterfaceId> = [
   "pusla",
   "skyjahreyfimynd",
   "skyjahreyfi-v2",
+  "skyjahreyfi-v3",
   "upplyfting",
   "breyta",
   "andlitsfegrun",

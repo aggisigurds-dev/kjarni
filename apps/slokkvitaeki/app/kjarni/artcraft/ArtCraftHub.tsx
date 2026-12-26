@@ -115,6 +115,14 @@ export default function ArtCraftHub() {
               <p>A14B gæði sjálfgefið. Unrestricted aðeins á hraðlíkani með öryggissíu slökkt. Kling er alltaf síað.</p>
               <span className="ac-meta">A14B · hraðlíkan ~0,05–0,11 $</span>
             </a>
+            <a className="ac-card ac-card-studio" href="/kjarni/artcraft/skyjahreyfi-v3">
+              <span className="ac-ico" aria-hidden="true">🎞️</span>
+              <b>Skýjahreyfi V3</b>
+              <span className="ac-role">Wan 2.2 · langt myndband</span>
+              <SafetyMark kind="toggle" />
+              <p>Veldu lengd upp í 60 sek. Bútarnir eru keðjaðir sjálfkrafa og saumaðir saman.</p>
+              <span className="ac-meta">~0,05–0,11 $ á hvern bút</span>
+            </a>
             <a className="ac-card ac-card-studio" href={artcraftToolsHref()}>
               <span className="ac-ico" aria-hidden="true">⚡</span>
               <b>Autogenerator</b>

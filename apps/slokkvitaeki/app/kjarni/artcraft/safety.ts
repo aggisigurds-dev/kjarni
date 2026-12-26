@@ -47,6 +47,7 @@ export const TOOL_SAFETY: Record<string, SafetyKind> = {
   endurljos: "toggle",
   skyjahreyfimynd: "toggle",
   "skyjahreyfi-v2": "toggle",
+  "skyjahreyfi-v3": "toggle",
   "myndband-framhald": "toggle",
 };
 
