@@ -10,8 +10,11 @@ import { uploadForReplicate } from "../uploadToStorage";
 import { useStagedSource } from "../useStagedSource";
 import { clearResult, formatSavedTime, loadResult, saveResult } from "../savedResults";
 import { formatEta } from "../replicateProgress";
+import FramePicker from "../video/FramePicker";
 import FrameSave from "../video/FrameSave";
 import { extractFrameAt, formatMediaBytes, loadVideoMeta, stitchSegments } from "../video/frames";
+import { taplausSaumur } from "../video/taplausSaumur";
+import { formatSeconds } from "../video/timeline";
 import {
   DEFAULT_WAN_PROMPT,
   DEFAULT_WAN_SETTINGS,
@@ -25,8 +28,13 @@ import {
   type WanResolution,
   type WanSettings,
 } from "../skyjahreyfi-v2/wan";
+import Lysingar from "./Lysingar";
 import {
   butarEftir,
+  gildRod,
+  LYSINGAR_FJOLDI,
+  lysingFyrirBut,
+  markFyrirButa,
   clampKedjuLengd,
   KEDJA_MAX_SEK,
   KEDJA_MIN_SEK,
@@ -37,35 +45,56 @@ import {
 
 const SAVED_KEY = "skyjahreyfi-v3";
 const SETTINGS_KEY = "kjarni_private_skyjahreyfi_v3_settings";
+/** Klippipunktar vistaðra búta (sek, null = til enda), í sömu röð og bútarnir. */
+const KLIPP_KEY = "kjarni_private_skyjahreyfi_v3_klipp";
 const PHOTO_ACCEPT = "image/jpeg,image/png,image/webp";
 const FPS = 16;
 
 type V3Settings = {
-  prompt: string;
+  /** Lýsingareitirnir sex. */
+  lysingar: string[];
+  /** Röð lýsinga í myndbandinu (vísar í reitina); ein lýsing = sama lýsing á alla búta. */
+  rod: number[];
   negativePrompt: string;
   markSek: number;
   wanEngine: WanEngine;
   resolution: WanResolution;
   aspectRatio: WanAspectRatio;
   disableSafetyChecker: boolean;
+  /** Stöðva eftir hvern bút svo notandi velji rammann sem næsti bútur byrjar á. */
+  velja: boolean;
 };
 
 const DEFAULT_V3: V3Settings = {
-  prompt: DEFAULT_WAN_PROMPT,
+  lysingar: Array.from({ length: LYSINGAR_FJOLDI }, (_, i) => (i === 0 ? DEFAULT_WAN_PROMPT : "")),
+  rod: [0],
   negativePrompt: DEFAULT_WAN_SETTINGS.negativePrompt,
   markSek: 15,
   wanEngine: "fast",
   resolution: "720p",
   aspectRatio: "9:16",
   disableSafetyChecker: false,
+  velja: false,
 };
 
 function readSettings(): V3Settings {
   try {
-    const raw = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "null") as Partial<V3Settings> | null;
+    const raw = JSON.parse(localStorage.getItem(SETTINGS_KEY) || "null") as
+      | (Partial<V3Settings> & { prompt?: unknown })
+      | null;
     if (!raw) return DEFAULT_V3;
+    // Eldri vistun hafði eina lýsingu (`prompt`): hún fer í reit 1.
+    const gomul = typeof raw.prompt === "string" ? raw.prompt : DEFAULT_WAN_PROMPT;
+    const vistadar = Array.isArray(raw.lysingar) ? raw.lysingar : [];
+    const lysingar = Array.from({ length: LYSINGAR_FJOLDI }, (_, i) =>
+      typeof vistadar[i] === "string" ? (vistadar[i] as string) : i === 0 ? gomul : "",
+    );
+    const rod = Array.isArray(raw.rod)
+      ? raw.rod.filter((n): n is number => Number.isInteger(n) && n >= 0 && n < LYSINGAR_FJOLDI).slice(0, 24)
+      : [0];
     return {
-      prompt: typeof raw.prompt === "string" ? raw.prompt : DEFAULT_V3.prompt,
+      lysingar,
+      rod,
       negativePrompt: typeof raw.negativePrompt === "string" ? raw.negativePrompt : DEFAULT_V3.negativePrompt,
       markSek: clampKedjuLengd(Number(raw.markSek)),
       wanEngine: raw.wanEngine === "a14b" ? "a14b" : "fast",
@@ -74,6 +103,7 @@ function readSettings(): V3Settings {
         ? (raw.aspectRatio as WanAspectRatio)
         : DEFAULT_V3.aspectRatio,
       disableSafetyChecker: raw.disableSafetyChecker === true,
+      velja: raw.velja === true,
     };
   } catch {
     return DEFAULT_V3;
@@ -84,11 +114,11 @@ function rammarFyrir(engine: WanEngine): number {
   return engine === "a14b" ? WAN_A14B_MAX_FRAMES : WAN_MAX_FRAMES;
 }
 
-function wanSettings(s: V3Settings): WanSettings {
+function wanSettings(s: V3Settings, prompt: string): WanSettings {
   const fast = s.wanEngine === "fast";
   return {
     ...DEFAULT_WAN_SETTINGS,
-    prompt: s.prompt,
+    prompt,
     negativePrompt: s.negativePrompt,
     numFrames: rammarFyrir(s.wanEngine),
     framesPerSecond: FPS,
@@ -112,13 +142,36 @@ function downloadBlob(url: string, name: string) {
   a.click();
 }
 
-type Clip = { url: string; blob: Blob };
+/** `outT`: bútnum lýkur hér í saumnum, því næsti bútur tók við á þeim ramma. Sleppt = til enda. */
+type Clip = { url: string; blob: Blob; outT?: number };
+
+function vistaKlipp(list: readonly Clip[]) {
+  try {
+    localStorage.setItem(KLIPP_KEY, JSON.stringify(list.map((c) => c.outT ?? null)));
+  } catch {
+    // full geymsla: klippipunktarnir gilda samt í þessari lotu
+  }
+}
+
+function lesaKlipp(): Array<number | null> {
+  try {
+    const raw = JSON.parse(localStorage.getItem(KLIPP_KEY) || "[]") as unknown;
+    return Array.isArray(raw) ? raw.map((v) => (typeof v === "number" && Number.isFinite(v) ? v : null)) : [];
+  } catch {
+    return [];
+  }
+}
 
 /** Raunlengd keðjunnar, mæld á bútunum sjálfum (þeir geta verið úr annarri vél en nú er valin). */
 async function maelaLengd(list: readonly Clip[]): Promise<number> {
   if (list.length === 0) return 0;
-  const lengdir = await Promise.all(list.map(async (c) => (await loadVideoMeta(c.blob)).duration));
-  return kedjuLengd(lengdir, FPS);
+  const lengdir = await Promise.all(
+    // Klipptur bútur heldur rammanum sem klippt er á, svo hann nær einn ramma fram yfir outT.
+    list.map(async (c) =>
+      Math.min(c.outT != null ? c.outT + 1 / FPS : Number.POSITIVE_INFINITY, (await loadVideoMeta(c.blob)).duration),
+    ),
+  );
+  return kedjuLengd(lengdir);
 }
 type Stada = { butur: number; alls: number; texti: string };
 
@@ -127,7 +180,16 @@ export default function SkyjahreyfiV3Client() {
   const [settings, setSettings] = useState<V3Settings>(DEFAULT_V3);
   const [source, setSource] = useState<{ url: string; name: string } | null>(null);
   const [clips, setClips] = useState<Clip[]>([]);
-  const [merged, setMerged] = useState<{ url: string; blob: Blob; mimeType: string; fjoldi: number } | null>(null);
+  const [merged, setMerged] = useState<{
+    url: string;
+    blob: Blob;
+    mimeType: string;
+    fjoldi: number;
+    taplaust: boolean;
+  } | null>(null);
+  /** Lengd síðasta búts og ramminn sem næsti bútur á að byrja á (handvirkt val). */
+  const [sidastaLengd, setSidastaLengd] = useState(0);
+  const [takaVid, setTakaVid] = useState(0);
   const [savedAt, setSavedAt] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [stada, setStada] = useState<Stada | null>(null);
@@ -150,6 +212,15 @@ export default function SkyjahreyfiV3Client() {
     void maelaLengd(clips).then((sek) => {
       if (virkt) setKomidSek(sek);
     });
+    const sidasti = clips[clips.length - 1];
+    setSidastaLengd(0);
+    if (sidasti) {
+      void loadVideoMeta(sidasti.blob).then(({ duration }) => {
+        if (!virkt) return;
+        setSidastaLengd(duration);
+        setTakaVid(duration);
+      });
+    }
     return () => {
       virkt = false;
     };
@@ -160,7 +231,10 @@ export default function SkyjahreyfiV3Client() {
     void (async () => {
       const saved = await loadResult(SAVED_KEY);
       if (saved && saved.blobs.length > 0) {
-        setClips(saved.blobs.map((blob) => ({ blob, url: URL.createObjectURL(blob) })));
+        const klipp = lesaKlipp();
+        setClips(
+          saved.blobs.map((blob, i) => ({ blob, url: URL.createObjectURL(blob), outT: klipp[i] ?? undefined })),
+        );
         setSavedAt(saved.timestamp);
       }
       setReady(true);
@@ -214,29 +288,42 @@ export default function SkyjahreyfiV3Client() {
   async function sauma(list: Clip[]) {
     hreinsaSaum();
     if (list.length < 2) return;
-    const punktar = saumaPunktar(list.length, FPS);
-    setStada({ butur: list.length, alls: list.length, texti: "sauma saman…" });
-    // Engin víxlun: hver bútur byrjar á síðasta ramma þess fyrri, svo samskeytin eru hrein.
-    const { blob, mimeType } = await stitchSegments(
-      list.map((c, i) => ({ blob: c.blob, ...punktar[i] })),
-      (f) => setStada({ butur: list.length, alls: list.length, texti: `sauma saman… ${Math.round(f * 100)}%` }),
-      0,
-      FPS,
-    );
-    const url = URL.createObjectURL(blob);
+    setStada({ butur: list.length, alls: list.length, texti: "skeyti saman…" });
+    let ut: { blob: Blob; mimeType: string };
+    let taplaust = true;
+    try {
+      // Taplaust: þjöppuðu rammarnir eru afritaðir óbreyttir, ekkert er endurþjappað.
+      ut = await taplausSaumur(list.map((c) => ({ blob: c.blob, outT: c.outT })));
+    } catch {
+      // Varaleið ef bútarnir eru ekki þjappaðir eins (t.d. hvor úr sinni vélinni):
+      // tekið upp í vafranum, sama upplausn en endurþjappað.
+      taplaust = false;
+      const punktar = saumaPunktar(list.length, FPS);
+      ut = await stitchSegments(
+        list.map((c, i) => ({ blob: c.blob, inT: punktar[i].inT, outT: c.outT ?? punktar[i].outT })),
+        (f) => setStada({ butur: list.length, alls: list.length, texti: `sauma saman… ${Math.round(f * 100)}%` }),
+        0,
+        FPS,
+      );
+    }
+    const url = URL.createObjectURL(ut.blob);
     mergedUrlRef.current = url;
-    setMerged({ url, blob, mimeType, fjoldi: list.length });
+    setMerged({ url, blob: ut.blob, mimeType: ut.mimeType, fjoldi: list.length, taplaust });
   }
 
-  /** Keyrir keðjuna. `halda` = bæta við þá búta sem þegar eru komnir. */
-  async function run(halda: boolean) {
-    const upphaf = halda ? clipsRef.current : [];
+  /** Keyrir keðjuna. `halda` = bæta við þá búta sem þegar eru komnir; `fra` = ramminn (sek) í
+   * síðasta bút sem næsti bútur byrjar á, þegar notandi velur hann sjálfur. */
+  async function run(halda: boolean, fra?: number) {
+    const upphaf: Clip[] = halda
+      ? clipsRef.current.map((c, i, all) => (fra != null && i === all.length - 1 ? { ...c, outT: fra } : c))
+      : [];
     if (!halda && !sourceUploadRef.current) {
       setError("Hladdu upp mynd fyrst.");
       return;
     }
-    if (!settings.prompt.trim()) {
-      setError("Skrifaðu lýsingu á hreyfingu fyrst.");
+    const rod = gildRod(settings.rod, settings.lysingar);
+    if (rod.length === 0) {
+      setError("Skrifaðu lýsingu á hreyfingu og bættu henni við röðina með + fyrst.");
       return;
     }
     // Lásinn er tekinn ÁÐUR en nokkuð er beðið eftir: annar smellur á meðan lengdin er mæld
@@ -263,7 +350,11 @@ export default function SkyjahreyfiV3Client() {
       sleppa(err instanceof Error ? err.message : "Gat ekki mælt lengd bútanna.");
       return;
     }
-    const alls = upphaf.length + vantar;
+    // Með handvirku vali er gerður einn bútur í einu, svo notandi velji rammann fyrir þann næsta.
+    const alls = upphaf.length + (settings.velja ? Math.min(1, vantar) : vantar);
+    // Lýsingunum er skipt á ALLA áætlaða búta, líka þegar einn er gerður í einu.
+    const aaetladir = upphaf.length + vantar;
+    const notadar: string[] = [];
     if (halda && vantar === 0) {
       sleppa("Keðjan er þegar orðin jafn löng og markið. Hækkaðu lengdina til að bæta við.");
       return;
@@ -275,20 +366,29 @@ export default function SkyjahreyfiV3Client() {
     }
     const abort = new AbortController();
     abortRef.current = abort;
-    const wan = wanSettings(settings);
     let list = [...upphaf];
     try {
       for (let i = list.length; i < alls; i++) {
+        const nr = lysingFyrirBut(rod, i, aaetladir);
+        const merki = rod.length > 1 ? ` · lýsing ${nr + 1}` : "";
+        const wan = wanSettings(settings, settings.lysingar[nr]);
+        if (!notadar.includes(settings.lysingar[nr])) notadar.push(settings.lysingar[nr]);
         let image = sourceUploadRef.current;
         if (i > 0) {
-          setStada({ butur: i + 1, alls, texti: "sæki síðasta ramma…" });
-          const fyrri = list[i - 1].blob;
-          const { duration } = await loadVideoMeta(fyrri);
+          setStada({ butur: i + 1, alls, texti: `sæki síðasta ramma…${merki}` });
+          const fyrri = list[i - 1];
+          const { duration } = await loadVideoMeta(fyrri.blob);
           // PNG: ramminn fer óþjappaður inn í næsta bút, annars safnast JPEG-suð upp í keðjunni.
-          const rammi = await extractFrameAt(fyrri, Math.max(0, duration - 0.01), "image/png");
+          // Valinn rammi er sóttur nákvæmlega; án vals er farið rétt inn fyrir endann svo
+          // síðasti ramminn náist örugglega.
+          const rammi = await extractFrameAt(
+            fyrri.blob,
+            fyrri.outT != null ? Math.min(fyrri.outT, duration) : Math.max(0, duration - 0.01),
+            "image/png",
+          );
           image = await uploadForReplicate(rammi, "reference-images");
         }
-        setStada({ butur: i + 1, alls, texti: "ræsing" });
+        setStada({ butur: i + 1, alls, texti: `ræsing${merki}` });
         const blob = await generateWanVideo(wan, image, {
           signal: abort.signal,
           onStatus: (p) =>
@@ -296,13 +396,15 @@ export default function SkyjahreyfiV3Client() {
               butur: i + 1,
               alls,
               texti:
-                typeof p.percent === "number"
+                (typeof p.percent === "number"
                   ? `${p.percent}%${p.etaSeconds ? ` · ~${formatEta(p.etaSeconds)} eftir` : ""}`
-                  : `${p.status === "starting" ? "ræsing" : p.status === "processing" ? "vinnsla" : p.status} · ${p.elapsedSeconds}s`,
+                  : `${p.status === "starting" ? "ræsing" : p.status === "processing" ? "vinnsla" : p.status} · ${p.elapsedSeconds}s`) +
+                merki,
             }),
         });
         list = [...list, { blob, url: URL.createObjectURL(blob) }];
         setClips(list);
+        vistaKlipp(list);
         // Vistað eftir HVERN bút: greiddur bútur tapast ekki þótt næsti bregðist.
         const now = Date.now();
         setSavedAt(now);
@@ -311,7 +413,7 @@ export default function SkyjahreyfiV3Client() {
           timestamp: now,
           mediaType: "video",
           blobs: list.map((c) => c.blob),
-          prompt: settings.prompt,
+          prompt: notadar.join(" | "),
           mode: "wan",
           sourceName: source?.name,
         });
@@ -353,6 +455,7 @@ export default function SkyjahreyfiV3Client() {
   async function hreinsa() {
     clipsRef.current.forEach((c) => URL.revokeObjectURL(c.url));
     setClips([]);
+    vistaKlipp([]);
     hreinsaSaum();
     setSavedAt(null);
     await clearResult(SAVED_KEY);
@@ -374,6 +477,8 @@ export default function SkyjahreyfiV3Client() {
       ? butarEftir(settings.markSek, komidSek, clips.length, rammarFyrir(settings.wanEngine), FPS)
       : 0;
   const maHalda = vantarButa > 0;
+  const rodGild = gildRod(settings.rod, settings.lysingar);
+  const skipting = Array.from({ length: aaetlun.butar }, (_, i) => lysingFyrirBut(rodGild, i, aaetlun.butar));
 
   return (
     <StationChrome tool="artcraft">
@@ -391,8 +496,8 @@ export default function SkyjahreyfiV3Client() {
           </div>
           <p className="ac-lead">
             Langt myndband úr einni mynd. Þú velur lengdina og V3 býr til Wan 2.2-búta hvern á fætur
-            öðrum: hver bútur byrjar á síðasta ramma þess fyrri, og í lokin eru þeir saumaðir saman í
-            sömu upplausn. Bútarnir sjálfir eru óbreyttir frá Replicate og má sækja hvern fyrir sig.
+            öðrum: hver bútur byrjar á síðasta ramma þess fyrri (eða ramma sem þú velur), og í lokin er
+            þeim skeytt saman án endurþjöppunar, svo gæðin eru þau sömu og í bútunum.
           </p>
 
           {!source && (
@@ -451,17 +556,29 @@ export default function SkyjahreyfiV3Client() {
 
           <section className="ac-panel">
             <h2>Lýsing á hreyfingu</h2>
-            <textarea
-              rows={3}
-              value={settings.prompt}
-              disabled={busy}
-              onChange={(e) => update({ prompt: e.target.value })}
-              aria-label="Lýsing á hreyfingu"
-            />
+            <Lysingar lysingar={settings.lysingar} rod={settings.rod} disabled={busy} onChange={(n) => update(n)} />
             <p className="ac-hint">
-              Sama lýsing er notuð á alla búta. Lýstu hreyfingu sem má halda áfram (ganga, snúast,
-              myndavél sem færist), ekki einu atviki sem klárast.
+              {rodGild.length <= 1
+                ? "Ein lýsing í röðinni er notuð á alla búta. Bættu fleiri við með + til að skipta um lýsingu á leiðinni."
+                : `Bútarnir skiptast á milli lýsinganna í þessari röð: ${skipting.map((n) => n + 1).join(" · ")}.`}
+              {" Lýstu hreyfingu sem má halda áfram (ganga, snúast, myndavél sem færist), ekki einu atviki sem klárast."}
             </p>
+            {rodGild.length > aaetlun.butar && (
+              <p className="ac-hint" role="note">
+                <b>
+                  {rodGild.length} lýsingar en aðeins {aaetlun.butar} {aaetlun.butar === 1 ? "bútur" : "bútar"}:
+                </b>{" "}
+                þær síðustu komast ekki að.{" "}
+                <button
+                  type="button"
+                  className="ac-btn ghost"
+                  disabled={busy}
+                  onClick={() => update({ markSek: markFyrirButa(rodGild.length, rammarFyrir(settings.wanEngine), FPS) })}
+                >
+                  Lengja í {markFyrirButa(rodGild.length, rammarFyrir(settings.wanEngine), FPS)} sek
+                </button>
+              </p>
+            )}
             {fast && (
               <label>
                 <span>Forðast (negative prompt)</span>
@@ -570,6 +687,16 @@ export default function SkyjahreyfiV3Client() {
               {" Hafðu síðuna opna á meðan keðjan keyrir."}
             </p>
 
+            <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <input
+                type="checkbox"
+                checked={settings.velja}
+                disabled={busy}
+                onChange={(e) => update({ velja: e.target.checked })}
+              />
+              <span>Velja sjálfur hvar næsti bútur tekur við (einn bútur í einu)</span>
+            </label>
+
             {error && <p className="ac-error">{error}</p>}
             {busy && stada && (
               <p className="ac-hint" role="status">
@@ -580,7 +707,7 @@ export default function SkyjahreyfiV3Client() {
               <button type="button" className="ac-btn" disabled={busy || !source} onClick={() => void run(false)}>
                 {busy ? "Teikna keðju…" : clips.length > 0 ? "Byrja upp á nýtt" : "Teikna myndband"}
               </button>
-              {maHalda && !busy && (
+              {maHalda && !busy && !settings.velja && (
                 <button type="button" className="ac-btn ghost" onClick={() => void run(true)}>
                   Halda áfram ({vantarButa} {vantarButa === 1 ? "bútur" : "bútar"} í viðbót)
                 </button>
@@ -593,13 +720,41 @@ export default function SkyjahreyfiV3Client() {
             </div>
           </section>
 
+          {settings.velja && maHalda && !busy && sidastaLengd > 0 && (
+            <section className="ac-panel">
+              <h2>Hvar tekur næsti bútur við?</h2>
+              <p className="ac-hint">
+                Veldu rammann í bút {clips.length} sem næsti bútur byrjar á. Það sem kemur á eftir honum
+                í þessum bút er klippt frá í saumnum.
+              </p>
+              <FramePicker
+                blob={clips[clips.length - 1].blob}
+                duration={sidastaLengd}
+                value={takaVid}
+                onChange={setTakaVid}
+                fps={FPS}
+              />
+              <div className="ac-row">
+                <button
+                  type="button"
+                  className="ac-btn"
+                  onClick={() => void run(true, takaVid >= sidastaLengd - 0.5 / FPS ? undefined : takaVid)}
+                >
+                  Halda áfram frá {formatSeconds(takaVid)} s
+                </button>
+              </div>
+            </section>
+          )}
+
           {merged && (
             <section className="ac-panel">
               <h2>Saumað myndband</h2>
               <video src={merged.url} controls loop playsInline style={{ maxWidth: "100%", borderRadius: 8 }} />
               <p className="ac-hint">
-                {merged.fjoldi} bútar · {formatMediaBytes(merged.blob.size)}. Saumurinn er tekinn upp í
-                vafranum í sömu upplausn og bútarnir; vanti þig frumgæðin, sæktu bútana hér að neðan.
+                {merged.fjoldi} bútar · {formatMediaBytes(merged.blob.size)}.{" "}
+                {merged.taplaust
+                  ? "Skeytt saman án endurþjöppunar: nákvæmlega sömu myndgæði og í bútunum."
+                  : "Bútarnir eru ekki þjappaðir eins, svo saumurinn var tekinn upp í vafranum: sama upplausn en endurþjappað. Frumgæðin eru í bútunum hér að neðan."}
               </p>
               <div className="ac-row">
                 <button

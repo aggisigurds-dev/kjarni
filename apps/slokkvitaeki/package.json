@@ -29,6 +29,7 @@
     "jspdf": "^4.2.1",
     "konva": "^10.3.1",
     "lucide-react": "^0.577.0",
+    "mediabunny": "1.66.8",
     "nanoid": "^5.1.5",
     "next": "^15.5.0",
     "onnxruntime-web": "1.21.0",
