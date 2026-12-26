@@ -92,6 +92,11 @@ function wanSettings(s: V3Settings): WanSettings {
   };
 }
 
+/** Íslensk tala: komma sem aukastafamerki. */
+function tala(n: number, aukastafir: number): string {
+  return n.toFixed(aukastafir).replace(".", ",");
+}
+
 function downloadBlob(url: string, name: string) {
   const a = document.createElement("a");
   a.href = url;
@@ -487,10 +492,10 @@ export default function SkyjahreyfiV3Client() {
             )}
             <p className="ac-hint">
               <b>
-                {aaetlun.butar} {aaetlun.butar === 1 ? "bútur" : "bútar"} · um {aaetlun.heildarLengd.toFixed(1)} sek
+                {aaetlun.butar} {aaetlun.butar === 1 ? "bútur" : "bútar"} · um {tala(aaetlun.heildarLengd, 1)} sek
               </b>
               {". Hver bútur er eitt greitt kall á Replicate"}
-              {fast ? `, um 0,05–0,11 $ hver (alls um ${(aaetlun.butar * 0.05).toFixed(2)}–${(aaetlun.butar * 0.11).toFixed(2)} $).` : "."}
+              {fast ? `, um 0,05–0,11 $ hver (alls um ${tala(aaetlun.butar * 0.05, 2)}–${tala(aaetlun.butar * 0.11, 2)} $).` : "."}
               {" Hafðu síðuna opna á meðan keðjan keyrir."}
             </p>
 
