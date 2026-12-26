@@ -1,8 +1,8 @@
 .editor {
   min-height: 100dvh;
-  background: #0b0e17;
-  color: #f4f6fb;
-  color-scheme: dark;
+  background: #f3f5f9;
+  color: #131a29;
+  color-scheme: light;
   padding: 18px 16px 26px;
 }
 
@@ -33,6 +33,7 @@
 .editor button,
 .toolLink,
 .iconButton,
+.send,
 .select select {
   display: inline-flex;
   align-items: center;
@@ -41,33 +42,33 @@
   min-width: 0;
   min-height: 44px;
   padding: 7px 11px;
-  border: 1px solid #323d55;
+  border: 1px solid #c3cbdb;
   border-radius: 10px;
-  background: #1a2234;
-  color: #eff4ff;
-  font-size: 0.84rem;
+  background: #ffffff;
+  color: #1b2740;
+  font-size: 0.875rem;
   font-weight: 650;
 }
 
 .toolLink {
-  color: #c3d8ff;
+  color: #1d4fb8;
 }
 
 .editor :is(button, a, input, select):focus-visible {
-  outline: 2px solid #a8c7ff;
+  outline: 2px solid #1d4fb8;
   outline-offset: 2px;
 }
 
 .editor button[aria-pressed='true'] {
-  border-color: #88aafa;
-  background: #2c426f;
-  color: #f5f8ff;
+  border-color: #2b5fd0;
+  background: #dbe6ff;
+  color: #0f2a66;
 }
 
 .editor button.primary {
-  background: #b5cdff;
-  color: #09172f;
-  border-color: #b5cdff;
+  background: #1f55c4;
+  color: #ffffff;
+  border-color: #1f55c4;
 }
 
 .editor button:disabled {
@@ -81,21 +82,21 @@
   gap: 10px;
   width: 100%;
   min-height: min(410px, 55dvh);
-  border: 1px dashed #6277a0;
+  border: 1px dashed #8a9bbd;
   border-radius: 18px;
-  color: #b5cdff;
-  background: radial-gradient(ellipse at top, #23365a, #101625 70%);
+  color: #1d4fb8;
+  background: radial-gradient(ellipse at top, #dfe9ff, #f8faff 70%);
 }
 
 .empty strong {
   font-size: 1.25rem;
-  color: #fff;
+  color: #131a29;
 }
 
 .empty span,
 .hint,
 .dimensions {
-  color: #a9b7d0;
+  color: #4d5a73;
   font-size: 0.8rem;
 }
 
@@ -110,9 +111,9 @@
 .controls {
   min-width: 0;
   padding: 9px;
-  border: 1px solid #2a3348;
+  border: 1px solid #d5dbe7;
   border-radius: 15px;
-  background: #121827;
+  background: #ffffff;
 }
 
 .stage {
@@ -121,7 +122,7 @@
   place-items: center;
   overflow: hidden;
   border-radius: 9px;
-  background: #080a12;
+  background: #e4e8ef;
 }
 
 .stage canvas {
@@ -154,8 +155,8 @@
   pointer-events: none;
   padding: 5px 8px;
   border-radius: 6px;
-  background: #080a12dc;
-  font-size: 0.75rem;
+  background: #ffffffe6;
+  font-size: 0.8rem;
 }
 
 .actions {
@@ -174,7 +175,7 @@
 
 .dimensions {
   margin-top: 5px;
-  font-size: 0.7rem;
+  font-size: 0.8rem;
   text-align: right;
 }
 
@@ -202,7 +203,7 @@
   flex-direction: column;
   min-height: 54px;
   padding: 5px 2px;
-  font-size: 0.72rem;
+  font-size: 0.8rem;
 }
 
 .choices {
@@ -214,7 +215,7 @@
 .choices button {
   flex: 1 0 auto;
   padding-inline: 7px;
-  font-size: 0.75rem;
+  font-size: 0.8rem;
 }
 
 .hint {
@@ -224,7 +225,7 @@
 .slider {
   display: grid;
   min-width: 0;
-  font-size: 0.82rem;
+  font-size: 0.875rem;
 }
 
 .slider span,
@@ -236,7 +237,7 @@
 }
 
 .slider output {
-  color: #b5cdff;
+  color: #1d4fb8;
   font-variant-numeric: tabular-nums;
 }
 
@@ -244,15 +245,108 @@
   width: 100%;
   height: 44px;
   margin: 0;
-  accent-color: #b5cdff;
+  accent-color: #1f55c4;
 }
 
 .notice {
   padding: 9px 12px;
   margin-bottom: 10px;
-  border: 1px solid #9f5050;
+  border: 1px solid #c96a6a;
   border-radius: 8px;
-  color: #ffd2d2;
+  color: #8f1d1d;
+  background: #fff1f1;
+}
+
+.guides {
+  position: absolute;
+  overflow: visible;
+  pointer-events: none;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 1.5;
+  filter: drop-shadow(0 0 1.5px #000) drop-shadow(0 0 1px #000);
+}
+
+.guides line,
+.guides > circle {
+  stroke-dasharray: 5 4;
+}
+
+.guides g {
+  pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
+}
+
+.guides g:active {
+  cursor: grabbing;
+}
+
+.moveHandle circle:last-child {
+  fill: #ff4fa3;
+  stroke-width: 2;
+}
+
+.sizeHandle circle:last-child {
+  fill: #b5cdff;
+}
+
+.toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.toggles > button {
+  flex: 1 1 0;
+  white-space: nowrap;
+}
+
+.send {
+  position: relative;
+  padding: 0 0 0 11px;
+  color: #1d4fb8;
+}
+
+.editor .send select {
+  min-height: 44px;
+  max-width: 9.5rem;
+  padding: 0 8px 0 2px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+
+.send option {
+  background: #ffffff;
+  color: #131a29;
+}
+
+.choices button[data-edited]::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #d81b77;
+}
+
+.sliderValue {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.editor button.zero {
+  min-height: 28px;
+  min-width: 34px;
+  padding: 0 8px;
+  font-size: 0.8rem;
+  color: #4d5a73;
+}
+
+.switcher {
+  flex-wrap: wrap;
 }
 
 @media (max-width: 680px) {
@@ -282,5 +376,208 @@
 
   .stage canvas {
     max-height: 42dvh;
+  }
+}
+
+/* --- Þétt og snyrtilegt viðmót --- */
+.editor {
+  font-feature-settings: 'ss01', 'cv11';
+}
+
+.preview,
+.controls {
+  box-shadow: 0 1px 2px #1b274014, 0 8px 24px -12px #1b274026;
+}
+
+.editor button,
+.toolLink,
+.send {
+  transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.editor button:not(:disabled):hover {
+  border-color: #8fa6d8;
+}
+
+/* Aðalflipar og undirval: ein samfelld ræma í stað stakra takka. */
+.switcher:not(.header .switcher) {
+  flex-wrap: nowrap;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 12px;
+  background: #e9edf5;
+}
+
+.editor .controls .switcher > button {
+  min-width: 0;
+  padding-inline: 4px;
+  border-color: transparent;
+  background: transparent;
+  color: #40506e;
+  border-radius: 9px;
+  white-space: nowrap;
+}
+
+.editor .controls .switcher > button[aria-pressed='true'] {
+  background: #fff;
+  color: #123a94;
+  border-color: #c9d6f2;
+  box-shadow: 0 1px 3px #1b274024;
+}
+
+.fold {
+  border-top: 1px solid #e3e8f1;
+}
+
+.editor button.foldHead {
+  width: 100%;
+  justify-content: space-between;
+  padding-inline: 2px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: #40506e;
+  font-weight: 600;
+}
+
+.foldHead[data-edited] span::after {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 7px;
+  border-radius: 50%;
+  background: #d81b77;
+  vertical-align: middle;
+}
+
+.foldHead svg {
+  transition: rotate 0.15s;
+}
+
+.foldHead[aria-expanded='true'] svg {
+  rotate: 180deg;
+}
+
+.foldBody {
+  display: grid;
+  gap: 8px;
+  padding-bottom: 4px;
+}
+
+.editor button.zero {
+  position: relative;
+  min-height: 30px;
+  min-width: 44px;
+  border-radius: 999px;
+}
+
+/* Snertiflöturinn nær 44 px þótt takkinn sjálfur sé lægri. */
+.zero::after {
+  content: '';
+  position: absolute;
+  inset: -7px 0;
+}
+
+.editor .choices button {
+  border-radius: 999px;
+  padding-inline: 13px;
+}
+
+.brushes button {
+  min-height: 50px;
+}
+
+@media (max-width: 680px) {
+  .controls {
+    gap: 6px;
+  }
+
+  /* Sleðaval: ein lína sem flettist til hliðar í stað margra raða. */
+  .choices {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scrollbar-width: none;
+    margin-inline: -7px;
+    padding-inline: 7px;
+    mask-image: linear-gradient(to right, transparent, #000 7px, #000 calc(100% - 22px), transparent);
+  }
+
+  .choices::-webkit-scrollbar {
+    display: none;
+  }
+
+  .editor .choices button {
+    flex: none;
+    scroll-snap-align: center;
+    border-radius: 999px;
+    padding-inline: 13px;
+    white-space: nowrap;
+  }
+}
+
+.choices {
+  position: relative;
+}
+
+/* Sleðinn: brautin fyllist frá núlli, með striki þar sem núllið er. */
+.slider input {
+  --track: linear-gradient(
+    to right,
+    #dde3ee calc(11px + (100% - 22px) * var(--lo)),
+    #1f55c4 calc(11px + (100% - 22px) * var(--lo)),
+    #1f55c4 calc(11px + (100% - 22px) * var(--hi)),
+    #dde3ee calc(11px + (100% - 22px) * var(--hi))
+  );
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+.slider input[data-centered] {
+  background: linear-gradient(#8494b3, #8494b3) no-repeat calc(10px + (100% - 22px) * var(--zero)) 50% / 2px 16px;
+}
+
+.slider input::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--track);
+}
+
+.slider input::-moz-range-track {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--track);
+}
+
+.slider input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 22px;
+  height: 22px;
+  margin-top: -8px;
+  border: 2px solid #1f55c4;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px #1b274040;
+}
+
+.slider input::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border: 2px solid #1f55c4;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 4px #1b274040;
+}
+
+.slider input:active::-webkit-slider-thumb {
+  scale: 1.12;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .editor * {
+    transition: none !important;
   }
 }
