@@ -7,6 +7,8 @@ test("ArtLinks ?mode= wins over the stored Upplyfting engine", () => {
   assert.equal(resolveUpscaleMode("mode=flux", "topaz"), "flux");
   assert.equal(resolveUpscaleMode("?mode=supir", null), "supir");
   assert.equal(resolveUpscaleMode("?mode=recraft", "clarity"), "recraft");
+  assert.equal(resolveUpscaleMode("?mode=invsr", null), "invsr");
+  assert.equal(resolveUpscaleMode("?mode=crystal", "supir"), "crystal");
 });
 
 test("unknown or missing ?mode= falls back to storage, then Real-ESRGAN", () => {
