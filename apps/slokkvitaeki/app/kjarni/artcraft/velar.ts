@@ -452,7 +452,22 @@ export const VELAR: readonly Vel[] = [
     official: true,
     kostnadur: null,
     endurteiknarAndlit: true,
-    athugasemd: "Gæðavélin í Breyta mynd; öll myndin fer í gegnum líkanið.",
+    athugasemd:
+      "Gæðavélin í Breyta mynd; öll myndin fer í gegnum líkanið. Býr líka til pósumyndir Skýjahreyfis V3 (lokarammi búts).",
+  },
+  {
+    likan: "qwen/qwen-image-edit-plus",
+    verk: ["breyta"],
+    leidir: ["breyta/pruna/route.ts"],
+    utgafa: null,
+    ofest: "Bætt við 26.12.2026 fyrir pósumyndir Skýjahreyfis V3 og aldrei keyrt; útgáfan er ekki staðfest með lykli.",
+    tillaga: "7677b9cc9967f7725fcf5e814a5a3446bf1d4b6ab0f9c15534dbbc54c7a088f2",
+    utgafaFra: "2025-09-23",
+    official: true,
+    kostnadur: "$0.03 á mynd",
+    endurteiknarAndlit: true,
+    athugasemd:
+      "Pósumynd með beinagrind sem aukamynd (valkvæð vél í Skýjahreyfi V3). Öll myndin fer í gegnum líkanið.",
   },
   {
     likan: "wan-video/wan-2.2-i2v-a14b",

@@ -2,9 +2,13 @@ import { NextRequest, NextResponse } from "next/server";
 import { badReplicate, outputToUrls, runReplicate } from "@/app/api/_lib/replicate";
 import {
   buildKontextEditInput,
+  buildKontextPoseInput,
   buildPImageEditInput,
+  buildQwenPoseInput,
   isEditEngine,
+  isPosuVel,
   type EditEngine,
+  type PosuVel,
 } from "@/app/kjarni/artcraft/breyta/editQuality";
 import { isOwnStorageUrl } from "../../_lib/storageUrl";
 
@@ -13,6 +17,12 @@ import { isOwnStorageUrl } from "../../_lib/storageUrl";
 //   slökkt. ~$0.025, 4–8s. Forgrunnurinn er svo límdur úr frumritinu í vafranum.
 // fast: prunaai/p-image-edit — turbo alltaf false + match_input_image.
 //   Líkanið skilar samt ~1 MP JPEG (~150–300 kB). Nota aðeins til ítrunar.
+//
+// posa (Skýjahreyfi V3): sama manneskja í nýrri stellingu, notað sem lokarammi
+//   búts. Fer framhjá forgrunnsvörninni (hún bannar líkaninu að breyta stellingu)
+//   og keyrir hvorki andlitsskipti né stækkun á eftir. Vél „kontext“ (sjálfgefin)
+//   lýsir pósunni í texta; „qwen“ (qwen/qwen-image-edit-plus, ~$0.03) fær
+//   teiknaða beinagrind pósunnar með sem aðra mynd.
 //
 // preserveFace: Þegar ON chain-ast útkoman gegnum noahgsolomon/face-swap
 // með upprunalega myndinni sem andlits-source. Pixel-perfect andlit,
@@ -45,6 +55,7 @@ export async function POST(req: NextRequest) {
     keepForeground?: boolean;
     autoUpscale?: boolean;
     disableSafetyChecker?: boolean;
+    posa?: { vel?: PosuVel; beinagrind?: string };
   };
   try {
     body = await req.json();
@@ -56,6 +67,49 @@ export async function POST(req: NextRequest) {
   if (!prompt) return bad(400, "prompt vantar");
   if (typeof body.image !== "string" || !isOwnStorageUrl(body.image)) {
     return bad(400, "image vantar");
+  }
+
+  if (body.posa && typeof body.posa === "object") {
+    const vel: PosuVel = isPosuVel(body.posa.vel) ? body.posa.vel : "kontext";
+    const beinagrind = body.posa.beinagrind;
+    if (vel === "qwen" && (typeof beinagrind !== "string" || !isOwnStorageUrl(beinagrind))) {
+      return bad(400, "beinagrind vantar");
+    }
+    try {
+      const output =
+        vel === "qwen"
+          ? await runReplicate({
+              token,
+              owner: "qwen",
+              name: "qwen-image-edit-plus",
+              input: buildQwenPoseInput({
+                image: body.image,
+                beinagrind: beinagrind as string,
+                prompt,
+                seed: body.seed,
+                disableSafetyChecker: body.disableSafetyChecker,
+              }),
+              functionStart,
+              budgetMs: 90_000,
+            })
+          : await runReplicate({
+              token,
+              owner: "black-forest-labs",
+              name: "flux-kontext-dev",
+              input: buildKontextPoseInput({
+                image: body.image,
+                prompt,
+                seed: body.seed,
+                disableSafetyChecker: body.disableSafetyChecker,
+              }),
+              functionStart,
+              budgetMs: 90_000,
+            });
+      return NextResponse.json({ images: outputToUrls(output) });
+    } catch (err) {
+      const r = badReplicate(err);
+      return bad(r.status, r.error);
+    }
   }
 
   const engine: EditEngine = isEditEngine(body.engine) ? body.engine : "quality";
