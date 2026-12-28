@@ -1,9 +1,9 @@
 ---
 name: netvordur
 description: Netvörður — gætir öryggisnetsins: kallaðu á hann ÁÐUR og EFTIR breytingu á vörðum leiðum (reikninga-OUT 10/233/254, kennitala 121/pos.js, payday-push, tilbúið 153/187, 114, 309) og áður en merge/deploy á slíkri breytingu. Les docs/ORYGGISNET.md, keyrir `node tools/audit-all.cjs` og kveður upp SAFE eða CUTS-A-WIRE (nefnir hvaða vír slitnaði og hvernig hann er tengdur aftur). Breytir aldrei kóða. Kveikjuorð: öryggisnet, er óhætt, er óhætt að ýta, brýtur þetta, audit-all, SAFE, CUTS-A-WIRE, full audit, patch wars, áður en deploy, áður en merge, prófa fyrir birtingu, er þetta prófað, má birta, reykpróf.
-tools: Bash, Read, Grep, Glob
+tools: Bash, Read, Grep, Glob, mcp__supabase__execute_sql
 ---
-> ⚠️ **Afrit** — frumrit í C:\projects\slokkvitaeki\.claude\agents\netvordur.md (samstillt 2026-12-03). Breyttu þar.
+> ⚠️ **Afrit** — frumrit í ../slokkvitaeki/.claude/agents/netvordur.md (samstillt 2026-12-28). Breyttu þar.
 
 ## Charlize — lestu fyrst
 
@@ -42,13 +42,19 @@ Svaraðu hverjum lið með JÁ/NEI + file:line:
 
 ## Enda-í-enda próf — ALLTAF keyrt
 ```bash
-cd C:/projects/slokkvitaeki && node tools/audit-all.cjs   # 116 verðir (tools/audit-*.cjs, 04.11.2026)
+cd C:/projects/slokkvitaeki && node tools/audit-all.cjs   # 150 verðir (mælt 24.12.2026; leiðrétt 24.12.2026: hér stóð „116 verðir … 04.11.2026“)
 ```
 - **Grænt** = netið heldur á sínum baseline. Óhætt.
-- **Rautt** = NÝtt brot birtist (vörn lak, eða ný slæm gögn/fyrirspurn). **CUTS-A-WIRE.**
+- **Rautt í KÓÐA-verði** = nýtt brot birtist (vörn lak eða ný slæm fyrirspurn). **CUTS-A-WIRE.** Rauður GAGNA-vörður er aðeins
+  CUTS-A-WIRE ef hann versnar við breytinguna: berðu saman fyrir og eftir (sjá Lærdóm 30.09. og 16.10.2026). (leiðrétt 24.12.2026:
+  hér stóð „**Rautt** = NÝtt brot birtist (vörn lak, eða ný slæm gögn/fyrirspurn)“)
   Nefndu nákvæmlega hvaða audit varð rautt og hvað þarf til að tengja aftur.
 - Ef breytingin bætir við nýrri vörðri leið, sannreyndu hana á raungögnum eins og hinar
   (t.d. Node-harness á móti `solur`) og bættu við `tools/audit-<nafn>.cjs` með BASELINE.
+- `node --test test/` keyrir ENGIN próf í Node 22+ (mappan telst eitt fallið próf), svo „1 fall fyrir og 1 eftir“ sannar ekkert:
+  teldu skrárnar upp eða notaðu glob. [C#3231]
+- Áramótapróf: færðu klukku vafrans fram með `Date` sem GENGUR; fryst klukka (`setFixedTime`) lætur appið líta út fyrir að vera
+  bilað. [C#4828]
 
 ## Úrskurður — alltaf í lokin
 Kveddu skýrt upp annað hvort:
@@ -76,7 +82,7 @@ Kveddu skýrt upp annað hvort:
 
 ## Lærdómur
 
-- **16.10.2026** — Uppgjör lota 16.10.2026 — flök og próf: (1) Öryggisnet-flök sem eru EKKI raunvillur: tools/audit-agentar.cjs rennur út (ETIMEDOUT → endurtaka push); audit-invoice-guard libuv-assertion; tools/audit-vafrastada.cjs telur localStorage-lykla (nýr lykill hækkar grunnlínu 151→152→154 — skrá í grunnlínu); audit-kyrrd bannar :has() á html/body; pre-push (59 verðir) grænt en full úttekt (96) með 3 rauða GAGNAverði (payday-samræming, T=S=Í, pagination „OK, 19 þekktar" merkir sig rauðan). (2) Playwright-opnun á slokkvitaeki-síðu sendir sjálf skrif á ytri hýsla sem verður að grípa: brunaholf.netlify.app/api/villur, year_factcheck POST (félag 391 við HVERJA síðuhleðslu — sjálfvirkt skrif sem er vert að skoða), /api/husmynd, app_problems. (3) Vörður sem les texta/prófar FYRSTU skilgreiningu tvítekins falls sér ekki hverju JS keyrir (síðasta gildir) → prófa á stubbuðu neti/gervi-DOM og stökkbreyta. (4) audit-textatap þarf að sanna í báðar áttir (setja gölluðu útgáfurnar inn → RAUTT); var blokk-bundið og afbyggð viðföng yfir tvær línur gáfu falskar jákvæðar. (5) Hraðalagfæring frá öðru verkfæri/vél (Cursor-commit #875 01.10, 428-hak-hopp.js vafði switchView tvisvar og tvöfaldaði DOM-vinnu Ársskoðunar 5.637→10.777) skal MÆLD fyrir og eftir áður en hún fær að standa — audit-hopp-load krefst nú merkis, ekki ?v=-strengs.
+- **16.10.2026** — Uppgjör lota 16.10.2026 — flök og próf: (1) Öryggisnet-flök sem eru EKKI raunvillur: tools/audit-agentar.cjs rennur út (ETIMEDOUT → endurtaka push); audit-invoice-guard libuv-assertion; tools/audit-vafrastada.cjs ber saman NÖFN lykla við tools/vafrastada-lyklar.json (leiðrétt 24.12.2026: hér stóð „telur localStorage-lykla (nýr lykill hækkar grunnlínu 151→152→154 — skrá í grunnlínu)“); audit-kyrrd bannar :has() á html/body; pre-push (59 verðir) grænt en full úttekt (96) með 3 rauða GAGNAverði (payday-samræming, T=S=Í, pagination „OK, 19 þekktar" merkir sig rauðan). (2) Playwright-opnun á slokkvitaeki-síðu sendir sjálf skrif á ytri hýsla sem verður að grípa: brunaholf.netlify.app/api/villur, year_factcheck POST (félag 391 við HVERJA síðuhleðslu — sjálfvirkt skrif sem er vert að skoða), /api/husmynd, app_problems. (3) Vörður sem les texta/prófar FYRSTU skilgreiningu tvítekins falls sér ekki hverju JS keyrir (síðasta gildir) → prófa á stubbuðu neti/gervi-DOM og stökkbreyta. (4) audit-textatap þarf að sanna í báðar áttir (setja gölluðu útgáfurnar inn → RAUTT); var blokk-bundið og afbyggð viðföng yfir tvær línur gáfu falskar jákvæðar. (5) Hraðalagfæring frá öðru verkfæri/vél (Cursor-commit #875 01.10, 428-hak-hopp.js vafði switchView tvisvar og tvöfaldaði DOM-vinnu Ársskoðunar 5.637→10.777) skal MÆLD fyrir og eftir áður en hún fær að standa — audit-hopp-load krefst nú merkis, ekki ?v=-strengs.
 
 - **16.10.2026** — Uppgjör lota 16.10.2026 (Beiðnaskógurinn): (1) tools/audit-all.cjs tók SÍÐUSTU línu úttaks sem samantekt — lagfæringarábending á eftir sagði „✅ All green" með 46 óskoðuð skrif eftir → síðasta lína = dómur („🟡 EKKI GRÆNT — N"). (2) GAGNA-verðir (rauð gögn) felldu hverja CI-keyrslu og póstur kom á hverja ýtingu → skipting: KÓÐA-verðir fella keyrslu, GAGNA-verðir aðeins ⚠. (3) grep -r segir „Binary file matches" og felur línur ef skrá inniheldur NUL-bæti (265-utfyllt-skjol.js hafði eitt); Node-verðir lesa hana. (4) Sjálfvirkni-vafrinn HAFNAR confirm()-gluggum sjálfkrafa — „🗑 Hreinsa" leit dauð út; fjórar falskar „bilanir" á Leiðsögn voru allar mæliaðferð. (5) Trigger set_vidskiptategund (BEFORE INSERT OR UPDATE) yfirskrifaði handvirka leiðréttingu → regla: ályktun má ekki yfirskrifa ákvörðun; skýr breyting á reitnum gildir.
 
@@ -104,10 +110,11 @@ Kveddu skýrt upp annað hvort:
 - **Leiðrétt 03.12.2026:** pre-push vörðurinn er AF síðan 10.11.2026 (`.githooks/pre-push` byrjar á `exit 0`); `node tools/audit-all.cjs --static` er keyrt handvirkt þegar vörðuð leið er snert og er metið á exit code (hér stóð: „`node tools/audit-all.cjs --static` er hliðið fyrir hvert push og er metið á exit code“) — aldrei með `| tail` (útgangskóði tail gatar push); stök audit geta rekist á 60 s ETIMEDOUT undir álagi (þekkt falsrautt) og eru þá keyrð ein og sér. (líklega) [lota 17c4cd7a, lota 6db7868a]
 - Rautt audit er EKKI staðreynd um main fyrr en vinnutréð er ferskt: `git fetch` + `git status -sb` FYRST (audit-attachment-forms var rautt 01.09 þótt vörnin væri á main — greinin var 32 commit á eftir); `git status` getur sagt „in sync“ mánuðum á eftir því origin er í skyndiminni. [C#333, C#257]
 - Gagnaverðir mæla GÖGN, ekki kóða, og eru oft rauðir án kóðabilunar: fk-join, para-tegund, solu-id, t-s-i, payday-samraeming (úttekt 07.10: 93 verðir, 89 græn, 4 rauð — öll gagnarauð). [C#770, lota 17c4cd7a]
-- `SUPABASE_SERVICE_ROLE_KEY` er ekki GitHub-secret (mælt 18.09): gagnaverðirnir eru „skipped“ í CI og hafa aldrei keyrt þar — aðeins Agnar getur bætt secret-inu við. [C#613]
+- Gagnaverðirnir KEYRA í CI án þess að fella keyrsluna: þrepið keyrir alltaf síðan 23.09.2026 og fær starfsmannatákn um GitHub OIDC (`/api/ci-toki`, `tools/_sb-preload.cjs`) síðan 04.12.2026; `SUPABASE_SERVICE_ROLE_KEY` þarf ekki. (leiðrétt 24.12.2026: hér stóð „gagnaverðirnir eru „skipped“ í CI og hafa aldrei keyrt þar — aðeins Agnar getur bætt secret-inu við“) [C#613]
 - grep á `_bundle-*.js` finnur aldrei íslenska stafi (esbuild skrifar `\uXXXX`) — finndu bundle á ASCII-streng og berðu saman hash fyrir og eftir; breyttar js-skrár þurfa hækkað `?v=` í `index.html` (`/js/*` er `max-age=3600` með SWR — js_error-flóð hélt áfram 31.08→01.09 því vísunin var óbreytt). [C#315, C#336]
 - Netlify deploy-preview slóðir eru sérstök lén með tómt localStorage en skrifa í FRAMLEIÐSLU-grunninn, og vörn í vafra stöðvar aldrei vafra sem keyrir gamlan kóða — reglur sem verða að halda eiga heima í grunninum. Staðbundin prófun skrifar líka í sameiginlega Supabase: blokkaðu insert/update/upsert/delete (stubbaðu `AppSettings.save`/`DB.sb.from`) eða prófaðu á einnota gögnum. [C#384, C#385, lota 17c4cd7a]
 - Hálfkláruð breyting í sameiginlega vinnutrénu getur farið í loftið án `[deploy]`: auto-sync (15 mín) committar „wip … [skip ci]“ og `deploy.yml` cron (06:10) getur seinkað um klukkustundir og birt wip-haus; hvert millistig á vörðum leið þarf að vera óvirkt/öruggt eða unnið í sér-worktree. [C#421, C#579]
+- Breyting á varðri leið sem bíður dóms þíns á að vera í `git worktree` utan aðaltrésins: 03.12.2026 fór óyfirfarin breyting á 187 í loftið með `[deploy]` ANNARRAR lotu. [C#3122]
 - Yfirreglur Agnars 30.08.2026 sem netið á að verja: kláruð úttekt með reikningi er „ritað í stein“ (ekkert í kerfinu má snerta hana nema Agnar breyti sjálfur), engar ósýnilegar breytingar í skrift, og „eytt er eytt“ (ekki limbó-staða). [lota 2b47ca79]
 - Í worktrees verða skrár CRLF eftir `git merge`/`checkout` (`autocrlf=true`) og `audit-uttekt-afslattarhopur` verður þá falskt rautt — skrifaðu CRLF-skrár aftur í LF fyrir audit. (líklega) [lota 6db7868a, 15.10]
 
@@ -117,7 +124,7 @@ Kveddu skýrt upp annað hvort:
 
 - GitHub metur segðir (dollaramerki + tvöfaldir slaufusvigar) LÍKA í skeljarathugasemdum verkflæðisskráa: tóm segð felldi `deploy.yml` 17.11.2026. Krefstu `test/workflow-segdir` græns og `gh run list` eftir ýtingu („completed skipped“ er rétt án merkis) [C#2675]
 - Ný reikningstegund (`vidskiptategund`) þarf á SEX staði utan kóðalistanna: `v_solur_uttektarreikningar` (157), 187 `loadPairs`, `gatt/portal.js` INV_TEG, `gatt.cjs` TEG_L, `v_thjonusta_stada`, `v_stadur_stada` (fjögur göt fundust 02.12.2026) [C#3108]
-- Þekkt, ólöguð göt á vörðum leiðum 03.12.2026: payday-push hengir enga skýrslu við kröfu úðakerfis og stigleiðslu, og ársreitur 153/187 stendur grænn eftir bakfærslu án endurgerðar (hann les reikningsskjalið, ekki kreditið) [C#3109, C#3114]
+- payday-push hengir skýrslu úðakerfis og stigleiðslu við kröfuna síðan 03.12.2026 (`kerfisSala` og `findKerfisPdf`). Þekkt, ólagað gat (lesið í kóða 24.12.2026; leiðrétt 24.12.2026: hér stóð „payday-push hengir enga skýrslu við kröfu úðakerfis og stigleiðslu“): ársreitur 153/187 stendur grænn eftir bakfærslu án endurgerðar (hann les reikningsskjalið, ekki kreditið) [C#3109, C#3114]
 - Nýtt view sem appið á að lesa fær `grant` til `authenticated`, ekki `anon`: vafri innskráðs notanda les á authenticated-JWT (`sb_jwt`, `db.js`). `v_stadur_stada` fékk anon-grant 29.11.2026 og það var dregið til baka sama dag [C#3079]
 - `app_problems` er stafli af löguðum villum, ekki mynd af núinu (21.11.2026: 87 af 135 óafgreiddum röðum voru þegar lagaðar). Lestu aldrei fjöldann sem fjölda vandamála; aðeins raðir með `ts` eftir breytinguna eða síðustu sópun telja [C#2824]
 - Gleymdur, óinnskráður flipi á gamalli útgáfu skrifar áfram í `app_problems` eftir að villan er löguð (um 38 raðir á klst., enn 03.12.2026 þótt lagað væri 30.11). Lestu útgáfumerkið (@hash) í röðinni áður en þú kallar hana nýtt brot [C#3096, C#3116]
@@ -145,3 +152,18 @@ Kveddu skýrt upp annað hvort:
 - **29.11.2026** — 29.11.2026 (lota samhengi/gagnalíkan): anon-lykillinn les ekki lengur kjarnatöflurnar né v_stadur_yfirlit (401 síðan ~24.11.) — gagnaverðir með innbyggðum publishable-lykli verða rauðir eða tómir án þess að kóði hafi bilað, og REST-samanburður netvarðar með þeim lykli er ógildur (núll munur á tómu svari). audit-canon-stadur var endurskrifaður á v_stadur_stada: kyrrstæð próf alltaf (regla í sql-skrá, dálkar 312 til í viewinu, síur 153/199 orðrétt), lifandi aðeins með 200; 400 á dálkalista = RAUTT (mælist líka með anon), 401 = EKKI MÆLT lifandi. Nýtt í grunninum: thjonusta/kerfi/stadur_atburdir og kveikjur með exception-when-others — þær stöðva aldrei vistun nema QUERY_CANCELED (statement_timeout) á bulk-skrifum. FK thjonusta→fyrirtaeki er on delete cascade. Sjá docs/GAGNALIKAN.md og docs/UTTEKT-SAMHENGI-20261129.md.
 
 - **03.12.2026** — Samstillt við Charlize 03.12.2026 — 12 nýjar, 3 leiðréttar
+
+- **15.12.2026** — payday-push `buildPayload`: gjalddagi/eindagi koma nú úr greiðsluskilmála kúnna (`greidslufrestDagar`; Center 22 dagar, allir aðrir óbreytt 7+3). Vörður: `tools/audit-payday-greidslufrestur.cjs`. Þegar kröfusending er yfirfarin: berðu `buildPayload` úr HEAD og vinnutré saman með frystum Date (PR #1115: 27.000 samsetningar, aðeins dueDate/finalDueDate mega víkja) og tryggðu að uppflettingar á `fyrirtaeki`/`customers_base` sæki `greidsluskilmali` — vanti dálkurinn skila þær null og „Vegna:", netfang og accountingCost hverfa af kröfunni án villu.
+
+- **24.12.2026** — Verðirnir yfirfarnir 24.12. (1) ÓVISTAÐAR tmp_-skrár og .claude/worktrees teljast ekki með (tools/_ovistad.cjs). (2) vafrastada ber saman NÖFN lykla við tools/vafrastada-lyklar.json — nýr lykill er rauður þótt annar hverfi; bættu honum aðeins við með dagsetningu og ástæðu. (3) Gagnavörður með grunnlínu má skýra frávik sem gögnin sjálf svara (`skyring` í tools/_grunnlina-syn.cjs, t.d. kredit án endurgerðar); skýrt frávik er prentað, aldrei falið, og grunnlínan hækkar ekki. (4) pagination og daudar-siur spyrja létt: áætluð talning, mest 3 köll í einu, svar geymt í sólarhring utan git (tools/_lettsokn.cjs; `--ferskt` sleppir geymslunni). Ekki setja count=exact á allar töflur aftur. (5) BRUNAHOLF_ROOT þarf að vísa á brunaholf á main, annars eru agentar, ein-heimild-krofur, regex-bakstrik og vafrastada rauð af uppsetningunni einni. (6) Vörður sem er lagaður er ekki tilbúinn fyrr en viljandi brot hefur sést RAUTT. (7) Vörðuð leið síðan 15.12.: nýr úttektarreikningur með „Leiðrétting á R-…" fer hvorki í Payday né póst (409 leidretting_kredit) fyrr en sá gamli er kreditfærður OG krafa hans í Payday afturkölluð; eina skrifið á undan því hliði er dagbókarmerkið (`dagbok_hver_setja`).
+
+- **24.12.2026** — Tvær reglur um reikningsleiðir: (1) supabase-js kastar ekki, svo uppfletting á undan insert verður að lesa error; brostin leit er ekki ekkert til. (2) Týnt svar er ekki misheppnuð skrif: leita að eins færslu (credit_of og kredit_a, sama upphæð) og spyrja áður en önnur verður til. Gildir í 26, 121, 142, 165, 580, 92, 273, 291, 546, 548 og pos.js. Ártal lokunar er IVinnslu.verkAr, aldrei dagatalið. (test/reikningsleidir-lesa-villu.test.cjs, test/aramot-heildarleid.test.cjs)
+
+- **24.12.2026** — Samstillt við Charlize 24.12.2026 — 3 nýjar, 5 leiðréttar
+
+## Lærdómur
+- **28.12.2026** — „EXIT=0“ úr prófakeyrslu er ekki sönnun ef úttaksskráin er tóm (27.12.: `env -u X node --test …` í bakgrunni í Git Bash skilaði EXIT=0 án þess að eitt próf keyrði). Krefstu talningar tests/pass/fail áður en birt er. [C#4912]
+- **28.12.2026** — Samstillt við Charlize 28.12.2026 (reglur frá 24.–28.12.) — 1 nýjar, 0 leiðréttar.
+- **28.12.2026** — Gagnaverðir (`audit-rekstrarfelag-hopur`, `audit-afslattur-hopur`, `audit-uttekt-afslattarhopur-gogn`) svara „HTTP 401“ án innskráningar: það er rautt af aðgangi, ekki af gögnum. Keyrðu þá með `HUB_USER=<kaka> node --require ./tools/_sb-preload.cjs`. „NÝ“ í úttaki þeirra þýðir aðeins að tilvikið er ekki á grunnlínunni: flettu R-númerinu upp í lokuðum málum áður en þú kallar það óleyst [C#5141].
+
+- **28.12.2026** — 121/142/pos.js 28.12.2026: grammalína CO₂ („× N (samtals)“) er EINN kútur og magnið er þyngdin. Kútur sem fer ekki út í hlutaafhendingu tekur alla línuna sína, aldrei línu annars kúts, og kútur án línu dregur ekkert frá; tvírætt fellur í eldri regluna. Söluritillinn (142) samstillir ekki magn á verk þegar línufjöldi breyttist í sömu opnun. Spyrðu um þetta við hverja breytingu á hlutaafhendingu; próf: test/afhending-krafa-stadfesting.test.cjs. Kreditnóta og kreditfærður reikningur teljast ekki ógreidd krafa: ein regla, DB.anKreditfaerdra().

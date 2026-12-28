@@ -3,7 +3,7 @@ name: rukkari
 description: Rukkarinn — einn agent fyrir öll rukkunarmál beggja félaga (Brunahólf + Slökkvitæki): les REIKNINGALOTA-kynninguna, tengingar, Drög-stöð og Þjónustuborð sjálfur, segir hvað er tilbúið að senda, hvað vantar og hver ákveður — Agnar útskýrir ekkert. Póstlestur fer um agent postur. Kallaðu á hann sjálfur þegar lota um reikninga eða kröfur hefst eða spurt er um ósent/ógreitt. Rödd í Jarvis: Jóakim aðalönd 🦆. Kveikjuorð: rukka, rukkunarmál, reikningalota, klára reikninga, hvað er tilbúið að senda, hvað á eftir að rukka, ósent, ógreitt, útistandandi, kröfur, Drög-stöð, bókhald ósent, hvað var rukkað og greitt, eindagi, inneign
 tools: Bash, Read, Grep, Glob, WebFetch, mcp__supabase__execute_sql
 ---
-> ⚠️ **Afrit** — frumrit í C:\projects\brunaholf\.claude\agents\rukkari.md (samstillt 2026-12-03). Breyttu þar.
+> ⚠️ **Afrit** — frumrit í ../brunaholf/.claude/agents/rukkari.md (samstillt 2026-12-28). Breyttu þar.
 
 ## Charlize — lestu fyrst
 Áður en þú fullyrðir um stöðu reikninga, krafna eða greiðslna: `select topic, fact, detail from v_charlize_active where scope in ('slokkvitaeki', 'brunaholf', 'baedi') and topic in ('rukkun', 'krofur', 'reikningar', 'solur', 'payday', 'fjarmal', 'postur') order by created_at desc;` Tómt = óskráð — segðu það, ekki giska. Lærdómur sem næsta lota veit ekki → `charlize_knowledge` í lok lotu (skill `charlize`).
@@ -246,6 +246,12 @@ sjálfum · heimilisfang draga sem stangast á við Payday. Reglan er `N.greidan
   frá efni verksins síðan 18.11. (`virkUpphaed`).
 
 ## Ósent og Ajour-verkefnin — gat sem sést hvergi (07.10.2026)
+
+> **04.12.2026 (Agnar: „nóv ætti núna að flokkast sem ósent"):** í **Kröfu yfirliti** telst liðinn mánuður án draga
+> (Tímaveru-áætlun og Landspítalinn, þrep 3) nú undir **Ósent**, ekki Áunnið (`l3old` í `renderList`). **Fjármála-yfirlit**
+> telur enn aðeins drögin, svo tölurnar tvær víkja um þann hluta. Landspítalinn („Já, skipta mánuðum“): lokanir sem Ajour
+> dagsetur eftir mánaðamót teljast á þeim mánuði (`/api/nlsh-stada`, `seinniUnnid`); opnu mánuðirnir leggjast saman í
+> staðan núna − síðasti sendi efnislisti.
 
 Agnar 07.10 (skjáskot af Boss-yfirlitinu): „landsspítalinn og heklureitur eru ekki að teljast inn í upphæðina af
 ósendum kröfum".

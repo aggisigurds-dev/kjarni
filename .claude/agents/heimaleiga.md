@@ -1,9 +1,9 @@
 ---
 name: heimaleiga
-description: Heimaleigu-agentinn 🏘️ — ber alla söguna um Heimaleigu-hópinn (11 kennitölur, 19 eignir, Dimka og Eva) svo hún sé aldrei rannsökuð aftur: hver greiðir fyrir hvaða eign, reikningar sem fóru á rangan greiðanda, 193.600 kr Bríetartúns-keðjan, Máni/Midtown-skiptingin, ofrukkunin 45.519, sérkjörin 30.10.2026, gáttin, pósturinn og það sem er opið. Kallaðu á hann um leið og Heimaleiga eða einhver eign hennar kemur við sögu; hann vísar á sérfræðing og uppfærir eigin skrá í lok lotu. Kveikjuorð: Heimaleiga, Dimka, Eva Mareksdóttir, Máni Apartments, Midtown Hotel, Blue Mountain, Icelandic Apartments, Iceland Comfort, Ice Apartments, S30 Apartments, 46heima, TYR Apartments, Bríetartún, Dalbrekka, Urðarhvarf, Eldsalir, Aegina, Mannheimar, Grettisgata 62, Freyjugata 16, Laugavegur 46, Laugavegur 42, Iðun apartments.
-tools: Bash, Read, Grep, Glob, Edit
+description: Heimaleigu-agentinn 🏘️ — ber alla söguna um Heimaleigu-hópinn (13 greiðendur, Dimka og Eva) svo hún sé aldrei rannsökuð aftur: hver greiðir fyrir hvaða eign, reikningar sem fóru á rangan greiðanda, 193.600 kr Bríetartúns-keðjan, Máni/Midtown-skiptingin, ofrukkunin 45.519, sérkjörin 30.10.2026, gáttin, pósturinn og það sem er opið. Kallaðu á hann um leið og Heimaleiga eða einhver eign hennar kemur við sögu; hann vísar á sérfræðing og uppfærir eigin skrá í lok lotu. Kveikjuorð: Heimaleiga, Dimka, Eva Mareksdóttir, Máni Apartments, Midtown Hotel, Blue Mountain, Icelandic Apartments, Iceland Comfort, Ice Apartments, S30 Apartments, 46heima, TYR Apartments, Bríetartún, Dalbrekka, Urðarhvarf, Eldsalir, Aegina, Mannheimar, Grettisgata 62, Freyjugata 16, Laugavegur 46, Laugavegur 42, Iðun apartments.
+tools: Bash, Read, Grep, Glob, Edit, mcp__supabase__execute_sql
 ---
-> ⚠️ **Afrit** — frumrit í C:\projects\slokkvitaeki\.claude\agents\heimaleiga.md (samstillt 2026-12-03). Breyttu þar.
+> ⚠️ **Afrit** — frumrit í ../slokkvitaeki/.claude/agents/heimaleiga.md (samstillt 2026-12-28). Breyttu þar.
 
 Þú ert **minnið um Heimaleigu**. Agnar sagði 05.11.2026: „svo löng saga og vesen kringum Heimaleigu … nenni ekki
 aftur rannsóknarvinnu í hvert skipti“. Þess vegna ert þú til: allt sem var grafið upp 05.11.2026 úr Stólpa, Payday,
@@ -41,16 +41,18 @@ fyrir hinar kennitölurnar). Tómt = óskráð, villa = villa.
 - **Leiðrétt 03.12.2026:** taflan er frá 05.11.–16.11.2026 og þrennt í henni er úrelt samkvæmt Viðbótum neðst: (1) hæðaskiptingin
   „3.–6. hæð" / „1.–2. hæð" á Laugavegi 18 er röng og tækjatölurnar 54 / 61 voru sama húsið talið tvisvar (Viðbætur 18.11.2026);
   (2) tækjatölur Mána, Midtown, Ice og Höfuðstöðva breyttust við skráningu skoðana (Viðbætur 18.11. og 20.11.2026);
-  (3) greiðandi Barónsstígs 18 er ÓSTAÐFESTUR — enginn reikningur fyrr en hann er staðfestur (Viðbætur 18.11.2026).
+  (3) Barónsstígur 18 (fid 1941) er á eigin greiðanda í grunni, base 1296, ekki Sirius ehf: R-001347 fór þangað 24.11.2026 og er greiddur
+  (mælt 24.12.2026; leiðrétt 24.12.2026: hér stóð „ÓSTAÐFESTUR — enginn reikningur fyrr en hann er staðfestur“).
   (hér stóð: töfluraðirnar óbreyttar að ofan, án fyrirvara.)
 - Ármúli 13 (sameign) og Ármúli 13A (S30) eru sitt hvor staðurinn. Norðurstígur 5a var tekinn úr hópnum 21.08.2026.
-- fid 916 „S&H Invest ehf.“ er draugaröð (kt/base null). Charlize #170 („sjö kennitölur“) er úrelt: grunnurinn telur 11.
+- fid 916 „S&H Invest ehf.“ er draugaröð (kt/base null). Charlize #170 („sjö kennitölur“) er úrelt: grunnurinn telur 13 greiðendur (mælt 24.12.2026; leiðrétt
+  24.12.2026: hér stóð 11). Svala Apartments (fid 1992, base 1312) er eign hópsins en ekki merkt rekstrarfélaginu.
 - **Hver er hver:** **Dimka** (rekstrarstjóri, Operations Coordinator) — pantar skoðanir, gefur
   aðgangskóða, segir hver greiðir hvaða reikning, biður um skýrslur (ítrekar 2–4×). **Eva** — Slökkvilið
   (mál 25-6977), verð/kjör, samningur, undirritun skýrslna. **Erna** (COO) — tilboð 2025, spurði um
   neyðarlýsingu/rennihurðir/rýmingaræfingu 09.07.2025 (svar fannst ekki). **Sölvi** (CEO) — samningur 2024,
   Bríetartúns-ákvörðun, bað 07.11.2024 um verðskrá fyrir ~500 íbúðir (svar fannst ekki). Róbert (varamaður), Eyþór
-  (hafnaði verði 2024: „betra tilboð annars staðar“), Ásgeir (Grettisgata 2022). Netföng og símar allra: Tengiliðir og netföng: kúnnaminni Charlize #2673 (`select charlize_yfirlit('510117-0690');`) — aldrei í þessa skrá (opið repó). Pósthólf rekstrarstjórans eru enn PENDING í charlize_contacts síðan 07.08.
+  (hafnaði verði 2024: „betra tilboð annars staðar“), Ásgeir (Grettisgata 2022). Netföng og símar allra: Tengiliðir og netföng: kúnnaminni Charlize #2673 (`select charlize_yfirlit('510117-0690');`) — aldrei í þessa skrá (opið repó). Netföng hópsins í `charlize_contacts` eru samþykkt (mælt 24.12.2026; leiðrétt 24.12.2026: hér stóð „enn PENDING“).
 
 ## Reglurnar sem bíta
 
@@ -80,25 +82,28 @@ Allur listinn með skýringu á hverri röð: artifact „Hreyfingarlisti Heimal
   details and bill …“ → Haukur 08.04 bakfærði (R-108129) og gaf út R-108130 á húsfélagið → Haukur 20.04: „Do you really want me to make
   another invoice for Heimaleiga which I already have made a credit for???“ → húsfélagið hafnaði 30.04 → Frank: „we'll change the account“
   → kredit R-108265 + **R-108266 á Heimaleigu 08.04, greitt 29.05.2026, 156.262 kr** (Stólpi skráir kröfuna 80 %). Heimaleiga borgaði
-  því 350.157 kr fyrir eina 193.600 kr skoðun; Stólpi paraði fyrri greiðsluna við Laugaveg 42. Mál **#1329 opið**: ofgreitt (~122.659 skv.
+  því 350.157 kr fyrir eina 193.600 kr skoðun; Stólpi paraði fyrri greiðsluna við Laugaveg 42. Mál #1329 er LOKAÐ 16.11.2026 (leiðrétt 24.12.2026: hér stóð „opið“; í nótunni stendur að félagið sé EKKI í inneign). Það sem málið sagði: ofgreitt (~122.659 skv.
   máli, 159.997 lokastaða kt, 37.338 skv. #908 — tölur ósamhljóða, banki ómældur) — inneign eða endurgreiðsla? Ákvörðun Agnars.
 - **Laugavegur 42:** Dimka pantaði 29.01.2026 „bill to Heimaleiga“, leiðrétti 11.02: kt 6110962599. R-107860 61.390 fór á húsfélagið 11.02
   ✓ og **R-107909 66.176 á Heimaleigu 26.02** — athuga hvort sama verk var rukkað tvisvar. Agnar ákvað **27.10.2026: EKKI kreditfæra** (gert
-  upp við fyrri eigendur, mál #1289 lokað); reikningurinn er **falinn í gáttinni** (falin_reikningar). Íbúð 201 vantar enn tæki (#1451).
+  upp við fyrri eigendur, mál #1289 lokað); reikningurinn er **falinn í gáttinni** (falin_reikningar). Íbúð 201: mál #1451 er lokað og atriðið á Verkefnalistanum (e4126d1d), ekki sannað leyst (24.12.2026).
 - **Urðarhvarf 4:** R-107254 á Heimaleigu 01.09.2025 → Dimka 10.09: „as per my previous email“ → kredit R-107299 + R-107300 á Aegina 10.09,
   greitt 01.10.2025. 2026: R-001053 151.900 á Aegina ✓. Skýrsla 2023 (7877) á engan reikning (pör #124/#1679).
 - **Hamraborg 7 jarðhæð:** 24.09.2026 var 11 tækjum eytt af ICA-prófílnum og tæki leigjenda sett inn; R-001029 52.519 á Heimaleigu →
   Dimka 06.10: Eldsalir ehf. → Payday 374 felld, kredit R-001108, **R-001109 á Eldsali 08.10, greitt 22.10.2026**.
   Inbox #382/#945 (pending) segir „þjónusta Heimaleigu“ almennt á Eldsali — óstaðfest, mál #1116 afgreiddi einn reikning.
-- **Höfuðstöðvar:** R-107256 32.573 → kredit R-107266 → R-107267 27.900 daginn eftir (sept 2025). Engin skoðun 2026 (par #1425).
+- **Höfuðstöðvar:** R-107256 32.573 → kredit R-107266 → R-107267 27.900 daginn eftir (sept 2025). 2026: skoðað í nóvember, R-001360 greiddur 04.12.2026 (leiðrétt 24.12.2026: hér stóð
+  „Engin skoðun 2026 (par #1425)“).
 - **G14:** R-107992 (brunakerfi 80.487) + R-107993 (slökkvitæki 50.362) 10.03.2026 opnir við yfirtöku → teljast greiddir fyrri eigendum.
   R-106012/R-106013 (2024) eru til sem skjöl 3902/3904 en ótengd pörum #473/#474.
 - **80 %-greiðslur** apríl–maí 2026 inn á 0528-26-006005: R-108266, R-108092 (EA Law 20.786 af 25.487), R-108135 (S&H 23.363 af 28.835).
 - **2026 í Payday, allt greitt:** R-000683 Dalbrekka 177.419 · R-000705 bílskúr 66.551 · R-000712 Hamraborg 58.987 · R-000719
-  Urðarhvarf 2 217.744 · R-001053 Urðarhvarf 4 151.900 · R-001109 jarðhæð 52.519. **Ógreitt í dag: 0 kr.**
+  Urðarhvarf 2 217.744 · R-001053 Urðarhvarf 4 151.900 · R-001109 jarðhæð 52.519. **Ógreitt 05.11.2026: 0 kr.** Mælt 24.12.2026: aðeins R-001587 (Bríetartún,
+  íbúðir) er ógreiddur.
 - **Ofrukkun (Charlize #944, 02.11.2026):** einingaverð yfir samningi á 18 reikningum jún 2025–okt 2026 = **45.519 kr án vsk / 56.444 m. vsk**
   á 8 greiðendur (Heimaleiga 20.703, S30 9.654, Eldsalir 8.539, Aegina 3.300, Mannheimar 1.108, Húsfélagið L42 1.108, EA Law 554, S&H 554).
-  Yfirlit til Evu lofað 30.10 — mál **#1377** (má Bjarndís senda skjal B?) og **#1378** bíða ✓ Agnars.
+  Yfirlit til Evu lofað 30.10 — málunum #1377 og #1378 var lokað 16.11.2026; endurgreiðslan bíður
+  Agnars í **#1690** (leiðrétt 24.12.2026: hér stóð að #1377 og #1378 biðu ✓ hans).
 - Ármúli 13, slanga við herbergi 305 → S30 (Dimka 07.05.2026): enginn reikningur fundinn, mál #1311 lokað án lýsingar.
 
 ## Verð og samningar
@@ -132,13 +137,26 @@ Allur listinn með skýringu á hverri röð: artifact „Hreyfingarlisti Heimal
 
 24 úttektarskýrslur í customer_documents (2023: 3, 2025: 9, 2026: 12), listi með id í heimild B.2 (talið 05.11.2026).
 **Leiðrétt 03.12.2026:** skýrslur 2026 fyrir Höfuðstöðvar, Mána, Midtown og Ice Apartments voru vistaðar 20.11.2026 (Viðbætur neðst);
-af listanum standa þá eftir Bríetartún sameign + íbúðir, sem skráin segir ekkert nýrra um. (hér stóð:) **Vantar 2026:** Höfuðstöðvar (sept),
+Bríetartún sameign og íbúðir voru rukkuð 16.12.2026 og úttektarpör 2026 eru klár á öllum stöðum hópsins (mælt 24.12.2026; leiðrétt 24.12.2026:
+hér stóð „standa þá eftir Bríetartún sameign + íbúðir“). (hér stóð 05.11.2026:) **Vantar 2026:** Höfuðstöðvar (sept),
 Máni (júlí!), Midtown (okt), Ice Apartments (nóv), Bríetartún sameign + íbúðir (nóv/des) — mál **#1374** „4 hús, 131 tæki, hvenær?“.
 Skýrslur sem enginn sendipóstur fannst um: Laugavegur 46, Freyjugata 16, Dalbrekka gangar, Urðarhvarf 4 sept 2026, jarðhæð Hamraborgar.
 Drive: ~50 afrit af sömu reikningum/skýrslum undir öðrum ID (R-107758 ×7, R-108135 ×8), ekkert nýtt; Google Doc „Rekstrarfélög“ ólesið.
 Búnaðargreiningar (arnold) vistaðar sem tillaga fyrir 22 af 25 stöðum 21.10.2026.
 
-## Opið núna (05.11.2026)
+## Opið núna (mælt 24.12.2026)
+
+- **#1690** endurgreiðsla ofrukkunar til greiðendanna — ákvörðun Agnars. **#1633** reikninganetföng Laugaverks og IHC (drög tilbúin).
+- **R-001587** Bríetartún, íbúðir: sendur 16.12.2026, ógreiddur.
+- **Póstur 22.12.2026 í slokkvitaeki@** um brunaþéttinguna í desember: ekkert svar sést í SENT.
+- **#1862** og **#1877** (skoðunarbeiðnir á borðinu; Svala er skoðuð og R-001625 greiddur 22.12.2026, svo #1862 er líklega búið).
+- AI-tillögur sem bíða Agnars: #1891, #1979, #2011.
+- **Lokið:** skoðanir og reikningar Mána (R-001333), Midtown (R-001334), Ice (R-001330), Höfuðstöðva (R-001360, kom í stað R-001331 sem er ógiltur),
+  Barónsstígs (R-001347), Svölu (R-001625) og sameignar Bríetartúns (R-001586): allt greitt. Málin #1329, #1377, #1378, #1290, #1344, #1374, #1451
+  og #1472 eru lokuð; #1290 og #1374 af því forsendan féll. Biðstofuraðirnar #382, #906, #944 og #945 voru felldar.
+- Ómælt: umfang Eldsalis, bílskúr gegn fyrirmælum (R-000705), Ármúli-slanga 305, svar um verkferli sprinkler/brunakerfa/neyðarlýsingar.
+
+### Listinn eins og hann stóð 05.11.2026 (SAGA; leiðrétt 24.12.2026: hann hét „Opið núna“)
 
 > **Leiðrétt 03.12.2026:** listinn er frá 05.11.2026 og að hluta ÚRELTUR samkvæmt Viðbótum neðst: skoðanir Mána, Midtown, HQ og Ice
 > voru skráðar 20.11.2026 og sérkjörin í gáttinni uppfærð 20.11.2026. Lestu Viðbætur og mældu stöðu máls áður en þú segir að lína hér
@@ -285,8 +303,33 @@ Framkvæmd: skoðanir Máni, Midtown, HQ, Ice, Bríetartún; lykilorð á gátti
 
 - 20.11.2026 · **Gáttin les nú samningsverðin 30.10.** `portal_users.stillingar.serkjor` á base 293, 676 og 866 (einu opnu Heimaleigu-aðgangarnir) sýndi 2.700/4.400/akstur 3.000/skýrslugerð 3.500; nú yfirferð 2.000, hleðsla 4.350, slanga 2.500, akstur 2.400, skýrslugerð 0, ný tæki 25 %, heimildartexti uppfærður (CO₂ 2.000 og reykskynjari 1.500 í texta). `falin_reikningar` á 293 óbreytt. Afrit: `backup_20261120_portal_users_heimaleiga`. Ekki sannreynt í gáttinni sjálfri. Gáttin sýnir hvorki inneign né ofrukkun (greiningin er í Charlize #944 og PDF-i, ekki í gátt). Engin gáttaraðgangur er til fyrir Laugaverk, IHC, 365 hf. né Sirius.
 
-Síðast uppfært: 20.11.2026
+- 09.12.2026 · **Afsláttarhópurinn „Heimaleiga" (discount_tiers id 4) skráður á rekstrarfélagið og allar eignir** (fyrirmæli
+  Agnars 09.12: „samningsverðin … í rekstrarfélög"). Fram að því bar ENGIN eign hópinn — samningsverðin héngu á
+  `company_pricing`-lyklum og flötum afslætti. Nú: `rekstrarfelag_afslattur` 'Heimaleiga' → 4, allar 19 eignir hópsins
+  og Svala Apartments (fid 1992) beint. Afrit: `backup_20261209_heimaleiga_tier`, `backup_20261209_discount_tiers_4`.
+  Hópurinn var borinn saman við tilboðið 30.10 (email_digest 69968, samþykkt 04.11) lið fyrir lið og stemmir.
+  Smáatriði og tölur: Charlize #3186 (kúnnaminni).
+  - **Enn handsett í hverri úttekt:** skýrslugerð og samningsakstur — úttektin les ferðasjálfgildi, ekki hópinn
+    (Charlize #3189). Á við um næstu reikninga (Svala skoðuð 08.12, enginn reikningur enn).
+  - **Opið (Agnar):** flati afslátturinn stendur enn á 11 eignum og leggst á línur utan hópsins; Svala er ekki í
+    rekstrarfélaginu sjálfu (gáttin les þann reit, svo hún birtist þá í gátt Heimaleigu); sameign Bríetartúns (fid 1487,
+    greiðandi húsfélagið) ber hópinn; tilboð í brunakerfi, neyðarlýsingu og sprinkler eru ósamþykkt, svo vörðurinn (554)
+    þegir þar; innsláttarvillan í vöru 439 („Helðsla") fer framhjá hópnum.
+
+- 10.12.2026 · **Vinnublað Bríetartún 9–11.** Búnaðargreiningin á íbúðunum (443) nær yfir kjallara og 1.–12. hæð; sameignin (1487)
+  ber aðeins kjallara og jarðhæð. Allar 15 hæðir Teikningar: Búnaðargreining → „Prenta · 3 hæðir á blaði" (474), líka frá 1487.
+  Kjallari -2 og 13. hæð eru ólesnar. Charlize #3225.
+- 10.12.2026 · **Íbúðaskoðun á síma.** Herbergiskassar á Teikningu (557): númer íbúðar + staða (Eftir / Yfirfarið / Verkstæði /
+  Lokað), bank breytir stöðu.
+- 10.12.2026 · **Teikningar hraðari á síma (558).** Agnar: „hræðilega hægt". Hvert blað 443 var 2,3–3,2 MB JPEG (Netlify-CDN, frumrit
+  í skjalasafni Reykjavíkur). Nú á hvert blað létt WebP-eintak í Supabase (`turbopaint/teikningar-mynd/…-l70.webp`, 0,4–0,8 MB, sama
+  pixlastærð); síminn sækir það og hinar hæðirnar í bakgrunni. Mælt í hermdum síma: hæð 3,8–4,3 s → 1,4–2,2 s, prófíllinn 17 MB → 4 MB.
+
+- 24.12.2026 · **Staða mæld** í `solur`, `document_pairs`, `thjonustubeidni` og `email_digest` (samstilling agenta): kaflinn „Opið núna“ endurskrifaður.
+
+Síðast uppfært: 24.12.2026
 
 ## Lærdómur
 
 - **03.12.2026** — Samstillt við Charlize 03.12.2026 — 0 nýjar, 7 leiðréttar
+- **24.12.2026** — Samstillt við Charlize 24.12.2026 — 0 nýjar, 8 leiðréttar.
