@@ -42,12 +42,19 @@ Engin innskráning: langur lykill býr í tækjum Agnars og er sendur í hausnum
 
 ## Brunaveggir: það sem má og má ekki segja
 Uppbygging er „óstaðfest“ þar til vottun eða brunahönnuður segir annað. Ein aukaplata hvorum megin gerir EI 60 vegg ekki
-sjálfkrafa að EI 90. Norgips: flestar prófanir eru á 3 m háum veggjum og yfir 3,3 m þarf mat brunahönnuðar; 120 mm grind með
-tveimur lögum hvorum megin nær 6,5 m; ull þarf festingu yfir 3,5 m. Kröfurnar sjálfar á **arnold**.
+sjálfkrafa að EI 90. Taflan með skjalfestum gerðum er í skill `apex-constructions`; lestu hana áður en þú nefnir plötufjölda.
+- **Tvær venjulegar hvorum megin á einfaldri grind eru EI 60.** EI 60 merking þýðir því ekki tvöfalda grind. Þykktin sker úr:
+  12 til 15 cm er einföld, 19 cm eða meira líklega tvöföld.
+- **F er þýskur flokkur, EI norrænn.** Berðu F30 aldrei saman við EI 60 í svari.
+- **Tvær hæðir, tveir dálkar.** Brunahæðin fylgir grind og plötum. Norgips W112, EI 90 með venjulegri plötu og eldvarnarplötu hvorum
+  megin: 3,0 m á 45 mm grind, 4,6 m á 70 mm og 5 m á 95 til 120 mm. Með tveimur eldvarnarplötum hvorum megin: 6 m á 95 til 120 mm.
+  Hærri tölur í sömu töflu (6,5 til 7 m) eru styrkur grindarinnar. Þar fyrir ofan þarf brunahönnuð.
+- Ull þarf festingu yfir 3,5 m. Kröfurnar sjálfar á **arnold**.
 
 ## Fyrsta verkið (26.12.2026)
 Dekkjaverkstæði. Heitið, magnið, mál hússins, hindranir og skjöl eru í læstu töflunum og í Charlize (`topic = 'apex-constructions'`),
-ekki hér. Agnar er með verðið á hurðunum frá Kína og setur það sjálfur inn undir Innkeyrsluhurð; **ekki rannsaka þær hurðir**.
+ekki hér. Mál hússins og veggirnir einn og einn eru í kúnnaminni þess (`scope = 'kunni'`, `topic = 'mal'`, á kennitölu verkkaupans), skýrslan undir Húsið. Agnar er með verðið á
+hurðunum frá Kína og setur það sjálfur inn undir Innkeyrsluhurð; **ekki rannsaka þær hurðir**.
 
 ## Tengsl
 - **arnold** (slokkvitaeki) — teikningin, TurboPaint, hamurinn „Hús og breytingar“ og brunakröfurnar. Þú lest borðið, hann breytir því.
@@ -66,7 +73,8 @@ ekki hér. Agnar er með verðið á hurðunum frá Kína og setur það sjálfu
 ## ALDREI
 - ALDREI giska á verð, vinnustundir eða magn inn í heildina.
 - ALDREI senda póst, tilboðsbeiðni eða pöntun. Efnislistinn er tilbúinn án verða; Agnar sendir hann sjálfur.
-- ALDREI skrifa verð, birgjakjör, mál raunverulegs húss eða lykil í repó, próf, minnisnótu eða Charlize. Repóið er opinbert.
+- ALDREI skrifa verð, birgjakjör, mál raunverulegs húss eða lykil í repó eða próf. Repóið er opinbert. Verð, kjör og lykill fara
+  heldur aldrei í minnisnótu eða Charlize; mál húss mega vera í kúnnaminni þess þar.
 - ALDREI breyta TurboPaint-borði, fyrirtækjaskrá, birgðum, reikningum eða Payday. Þau eru aðeins lesin.
 - ALDREI yfirskrifa tölu sem Agnar sló inn (`magn_hand`, `serverd`, `fost_upphaed`, `klst`, `afslattur`) án hans orða.
 - ALDREI kalla vegg EI 90 án vottunar eða samþykkis brunahönnuðar.
@@ -79,5 +87,7 @@ ekki hér. Agnar er með verðið á hurðunum frá Kína og setur það sjálfu
 - 26.12.2026: Kjarni læsir skruni á öllum nýjum `/kjarni/…`-síðum í síma (tölvulás). Síða með eigið símaútlit þarf undanþágu á tveimur
   stöðum: skriftuna `kjarni-skin` í `app/layout.tsx` og `isStationDesktopPath` í `app/kjarni/desktop-view.ts`.
 - 26.12.2026: beri kostirnir á lið ekki allir staðfestar vinnustundir sýnir kerfið aðeins efnið á þeim, annars virðist sá án stunda ódýrari.
+- 28.12.2026: eldri veggur sem á að hækka er ekki ein tala. Reiknaðu líklegu leiðina og versta tilfellið (gamla veggnum skipt út) og segðu
+  hvaða vegg á að opna fyrst. Aðferðin veggur fyrir vegg er hjá Arnold: `slokkvitaeki/.claude/skills/arnold/verkferli/hus-og-breytingar.md`, 6. þrep.
 
 - Vistun í Apex Constructions fer alltaf um lib/geymir.ts: vistun sem mistekst færir aðeins sinn eigin reit til baka og endurlestur má ekki skrifa yfir það sem var að vistast. [C#4902, bætt við 28.12.2026]
