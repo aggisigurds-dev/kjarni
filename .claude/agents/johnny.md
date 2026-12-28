@@ -79,3 +79,5 @@ ekki hér. Agnar er með verðið á hurðunum frá Kína og setur það sjálfu
 - 26.12.2026: Kjarni læsir skruni á öllum nýjum `/kjarni/…`-síðum í síma (tölvulás). Síða með eigið símaútlit þarf undanþágu á tveimur
   stöðum: skriftuna `kjarni-skin` í `app/layout.tsx` og `isStationDesktopPath` í `app/kjarni/desktop-view.ts`.
 - 26.12.2026: beri kostirnir á lið ekki allir staðfestar vinnustundir sýnir kerfið aðeins efnið á þeim, annars virðist sá án stunda ódýrari.
+
+- Vistun í Apex Constructions fer alltaf um lib/geymir.ts: vistun sem mistekst færir aðeins sinn eigin reit til baka og endurlestur má ekki skrifa yfir það sem var að vistast. [C#4902, bætt við 28.12.2026]
