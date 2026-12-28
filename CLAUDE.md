@@ -87,13 +87,16 @@ skrána beint. **Ekki afrita innihald þeirra hingað** — ein staðreynd á ei
 ## Agent-afrit (tools/sync-agents.cjs — 04.11.2026)
 
 - Skrárnar í `.claude/agents/` sem byrja (strax eftir frontmatter) á
-  `> ⚠️ **Afrit** — frumrit í C:\projects\<repo>\.claude\agents\<nafn>.md …` eru **afrit, ekki
+  `> ⚠️ **Afrit** — frumrit í ../<repo>/.claude/agents/<nafn>.md …` (eldri merki bera C:\projects-slóð) eru **afrit, ekki
   frumrit**. Breyttu þeim ALDREI hér — breyttu frumritinu í brunaholf/slokkvitaeki og samstilltu.
 - `node tools/sync-agents.cjs --check` — sýnir rek per skrá (`ok | úrelt | vantar | munaðarlaust`),
   exit 1 ef eitthvað hefur rekið. Keyrðu áður en þú treystir afriti.
 - `node tools/sync-agents.cjs --sync` — afritar frumritin hingað og setur afrit-merkið.
   `--hreinsa` eyðir munaðarlausum afritum (t.d. `hype`, sameinað í `jarvis` 23.10 — eytt 04.11).
-- Heimild per agent: `C:\projects\brunaholf\data\agents-registry.json` (`heimili`), annars
+- Repóin eru fundin afstætt: systurmöppur kjarna (líka úr git worktree, þá við hlið aðalafritsins), eða
+  `PROJECTS_ROT`. Finnist hvorugt frumrit-repóið hættir tólið; vanti annað neitar `--hreinsa`. Próf:
+  `node --test tools/sync-agents.test.cjs`.
+- Heimild per agent: `../brunaholf/data/agents-registry.json` (`heimili`), annars
   brunaholf ef skráin er til þar, annars slokkvitaeki. Taflan „HVER KANN HVAÐ" hér að ofan er
   eldri en þetta — afritin eru nú 52 (03.12.2026: samstillt aftur, `arnold` 💪 og `odin` 👁️ bættust við; 15.11.2026: `tony-stark` 🦾 aðalráðgjafinn og Avengers-teymi hans —
   `black-widow`, `hawkeye`, `captain-america`, `spider-man` — auk `heimaleiga` og `center-hotel` bættust við).

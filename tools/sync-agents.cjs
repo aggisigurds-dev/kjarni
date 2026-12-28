@@ -6,7 +6,7 @@
 //   node tools/sync-agents.cjs --hreinsa   eyðir munaðarlausum afritum (afrit-merki en ekkert frumrit)
 //
 // Heimild per agent:
-//   1. C:\projects\brunaholf\data\agents-registry.json ef til: `heimili` (fyrsta repó sem á skrána
+//   1. ../brunaholf/data/agents-registry.json ef til: `heimili` (fyrsta repó sem á skrána
 //      og er ekki merkt afrit:true í `skrar`). YFIRSKRIFT hér að neðan gengur framar.
 //   2. annars: agent-skrá til í brunaholf → brunaholf, annars slokkvitaeki.
 // Kjarna-frumrit (engin afrit-merki og ekkert frumrit annars staðar, t.d. kjarni-vefur, artcraft,
@@ -17,14 +17,31 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 
-// Frumritin eru í C:\projects á aðalvélunum. Annars staðar (C:\Users\<notandi>, skýjalota) eru repóin systurmöppur
-// kjarna; áður fann tólið þá engin frumrit og taldi öll afrit munaðarlaus (mælt 03.12.2026).
-const PROJECTS = process.env.PROJECTS_ROT
-  || (fs.existsSync(path.join('C:\\projects', 'brunaholf', '.claude', 'agents')) ? 'C:\\projects' : path.resolve(__dirname, '..', '..'));
+// Repóin eru systurmöppur kjarna (<rót>/kjarni, <rót>/brunaholf, <rót>/slokkvitaeki), engin föst slóð. Úr git worktree
+// er rótin móðurmappa AÐALafritsins, lesin úr .git-skránni. PROJECTS_ROT yfirtekur. Áður réð C:\projects og annars tvær
+// möppur upp: úr worktree fundust þá engin frumrit og öll afrit töldust munaðarlaus, svo --hreinsa hefði eytt þeim.
 const KJARNI = path.resolve(__dirname, '..');
 const AGENTS_DIR = path.join(KJARNI, '.claude', 'agents');
-const REGISTRY = path.join(PROJECTS, 'brunaholf', 'data', 'agents-registry.json');
 const REPOS = ['brunaholf', 'slokkvitaeki'];
+
+function adalafrit(mappa) {
+  try {
+    const g = fs.readFileSync(path.join(mappa, '.git'), 'utf8').match(/^gitdir:\s*(.+)$/m);
+    const m = g && path.resolve(mappa, g[1].trim()).match(/^(.*)[\\/]\.git[\\/]worktrees[\\/][^\\/]+$/);
+    if (m) return m[1];
+  } catch (_) {} // .git er mappa (venjulegt afrit) eða ekki til
+  return mappa;
+}
+const frumritTil = (rot, repo) => fs.existsSync(path.join(rot, repo, '.claude', 'agents'));
+function finnaRot() {
+  if (process.env.PROJECTS_ROT) return process.env.PROJECTS_ROT;
+  const kostir = [path.dirname(adalafrit(KJARNI)), path.dirname(KJARNI)];
+  return kostir.find((r) => REPOS.every((x) => frumritTil(r, x)))
+    || kostir.find((r) => REPOS.some((x) => frumritTil(r, x)))
+    || kostir[0];
+}
+const PROJECTS = finnaRot();
+const REGISTRY = path.join(PROJECTS, 'brunaholf', 'data', 'agents-registry.json');
 
 // Þar sem registry raðar heimili í stafrófsröð en frumritið býr annars staðar.
 // joker: slokkvitaeki-eintakið er stóra hönnuða-frumritið (~620 l.); brunaholf á styttri systurútgáfu.
@@ -85,7 +102,7 @@ function finnaHeimildir() {
 }
 
 const merkiLina = (repo, nafn, dags) =>
-  `> ⚠️ **Afrit** — frumrit í C:\\projects\\${repo}\\.claude\\agents\\${nafn}.md (samstillt ${dags}). Breyttu þar.`;
+  `> ⚠️ **Afrit** — frumrit í ../${repo}/.claude/agents/${nafn}.md (samstillt ${dags}). Breyttu þar.`;
 
 // Setur afrit-merkið strax á eftir lokalínu frontmatter (`---`).
 function bytaAfrit(frumrit, repo, nafn, dags) {
@@ -149,6 +166,12 @@ const REK = new Set(['úrelt', 'vantar', 'munaðarlaust', 'árekstur']);
 
 function main() {
   const arg = process.argv[2] || '--check';
+  // Vanti frumrit-repó líta afritin úr því út fyrir að vera munaðarlaus — þá er engu eytt.
+  const vantar = REPOS.filter((r) => !frumritTil(PROJECTS, r));
+  if (vantar.length) {
+    console.error(`! frumrit vantar: ${vantar.join(' og ')} finnst ekki í ${PROJECTS} (PROJECTS_ROT = móðurmappa repóanna).`);
+    if (vantar.length === REPOS.length || arg === '--hreinsa') process.exit(2);
+  }
   if (arg === '--check') {
     const nid = stada();
     prenta(nid);
