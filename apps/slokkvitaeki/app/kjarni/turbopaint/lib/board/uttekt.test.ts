@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   erStimpil,
+  taknFyrirMerki,
   giskaFrumStaerd,
   innflutningsSlod,
   sidaHaedar,
@@ -299,4 +300,12 @@ test("a linked floor opens its saved page of a multi-page archive PDF", () => {
   assert.equal(sidaHaedar(url + "&sida=2"), 2);
   assert.equal(sidaHaedar(url + "&sida=0"), 1);
   assert.equal(innflutningsSlod(url + "&sida=2"), "https://teikningar.hafnarfjordur.is/alhella.pdf");
+});
+
+test("taknFyrirMerki: „Vantar“-merking Teikning-gluggans fylgir tákninu (fjólublátt)", () => {
+  const mynd = { id: "m", x: 0, y: 0, width: 1000, height: 800 };
+  const frum = { b: 1000, h: 800 };
+  const merki = { unitId: 7, x: 100, y: 100 };
+  assert.equal(taknFyrirMerki({ ...merki, vantar: true }, [], mynd, frum, 56).uttektVantar, true);
+  assert.equal(taknFyrirMerki(merki, [], mynd, frum, 56).uttektVantar, undefined);
 });

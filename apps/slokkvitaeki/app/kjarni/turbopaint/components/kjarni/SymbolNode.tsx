@@ -248,14 +248,14 @@ function Glyph({
 
 /** Merkjasafn Teikning-gluggans: málmplatan teiknuð með SAMA strigakóða og í Slökkvitæki-appinu (merkjasafn.ts
  * teiknaTakn) svo táknið líti eins út í báðum. Snúningur kemur frá hópnum (obj.rotation). */
-function TeikningPlata({ lykill, size, litur }: { lykill: string; size: number; litur?: string }) {
+function TeikningPlata({ lykill, size, litur, vantar }: { lykill: string; size: number; litur?: string; vantar?: boolean }) {
   return (
     <Shape perfectDrawEnabled={false}
       width={size}
       height={size}
       sceneFunc={(context) => {
         const ctx = (context as unknown as { _context: CanvasRenderingContext2D })._context;
-        teiknaLykil(ctx, lykill, size / 2, size / 2, size, 0, litur);
+        teiknaLykil(ctx, lykill, size / 2, size / 2, size, 0, litur, vantar);
       }}
       hitFunc={(context, shape) => {
         context.beginPath();
@@ -291,6 +291,7 @@ export function SymbolNode({
   label,
   litur,
   midiLitur,
+  vantar,
 }: {
   symbolId: string;
   size: number;
@@ -299,6 +300,8 @@ export function SymbolNode({
   litur?: string;
   /** Litur merkimiðans: Nýtt (indígó) / ótengt (grátt) — annars dökkur. */
   midiLitur?: string;
+  /** Merkt „Vantar" í úttektinni. */
+  vantar?: boolean;
 }) {
   const def = getSymbol(symbolId);
   const colors = symbolPaint(def);
@@ -313,7 +316,7 @@ export function SymbolNode({
   if (def.teikn) {
     return (
       <Group>
-        <TeikningPlata lykill={def.teikn} size={size} litur={litur} />
+        <TeikningPlata lykill={def.teikn} size={size} litur={litur} vantar={vantar} />
         {label ? <Merkimidi size={size} label={label} fill={midiLitur} /> : null}
       </Group>
     );

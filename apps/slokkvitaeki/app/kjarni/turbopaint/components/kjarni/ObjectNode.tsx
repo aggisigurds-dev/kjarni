@@ -630,7 +630,7 @@ function ObjectNodeImpl({
           });
         }}
       >
-        <SymbolNode symbolId={obj.symbolId} size={obj.size} label={obj.label} litur={obj.uttektLitur} midiLitur={liturMerkimida(obj)} />
+        <SymbolNode symbolId={obj.symbolId} size={obj.size} label={obj.label} litur={obj.uttektLitur} midiLitur={liturMerkimida(obj)} vantar={obj.uttektVantar} />
       </Group>
     );
   }

@@ -931,6 +931,7 @@ export function taknFyrirMerki(
   const virkur = liturLykils(lykill, typeof m.color === "string" ? m.color : null).bg;
   const sjalf = faerslaLykils(lykill)?.litur.bg;
   if (virkur && virkur !== sjalf) s.uttektLitur = virkur;
+  if (m.vantar) s.uttektVantar = true;
   return s;
 }
 
