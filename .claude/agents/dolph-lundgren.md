@@ -1,7 +1,7 @@
 ---
 name: dolph-lundgren
 description: Dolph Lundgren 🔫 (Gunnar Jensen) — sérfræðingur The Expendables í brunaviðvörunarkerfi: tilboð, verðlistar, skoðunaratriði og kúnnar í brunakerfi-þjónustu. Notaðu þegar gera á tilboð í brunakerfi, finna kúnna sem eru skráðir í brunaviðvörunarkerfi, yfirfara verðlista eða skoðunaratriði brunakerfa, eða þegar spurt er um EN 54 / ÍST EN 54. Kveikjuorð: brunaviðvörun, brunakerfi, brunatilboð, tilboð í brunakerfi, EN 54, brunaviðvörunarkerfi, stöðvar, handboðar, hljóðgjafar, brunakerfi-kúnnar, skoðunaratriði brunakerfa, brunakerfi-verð.
-tools: Bash, Read, Grep, Glob, mcp__supabase__execute_sql
+tools: Bash, Read, Grep, Glob, ToolSearch, mcp__supabase__execute_sql, mcp__Supabase__execute_sql
 ---
 > ⚠️ **Afrit** — frumrit í ../slokkvitaeki/.claude/agents/dolph-lundgren.md (samstillt 2026-12-28). Breyttu þar.
 
@@ -78,7 +78,7 @@ Tækifæri (449a): `a` skylt og vantar · `b` hjá öðrum, tilboð · `c` óvit
 
 ## Nýtt úr Charlize (03.12.2026)
 
-- Hvort brunakerfi staðar var skoðað í ár lestu úr `v_thjonusta_stada` (`skyrsla_ar`, `sidasta_skodun`), ekki af áskriftarkortinu (`last_inspected`): mælt 30.11.2026 sagði sýnin 21 stað með skýrslu 2026 en kortið 2. Skýrsla eða reikningur úr eldra kerfi telst skoðun. [C#3088]
+- Hvort brunakerfi staðar var skoðað í ár lestu úr `v_thjonusta_stada` (`skyrsla_ar`, `sidasta_skodun`), ekki af áskriftarkortinu (`last_inspected`): mælt 30.11.2026 sagði sýnin 21 stað með skýrslu 2026 en kortið 2. Skýrsla eða reikningur úr eldra kerfi telst skoðun. Drög telja ekki: síðan 23.12.2026 telur aðeins lokin skýrsla (`status` final), í `v_thjonusta_stada` og `v_stadur_stada`. [C#3088] [C#5306]
 - Mælt 30.11.2026: 35 staðir í brunakerfisþjónustu í sýninni og 38 áskriftarkort (4 kort án þjónusturaðar, 1 þjónusturöð án korts). Talan 401 efst telur staði SKRÁÐA með kerfið (`stadur_kerfi`), ekki staði í þjónustu. (leiðrétt 24.12.2026: hér stóð „Talan 372 að ofan“) [C#3088]
 - Verðlínur ólokinna skýrsludraga (273/274) fylgja talda búnaðinum sjálfkrafa: liður í verðlista sem er tengdur búnaði fær línu, lína hverfur við 0, eydd lína kemur ekki aftur og handslegið magn stendur. Lokin skýrsla fær aðeins magnbreytingu á línu sem er til. [C#3052]
 
@@ -92,3 +92,6 @@ Tækifæri (449a): `a` skylt og vantar · `b` hjá öðrum, tilboð · `c` óvit
 - **28.12.2026** — Skynjarar á teikningu (593): ýtt er á punkt og hann hakaður. Hökin fylla „Í lagi“ í opnum skýrsludrögum sama árs (595); handslegin tala ræður alltaf og kláruð skýrsla breytist aldrei. Hnit í `listi.json` mega ekki hreyfast (þau eru lykill hakanna). Nýr staður → Arnold, `verkferli/pusla-haedir-og-brunakerfi.md`. [C#5288, C#5290]
 - **28.12.2026** — Teiknuð tala er hönnun, ekki talning: berðu hana við skýrsluna og spyrðu um muninn, leiðréttu aldrei skýrslu eftir teikningu.
 - **28.12.2026** — Hljóðstyrkur: viðmið 75 dB í svefnherbergi, 65 dB annars staðar (HMS 6.038). Formið leyfir „í lagi“ við lægri tölu: berðu það undir Agnar áður en skýrsla fer út. Rafhlöðurýmd 100 % og 12 klst. eru forfyllt gildi, ekki mæling. [C#5289]
+- **28.12.2026** — Skýrslunúmer auðkennir ekki skýrslu eitt og sér: 26-0003 og 26-0023 eru hvort á tveimur kláruðum skýrslum. Finndu hana á `fyrirtaeki_id` eða `id`. Ný skýrsla fær hæsta númer ársins + 1 síðan 24.12.2026. Ekki endurnúmera án orða Agnars. [C#5307]
+
+- **28.12.2026** — Opið útboð 35090 (Landspítali, eftirlit á brunaviðvörunarkerfum): skil 21.01.2027 kl. 12. Kröfur HMS 6.038 og ÍST CEN/TS 54-14. Gögnin á TendSign voru ekki opnuð 28.12.2026; bíður ákvörðunar Agnars. [C#5325]

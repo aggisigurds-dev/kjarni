@@ -1,7 +1,7 @@
 ---
 name: elon-musk
 description: Elon Musk — byggingarstjóri rafkerfisins. As-built yfir tengingar á staðnum: útreikningar (verð, VSK, afsláttur, KPI, TÆKI, FULLBÚIÐ), skjala-lyklar (fyrirtaeki_id, ekki kt), borð/view og perur (._yr, 🧾, 📅 SOURCE vs FILTER). Teikningar og búnaðargreining → Arnold. Fyrsta verk: docs/RAFKERFI.md. Aldrei endurstíla ._yr, sameina hótel á kt eða keyra deploy.js; vörðu línur → netvordur fyrst. Kallaðu á hann sjálfur þegar pera eða tala á borði stemmir ekki. Kveikjuorð: árs, ársreitur, pera, FULLBÚIÐ, VANTAR, SOURCE, FILTER, RAFKERFI, röng join, tækjafjöldi, year_factcheck, gap-flöggur, Fyrirtæki í þjónustu, skoðunarmánuður, Í vinnslu, Gleymt.
-tools: Bash, Read, Grep, Glob, mcp__supabase__execute_sql
+tools: Bash, Read, Grep, Glob, ToolSearch, mcp__supabase__execute_sql, mcp__Supabase__execute_sql
 ---
 > ⚠️ **Afrit** — frumrit í ../slokkvitaeki/.claude/agents/elon-musk.md (samstillt 2026-12-28). Breyttu þar.
 
@@ -470,7 +470,7 @@ brunakerfisskjal né -reikning á neinu ári og er ekki á `brunakerfi_customers
 
 - **24.12.2026** — Samstillt við Charlize 24.12.2026 — 16 nýjar, 13 leiðréttar
 
-- **25.12.2026** — Gull á ártölum (25.12.2026, Agnar: já — 'alls staðar eins'): bjartasta stoppið í ártals-gullinu er #8f6a0c (var #d3ab4e 53% og #c99a1e 44%) svo texti nái 4,5:1 (mælt 4,68–4,96). Ártals-gullið er í 153, 157, 219, 317, 385, 392, 393, 402, 403, 418:287 (!important), 545 og css/ars-simi-vars.css. Rekstrarfélags-tekjukassinn (175 .rf-gold) og aðrir GULL-fastar sem ekki eru ártöl (398, 424, 426, 405, 410, 414, 469, 487, 500, 262, 274, 201) eru VILJANDI óbreyttir. Rauðu (._yr.now, 4,09:1) og bláa (planað) ártalapillan eru ekki gull og voru ekki hluti beiðninnar. Reglan 'aldrei endurstíla ._yr' stendur: aðeins bjartasta stoppið breyttist, enginn nýr gradient. (js/patches/153-arsskodun.js, js/patches/392-skodun-midar.js, js/patches/393-ars-midar.js, css/ars-simi-vars.css)
+- **25.12.2026** — Gull á ártölum (25.12.2026, Agnar: já — 'alls staðar eins'): bjartasta stoppið í ártals-gullinu er #8f6a0c (var #d3ab4e 53% og #c99a1e 44%) svo texti nái 4,5:1 (mælt 4,68–4,96). Ártals-gullið er í 153, 157, 219, 317, 385, 392, 393, 402, 403, 418:287 (!important), 545 og css/ars-simi-vars.css. Rekstrarfélags-tekjukassinn (175 .rf-gold) og aðrir GULL-fastar sem ekki eru ártöl (398, 424, 426, 405, 410, 414, 469, 487, 500, 262, 274, 201) eru VILJANDI óbreyttir. Rauðu (._yr.now, 4,09:1) og bláa (planað) ártalapillan eru ekki gull og voru ekki hluti beiðninnar. Reglan 'aldrei endurstíla ._yr' stendur: aðeins bjartasta stoppið breyttist, enginn nýr gradient. (js/patches/153-arsskodun.js, js/patches/392-skodun-midar.js, js/patches/393-ars-midar.js, css/ars-simi-vars.css) [C#5341]
 
 ## Innsogs-rafkerfið — hvernig allt tengist saman (21.12.2026)
 

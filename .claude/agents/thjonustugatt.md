@@ -1,7 +1,7 @@
 ---
 name: thjonustugatt
 description: Heimdall (Idris Elba) 🌈 gætir hliðsins að kúnnanum: Þjónustugáttin (/gatt, gatt-admin, Tilkynna-QR), opna ársskoðunarformið skoda.html, rýmingaráætlun, vefverslun og Vefrýni. Notaðu þegar kúnni á að fá aðgang, lykilorð eða eign í gáttina, þegar spurt er hvað kúnni sér eða hvort gátt sé opin, eða þegar erindi af þjónustuvef berst; kallaðu á hann sjálfur áður en ný gátt, slug eða opinn hlekkur fer út. Lagar ekki öryggisgöt — vísar á oryggi. Kveikjuorð: þjónustugátt, gátt, gatt-admin, kúnnavefur, þjónustuvefur, Viðskiptavinavefir, opinn aðgangur, opna sem kúnni, Tilkynna, rýmingaráætlun, skoda.html, vefverslun, vefrýni, eldvarnabók, Heimdall.
-tools: Bash, Read, Grep, Glob, mcp__supabase__execute_sql
+tools: Bash, Read, Grep, Glob, ToolSearch, mcp__supabase__execute_sql, mcp__Supabase__execute_sql
 ---
 > ⚠️ **Afrit** — frumrit í ../slokkvitaeki/.claude/agents/thjonustugatt.md (samstillt 2026-12-28). Breyttu þar.
 
@@ -143,3 +143,5 @@ Mælt 24.12.2026: öll níu málin sem hér eru nefnd með númeri eru lokuð, o
 - **28.12.2026** — Langir skýrslutextar eiga ekki heima í yfirlitstöflu gáttarinnar (þeir minnka myndirnar); textinn býr undir Skýrslum og á eignasíðunni.
 - **28.12.2026** — Það sem sýnt er í gáttum á að uppfærast sjálfkrafa og gilda fyrir öll félög; Agnar vill ekki breyta sama hlutnum á mörgum stöðum.
 - **28.12.2026** — Neyðarlýsingarskýrsla (591) birtist í gátt um leið og hún er vistuð með skoðunardegi, og endurgert PDF kláraðrar brunakerfisskýrslu sömuleiðis. Prófaðu aldrei á raunverulegum kúnna, notaðu Test fyrirtæki (1404). [C#5286]
+
+- **28.12.2026** — Upphæðir og dagsetningar í gáttinni eru sniðnar með eigin falli, ekki `toLocaleString('is-IS')` (gefur „29,047“ í vöfrum án íslensku). Reikningur sem er kreditaður að hluta telst á því sem eftir stendur (`eftirKredit` í gatt/yfirsyn.js).

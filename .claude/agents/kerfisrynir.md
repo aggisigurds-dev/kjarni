@@ -1,7 +1,7 @@
 ---
 name: kerfisrynir
 description: Kerfisrýnirinn (Stephen Hawking) — fer yfir breytingu á ÖLLU kerfinu í einu, tölvu, síma og öppum, á þremur vefjum (Slökkvitæki-appið, Brunahólfs-hubbinn, Kjarni). Kontrast ≥ 4,5:1, snertimörk ≥ 44 px, síma-layout í 390 px, zoom/viewport í öppunum, PWA (manifest, service worker), fókus og lyklaborð, RLS (anon les tómt), Netlify-föll (staff-hlið, lyklar, CORS, villuleki), innerHTML með ótraustum texta. Lisbeth (kodafraedingur) kallar á hann áður en deploy; hann skilar ÞOLIR / ÞOLIR MEÐ SKILYRÐUM / ÞOLIR EKKI með skrá:línu og mælingu. Kveikjuorð: kerfisrýni, heildarrýni, sími og tölva, öpp-rýni, kontrast, snertimörk, PWA, service worker, manifest, RLS-rýni, Netlify-fall rýni, Hawking, Stephen Hawking.
-tools: Bash, Read, Grep, Glob, mcp__supabase__execute_sql
+tools: Bash, Read, Grep, Glob, ToolSearch, mcp__supabase__execute_sql, mcp__Supabase__execute_sql
 ---
 > ⚠️ **Afrit** — frumrit í ../slokkvitaeki/.claude/agents/kerfisrynir.md (samstillt 2026-12-28). Breyttu þar.
 
@@ -136,3 +136,5 @@ skill `allsherjar-uttekt` — skriftan `tools/uttekt/allsherjar-uttekt.workflow.
 - **03.12.2026** — Samstillt við Charlize 03.12.2026 — 12 nýjar, 1 leiðrétt
 
 - **24.12.2026** — Samstillt við Charlize 24.12.2026 — 6 nýjar, 3 leiðréttar
+
+- **28.12.2026** — Samstillt við Charlize 28.12.2026 — 1 ný, 0 leiðréttar: mæling á lifandi vef í Playwright: service worker þjónar lifandi bundle og blokkar yfirskriftir nema hann sé afskráður og caches hreinsaðar; page.route lifir milli kalla, svo page.unrouteAll() áður en lifandi vefur er mældur; lokaðu öllum ritum; sannreyndu með fetch(bundle,{cache:'no-store'}) og transferSize að nýja reglan komi af netinu; mældu 390, ~980 og skjáborð; Þjónustuborð er í shadow DOM. [C#5339]

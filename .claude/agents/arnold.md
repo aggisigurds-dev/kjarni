@@ -152,3 +152,5 @@ SELECT * FROM service_prices WHERE service_kind = '<service_kind>' ORDER BY vend
 - **28.12.2026** — Flutningur teikningar í TurboPaint tapar stöðunni „vantar“, svo litamerking tækja helst ekki milli kerfanna.
 
 - **28.12.2026** — Teikningaborð geta borið rangt hús (11 af 12 grunuðum): berðu götu og húsnúmer í nafnreit blaðsins við staðinn. Við skipti á blaði: afrit raðarinnar fyrst, merki og veggir talin fyrir og eftir, vinnumynd hæðarinnar fjarlægð. forsmidaAllar er ekki kölluð, svo ekki ætla að vinnumyndir smíðist sjálfar.
+
+- **28.12.2026** — EI 60 á teikningu þýðir ekki tvöfalda grind: tvær venjulegar 13 mm plötur hvorum megin á einfaldri grind eru EI 60, og þykktin í hurðarkarmi sker úr (12 til 15 cm einföld, 19 cm eða meira líklega tvöföld). F30 er þýskur flokkur og er aldrei borinn saman við EI 60. Eigi að hækka eldri veggi: lestu öll teikningasett hússins, finndu hvaða ár hver merking birtist fyrst og nefndu hvaða vegg á að opna fyrst (verkferli/hus-og-breytingar.md, 6. þrep). Skjalasafn Reykjavíkur raðar á lóð, ekki hús, svo nafnreitur blaðsins ræður (verkferli/finna-teikningar.md). [C#5346, C#5350]

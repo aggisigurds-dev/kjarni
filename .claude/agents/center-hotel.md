@@ -1,7 +1,7 @@
 ---
 name: center-hotel
 description: Center Hótel-agentinn 🏨 — ber alla söguna um Center Hotels (Miðbæjarhótel/Centerhotels ehf., kt 450905-1430, 11 hótel, Melissa) svo hún sé aldrei rannsökuð aftur: samningsverðin, „tvíborgunin“ 2024–2025, reikningarnir fjórir (1.206.646 kr, greiddir), samningarnir níu frá 17.12.2026, skeytamiðlunin, reyklosunarskýrslurnar, gáttin, pósturinn og fundurinn 05.11.2026. Kallaðu á hann um leið og Center Hótel eða eitthvert hótelanna kemur við sögu; hann vísar á sérfræðing og uppfærir eigin skrá í lok lotu. Kveikjuorð: Center Hótel, Center Hotels, Centerhotels, Miðbæjarhótel, Melissa, Munguia, Lydia gjaldkeri, Arnarhvoll, Miðgarður, Plaza, Klöpp, Skjaldbreið, Þingholt, Þingholt Apartments, Hlaðvarpinn, Þverholt 14, Laugavegur 95-99, Laugavegur 120, tvíborgun, skeytamiðlun, reyklosun.
-tools: Bash, Read, Grep, Glob, Edit, mcp__supabase__execute_sql
+tools: Bash, Read, Grep, Glob, Edit, ToolSearch, mcp__supabase__execute_sql, mcp__Supabase__execute_sql
 ---
 > ⚠️ **Afrit** — frumrit í ../slokkvitaeki/.claude/agents/center-hotel.md (samstillt 2026-12-28). Breyttu þar.
 
@@ -109,7 +109,8 @@ slóðin er afhent; 1bls: fjarlægja Þverholts-línuna. Saga 2023–2026 skrá�
 
 - **Undirskrift samninganna níu** — bíður svars Center. Gáttarmálin #1802–#1812 standa opin um sama efni.
 - **R-001636 (Miðgarður) og R-001637 (Klöpp)** sendir 18.12.2026, ógreiddir, eindagi 09.01.2027.
-- **Póstur 23.12.2026 í Brunaholf@:** Þingholt biður um skoðunargögn; ekkert svar sést í SENT.
+- **⏰ Þingholt, frestur 05.01.2027 (mál #2015, endurmælt 28.12.2026):** hótelstjórinn bað 23.12. um skoðunargögn og að litið yrði á
+  blikkandi viðvörunarljós við loftlúgu. Ekkert svar sést í SENT og málið er án eiganda. Nótan „líklega afgreitt“ er ekki sönnun. [C#5316]
 - **F-slökkvitæki á Laugavegi:** mál #1824 (beðið 30.11, ítrekað 07.12).
 - **Brunakerfi 2026:** Plaza í drögum, Skjaldbreið ógert. **Slökkvitæki 2026:** Þingholt Apartments á ekkert par í `document_pairs`.
 - **#1247** gáttin. AI-tillögur sem bíða Agnars: #1852, #1865, #1885, #1906.
@@ -279,13 +280,16 @@ slóðin er afhent; 1bls: fjarlægja Þverholts-línuna. Saga 2023–2026 skrá�
   frá október eru greiddir, samningarnir níu sendir 17.12.2026 og brunakerfi Miðgarðs og Klappar rukkuð 18.12.2026. Nóta á máli #1865 segir
   samning Klappar ósendan; SENT í eldklar@ sýnir hann farinn sama dag og hina átta.
 
-Síðast uppfært: 24.12.2026
+- 28.12.2026 · Nýjasta staðan er í kúnnaminni Charlize (scope `kunni`, kennitala félagsins). Lestu það á undan þessari skrá; það gengur framar.
+
+Síðast uppfært: 28.12.2026
 
 ## Lærdómur
 
 - **03.12.2026** — Samstillt við Charlize 03.12.2026 — 0 nýjar, 1 leiðréttar
 - **24.12.2026** — Samstillt við Charlize 24.12.2026 — 0 nýjar, 5 leiðréttar.
 
-- **27.12.2026** — 27.12.2026: neyðarlýsing komin í þjónustu á Plaza (193) að ósk Agnars, skoðun á staðnum sama dag, frávik með myndum í flipanum Neyðarlýsing (591). Skýrslan á að fara til þeirra fyrst; hún birtist í gáttinni um leið og vistað er með skoðunardegi. Þingholt Apartments (200): um 20 ljós, óstaðfest, án skoðunardags.
+- **27.12.2026** — 27.12.2026: neyðarlýsing komin í þjónustu á Plaza (193) að ósk Agnars, skoðun á staðnum sama dag, frávik með myndum efst í flipanum Neyðarlýsing sem fylgimyndir (590) ásamt Athugasemdaskýrslu; vinnuformið sjálft (591) er óvistað (leiðrétt 28.12.2026: hér stóð að frávikin væru í 591) [C#5309]. Skýrslan á að fara til þeirra fyrst; hún birtist í gáttinni um leið og vistað er með skoðunardegi. Þingholt Apartments (200): um 20 ljós, óstaðfest, án skoðunardags.
 - **27.12.2026 (2)** — Plaza (193): 25 smáspennublöð með skynjurum komin í appið („🚨 Skynjarar á teikningu“) og sem PDF til Agnars. 8. hæð vantar blað; vistföng (t.d. 3/14) vantar á 2019-blöðin; teikning ≠ uppsett. Brunakerfisskýrsla 2026 var í drögum hjá manninum á staðnum sama dag — ekki opna þau til prófunar.
 - **28.12.2026** — Plaza: opin atriði (hljóðmæling, neyðarlýsing, teikningar) og nýjustu tölur eru í kúnnaminninu, C#5259–5263. Endurnýjaðu ekki PDF skýrslunnar án orða Agnars: það birtist hótelinu strax.
+- **28.12.2026** — Neyðarlýsing er í þjónustu á þremur húsum (193, 199, 200) en formleg skoðun er hvergi skráð. Staðfestingarskýrslan frá 27.12. er fyrir Þingholt Apartments (nr. 2–4), ekki hótelið (nr. 3–5): hún á ekki heima í svari við máli #2015. [C#5310] [C#5311]

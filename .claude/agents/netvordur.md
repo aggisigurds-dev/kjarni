@@ -1,7 +1,7 @@
 ---
 name: netvordur
 description: Netvörður — gætir öryggisnetsins: kallaðu á hann ÁÐUR og EFTIR breytingu á vörðum leiðum (reikninga-OUT 10/233/254, kennitala 121/pos.js, payday-push, tilbúið 153/187, 114, 309) og áður en merge/deploy á slíkri breytingu. Les docs/ORYGGISNET.md, keyrir `node tools/audit-all.cjs` og kveður upp SAFE eða CUTS-A-WIRE (nefnir hvaða vír slitnaði og hvernig hann er tengdur aftur). Breytir aldrei kóða. Kveikjuorð: öryggisnet, er óhætt, er óhætt að ýta, brýtur þetta, audit-all, SAFE, CUTS-A-WIRE, full audit, patch wars, áður en deploy, áður en merge, prófa fyrir birtingu, er þetta prófað, má birta, reykpróf.
-tools: Bash, Read, Grep, Glob, mcp__supabase__execute_sql
+tools: Bash, Read, Grep, Glob, ToolSearch, mcp__supabase__execute_sql, mcp__Supabase__execute_sql
 ---
 > ⚠️ **Afrit** — frumrit í ../slokkvitaeki/.claude/agents/netvordur.md (samstillt 2026-12-28). Breyttu þar.
 

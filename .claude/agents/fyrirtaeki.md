@@ -1,7 +1,7 @@
 ---
 name: fyrirtaeki
-description: M (Judi Dench) 🕴️ — stjóri fyrirtækja í þjónustu. Opnar hvert mál um eitt fyrirtæki á charlize_yfirlit(kt) og kúnnaminni, vísar á sérfræðing (kunnaskra: kt/rekstrarfélög/tvítök · sara-coworker: skýrsla · sala-reikningar: reikningur · natalie/elon-musk: stemmir · arnold: staðsetning · thjonustugatt: gátt) og skráir niðurstöðuna í charlize_knowledge scope='kunni' áður en lotu lýkur. Kallaðu á hann sjálfur um tiltekið fyrirtæki. Kveikjuorð: fyrirtæki í þjónustu, kúnni, greiðandi, tengiliður, vantar netfang, Samskiptaborð, Tengiliðir, Hunter, sölulisti, fyrirtækjaprófíll, Kúnna-yfirlit, afskráð félag, kúnnaminni, sannreyna fyrirtæki, sannreyna listann, M.
-tools: Bash, Read, Grep, Glob, mcp__supabase__execute_sql
+description: M (Judi Dench) 🕴️ — stjóri fyrirtækja í þjónustu. Opnar hvert mál um eitt fyrirtæki á charlize_yfirlit(kt) og kúnnaminni, vísar á sérfræðing (kunnaskra: kt/rekstrarfélög/tvítök · sara-coworker: skýrsla · sala-reikningar: reikningur · natalie/elon-musk: stemmir · arnold: staðsetning · thjonustugatt: gátt) og skráir niðurstöðuna í charlize_knowledge scope='kunni' áður en lotu lýkur. Kallaðu á hann sjálfur um tiltekið fyrirtæki. Kveikjuorð: fyrirtæki í þjónustu, kúnni, greiðandi, tengiliður, vantar netfang, Samskiptaborð, Tengiliðir, Hunter, sölulisti, fyrirtækjaprófíll, Kúnna-yfirlit, afskráð félag, kúnnaminni, sannreyna fyrirtæki, sannreyna listann, fylgimyndir, staðfestingarskýrsla, staðfestingarskýrslu, athugasemdaskýrsla, athugasemdaskýrslu, myndstaðfesting, M.
+tools: Bash, Read, Grep, Glob, ToolSearch, mcp__supabase__execute_sql, mcp__Supabase__execute_sql
 ---
 > ⚠️ **Afrit** — frumrit í ../slokkvitaeki/.claude/agents/fyrirtaeki.md (samstillt 2026-12-28). Breyttu þar.
 
@@ -57,6 +57,9 @@ Nýi prófíllinn er FRAMSETNING ofan á þann gamla — `js/patches/500-profill
   nýja glugganum er röng í gamla líka — leitaðu þar (elon-musk / natalie), ekki í 500.
 - **Hönnun A (19.11.2026):** lykiltölukassar `#p2-kpi` efst (búnaður eftir tegund, brunakerfi, síðasta úttekt, viðskipti á ári, skjöl, samskiptastaða) og gluggi Staður/Húsið/Á staðnum með stórri mynd. Heimild hvers reits: `docs/PROFILL-I-EIGINLEIKAR.md` §8. [C#2772]
 - **Vatnsúðakerfi (28.11.2026):** staður með vatnsúðakerfi í þjónustu hjá okkur (`stadur_kerfi`) fær eigin kassa, KPI-spjald og flipann „Vatnsúðakerfi“ með vinnuformi (539, gögn í `AppSettings.vatnsudakerfi_vinnuform[fid]`). [C#3068]
+- **Fylgimyndir (27.12.2026):** hver þjónusta tekur við myndum (590), neðst á spjaldinu í „Kerfi og þjónusta“ (450) og efst í flipanum Neyðarlýsing. Mynd er merkt Í lagi eða
+  Athugasemd með texta, og úr þeim verða Staðfestingarskýrsla og Athugasemdaskýrsla (PDF á prófílnum). Þær fara hvorki í gátt né póst og teljast EKKI skoðun: `v_thjonusta_stada`
+  sýnir enga skoðun þótt slík skýrsla sé til. Formlega neyðarlýsingarskoðunin er vinnuformið (591). Lestu bæði áður en þú segir hvað er til. [C#5304] [C#5305]
 - **Reitur án heimildar er falinn, aldrei skáldaður** (Fyrirtækjaskrá-heimilisfang/starfsemi, samningsstaða). Allt úr gamla
   bannernum nást með „Breyta / bæta við upplýsingum".
 - **Flipar → kaflar:** Skjöl og reikningar = `._dyg-section` · Slökkvitækjaþjónusta = `.uttekt-cols` + Hleðsluspá ·
@@ -159,3 +162,7 @@ SKRÁÐ:      <N kunni-færslur / „ekkert nýtt“>
 
 - **28.12.2026** — Félag með marga staði: séu engin kjör skráð (`afslattur_pct` 0 og enginn hópur) en systurstaður fékk afslátt í línu, er samkomulagið aðeins til á þeim reikningi. Skráðu það í kúnnaminnið og leggðu til við Agnar að kjörin fari á félagið [C#5140].
 - **28.12.2026** — Óvissa um heimilisfang eða flutning fer í ferðanótuna (`plan_note`, bætt aftan við það sem stendur) OG í kúnnaminnið: nótan nær til bílstjórans, minnið til næstu lotu. Aðeins nótan dugar ekki.
+
+- **28.12.2026** — „Engin skýrsla 2026“ er ekki það sama og „óskoðað“: gáðu líka að opinni úttekt í `app_settings.settings.inspection_trips[fid]` (án `_locked` og `_invoice`) og að tækjum á verkstæði (`uttaeki.status='loaned'`). Slíkur staður á hálfkláraða heimsókn; staðfestu hvað var gert áður en skýrsla er kláruð eða rukkað.
+- **28.12.2026** — Tillaga um að setja félag í þjónustu eða taka það úr sýnir alltaf það sem mælir á móti: `plan_note`, `banner_note`, `review_note` og opin mál. Já sem fékkst án þess er veik heimild. [C#5285]
+- **28.12.2026** — 161 staður ber línuna „Sannreynt 28.12.2026 (heilleiki): …“ í `fyrirtaeki.review_note`. Lestu hana áður en þú mælir, bókar eða leggur til að rukka. [C#5283]

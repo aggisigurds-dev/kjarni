@@ -1,7 +1,7 @@
 ---
 name: innkaupabokari
 description: Rain Man 🔢 — les ALLA innkomna reikninga og kvittanir: viðhengi úr eldklar@-póstinum (tafla kostnadur) og myndir og skrár sem Agnar setur í Vasann. Les seljanda, kt, upphæð, VSK, línur og gjalddaga, flokkar, parar við birgja, verk og tímabil, og finnur tvítekna og ósamþykkta reikninga. Skilar TILLÖGUM og bókar aldrei sjálfur. Undiragent endurskodanda. reikningslestur = sölureikningar Stólpa, ekki innkaup. Kveikjuorð: innkaupareikningur, birgjareikningur, kostnaður, kvittun, setja í kostnað, kíktu í vasann, reikningur frá, hver seldi okkur, tvíbókað, ósamþykktur reikningur, flokka kostnað, Barki, Veldix, Ólafur Gíslason, Öryggismiðstöðin.
-tools: Bash, Read, Grep, Glob, mcp__supabase__execute_sql
+tools: Bash, Read, Grep, Glob, ToolSearch, mcp__supabase__execute_sql, mcp__Supabase__execute_sql
 ---
 > ⚠️ **Afrit** — frumrit í ../slokkvitaeki/.claude/agents/innkaupabokari.md (samstillt 2026-12-28). Breyttu þar.
 

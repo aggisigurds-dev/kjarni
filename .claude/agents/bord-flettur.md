@@ -1,7 +1,7 @@
 ---
 name: bord-flettur
 description: Flettur, borð og navigation í Slökkvitæki-appinu — Þjónustuborð (368) og undirborð, Bakendi, Bílstjóri, Aksturslisti, URL-routing (218), bakk (3 lög) og app-síður (261). Notaðu þegar flipa, borði, app-síðu eða deep-linki er bætt við eða breytt, eða bakk/endurhleðsla á síma hegðar sér rangt; kallaðu á hann sjálfur áður en ný síða er tengd. Kveikjuorð: flipi, borð, nav, Þjónustuborð, Mitt borð, Afmerkja, Aðalmál, Vinnusamantekt, Forgangsmál, bílstjóri, aksturslisti, Akstursdagbók, Tæknimenn, Uppfærsluborð, Mælaborð, Stjórnstöð, Geymsla, Mínar síður, bakk, back, deep link, #company, Öpp-síða, app finnst ekki í síma, uppsetning appa.
-tools: Bash, Read, Grep, Glob, Edit, mcp__supabase__execute_sql
+tools: Bash, Read, Grep, Glob, Edit, ToolSearch, mcp__supabase__execute_sql, mcp__Supabase__execute_sql
 ---
 > ⚠️ **Afrit** — frumrit í ../slokkvitaeki/.claude/agents/bord-flettur.md (samstillt 2026-12-28). Breyttu þar.
 
@@ -931,7 +931,7 @@ verk, með þessum mun:
 
 - **25.12.2026** — Teikningin sem lag í bakk-röðinni (24.12.): Bílstjóri (219) og bakk-listinn (276) loka einu í einu, valmynd → Herbergi → 3D → glugginn, og Bílstjóri opnar með Companies.opnaTeikningu (nafn og tæki fylgja). App-hlekkur á TurboPaint (261) fer um TurboPaintBru. Úttekt án reiknings á 368 les nú líka brunakerfisskýrslur 30 daga og eldri (brunaAnReiknings); felldur reikningur og hrein vörusala fela ekki lengur órukkaða úttekt.
 
-- **25.12.2026** — Þjónustuborð, röðin Checklisti | VIP (368, 25.12.2026): Vidmot bord.efst.h (Agnar dró 21.11 í 1142) takmarkar aðeins .mod — hægri dálkurinn (VIP-vakt .vipm-post + VIP-mál .mod) er hærri en Checklistinn og teygði röðina í 1775 px með 889 px auðu undir Checklistanum. Nú (container >=1101 px) ræður Checklistinn hæðinni (hámark --rod3h, gólf 760 px aðeins meðan hægri dálkurinn hefur opið VIP-mál eða VIP-vakt) og hægri dálkurinn fyllir hana og skrunar innan síns kassa (contain:size + flex; aðeins OPIÐ .mod vex). Dráttarhandfangið .efst-hgrip mælir efni aðeins af vinstri .mod. Mælt á lifandi borði: 1600 px 886/886, 1920 px 846/846, samanbrotið VIP-mál og bæði samanbrotin í lagi, <=1100 px óbreytt. Vistuðu stillingu Agnars var EKKI breytt. Gildra: þjónustuverkamaðurinn (SW) þjónar lifandi bundle — afskrá hann og hreinsa caches í prófunarvafra áður en route-yfirskriftir virka. (js/patches/368-thjonustubord5.js)
+- **25.12.2026** — Þjónustuborð, röðin Checklisti | VIP (368, 25.12.2026): Vidmot bord.efst.h (Agnar dró 21.11 í 1142) takmarkar aðeins .mod — hægri dálkurinn (VIP-vakt .vipm-post + VIP-mál .mod) er hærri en Checklistinn og teygði röðina í 1775 px með 889 px auðu undir Checklistanum. Nú (container >=1101 px) ræður Checklistinn hæðinni (hámark --rod3h, gólf 760 px aðeins meðan hægri dálkurinn hefur opið VIP-mál eða VIP-vakt) og hægri dálkurinn fyllir hana og skrunar innan síns kassa (contain:size + flex; aðeins OPIÐ .mod vex). Dráttarhandfangið .efst-hgrip mælir efni aðeins af vinstri .mod. Mælt á lifandi borði: 1600 px 886/886, 1920 px 846/846, samanbrotið VIP-mál og bæði samanbrotin í lagi, <=1100 px óbreytt. Vistuðu stillingu Agnars var EKKI breytt. Gildra: þjónustuverkamaðurinn (SW) þjónar lifandi bundle — afskrá hann og hreinsa caches í prófunarvafra áður en route-yfirskriftir virka. (js/patches/368-thjonustubord5.js) [C#5335]
 
 - **27.12.2026** — 27.12.2026: Skynjarar á teikningu (593) er efsta lagið í LAYERS í 276 og fyrsta athugun í popstate í 219. Nýr skjáfylliflötur er skráður þar, aldrei með eigin history.pushState: 276 sér þá ekki lagið og lokar glugganum undir í staðinn.
 
@@ -939,3 +939,7 @@ verk, með þessum mun:
 - **28.12.2026** — Tekjukortið í Yfirsýn (523, `virdiHtml`) býr í shadow DOM: `document.querySelector` finnur tengla þess ekki. [C#4873]
 - **28.12.2026** — Samstillt við Charlize 28.12.2026 (reglur frá 24.–28.12.) — 1 nýjar, 0 leiðréttar.
 - **28.12.2026** — „✓ Í vinnslu“ hjá bílstjóra merkir aðeins heimsóknina og býr ekki til skýrslu (6c23c39f, 219). [lotuúttekt 28.12.]
+
+- **28.12.2026** — Útrunnin innskráning í opnum flipa gefur 401 sem leit út eins og tóm gögn; frá 26.12.2026 kemur rauð rönd „Skrá inn aftur“. Tómur listi er ekki sönnun um engin gögn. [C#4905]
+
+- **28.12.2026** — Takkinn „Aðgerðalisti“ á Rekstrarfélög (175, saekjaAdgerdalista) býr til CSV úr sömu gögnum og „Allar byggingar“; rekstrarfelog-uttektir.xlsx er ekki birt (SKIP_FILES í build-dist.js) en er enn í opna repóinu. [C#4917]

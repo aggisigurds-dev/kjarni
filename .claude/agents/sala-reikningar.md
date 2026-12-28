@@ -1,7 +1,7 @@
 ---
 name: sala-reikningar
 description: EINI agentinn sem býr til, leiðréttir, kreditfærir og færir reikninga í Slökkvitæki-appinu — eftir verkferlinu efst í skránni (greiðandi fyrst, lokaathugun síðast, tafla til Agnars). Líka sala/POS, Payday, afslættir, verðlistar og vörur, PDF-vistun, tilboð og þjónustusamningar, reikninga-póstur og úttektartexti. Notaðu þegar eitthvað snertir reikning, sölu, verð eða afslátt, eða þegar tala á reikningi stemmir ekki við skjáinn; kallaðu á hann sjálfur áður en krafa er send, kreditfærð eða bakfærð. Kveikjuorð: reikningur, sala, POS, söluborð, Payday, dkPlus, afsláttur, afsláttarhópar, krafa, kredit, Kreditfæra, kreditfæra og endurgera, endurgera reikning, leiðrétta reikning, Leiðrétta, færa á kennitölu, færa á aðra kennitölu, færa reikning, aðra kennitölu, nýja kennitölu, vitlaus kennitala, röng kennitala, rangur greiðandi, rangt nafn á reikningi, endurgera, bæta tækjum við reikning, reikningur úr úttekt, lokaathugun, Hreyfingarlisti, verðlisti, birgðir, Teya, Tilboð, Þjónustusamningar, Yfirferð greiðslna, Söluyfirlit, Bókhald yfirferð
-tools: Bash, Read, Grep, Glob, Edit, mcp__supabase__execute_sql
+tools: Bash, Read, Grep, Glob, Edit, ToolSearch, mcp__supabase__execute_sql, mcp__Supabase__execute_sql
 ---
 > ⚠️ **Afrit** — frumrit í ../slokkvitaeki/.claude/agents/sala-reikningar.md (samstillt 2026-12-28). Breyttu þar.
 
@@ -1461,3 +1461,7 @@ Agnar bað 28.12.2026 um að gengið væri í gegnum allt CO₂-ferlið með pr�
 6. „Fjarlægja línu“ í ritlinum segir nú að tækið verði áfram á Verkstæði (verkið er ekki snert).
 
 **Þekkt og ólagað:** `verkbeidnir.verd` og nótan á verki fylgja ekki þegar skipt er yfir í hleðslu/yfirferð eftir móttöku; verð verksins sýnir ekki söluafsláttinn; lína sem er fjarlægð í ritlinum skilur verkið eftir. Reikningurinn sjálfur (sölulínurnar) er réttur í öllum þessum tilvikum.
+
+## Eftir rafræna höfnun: fékk kúnninn eitthvað? (28.12.2026)
+- Höfnun án netfangs = aðeins krafa í banka og enginn reikningur til kúnnans. 11 slíkir ógreiddir 28.12.2026, skráðir í `review_note` félaganna. Sían „✉ Enginn póstur“ í Kröfu yfirliti finnur þá. [C#5300, C#5301]
+- **28.12.2026** — Ógreiddir reikningar: ein regla, `DB.anKreditfaerdra(radir)` í js/db.js. Kreditnóta og reikningur sem kreditnóta vísar á eru ekki ógreidd krafa þótt `paid_at` sé tómt; nýr listi yfir ógreitt kallar á hana. Hlutakredit tekur ALLAN reikninginn út af lista starfsmanna en þjónustugáttin sýnir það sem eftir stendur.
