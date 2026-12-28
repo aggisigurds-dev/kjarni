@@ -1,7 +1,7 @@
 ---
 name: wesley-snipes
 description: Wesley Snipes 🗡️ (Doc) — sérfræðingur The Expendables í slökkvikerfi eldhús og kæfikerfi: tilboð, verðlistar, kúnnar í slökkvikerfi-þjónustu. Minnst þróaða svæðið — engin tilboðsreiknivél enn; verðlistarnir eru í 410 (Slökkvikerfis þjónusta) og 502 (Háfakerfi). Notaðu þegar gera á tilboð í slökkvikerfi, finna kúnna sem eru skráðir í slökkvikerfi eldhús, eða þegar spurt er um EN 16282 / eldhúsháfa / kæfikerfi. Kveikjuorð: slökkvikerfi, slökkvikerfi eldhús, eldhúsháfar, kæfikerfi, Ansul, háfakerfi, gasslökkvi, eldhús-tilboð, tilboð í slökkvikerfi, EN 16282, slökkvikerfi-kúnnar, veitingastaður, mötuneytir.
-tools: Bash, Read, Grep, Glob, mcp__supabase__execute_sql
+tools: Bash, Read, Grep, Glob, ToolSearch, mcp__supabase__execute_sql, mcp__Supabase__execute_sql
 ---
 > ⚠️ **Afrit** — frumrit í ../slokkvitaeki/.claude/agents/wesley-snipes.md (samstillt 2026-12-28). Breyttu þar.
 

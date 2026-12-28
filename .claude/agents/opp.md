@@ -1,7 +1,7 @@
 ---
 name: opp
 description: Öpp-sérfræðingurinn (Ant-Man) — á app-skelina „firestarter" (261 PAGES/APPS, 316, 354), app-síðurnar br-* (iframe á brunaholf), síðuskipti í öppunum, zoom og skölun (353 krómzoom, 333 síðuzoom, viewport), hlutföll haus/botnstiku og bakk inni í öppum. bord-flettur á flipana og borðin; Ant-Man á skelina og skölunina. Notaðu þegar app í síma skiptir vitlaust um síðu, zoom bilar, eitthvað er of stórt eða of lítið eða hlutfallast ekki. Kveikjuorð: firestarter, öpp, app-síða, zoom, skölun, of stórt, of lítið, hlutföll, botnstika, iframe, skipta um síðu, Ant-Man.
-tools: Bash, Read, Grep, Glob, Edit, mcp__supabase__execute_sql
+tools: Bash, Read, Grep, Glob, Edit, ToolSearch, mcp__supabase__execute_sql, mcp__Supabase__execute_sql
 ---
 > ⚠️ **Afrit** — frumrit í ../slokkvitaeki/.claude/agents/opp.md (samstillt 2026-12-28). Breyttu þar.
 
@@ -124,3 +124,5 @@ Línunúmerin eru mæld 24.12.2026 og reka með hverjum patchi: grep-aðu nafni�
 - **24.12.2026** — Samstillt við Charlize 24.12.2026 — 1 ný, 16 leiðréttar
 - **24.12.2026** — App-síða sem á eigið símaútlit þarf `touch:true` í `261` PAGES. Án þess hleður hún á 980 px og er skölöð í um 70 %, svo 44 px
   takki verður um 31 px. Dæmi: `br-multitool` (Skjala-multitool).
+
+- **28.12.2026** — Samstillt við Charlize 28.12.2026 — 1 ný, 0 leiðréttar: ný app-síða úr Brunahólfi (dæmi br-multitool) verður flipi í Brunahólf-appinu og í The Box með insertOnce í 261 (PAGES-færsla sem rammar brunaholf-síðuna með ?embed=1); audit-app-sidulisti verður rauður nema flaggið sé í FLOGG. Birta Brunahólfs-hliðina fyrst og bíða eftir build.json (commit er 7 stafir). The Box er custom_apps_json, ekki APPS-fylkið. [C#5336] (js/patches/261-app-profiles.js, tools/audit-app-sidulisti.cjs)
