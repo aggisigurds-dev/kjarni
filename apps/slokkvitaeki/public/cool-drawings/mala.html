@@ -12,8 +12,8 @@
   /* Floating at the bottom centre: always visible on a tablet and clear of the toolbar. */
   .cd-bar{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:5;display:flex;gap:10px;align-items:center;max-width:96vw;touch-action:manipulation}
   .cd-bar a,.cd-bar button{display:inline-flex;align-items:center;justify-content:center;min-height:54px;padding:6px 22px;border:3px solid #0b1030;border-radius:18px;
-    background:#22d3ee;color:#0b1030 !important;font:800 18px system-ui,sans-serif;text-decoration:none !important;cursor:pointer;white-space:nowrap;box-shadow:0 5px 0 #0b1030}
-  .cd-bar button{background:#a3e635}
+    background:#2a2e3b;color:#fff !important;font:800 18px system-ui,sans-serif;text-decoration:none !important;cursor:pointer;white-space:nowrap;box-shadow:0 5px 0 #000}
+  .cd-bar button{background:#c4101f;color:#fff}
   .cd-bar a:active,.cd-bar button:active{transform:translateY(4px);box-shadow:0 1px 0 #0b1030}
   .cd-bar a::after,.cd-bar a::before{content:none !important}
   .cd-bar span{padding:8px 12px;border-radius:12px;background:#0b1030;color:#fff;font:700 15px system-ui,sans-serif}
@@ -32,16 +32,16 @@
   var q = new URLSearchParams(location.search);
   var mine = q.get("mynd"), page = q.get("sida"), starter = q.get("start");
   var id = mine || null, name = "drawing", klecks;
-  var STARTERS = { rocket: "Rocket", robot: "Robot", truck: "Monster truck" };
+  var STARTERS = { truck: "Monster truck", supercar: "Supercar", blasters: "Blasters", thunder: "Thunder hero", jet: "Jet hero", skater: "Skater" };
 
   var bar = document.createElement("div"); bar.className = "cd-bar";
-  var back = document.createElement("a"); back.href = "index.html"; back.textContent = "🚀 Home";
-  var save = document.createElement("button"); save.type = "button"; save.textContent = "⭐ Save";
+  var back = document.createElement("a"); back.href = "index.html"; back.textContent = "🏠 Home";
+  var save = document.createElement("button"); save.type = "button"; save.textContent = "🔥 Save";
   var note = document.createElement("span"); note.setAttribute("role", "status");
   bar.append(back, save, note);
 
   function celebrate() {
-    ["⭐", "🚀", "⚡", "🌟", "💥", "⭐", "🌟", "⚡"].forEach(function (s, i) {
+    ["🔥", "⚡", "💥", "🔥", "⚡", "💥", "🔥", "⚡"].forEach(function (s, i) {
       var e = document.createElement("i"); e.className = "cd-star"; e.textContent = s;
       var a = i / 8 * Math.PI * 2;
       e.style.setProperty("--x", Math.cos(a) * 260 + "px"); e.style.setProperty("--y", Math.sin(a) * 260 + "px");
@@ -110,7 +110,7 @@
       var submit = document.querySelector(".toolspace-row-button__submit");
       if (!submit) { if (++tries > 300) clearInterval(wait); return; }
       clearInterval(wait);
-      submit.textContent = "⭐ Save"; // a 10 year old looks for "Save", not "Submit"
+      submit.textContent = "🔥 Save"; // a 10 year old looks for "Save", not "Submit"
       // Show the whole picture from the start: "Home" is Klecks's fit-to-screen key.
       setTimeout(function () {
         ["keydown", "keyup"].forEach(function (t) { document.body.dispatchEvent(new KeyboardEvent(t, { key: "Home", code: "Home", bubbles: true })); });

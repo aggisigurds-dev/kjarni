@@ -6,8 +6,8 @@
   "scope": "/cool-drawings/",
   "display": "fullscreen",
   "orientation": "any",
-  "background_color": "#0b1030",
-  "theme_color": "#0b1030",
+  "background_color": "#0a0a0f",
+  "theme_color": "#0a0a0f",
   "icons": [
     { "src": "/cool-drawings/icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "/cool-drawings/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
