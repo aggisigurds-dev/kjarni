@@ -88,8 +88,11 @@
     get.onclick = async function () {
       try {
         var m = await Safn.saekja(r.id);
-        var l = document.createElement("a"); l.href = m.png; l.download = (r.nafn || "drawing").replace(/\.[^.]+$/, "") + ".png";
+        // Chrome can refuse a multi-megabyte data: link, so hand it a Blob instead.
+        var url = URL.createObjectURL(await (await fetch(m.png)).blob());
+        var l = document.createElement("a"); l.href = url; l.download = (r.nafn || "drawing").replace(/\.[^.]+$/, "") + ".png";
         document.body.appendChild(l); l.click(); l.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
       } catch (e) { say("Could not download the picture."); }
     };
     var bin = document.createElement("button"); bin.type = "button"; bin.textContent = "🗑️ Delete";

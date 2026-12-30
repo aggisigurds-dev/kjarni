@@ -9,8 +9,8 @@
 <link rel="manifest" href="/cool-drawings/manifest.webmanifest">
 <link rel="icon" href="/cool-drawings/icon-192.png">
 <style>
-  /* Floating at the bottom centre: always visible on a tablet and clear of the toolbar. */
-  .cd-bar{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:5;display:flex;gap:10px;align-items:center;max-width:96vw;touch-action:manipulation}
+  /* Top corner: clear of the toolbar and of the hand that holds the pen. */
+  .cd-bar{position:fixed;right:12px;top:10px;flex-direction:row-reverse;z-index:5;display:flex;gap:10px;align-items:center;max-width:96vw;touch-action:manipulation}
   .cd-bar a,.cd-bar button{display:inline-flex;align-items:center;justify-content:center;min-height:54px;padding:6px 22px;border:3px solid #0b1030;border-radius:18px;
     background:#2a2e3b;color:#fff !important;font:800 18px system-ui,sans-serif;text-decoration:none !important;cursor:pointer;white-space:nowrap;box-shadow:0 5px 0 #000}
   .cd-bar button{background:#c4101f;color:#fff}
@@ -58,6 +58,7 @@
       var thumb = (await Safn.strigi(png, 360)).toDataURL("image/jpeg", 0.75);
       id = await Safn.vista({ id: id, tegund: "mynd", nafn: name, smamynd: thumb, png: png, psd: psd });
       history.replaceState(null, "", "mala.html?mynd=" + id);
+      clean = true;
       note.textContent = "Awesome! Saved.";
       celebrate();
       setTimeout(function () { note.textContent = ""; }, 3000);
@@ -69,6 +70,23 @@
     } finally { save.disabled = false; }
   }
   save.onclick = store;
+
+  // Our own Save does not tell Klecks, so it would still warn about unsaved work. This listener is added
+  // before Klecks's and silences it while nothing has been touched since the last save.
+  var clean = false;
+  addEventListener("beforeunload", function (e) { if (clean) e.stopImmediatePropagation(); });
+  ["pointerdown", "keydown"].forEach(function (t) {
+    addEventListener(t, function (e) { if (!bar.contains(e.target)) clean = false; }, true);
+  });
+  // Klecks can move its toolbar to the right side; keep our buttons on the other one.
+  addEventListener("click", function () {
+    setTimeout(function () {
+      var s = document.querySelector(".toolspace-row-button__submit");
+      if (!s) return;
+      var right = s.getBoundingClientRect().left > innerWidth / 2;
+      bar.style.right = right ? "auto" : "12px"; bar.style.left = right ? "12px" : "auto";
+    }, 100);
+  });
 
   function layer(title, image, blend) { return { name: title, isVisible: true, opacity: 1, mixModeStr: blend || "source-over", image: image }; }
   function empty(w, h) { var c = document.createElement("canvas"); c.width = w; c.height = h; return c; }
