@@ -29,3 +29,19 @@ export function supabaseUrl() {
 export function assetPublicUrl(assetId: string) {
   return `${SUPABASE_URL}/storage/v1/object/public/turbopaint/${assetId}.png`;
 }
+
+/** Uppfærir röð borðs með beiðni sem lifir af lokun flipans (keepalive), AÐEINS beri hún enn tímann `kl`. Skilar null sé
+ * efnið of stórt fyrir slíka beiðni (vafrinn leyfir 64 KB), annars hvort röðin uppfærðist. */
+export function uppfaeraRodVidLokun(id: string, kl: string, gogn: Record<string, unknown>): Promise<boolean> | null {
+  const body = JSON.stringify({ ...gogn, deleted: false });
+  if (!kl || new Blob([body]).size > 60_000) return null;
+  const q = new URLSearchParams({ id: `eq.${id}`, updated_at: `eq.${kl}`, deleted: "eq.false", select: "id" });
+  return fetch(`${SUPABASE_URL}/rest/v1/turbopaint_boards?${q}`, {
+    method: "PATCH",
+    keepalive: true,
+    headers: { apikey: SUPABASE_KEY, "Content-Type": "application/json", Prefer: "return=representation" },
+    body,
+  })
+    .then(async (r) => r.ok && ((await r.json()) as unknown[]).length === 1)
+    .catch(() => false);
+}

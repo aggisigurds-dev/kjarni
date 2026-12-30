@@ -343,7 +343,7 @@ export function TopBar({
           <HeimilisfangLeit onVelja={onVeljaTeikningu} />
         </div>
       )}
-      <span className={`hidden shrink-0 sm:inline ${syncLook.color}`} title={syncLook.label}>
+      <span className={`${!skodun && (syncState === "saving" || syncState === "error") ? "" : "hidden"} shrink-0 sm:inline ${syncLook.color}`} title={syncLook.label}>
         <Cloud className="size-4" />
       </span>
       <div className="hidden items-center gap-1 2xl:flex">
