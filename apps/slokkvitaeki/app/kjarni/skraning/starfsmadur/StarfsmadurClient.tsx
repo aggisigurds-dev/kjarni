@@ -13,11 +13,11 @@ import { sb, publicUrl } from "../lib/sb";
 import { lesaSkurd, skurdarBakgrunnur } from "../lib/skurdur";
 import { bidrod, erNetvilla, type BidPunktur } from "../lib/bidrod";
 import {
-  LS_STARFSM, starfsmId, vistaNyjanPunkt, sendaBidrod, naestaRadnrUrGrunni, vistaMyndir,
+  LS_STARFSM, starfsmId, vistaNyjanPunkt, vistunarvilla, sendaBidrod, vistaMyndir, type Framvinda,
   type Verk, type Teikning, type Flokkur, type Atridi, type Skraning, type Mynd, type Svar, type Starfsm, type Atburdur,
 } from "../lib/vinna-gogn";
+import { soekjaSkraningar } from "../lib/saekja";
 
-const COLS = "id,verk_id,radnr,teikning_id,x_px,y_px,flokkur_id,starfsmadur_id,stofnad_af,stada,lysing,framkvaemt_fra,lokid_at,created_at,eytt";
 type Nyr = { teikning_id: number; x: number; y: number; fra?: { radnr: number; flokkur_id: number | null; efni: number[]; lysing: string } };
 type Sia = "" | "created" | "done";
 /** Síðasta verk í þessum síma (tímabundin staða eins og opinn flipi): appið í Firestarters opnast beint á því. */
@@ -27,16 +27,6 @@ const STADA: Record<string, string> = { created: "Created", done: "Done", comple
 const LOG: Record<string, string> = { stofnad: "Stofnað", stada: "Staða breytt", mynd: "Mynd bætt við", eytt: "Falið", flokkur: "Flokkur breyttur", teikning: "Fært á teikningu", texti: "Breytt", athugasemd: "Athugasemd", afrit: "Afritað" };
 const stadaKlasi = (s: string) => (s === "done" ? "done" : s === "created" ? "created" : "annad");
 
-async function soekjaSkraningar(vid: number): Promise<Skraning[]> {
-  const out: Skraning[] = [];
-  for (let fra = 0; ; fra += 1000) {   // PostgREST skilar mest 1000 í einu; NLSH hefur þúsundir
-    const r = await sb().from("skr_skraningar").select(COLS).eq("verk_id", vid).eq("eytt", false).order("radnr").range(fra, fra + 999);
-    if (r.error) throw new Error(r.error.message);
-    out.push(...((r.data || []) as Skraning[]));
-    if (!r.data || r.data.length < 1000) break;
-  }
-  return out;
-}
 function lesaSlod() {
   if (typeof window === "undefined") return { verk: 0, teikning: 0, skr: 0 };
   const q = new URLSearchParams(window.location.search);
@@ -105,7 +95,9 @@ export default function StarfsmadurClient() {
     bidrod.fjoldi().then(setBid);
   }, []);
 
+  const beidni = useRef(0);   // aðeins síðasta beiðnin má skrifa: verk sem var skipt frá getur svarað á eftir því nýja
   const hlada = useCallback(async (vid: number) => {
+    const nr = ++beidni.current;
     setSaekir(true); setVilla(null);
     try {
       const s = sb();
@@ -113,21 +105,23 @@ export default function StarfsmadurClient() {
         s.from("skr_teikningar").select("id,verk_id,heiti,haed,mynd_path,breidd_px,haed_px,rod,skurdur").eq("verk_id", vid).eq("eytt", false).order("rod"),
         soekjaSkraningar(vid),
       ]);
+      if (nr !== beidni.current) return;
       if (t.error) throw new Error(t.error.message);
       setTeikningar((t.data || []) as Teikning[]); setSkr(rows);
-    } catch (e) { setVilla(String((e as Error).message || e)); }
-    finally { setSaekir(false); }
+    } catch (e) { if (nr === beidni.current) setVilla(String((e as Error).message || e)); }
+    finally { if (nr === beidni.current) setSaekir(false); }
   }, []);
-  useEffect(() => { if (verkId) hlada(verkId); else { setTeikningar([]); setSkr([]); } }, [verkId, hlada]);
+  useEffect(() => { if (verkId) hlada(verkId); else { beidni.current++; setTeikningar([]); setSkr([]); } }, [verkId, hlada]);
 
   // slóðin fylgir skjánum (endurhleðsla heldur sama stað)
   useEffect(() => { if (hladid) skrifaSlod({ verk: verkId, teikning: teikningId, skr: opinId }); }, [hladid, verkId, teikningId, opinId]);
 
   // ---- biðröð án nets
   const sendaNuna = useCallback(async () => {
-    const r = await sendaBidrod(naestaRadnrUrGrunni);
+    const r = await sendaBidrod();
     setBid(r.eftir);
     if (r.sent && verkId) hlada(verkId);
+    if (r.villa) setVilla(r.villa);   // á eftir hlada, sem hreinsar villulínuna
   }, [verkId, hlada]);
   useEffect(() => {
     const f = () => { sendaNuna(); };
@@ -176,6 +170,7 @@ export default function StarfsmadurClient() {
     try { window.localStorage.setItem(LS_VERK, String(id)); } catch { /* */ }
     if (id === verkId) return;
     setTeikningId(null); setOpinId(null); setNyr(null); setListi(null); setMidja(null);
+    setTeikningar([]); setSkr([]);   // gögn fyrra verks mega ekki standa undir heiti þess nýja, náist það ekki
     setVerkId(id);
   };
 
@@ -186,7 +181,7 @@ export default function StarfsmadurClient() {
     const t = teikningar.find((x) => x.id === (nyr ? nyr.teikning_id : opin?.teikning_id)) || null;
     skjar = (
       <SkraningSkjar key={nyr ? `nyr-${nyr.teikning_id}-${nyr.x}-${nyr.y}` : `s-${opin!.id}`}
-        verk={verk!} s={nyr ? null : opin} nyr={nyr} teikning={t} flokkar={flokkar} atridi={atridi} menn={menn} starfsm={starfsm} nafn={nafn} allar={skr}
+        verk={verk!} s={nyr ? null : opin} nyr={nyr} teikning={t} flokkar={flokkar} atridi={atridi} menn={menn} starfsm={starfsm} nafn={nafn}
         onBack={tilBaka}
         onVistad={async (id) => { await hlada(verk!.id); setNyr(null); if (id) setOpinId(id); else tilBaka(); bidrod.fjoldi().then(setBid); }}
         onBreytt={(patch) => { if (opin && patch) plastra(opin.id, patch); }}
@@ -222,9 +217,12 @@ export default function StarfsmadurClient() {
         onOpna={(id) => inn(() => setOpinId(id))}
         onNyr={(x, y) => inn(() => setNyr({ teikning_id: teikning.id, x, y }))}
         onFaert={async (id, x, y) => {
-          const af = await starfsmId(starfsm);
-          const u = await sb().from("skr_skraningar").update({ x_px: x, y_px: y }).eq("id", id);
-          if (u.error) { setVilla(u.error.message); return; }
+          let af: number | null;
+          try {
+            af = await starfsmId(starfsm);
+            const u = await sb().from("skr_skraningar").update({ x_px: x, y_px: y }).eq("id", id);
+            if (u.error) throw new Error(u.error.message);
+          } catch (e) { window.alert(`Punkturinn færðist ekki: ${String((e as Error).message || e)}`); return; }   // villulínan er á verkskjánum, ekki hér
           await sb().from("skr_atburdir").insert({ skraning_id: id, hvad: "teikning", hver: af, gogn: { x, y } });
           plastra(id, { x_px: x, y_px: y }); setFaera(null); setMidja(id);
         }}
@@ -519,9 +517,9 @@ function StoduHaus({ s, starfsm, onBreytt }: { s: Skraning; starfsm: string; onB
 }
 
 /* ============================================================ skráningin (eins og Ajour: flokkur, starfsmaður, gátlisti, lýsing, myndir) */
-function SkraningSkjar({ verk, s, nyr, teikning, flokkar, atridi, menn, starfsm, nafn, allar, onBack, onVistad, onBreytt, onFalid, onSkoda, onAfrita, onFaera }: {
+function SkraningSkjar({ verk, s, nyr, teikning, flokkar, atridi, menn, starfsm, nafn, onBack, onVistad, onBreytt, onFalid, onSkoda, onAfrita, onFaera }: {
   verk: Verk; s: Skraning | null; nyr: Nyr | null; teikning: Teikning | null; flokkar: Flokkur[]; atridi: Atridi[]; menn: Starfsm[]; starfsm: string;
-  nafn: (id: number | null) => string | null; allar: Skraning[];
+  nafn: (id: number | null) => string | null;
   onBack: () => void; onVistad: (id: number | null) => void; onBreytt: (patch?: Partial<Skraning>) => void; onFalid: () => void;
   onSkoda: (s: Skraning) => void; onAfrita: (s: Skraning) => void; onFaera: (s: Skraning) => void;
 }) {
@@ -547,6 +545,7 @@ function SkraningSkjar({ verk, s, nyr, teikning, flokkar, atridi, menn, starfsm,
       sb().from("skr_gatlisti_svor").select("skraning_id,atridi_id,hakad").eq("skraning_id", s.id),
       sb().from("skr_myndir").select("id,skraning_id,path,stig,rod,created_at").eq("skraning_id", s.id).order("rod"),
     ]);
+    if (sv.error || m.error) { setVilla(`Gátlisti og myndir náðust ekki: ${(sv.error || m.error)!.message}`); return; }
     setEfni(new Set(((sv.data || []) as Svar[]).filter((x) => x.hakad).map((x) => x.atridi_id)));
     setMyndir((m.data || []) as Mynd[]);
   }, [s]);
@@ -568,7 +567,8 @@ function SkraningSkjar({ verk, s, nyr, teikning, flokkar, atridi, menn, starfsm,
   const veljaStarfsm = async (nr: string) => {
     setValmynd(null); setStarfsmNr(nr);
     if (!s) return;
-    const id = await starfsmId(nr);
+    let id: number | null;
+    try { id = await starfsmId(nr); } catch (e) { setVilla(String((e as Error).message || e)); return; }
     if (id !== s.starfsmadur_id) uppfaera({ starfsmadur_id: id }, "texti", { starfsmadur: id });
   };
   const hakaVid = (id: number) => {
@@ -598,23 +598,23 @@ function SkraningSkjar({ verk, s, nyr, teikning, flokkar, atridi, menn, starfsm,
   };
 
   // vista nýja skráningu (sama leið og Vinna; án nets fer hún í biðröðina í símanum)
+  const framvinda = useRef<Framvinda>({});   // sé reynt aftur eftir villu er haldið áfram með sama punkt
   const vistaNyja = async () => {
     if (!nyr) return;
     if (!flokkur) { setVilla("Veldu flokk (stærð) fyrst."); setValmynd("flokkur"); return; }
     setBusy(true); setVilla(null);
-    const radnr = allar.reduce((m, r) => Math.max(m, r.radnr), 0) + 1;
-    const p = { verk_id: verk.id, teikning_id: nyr.teikning_id, x_px: nyr.x, y_px: nyr.y, flokkur_id: flokkur, efni: [...efni], lysing: lysing.trim() || null, starfsm: starfsmNr, myndir: nyjarMyndir, radnr };
+    const p = { verk_id: verk.id, teikning_id: nyr.teikning_id, x_px: nyr.x, y_px: nyr.y, flokkur_id: flokkur, efni: [...efni], lysing: lysing.trim() || null, starfsm: starfsmNr, myndir: nyjarMyndir };
     try {
-      const id = await vistaNyjanPunkt(p);
+      const id = await vistaNyjanPunkt(p, framvinda.current);
       if (nyr.fra) await sb().from("skr_atburdir").insert({ skraning_id: id, hvad: "afrit", gogn: { fra: nyr.fra.radnr } });
       onVistad(id);
     } catch (e) {
       if (erNetvilla(e) && bidrod.studd()) {
         const b: BidPunktur = { id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, verk_id: p.verk_id, teikning_id: p.teikning_id, x_px: p.x_px, y_px: p.y_px, flokkur_id: p.flokkur_id,
-          efni: p.efni, lysing: p.lysing, starfsm: p.starfsm, myndir: p.myndir.map((f) => ({ blob: f, name: f.name, lastModified: f.lastModified })), stofnad: new Date().toISOString() };
+          efni: p.efni, lysing: p.lysing, starfsm: p.starfsm, myndir: p.myndir.map((f) => ({ blob: f, name: f.name, lastModified: f.lastModified })), stofnad: new Date().toISOString(), framvinda: framvinda.current };
         await bidrod.setja(b);
         onVistad(null);
-      } else setVilla(String((e as Error).message || e));
+      } else setVilla(vistunarvilla(e, framvinda.current));
     } finally { setBusy(false); }
   };
 
@@ -713,15 +713,20 @@ function SkraningSkjar({ verk, s, nyr, teikning, flokkar, atridi, menn, starfsm,
 function Saga({ s, starfsm, nafn, onLoka }: { s: Skraning; starfsm: string; nafn: (id: number | null) => string | null; onLoka: () => void }) {
   const [log, setLog] = useState<Atburdur[] | null>(null);
   const [ath, setAth] = useState("");
+  const [villa, setVilla] = useState<string | null>(null);
   const hlada = useCallback(() => {
-    sb().from("skr_atburdir").select("id,hvad,gogn,hver,hvenaer").eq("skraning_id", s.id).order("hvenaer", { ascending: false }).then((r) => setLog((r.data || []) as Atburdur[]));
+    sb().from("skr_atburdir").select("id,hvad,gogn,hver,hvenaer").eq("skraning_id", s.id).order("hvenaer", { ascending: false }).then((r) => { if (r.error) setVilla(r.error.message); else setLog(r.data as Atburdur[]); });
   }, [s.id]);
   useEffect(() => { hlada(); }, [hlada]);
   const senda = async () => {
     const t = ath.trim(); if (!t) return;
-    const af = await starfsmId(starfsm);
-    const r = await sb().from("skr_atburdir").insert({ skraning_id: s.id, hvad: "athugasemd", hver: af, gogn: { texti: t } });
-    if (!r.error) { setAth(""); hlada(); }
+    setVilla(null);
+    try {
+      const af = await starfsmId(starfsm);
+      const r = await sb().from("skr_atburdir").insert({ skraning_id: s.id, hvad: "athugasemd", hver: af, gogn: { texti: t } });
+      if (r.error) throw new Error(r.error.message);
+      setAth(""); hlada();
+    } catch (e) { setVilla(`Athugasemdin fór ekki inn: ${String((e as Error).message || e)}`); }
   };
   return (
     <Blad titill={`Saga · QA #${s.radnr}`} onLoka={onLoka}>
@@ -729,7 +734,8 @@ function Saga({ s, starfsm, nafn, onLoka }: { s: Skraning; starfsm: string; nafn
         <input type="text" placeholder="Skrifa athugasemd" value={ath} onChange={(e) => setAth(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") senda(); }} />
         <button type="button" onClick={senda} disabled={!ath.trim()}>Senda</button>
       </div>
-      {log === null ? <p className="sm-tomt">Hleð…</p> : log.length === 0 ? <p className="sm-tomt">Engin saga enn.</p> : log.map((a) => (
+      {villa && <p className="sm-villa">{villa}</p>}
+      {log === null ? <p className="sm-tomt">{villa ? "Sagan náðist ekki." : "Hleð…"}</p> : log.length === 0 ? <p className="sm-tomt">Engin saga enn.</p> : log.map((a) => (
         <div key={a.id} className="sm-saga">
           <b>{LOG[a.hvad] || a.hvad}</b>
           <small>{new Date(a.hvenaer).toLocaleString("is-IS", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" })}{nafn(a.hver) ? ` · ${nafn(a.hver)}` : ""}</small>

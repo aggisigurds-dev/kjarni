@@ -130,14 +130,20 @@ export default function VerkClient() {
     finally { setBusy(null); }
   };
 
+  /** Uppfærsla á röð; villa birtist og skilar false svo skjárinn sýni ekki breytingu sem fór ekki inn. */
+  const uppfaera = async (tafla: "skr_teikningar" | "skr_verk", id: number, gildi: Record<string, unknown>): Promise<boolean> => {
+    setVilla(null);
+    const r = await sb().from(tafla).update(gildi).eq("id", id);
+    if (r.error) setVilla(`Breytingin vistaðist ekki: ${r.error.message}`);
+    return !r.error;
+  };
   const breytaHaed = async (t: Teikning, haed: string) => {
-    await sb().from("skr_teikningar").update({ haed: haed.trim() || null }).eq("id", t.id);
-    setTeikn((all) => all.map((x) => (x.id === t.id ? { ...x, haed: haed.trim() || null } : x)));
+    if (await uppfaera("skr_teikningar", t.id, { haed: haed.trim() || null }))
+      setTeikn((all) => all.map((x) => (x.id === t.id ? { ...x, haed: haed.trim() || null } : x)));
   };
   const felaTeikningu = async (t: Teikning) => {
     if (!window.confirm(`Fela teikninguna „${t.haed || t.heiti}"? Punktarnir á henni hverfa úr vinnuútgáfunni.`)) return;
-    await sb().from("skr_teikningar").update({ eytt: true }).eq("id", t.id);
-    await hlada();
+    if (await uppfaera("skr_teikningar", t.id, { eytt: true })) await hlada();
   };
   const vistaSkurd = async (t: Teikning, sk: Skurdur | null) => {
     const r = await sb().from("skr_teikningar").update({ skurdur: sk }).eq("id", t.id);
@@ -145,8 +151,7 @@ export default function VerkClient() {
     setTeikn((all) => all.map((x) => (x.id === t.id ? { ...x, skurdur: sk } : x)));
   };
   const breytaVerk = async (v: Verk, patch: Partial<Verk>) => {
-    await sb().from("skr_verk").update(patch).eq("id", v.id);
-    await hlada();
+    if (await uppfaera("skr_verk", v.id, patch)) await hlada();
   };
 
   return (
