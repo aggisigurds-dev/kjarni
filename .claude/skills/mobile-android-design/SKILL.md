@@ -7,6 +7,11 @@ description: Master Material Design 3 and Jetpack Compose patterns for building 
 
 Master Material Design 3 (Material You) and Jetpack Compose to build modern, adaptive Android applications that integrate seamlessly with the Android ecosystem.
 
+> **Slökkvitæki/kjarni/brunaholf:** these apps are plain HTML/CSS/JS viewed in
+> Chrome on Android (not native Compose) - use this skill for the Material-3
+> *feel* on the S26, but the actual CSS mechanics (breakpoints, `!important`
+> cascade, contrast, FAB stacking) are in skill `slokkvitaeki-layout`.
+
 ## When to Use This Skill
 
 - Designing Android app interfaces following Material Design 3

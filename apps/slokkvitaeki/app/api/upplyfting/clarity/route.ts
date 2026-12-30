@@ -36,7 +36,6 @@ export async function POST(req: NextRequest) {
     creativity?: number;
     scaleFactor?: number;
     outputFormat?: string;
-    seed?: number;
   };
   try {
     body = await req.json();
@@ -61,7 +60,6 @@ export async function POST(req: NextRequest) {
     scale_factor: scale,
     output_format: outputFormat,
   };
-  if (typeof body.seed === "number" && body.seed >= 0) input.seed = Math.trunc(body.seed);
 
   try {
     const prediction = await submitReplicate({

@@ -26,11 +26,15 @@ import {
  */
 
 export type StagingPickerProps = {
-  accepts: StagingMediaType;
+  accepts: StagingMediaType | readonly StagingMediaType[];
   onPick: (blob: Blob, item: StagingItem) => void | Promise<void>;
   /** Lokar modal eftir pick. Default true. */
   closeOnPick?: boolean;
 };
+
+function acceptedTypes(accepts: StagingPickerProps["accepts"]): StagingMediaType[] {
+  return typeof accepts === "string" ? [accepts] : [...accepts];
+}
 
 function formatRelative(ts: number): string {
   const diffSec = Math.round((Date.now() - ts) / 1000);
@@ -49,7 +53,8 @@ export default function StagingPicker(props: StagingPickerProps) {
   const [thumbs, setThumbs] = useState<Record<string, string>>({});
 
   async function refresh() {
-    const list = (await listStaging(50)).filter((i) => i.mediaType === props.accepts);
+    const allowed = acceptedTypes(props.accepts);
+    const list = (await listStaging(50)).filter((i) => allowed.includes(i.mediaType));
     setItems(list);
     const newThumbs: Record<string, string> = {};
     for (const item of list) {
@@ -122,7 +127,11 @@ export default function StagingPicker(props: StagingPickerProps) {
         onClick={() => setOpen(true)}
         style={{ fontSize: 13 }}
       >
-        📎 Myndir í vinnslu ({items.length})
+        {acceptedTypes(props.accepts).includes("video") && acceptedTypes(props.accepts).includes("image")
+          ? `📎 Í vinnslu (${items.length})`
+          : props.accepts === "video"
+            ? `📎 Myndbönd í vinnslu (${items.length})`
+            : `📎 Myndir í vinnslu (${items.length})`}
       </button>
 
       {open && (

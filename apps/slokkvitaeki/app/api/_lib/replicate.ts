@@ -3,7 +3,7 @@
  *
  * Sama mynstur og handskrifuðu route-urnar í /api/skyjastudio/replicate og
  * /api/skyjastudio/flux-fill:
- *   1) GET  /v1/models/{owner}/{name}   → latest_version.id
+ *   1) útgáfan úr vélaskránni (artcraft/velar.ts); ófest líkan → nýjasta útgáfa
  *   2) POST /v1/predictions (Prefer: wait=3) → keyrir líkanið
  *   3) ef ekki búið innan "wait"-gluggans: póllum urls.get þangað til
  *   4) skilum output BEINT — kallandinn ákveður hvernig á að túlka það.
@@ -15,6 +15,8 @@
  * `budgetMs` er m.v. upphaf fallsins (functionStart), ekki þegar þessi fall
  * byrjar — kallandinn mælir functionStart ÁÐUR en json-ið er parse-að og
  * sendir hingað, svo deadlineinn er alltaf réttur. */
+
+import { replicateUtgafa } from "./replicateUtgafa";
 
 export type ReplicatePrediction = {
   id: string;
@@ -37,15 +39,12 @@ export class ReplicateError extends Error {
 const REPLICATE_API = "https://api.replicate.com/v1";
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-async function resolveLatestVersion(token: string, owner: string, name: string): Promise<string> {
-  const res = await fetch(`${REPLICATE_API}/models/${owner}/${name}`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  if (!res.ok) throw new ReplicateError(502, `Fann ekki ${owner}/${name} á Replicate (${res.status})`);
-  const data = (await res.json()) as { latest_version?: { id?: string } };
-  const id = data.latest_version?.id;
-  if (!id) throw new ReplicateError(502, `Replicate skilaði engri útgáfu af ${owner}/${name}`);
-  return id;
+async function utgafa(token: string, owner: string, name: string): Promise<string> {
+  try {
+    return await replicateUtgafa(token, owner, name);
+  } catch (err) {
+    throw new ReplicateError(502, err instanceof Error ? err.message : `Fann ekki útgáfu af ${owner}/${name}`);
+  }
 }
 
 async function pollPrediction(token: string, getUrl: string, deadline: number): Promise<ReplicatePrediction> {
@@ -71,7 +70,7 @@ export async function runReplicate(opts: {
   budgetMs?: number;
 }): Promise<unknown> {
   const budgetMs = opts.budgetMs ?? 55_000;
-  const version = await resolveLatestVersion(opts.token, opts.owner, opts.name);
+  const version = await utgafa(opts.token, opts.owner, opts.name);
   const createRes = await fetch(`${REPLICATE_API}/predictions`, {
     method: "POST",
     headers: {

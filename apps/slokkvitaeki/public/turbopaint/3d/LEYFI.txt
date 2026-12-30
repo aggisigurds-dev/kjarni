@@ -1,0 +1,41 @@
+Þrívíddarhlutir raunmyndarinnar í TurboPaint, hamnum „Hús og breytingar"
+
+EIGIN LÍKÖN (Brunahólf, smíðuð í Blender, engin merki framleiðenda)
+  breyttur, folksbill, jeppi, sendibill, sofi, stoll
+  Dekk, dekkjarekkar, húsið sjálft og skiltin eru teiknuð í kóðanum (lib/board/raunmynd-vel.ts).
+
+CC0-LÍKÖN (einfölduð fyrir vafra; höfunda þarf ekki að geta en það er gert hér)
+  brettarekki      Universal City H229 · Pallet rack · Horrd · https://horrd.com/asset/universal-city-h229-pallet-rack-cc0
+  bretti           Universal City H228 · Freight pallet · Horrd · https://horrd.com/asset/universal-city-h228-freight-pallet-cc0
+  felga            Universal City H430 · Alloy wheel · Horrd · https://horrd.com/asset/universal-city-h430-alloy-wheel-cc0
+  handrid          Universal City H221 · Pedestrian railing · Horrd · https://horrd.com/asset/universal-city-h221-pedestrian-railing-cc0
+  hillur           Universal Home · Garage and garden — Garage shelving · Horrd · https://horrd.com/asset/universal-home-965-collection39-cc0
+  hurdarblad       Universal City H015 · Overhead sectional door · Horrd · https://horrd.com/asset/universal-city-h015-overhead-sectional-door-cc0
+  hurdarkarmur     Universal City H015 · Overhead sectional door · Horrd · https://horrd.com/asset/universal-city-h015-overhead-sectional-door-cc0
+  jafnvaegisvel    Universal City H322 · Wheel balancer · Horrd · https://horrd.com/asset/universal-city-h322-wheel-balancer-cc0
+  kaffivel         Universal City H423 · Convenience coffee counter · Horrd · https://horrd.com/asset/universal-city-h423-convenience-coffee-counter-cc0
+  kassi            cardboard_box_01 · Rahul Chaudhary · https://polyhaven.com/a/cardboard_box_01
+  kollur           Universal City H094 · Rolling stool · Horrd · https://horrd.com/asset/universal-city-h094-rolling-stool-cc0
+  loftpressa       Universal City H197 · Air compressor · Horrd · https://horrd.com/asset/universal-city-h197-air-compressor-cc0
+  lyfta_armar      Universal City H193 · Vehicle lift · Horrd · https://horrd.com/asset/universal-city-h193-vehicle-lift-cc0
+  lyfta_sula       Universal City H193 · Vehicle lift · Horrd · https://horrd.com/asset/universal-city-h193-vehicle-lift-cc0
+  lyftari          Universal City H226 · Forklift · Horrd · https://horrd.com/asset/universal-city-h226-forklift-cc0
+  oliubrusi        Universal City H428 · Engine oil jug · Horrd · https://horrd.com/asset/universal-city-h428-engine-oil-jug-cc0
+  oliuvagn         Universal City H320 · Oil drain trolley · Horrd · https://horrd.com/asset/universal-city-h320-oil-drain-trolley-cc0
+  planta           Universal Home · Plants — Fiddle leaf fig in ivory planter · Horrd · https://horrd.com/asset/universal-home-162-plants-cc0
+  polli            Universal City H175 · Protective bollard · Horrd · https://horrd.com/asset/universal-city-h175-protective-bollard-cc0
+  sjonvarp         Universal Home · Electronics — Thin flat screen television with feet · Horrd · https://horrd.com/asset/universal-home-101-electronics-cc0
+  skjar            Universal Home · Electronics — Desktop widescreen monitor on stand · Horrd · https://horrd.com/asset/universal-home-109-electronics-cc0
+  slokkvitaeki     korean_fire_extinguisher_01 · UM JOORIN · https://polyhaven.com/a/korean_fire_extinguisher_01
+  sorptunna        Universal City H206 · Wheelie bin · Horrd · https://horrd.com/asset/universal-city-h206-wheelie-bin-cc0
+  umfelgunarvel    Universal City H194 · Tire changer · Horrd · https://horrd.com/asset/universal-city-h194-tire-changer-cc0
+  vatnsvel         Universal Home · Large appliances — Water dispenser · Horrd · https://horrd.com/asset/universal-home-340-collection7-cc0
+  verkfaeraskapur  Universal Home · Garage and garden — Tool chest · Horrd · https://horrd.com/asset/universal-home-962-collection39-cc0
+  verkfaeraveggur  Universal Home · Garage and garden — Pegboard tool wall · Horrd · https://horrd.com/asset/universal-home-963-collection39-cc0
+  vinnubord        Universal Home · Garage and garden — Workbench · Horrd · https://horrd.com/asset/universal-home-961-collection39-cc0
+
+ÁFERÐIR OG HIMINN í myndir/: Poly Haven (polyhaven.com), CC0.
+
+FORRIT
+  GLTFLoader.js        three.js r128, MIT, Copyright 2010-2021 three.js authors
+  meshopt_decoder.js   meshoptimizer, MIT, Copyright (C) 2016-2026 Arseny Kapoulkine

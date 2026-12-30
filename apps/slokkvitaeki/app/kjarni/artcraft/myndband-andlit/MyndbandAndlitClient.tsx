@@ -113,11 +113,11 @@ export default function MyndbandAndlitClient() {
   });
 
   async function pollStatus(predictionId: string, submittedAt: number) {
-    const maxWait = 10 * 60 * 1000;
+    const maxWait = 2 * 60 * 60 * 1000;
     const elapsed = Date.now() - submittedAt;
     if (elapsed > maxWait) {
       setBusy(false);
-      setError("Tímamörk — Replicate skilaði ekki innan 10 mínútna.");
+      setError("Tímamörk — Replicate skilaði ekki innan 2 klst.");
       return;
     }
     try {
@@ -377,7 +377,7 @@ export default function MyndbandAndlitClient() {
             </button>
             {busy && (
               <p className="ac-hint" style={{ marginTop: 8, fontSize: 12, opacity: 0.7 }}>
-                Vinnsla getur tekið 2-10 mín eftir videoe-lengd — ekki loka síðunni.
+                Vinnsla getur tekið 2-10 mín eftir lengd myndbands — ekki loka síðunni.
               </p>
             )}
           </section>

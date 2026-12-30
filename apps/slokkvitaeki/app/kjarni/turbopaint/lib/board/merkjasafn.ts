@@ -82,6 +82,8 @@ export const STIMPLAR: Stimpill[] = [
   { id: "segull", nafn: "Segulloki", stutt: "SG", litur: "#c93c1d", glyff: "magnet" },
   // 15.10.2026 (Agnar, skýringar Trönuhrauns 10): BO = björgunarop — opnanlegur gluggi sem flóttaleið.
   { id: "bjorgunarop", nafn: "Björgunarop", stutt: "BO", litur: "#15803d", glyff: "window" },
+  // 557 (Herbergi á hótelum): númerið stendur í `nr` merkisins og er miðinn undir tákninu
+  { id: "herbergi", nafn: "Herbergi / íbúð", stutt: "HB", litur: "#15803d", glyff: "pin" },
 ];
 
 /** 433 TAEKI_TAKN — tækjategundirnar. */
@@ -109,6 +111,7 @@ export const SJALF: Record<string, Glyff> = {
   bjalla: "alarm",
   segull: "magnet",
   bjorgunarop: "window",
+  herbergi: "pin",
 };
 
 export interface Litur {
@@ -140,6 +143,7 @@ export const LITIR: Record<string, Litur> = {
   handbodi: { bg: "#f57c00", fg: "#fff" },
   bjorgunarop: { bg: "#15803d", fg: "#fff" },
   annad: { bg: "#e11d2e", fg: "#fff" },
+  herbergi: { bg: "#15803d", fg: "#fff" },
 };
 
 /** 434 STIMPIL_LYKILL — `sign` í teikning_bord → lykill. */
@@ -155,6 +159,7 @@ export const STIMPIL_LYKILL: Record<string, string> = {
   bjalla: "bjalla",
   segull: "segull",
   bjorgunarop: "bjorgunarop",
+  herbergi: "herbergi", // 557 teiknar kassann sjálft í appinu; hér dugar pinni með númerinu
 };
 
 /** Tegundir TÆKJA (uttaeki.type → lykill). 15.10.2026 (Agnar: „búnaður … síðan getur maður tengt það við tækin sjálf"):
@@ -191,6 +196,12 @@ export function erStimpilMerki(m: { kind?: string; unitId?: unknown } | null | u
  * — haldi þeim). ALDREI skráð tæki: telst hvorki í tækjatalningu né sem staðsett tæki. */
 export function erNyttLykill(unitId: unknown): boolean {
   return typeof unitId === "string" && unitId.startsWith("n:");
+}
+
+/** Tillaga Arnolds úr búnaðargreiningunni (`n:<lykill>:gt…`, appið 478): „hér ætti að vera tæki“. Ekki tæki, telst sér, og
+ * verður aldrei sjálfkrafa að skráðu tæki við vistun; hana samþykkir eigandinn í Teikning-glugganum. */
+export function erTillagaArnolds(unitId: unknown): boolean {
+  return typeof unitId === "string" && /^n:[a-z0-9]+:gt/.test(unitId);
 }
 
 export function erNyttMerki(m: { nytt?: unknown; unitId?: unknown } | null | undefined): boolean {
@@ -537,8 +548,19 @@ export function afskraRaunMyndir(f: () => void): () => void {
   };
 }
 
+/** Tækið vantar á staðinn (433 `vantar`): sama útlit og 434 — rauða myndin verður fjólublá, platan fjólublá. */
+export const VANTAR_SIA = "hue-rotate(285deg) saturate(1.1)";
+export const VANTAR_LITUR = "#7b1fa2";
+
 /** Raunsæ mynd tákns miðjuð á (x, y); false ef lykillinn á enga mynd eða hún er ekki hlaðin enn. */
-export function teiknaRaun(ctx: CanvasRenderingContext2D, lykill: string, x: number, y: number, size: number): boolean {
+export function teiknaRaun(
+  ctx: CanvasRenderingContext2D,
+  lykill: string,
+  x: number,
+  y: number,
+  size: number,
+  vantar?: boolean
+): boolean {
   const n = RAUN_MYND[lykill];
   if (!n) return false;
   const i = raunMynd(n);
@@ -557,6 +579,7 @@ export function teiknaRaun(ctx: CanvasRenderingContext2D, lykill: string, x: num
   ctx.shadowColor = "rgba(0,0,0,.55)";
   ctx.shadowBlur = Math.max(3, size * 0.22) * m;
   ctx.shadowOffsetY = Math.max(1, size * 0.06) * m;
+  if (vantar) ctx.filter = VANTAR_SIA;
   ctx.drawImage(i, x - w / 2, y - h / 2, w, h);
   ctx.restore();
   return true;
@@ -570,11 +593,13 @@ export function teiknaLykil(
   y: number,
   size: number,
   rot?: number,
-  color?: string | null
+  color?: string | null,
+  vantar?: boolean
 ) {
-  if (teiknaRaun(ctx, lykill, x, y, size)) return;
+  if (teiknaRaun(ctx, lykill, x, y, size, vantar)) return;
   const f = faerslaLykils(lykill);
-  const litur = color ? liturLykils(lykill, color) : f ? f.litur : liturLykils(lykill);
+  const grunnur = color ? liturLykils(lykill, color) : f ? f.litur : liturLykils(lykill);
+  const litur = vantar ? { ...grunnur, bg: VANTAR_LITUR } : grunnur;
   teiknaTakn(ctx, glyffLykils(lykill), litur, x, y, size, rot);
 }
 

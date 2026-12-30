@@ -1,13 +1,16 @@
 /** Breyta mynd — þrjú mynd→mynd líkön á Replicate undir sameiginlegri UI:
  *   headshot   flux-kontext-apps/professional-headshot — hvaða mynd sem er
  *              → faglegt headshot (hárgreiðsla, stúdíó-ljós, bakgrunnur).
- *   bakgrunnur bria/generate-background — skiptir út bakgrunni með texta.
- *   pruna      prunaai/p-image-edit — hraðvirkt (<1s), ódýrt ($0.01) multi-image
- *              edit; passar vel í ítrun og tilraunir.
+ *   bakgrunnur bria/generate-background + klipping — nýr bakgrunnur, forgrunnur
+ *              úr frumritinu.
+ *   pruna      Hraðbreyta: FLUX Kontext gæði sjálfgefið; Pruna p-image-edit
+ *              sem hraðlíkan (lágupplausn).
  *
  * Hvert líkan á sinn eigin API-endapunkt (/api/breyta/<mode>/route.ts) og
  * sínar eigin stillingar; þetta skjal pakkar þeim saman í sameiginlegan
  * aðferða-radio og sameiginlega settings-geymslu í localStorage. */
+
+import { DEFAULT_EDIT_ENGINE, DEFAULT_KEEP_FOREGROUND, isEditEngine, type EditEngine } from "./editQuality";
 
 export const BREYTA_MODES = ["headshot", "bakgrunnur", "pruna"] as const;
 export type BreytaMode = (typeof BREYTA_MODES)[number];
@@ -20,13 +23,13 @@ export const BREYTA_MODE_LABELS: Record<BreytaMode, { label: string; hint: strin
   },
   bakgrunnur: {
     label: "Breyta bakgrunni",
-    hint: "Lýstu nýjum bakgrunni í texta — líkanið heldur persónunni/vörunni (bria/generate-background).",
-    costHint: "~$0.04/mynd, 10–15s.",
+    hint: "Lýstu nýjum bakgrunni í texta. Upprunalega persónan/varan er klippt út og límd ofan á svo forgrunnurinn haldi gæðunum (bria/generate-background + klipping).",
+    costHint: "~$0.04/mynd + klipping, 10–20s.",
   },
   pruna: {
     label: "Hraðbreyta",
-    hint: "Multi-image edit undir sekúndu, 45M+ keyrslur — segðu bara hvað á að breyta (prunaai/p-image-edit).",
-    costHint: "~$0.01/mynd, <1s.",
+    hint: "Breyttu myndinni með texta. Sjálfgefið er FLUX Kontext + upprunalegur forgrunnur — Pruna-hraðlíkanið er valfrjálst og skilar lágupplausn.",
+    costHint: "Kontext ~$0.025 / 4–8s. Pruna ~$0.01 / <1s og ~150–300 kB nema forgrunnur sé varðveittur.",
   },
 };
 
@@ -64,17 +67,21 @@ export const DEFAULT_BACKGROUND_SETTINGS: BackgroundSettings = {
 };
 export const BACKGROUND_SETTINGS_KEY = "kjarni_private_breyta_background_settings";
 
-// Pruna
-// Replicate default fyrir turbo-param er TRUE sem gaf aðeins ~150-300kb
-// myndir út (lágupplausn). Routinn okkar hardcoder turbo: false ALLTAF
-// — notandi þarf ekki að hugsa um þennan toggle, Kjarni fer alltaf á
-// fullgæði. Fyrir hraða á einföldum breytingum er pruna samt enn <1s.
+// Pruna / Kontext
+// p-image-edit skilar ~150–300 kB JPEG jafnvel með turbo:false (líkanið
+// vinnur í ~1 MP). Sjálfgefið er því FLUX.1 Kontext [dev] (PNG) og
+// keepForeground: upprunalegu punktarnir á persónunni/vörunni eru límdir
+// ofan á. Hraðlíkanið er enn í boði fyrir ítrun.
 export type PrunaSettings = {
   prompt: string;
+  engine: EditEngine;
   // Þegar ON keyrir noahgsolomon/face-swap eftir pruna og setur upprunalega
   // andlitið aftur á útkomuna. Pixel-perfect andlit en tvöfaldar kostnað og
   // tíma. Sama mynstur og Endurljós preserveFace.
   preserveFace: boolean;
+  // Klippa frumritið og líma forgrunninn ofan á útkomuna í upprunalegri
+  // upplausn. Sjálfgefið ON — slökktu aðeins ef þú ert að breyta fötum/búk.
+  keepForeground: boolean;
   // Þegar ON keyrir topazlabs/image-upscale 2x í lokin — notandi fær útkomuna
   // strax í fullgæða án þess að þurfa að skipta um tól. Bætir ~45s í run.
   autoUpscale: boolean;
@@ -83,7 +90,9 @@ export type PrunaSettings = {
 };
 export const DEFAULT_PRUNA_SETTINGS: PrunaSettings = {
   prompt: "remove the background and put the subject on a clean white background",
+  engine: DEFAULT_EDIT_ENGINE,
   preserveFace: false,
+  keepForeground: DEFAULT_KEEP_FOREGROUND,
   autoUpscale: false,
   disableSafetyChecker: false,
   seed: -1,
@@ -139,10 +148,15 @@ export function normalizePrunaSettings(raw: Partial<PrunaSettings>): PrunaSettin
   const src = raw || {};
   return {
     prompt: typeof src.prompt === "string" ? src.prompt : DEFAULT_PRUNA_SETTINGS.prompt,
+    engine: isEditEngine(src.engine) ? src.engine : DEFAULT_PRUNA_SETTINGS.engine,
     preserveFace:
       typeof src.preserveFace === "boolean"
         ? src.preserveFace
         : DEFAULT_PRUNA_SETTINGS.preserveFace,
+    keepForeground:
+      typeof src.keepForeground === "boolean"
+        ? src.keepForeground
+        : DEFAULT_PRUNA_SETTINGS.keepForeground,
     autoUpscale:
       typeof src.autoUpscale === "boolean"
         ? src.autoUpscale

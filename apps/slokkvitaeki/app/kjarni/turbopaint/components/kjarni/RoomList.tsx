@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus } from "lucide-react";
+import { Pentagon, Plus, SquareDashedMousePointer } from "lucide-react";
 import {
   DEFAULT_ROOM_NAME,
   ROOM_COLORS,
@@ -8,19 +8,21 @@ import {
   roomOfSelection,
 } from "../../lib/board/rooms";
 import { useBoardStore } from "../../lib/board/store";
+import { useMaelistikur } from "../../lib/board/maelistikur-stada";
 import { CustomColorSwatch } from "./ColorPicker";
-import { Button } from "../ui/button";
-import { Input } from "../ui/input";
-import { Slider } from "../ui/slider";
+import { Button } from "@kjarni/ui/components/button";
+import { Input } from "@kjarni/ui/components/input";
+import { Slider } from "@kjarni/ui/components/slider";
 import { RoomGataStepper } from "./RoomGataStepper";
 
-export function RoomList({ onFocusObject }: { onFocusObject?: (id: string) => void }) {
+export function RoomList({ onFocusObject, onFinnaRymi }: { onFocusObject?: (id: string) => void; onFinnaRymi?: () => void }) {
   const objects = useBoardStore((s) => s.objects);
   const selectedIds = useBoardStore((s) => s.selectedIds);
   const tool = useBoardStore((s) => s.tool);
   const draftId = useBoardStore((s) => s.roomDraftGroupId);
   const roomStyle = useBoardStore((s) => s.roomStyle);
   const rooms = listRooms(objects);
+  const stikur = useMaelistikur((s) => s.synilegar);
   const drafting = tool === "room" || Boolean(draftId);
   const draftBoxes = draftId ? (rooms.find((r) => r.key === draftId)?.ids.length ?? 0) : 0;
   const selectedRoom = roomOfSelection(objects, selectedIds);
@@ -33,9 +35,21 @@ export function RoomList({ onFocusObject }: { onFocusObject?: (id: string) => vo
   return (
     <div className="mb-5 border-b border-white/8 pb-4">
       <div className="mb-2 text-[11px] font-medium tracking-[0.12em] text-[#FE653F]">RÝMI</div>
+      {onFinnaRymi ? (
+        <button
+          type="button"
+          data-finna-rymi
+          title="Lokuðu hólfin milli veggjanna verða rými með m². Þú sérð tillöguna og samþykkir fyrst."
+          className="mb-2 flex min-h-11 w-full items-center justify-center gap-1.5 rounded-md bg-[#c2410c] px-2 text-[13px] font-semibold text-white hover:bg-[#9a3412] active:translate-y-px"
+          onClick={onFinnaRymi}
+        >
+          <SquareDashedMousePointer className="size-4" aria-hidden="true" />
+          Finna rými úr veggjum
+        </button>
+      ) : null}
       <p className="mb-2 text-[11px] leading-relaxed text-stone-500">
-        Óreglulegt rými: teiknaðu nokkra kassa, svo Búa til. Nafn, litur og gata eftir stillast
-        hér.
+        Óreglulegt rými: smelltu á hornin eitt af öðru (eða teiknaðu nokkra kassa). Nafn, litur og
+        gata eftir stillast hér.
       </p>
       {drafting ? (
         <div className="mb-2 space-y-2 rounded-md border border-[#FE653F]/40 bg-[#FE653F]/10 px-2 py-2">
@@ -73,6 +87,16 @@ export function RoomList({ onFocusObject }: { onFocusObject?: (id: string) => vo
           rými
         </button>
       )}
+      {tool !== "roomPoly" && !drafting ? (
+        <button
+          type="button"
+          className="mb-2 flex w-full items-center justify-center gap-1 rounded-md border border-white/10 bg-white/5 px-2 py-1.5 text-[12px] font-medium text-stone-200 hover:bg-white/10 hover:text-white"
+          onClick={() => useBoardStore.getState().startRoomPoly()}
+        >
+          <Pentagon className="size-3.5" />
+          rými með hornum
+        </button>
+      ) : null}
       {editor && !drafting ? (
         <label className="mb-2 block space-y-1">
           <div className="text-[11px] text-stone-500">Nafn</div>
@@ -158,6 +182,17 @@ export function RoomList({ onFocusObject }: { onFocusObject?: (id: string) => vo
           </label>
         </div>
       ) : null}
+      {objects.some((o) => o.type === "rect" && o.isRoom && o.horn) ? (
+        <label className="mb-1 flex min-h-11 cursor-pointer items-center gap-2 rounded-md px-1 text-[12px] text-stone-200 hover:bg-white/5">
+          <input
+            type="checkbox"
+            data-maelistikur
+            checked={stikur}
+            onChange={(e) => useMaelistikur.getState().setjaSynilegar(e.target.checked)}
+          />
+          Sýna breidd og lengd inni í rýmum
+        </label>
+      ) : null}
       <div className="space-y-0.5">
         {rooms.map((room) => {
           const active = selectedIds.some((id) => room.ids.includes(id));
@@ -198,7 +233,7 @@ export function RoomList({ onFocusObject }: { onFocusObject?: (id: string) => vo
                 </span>
               ) : null}
               {room.ids.length > 1 ? (
-                <span className="text-[10px] text-stone-600">{room.ids.length} kassar</span>
+                <span className="text-[10px] text-stone-600">{room.ids.length} hlutar</span>
               ) : null}
             </button>
           );

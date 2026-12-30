@@ -1,5 +1,5 @@
 import { del, get, set } from "idb-keyval";
-import { festaIGeymslu, getAssetBlob, hydrateAssets, putAsset } from "./assets";
+import { erAllarMyndirGeymdar, festaIGeymslu, getAssetBlob, hydrateAssets, putAsset, vistaAssetStadbundid } from "./assets";
 import { createDemoBoard } from "./demo-board";
 import { newId } from "./ids";
 import { erSkodun, useSkodun, type ThjalfunMerki } from "./skodun";
@@ -30,9 +30,29 @@ interface BoardIndex {
   boards: BoardListEntry[];
 }
 
+// EFNI OG AUÐKENNI FYLGJAST AÐ (30.12.2026, gagnatap í framleiðslu): `currentBoardId` á efnið sem er í store. Áður færðist
+// auðkennið strax við opnun en efni fyrra borðsins stóð áfram á meðan beðið var eftir skýinu; vistun eða ýting á þeim tíma
+// skrifaði efni A yfir borð B. Reglurnar:
+//   1. Auðkennið breytist AÐEINS í skiptaUm() (eða þar sem efnið í store tilheyrir nýja auðkenninu þegar) og alltaf í sama
+//      tifi og efnið — ekkert `await` á milli. null = efnið í store tilheyrir engu borði og má hvergi skrifast.
+//   2. Hvert fall sem bíður (await) heldur utan um {id, doc} frá því áður og les ekki currentBoardId aftur á eftir nema til
+//      að athuga hvort borðið sé enn opið.
+//   3. Óýtt vinna borðs sem er yfirgefið fer í `bidYting` undir SÍNU auðkenni (kvedjaBord).
 let currentBoardId: string | null = null;
+/** Hækkar við hverja beiðni um opnun: hægari, eldri opnun sem svarar á eftir nýrri er hent. */
+let opnunNr = 0;
+/** Hækkar í hvert sinn sem skipt er um borð í store. */
+let setaNr = 0;
+/** Borð sem var opnað úr tækinu og skýið á eftir að svara um: ekki ýtt fyrr en vitað er hvort skýið á nýrri útgáfu. */
+let bidurSkys: string | null = null;
+/** Óýtt efni borða sem eru ekki lengur opin. Lifir í minni; skjalið er líka vistað í tækið, svo opnun borðsins ýtir því. */
+const bidYting = new Map<string, BoardDocument>();
+/** Borð sem þetta tæki er að eyða („reynir": skýið hefur ekki svarað) eða hefur eytt — ekkert má skrifa þau aftur. */
+const eydd = new Map<string, "reynir" | "eytt">();
+let ytirId: string | null = null;
 let uploadedAssets: Set<string> | null = null;
 let pushTimer: number | undefined;
+let saveTimer: number | undefined;
 let pushInFlight = false;
 let pushAgain = false;
 let listenersInstalled = false;
@@ -44,6 +64,48 @@ let listenersInstalled = false;
 let lastContentJson = "";
 let lastUpdatedAt = "";
 let dirtySincePush = false;
+
+// Eyðing milli tækja. Borði er mjúk-eytt (deleted=true) en pushBoard skrifar deleted=false — án varnar lifnaði eytt borð
+// við í hvert sinn sem ANNAÐ tæki opnaði sitt eintak (t.d. síðasta opna borðið við ræsingu). `eyttISkyi` man að röð opna
+// borðsins er eydd í skýinu og hvaða útgáfu hún bar þá; `ovisstUmSky` er borð sem var opnað án þess að skýið svaraði
+// (án nets) — fyrsta ýtingin spyr þá fyrst. Hvort tveggja er lyklað á auðkenni, svo ný borð þurfa enga núllstillingu.
+let eyttISkyi: { id: string; kl: string } | null = null;
+let ovisstUmSky: string | null = null;
+
+// Nýtt, autt borð sem ekkert hefur verið gert við lifir aðeins í minni (Agnar 05.11.2026: „ef maður opnar eitthvað þá
+// verður borð sem er bara þarna"): engin færsla á tækinu né röð í skýinu fyrr en eitthvað er sett á það eða því gefið
+// nafn. Yfirgefið autt borð hverfur þá af sjálfu sér.
+let obirt: { id: string; nafn: string } | null = null;
+
+function erObirt(): boolean {
+  if (!obirt || obirt.id !== currentBoardId) return false;
+  const s = useBoardStore.getState();
+  if (!s.objects.length && s.name === obirt.nafn) return true;
+  obirt = null;
+  return false;
+}
+
+/** Er tímastimpill `a` ÖRUGGLEGA nýrri en `b`? Tölulegur samanburður: staðbundin skjöl bera `…Z` en skýið skilar
+ * `…+00:00` með styttum sekúndubrotum, svo strengjasamanburður er ónothæfur þvert á þau. Vanti annan eða sé hann
+ * óþáttanlegur er svarið nei. */
+export function erNyrra(a: string | null | undefined, b: string | null | undefined): boolean {
+  const ta = a ? Date.parse(a) : NaN;
+  const tb = b ? Date.parse(b) : NaN;
+  return Number.isFinite(ta) && Number.isFinite(tb) && ta > tb;
+}
+
+/** Er `a` ÖRUGGLEGA ekki nýrri en `b` (báðir þekktir og a ≤ b)? Ekki það sama og !erNyrra: óvissa er nei í báðum. */
+function erEkkiNyrra(a: string | null | undefined, b: string | null | undefined): boolean {
+  const ta = a ? Date.parse(a) : NaN;
+  const tb = b ? Date.parse(b) : NaN;
+  return Number.isFinite(ta) && Number.isFinite(tb) && ta <= tb;
+}
+
+function bita<T>(a: T[], n: number): T[][] {
+  const ut: T[][] = [];
+  for (let i = 0; i < a.length; i += n) ut.push(a.slice(i, i + n));
+  return ut;
+}
 
 /** Ský-lestur má ALDREI halda hydration í gíslingu: fetch hefur ekkert
  * sjálfgefið tímamark, svo hangandi net (símkerfi á flakki) myndi annars
@@ -82,12 +144,28 @@ async function writeIndex(index: BoardIndex) {
   await set(INDEX_KEY, index);
 }
 
-async function rememberBoard(entry: BoardListEntry, makeCurrent: boolean) {
-  const index = await readIndex();
-  const rest = index.boards.filter((b) => b.id !== entry.id);
-  await writeIndex({
-    currentId: makeCurrent ? entry.id : index.currentId,
-    boards: [entry, ...rest],
+// Lestur + skrif listans eru tvö skref: tvær breytingar samtímis (fyrra borð vistað um leið og næsta opnast) myndu annars
+// éta hvor aðra. Þær fara í röð.
+let indexRod: Promise<unknown> = Promise.resolve();
+function breytaIndex(breyta: (index: BoardIndex) => BoardIndex): Promise<BoardIndex> {
+  const p = indexRod.then(async () => {
+    const nyr = breyta(await readIndex());
+    await writeIndex(nyr);
+    return nyr;
+  });
+  indexRod = p.catch(() => {});
+  return p;
+}
+
+/** `makeCurrent` sem fall er lesið þegar skrifað er — borðið getur hafa verið yfirgefið á meðan beðið var. */
+async function rememberBoard(entry: BoardListEntry, makeCurrent: boolean | (() => boolean)) {
+  await breytaIndex((index) => {
+    if (eydd.get(entry.id) === "eytt") return index;
+    const nuverandi = typeof makeCurrent === "function" ? makeCurrent() : makeCurrent;
+    return {
+      currentId: nuverandi ? entry.id : index.currentId,
+      boards: [entry, ...index.boards.filter((b) => b.id !== entry.id)],
+    };
   });
 }
 
@@ -131,6 +209,85 @@ function applyDoc(doc: BoardDocument) {
   });
 }
 
+/** Hefur efnið breyst frá síðustu vistun? Uppfærir þá grunnlínuna og tímastimpilinn (sjá lastContentJson). */
+function skraBreytingu(): boolean {
+  const content = contentSnapshot();
+  if (content === lastContentJson) return false;
+  lastContentJson = content;
+  lastUpdatedAt = new Date().toISOString();
+  dirtySincePush = true;
+  return true;
+}
+
+/** Borð á útleið úr store: það sem var ekki komið í tækið er vistað og það sem var óýtt fer í biðröð, hvort tveggja undir
+ * auðkenni ÞESS. Samstillt (ekkert await) — kallað rétt áður en store fær annað efni. */
+function kvedjaBord() {
+  const id = currentBoardId;
+  if (typeof window !== "undefined") {
+    window.clearTimeout(saveTimer);
+    window.clearTimeout(pushTimer);
+  }
+  if (!id || erSkodun() || erObirt()) return;
+  const breytt = skraBreytingu();
+  const doc = docFromState();
+  if (breytt) {
+    void (async () => {
+      await set(boardKey(id), doc);
+      await rememberBoard({ id, name: doc.name, updatedAt: doc.updatedAt ?? "" }, () => currentBoardId === id);
+    })().catch(() => {}); // tækið tók ekki við (fullt): ýtingin í skýið stendur
+  }
+  if (dirtySincePush && !eydd.has(id)) {
+    bidYting.set(id, doc);
+    schedulePush();
+  }
+}
+
+/** EINA leiðin til að setja annað efni í store: kveður fyrra borðið og skiptir um auðkenni og efni í sama tifi. */
+function skiptaUm(id: string | null, setjaEfni: () => void) {
+  kvedjaBord();
+  haettaSkodun();
+  opnunNr++;
+  setaNr++;
+  currentBoardId = id;
+  bidurSkys = null;
+  lastContentJson = "";
+  lastUpdatedAt = "";
+  dirtySincePush = false;
+  if (id) {
+    bidYting.delete(id); // borðið er aftur opið: héðan ræður efnið í store (skjalið er í tækinu)
+    eydd.delete(id);
+  }
+  setjaEfni();
+  useBoardStore.getState().setSyncState("idle");
+}
+
+/** Autt borð sem lifir aðeins í minni þar til eitthvað er gert við það (erObirt). */
+function opnaAuttBord(nafn: string) {
+  const id = newId();
+  skiptaUm(id, () =>
+    useBoardStore.getState().replaceBoard({
+      name: nafn,
+      objects: [],
+      camera: { x: 80, y: 80, scale: 1 },
+      pixelsPerMeter: null,
+      grid: true,
+      snap: true,
+    })
+  );
+  obirt = { id, nafn };
+}
+
+/** Borð náðist ekki eða er ekki til. Skilaboðin eru ætluð notandanum; fyrra borð er þá enn opið. */
+export class BordNadistEkki extends Error {
+  constructor(
+    skilabod: string,
+    readonly netvilla: boolean
+  ) {
+    super(skilabod);
+    this.name = "BordNadistEkki";
+  }
+}
+
 async function ensureAssetsLocal(doc: BoardDocument) {
   const ids = doc.assetIds ?? [];
   await hydrateAssets(ids);
@@ -139,7 +296,8 @@ async function ensureAssetsLocal(doc: BoardDocument) {
     try {
       const res = await fetch(assetPublicUrl(id));
       if (!res.ok) continue;
-      await putAsset(id, await res.blob());
+      // Óháð skoðun: skoðun getur enn verið opin á meðan borðið sem tekur við er sótt
+      await vistaAssetStadbundid(id, await res.blob());
     } catch {
       // offline — the plan renders when the asset next syncs
     }
@@ -170,6 +328,105 @@ async function loadUploadedSet() {
     uploadedAssets = new Set((await get<string[]>(UPLOADED_KEY)) ?? []);
   }
   return uploadedAssets;
+}
+
+// ── „Sækja fyrir offline" ────────────────────────────────────────────────────────────────────────────────────────
+// Hnappur í borðalistanum (TopBar) tryggir að tiltekið borð sé TIL FULLS í símanum: doc-ið í IndexedDB OG allar myndir
+// þess — bæði teikningamyndin sem borðið sýnir OG þunga frumritið (TIF/PDF) sem greining notar, sem er annars aldrei sótt
+// við opnun. Þannig opnast borðið og vinnst án nets, og AI-greining virkar líka ef Agnar nær í hana áður en hann fer.
+
+/** Öll eigna-id borðsins (teikningamyndir + frumrit), án tvítaka. */
+export function bordAssetIds(doc: BoardDocument): string[] {
+  return [...new Set([...(doc.assetIds ?? []), ...(doc.frumAssetIds ?? [])])];
+}
+
+/** Tryggir að blob fyrir ÖLL uppgefin id séu staðbundin (IndexedDB) — sækir úr skýinu það sem vantar. Skrifar óháð
+ *  skoðunarham (vistaAssetStadbundid). Skilar þeim id sem náðust ekki (t.d. án nets). */
+async function ensureIdsLocal(ids: string[]): Promise<string[]> {
+  await hydrateAssets(ids);
+  const vantar: string[] = [];
+  for (const id of ids) {
+    if (getAssetBlob(id)) continue;
+    try {
+      const res = await fetch(assetPublicUrl(id));
+      if (!res.ok) {
+        vantar.push(id);
+        continue;
+      }
+      await vistaAssetStadbundid(id, await res.blob());
+    } catch {
+      vantar.push(id);
+    }
+  }
+  return vantar;
+}
+
+/** Nær í doc borðsins til að geyma það án nets — og tryggir að staðbundna eintakið sé NÝJASTA útgáfan. Áður var
+ * staðbundna eintakinu skilað óséðu ef það var til, svo „smelltu til að uppfæra" uppfærði aldrei skjalið: tæki sem átti
+ * eldra eintak sýndi ✓ en opnaði gömlu útgáfuna án nets. Reglan er sú sama og í openBoardId (LWW): skýið vinnur aðeins
+ * ef það er nýrra, svo óýtt vinna á þessu tæki tapast aldrei. Án nets: staðbundna eintakið eins og það er.
+ * `uppfaert` = eldra eintaki var skipt út fyrir nýrri útgáfu úr skýinu. */
+async function naBordDoc(id: string): Promise<{ doc: BoardDocument | null; uppfaert: boolean }> {
+  if (id === currentBoardId) {
+    // Opna borðið: minnið er sannleikurinn hér. pullIfNewer dregur nýrri útgáfu úr skýinu (nema óýtt vinna bíði).
+    const fyrir = lastUpdatedAt;
+    await pullIfNewer();
+    let doc = (await get<BoardDocument>(boardKey(id))) ?? null;
+    if (!doc) {
+      await persistBoard();
+      doc = (await get<BoardDocument>(boardKey(id))) ?? null;
+    }
+    return { doc, uppfaert: lastUpdatedAt !== fyrir };
+  }
+  const local = (await get<BoardDocument>(boardKey(id))) ?? null;
+  const sb = getSupabase();
+  if (!sb) return { doc: local, uppfaert: false };
+  try {
+    if (local?.updatedAt) {
+      // Ódýrt fyrst — aðeins tímastimpill raðarinnar; skjalið sjálft er aðeins sótt ef skýið á nýrri útgáfu
+      const stutt = sb.from("turbopaint_boards").select("updated_at, deleted").eq("id", id);
+      const sig = timeoutSignal(6000);
+      const { data } = await (sig ? stutt.abortSignal(sig) : stutt).maybeSingle();
+      if (!data || data.deleted || !erNyrra(data.updated_at as string, local.updatedAt)) return { doc: local, uppfaert: false };
+    }
+    const query = sb.from("turbopaint_boards").select("doc, updated_at, deleted").eq("id", id);
+    const sig = timeoutSignal(10000);
+    const { data } = await (sig ? query.abortSignal(sig) : query).maybeSingle();
+    if (!data || data.deleted) return { doc: local, uppfaert: false };
+    const doc = data.doc as BoardDocument;
+    const skyKl = doc.updatedAt ?? (data.updated_at as string | undefined) ?? "";
+    if (local?.updatedAt && !erNyrra(skyKl, local.updatedAt)) return { doc: local, uppfaert: false };
+    await set(boardKey(id), doc);
+    return { doc, uppfaert: !!local };
+  } catch {
+    return { doc: local, uppfaert: false };
+  }
+}
+
+/** Gerir borð aðgengilegt án nets: sækir doc + allar myndir (líka frumritið) í IndexedDB og man borðið í staðbundna
+ *  listanum. `ok` er satt þegar ALLT náðist; `vantar` er fjöldi mynda sem náðust ekki (-1 ef borðið sjálft náðist ekki);
+ *  `uppfaert` er satt ef tækið átti eldra eintak sem var skipt út fyrir nýrri útgáfu úr skýinu. */
+export async function g_oraBordOfflineTilbuid(id: string): Promise<{ ok: boolean; vantar: number; uppfaert: boolean }> {
+  const { doc, uppfaert } = await naBordDoc(id);
+  if (!doc) return { ok: false, vantar: -1, uppfaert: false };
+  await rememberBoard(
+    { id, name: doc.name || "TurboPaint", updatedAt: doc.updatedAt ?? new Date().toISOString() },
+    false
+  );
+  const vantar = await ensureIdsLocal(bordAssetIds(doc));
+  return { ok: vantar.length === 0, vantar: vantar.length, uppfaert };
+}
+
+/** Staða borðs án nets — hreint staðbundið (ekkert net):
+ *  "ja"    = doc og allar myndir geymdar OG eintakið er nýjasta útgáfan sem kallarinn veit um (`nyjastaKl`: updatedAt
+ *            borðsins í borðalistanum, sem er sameinaður við skýið);
+ *  "eldri" = allt geymt, en skýið á nýrri útgáfu — án nets opnaðist sú eldri (✓ væri þá ósatt);
+ *  "nei"   = doc eða myndir vantar. */
+export async function offlineStadaBords(id: string, nyjastaKl?: string): Promise<"nei" | "ja" | "eldri"> {
+  const doc = await get<BoardDocument>(boardKey(id));
+  if (!doc) return "nei";
+  if (!(await erAllarMyndirGeymdar(bordAssetIds(doc)))) return "nei";
+  return erNyrra(nyjastaKl, doc.updatedAt) ? "eldri" : "ja";
 }
 
 /** Er eignin þegar í fötunni? HEAD á opinberu slóðina (engin bæti sótt). Föst auðkenni (eignalykill.ts) — sama teikning
@@ -216,45 +473,114 @@ async function pushAssets(doc: BoardDocument) {
   }
 }
 
+/** Skrifar skjal í skýið undir SÍNU auðkenni — les hvorki store né currentBoardId. */
+async function skrifaISky(sb: NonNullable<ReturnType<typeof getSupabase>>, id: string, doc: BoardDocument) {
+  await pushAssets(doc);
+  const upsert = sb.from("turbopaint_boards").upsert({
+    id,
+    name: doc.name,
+    doc,
+    deleted: false,
+    updated_at: doc.updatedAt,
+  });
+  const sig = timeoutSignal(15000);
+  const { error } = await (sig ? upsert.abortSignal(sig) : upsert);
+  if (error) throw error;
+}
+
+async function rodISkyi(sb: NonNullable<ReturnType<typeof getSupabase>>, id: string) {
+  const q = sb.from("turbopaint_boards").select("deleted, updated_at").eq("id", id);
+  const sig = timeoutSignal(6000);
+  const { data, error } = await (sig ? q.abortSignal(sig) : q).maybeSingle();
+  if (error) throw error;
+  return data as { deleted: boolean | null; updated_at: string | null } | null;
+}
+
+/** Opna borðið í skýið. Staða (dirtySincePush, samstillingarljósið) er aðeins snert sé borðið enn opið á eftir. */
+async function ytaOpnaBordinu(sb: NonNullable<ReturnType<typeof getSupabase>>, id: string) {
+  const seta = setaNr;
+  const enn = () => setaNr === seta;
+  const stada = (s: "saving" | "synced" | "idle" | "error") => enn() && useBoardStore.getState().setSyncState(s);
+  const doc = docFromState();
+  const kl = lastUpdatedAt;
+  let saekjaNyrra = false;
+  stada("saving");
+  try {
+    // Upsert skrifar deleted=false — borð sem var eytt á öðru tæki myndi lifna við á ÖLLUM tækjum. Var borðið opnað án
+    // svars frá skýinu (án nets) er spurt fyrst; sé því eytt þar er aðeins ýtt ef hér er vinna NÝRRI en eydda röðin.
+    if (ovisstUmSky === id) {
+      const rod = await rodISkyi(sb, id);
+      if (ovisstUmSky === id) ovisstUmSky = null;
+      if (rod?.deleted) eyttISkyi = { id, kl: rod.updated_at ?? "" };
+      // Skýið á nýrri útgáfu en eintakið sem var opnað án nets: sækja hana, ekki skrifa yfir hana
+      else if (erNyrra(rod?.updated_at, doc.updatedAt)) saekjaNyrra = true;
+    }
+    if (saekjaNyrra || (eyttISkyi?.id === id && !erNyrra(doc.updatedAt, eyttISkyi.kl))) {
+      if (enn() && lastUpdatedAt === kl) dirtySincePush = false;
+      stada("idle");
+      return saekjaNyrra && enn();
+    }
+    if (eyttISkyi?.id === id) eyttISkyi = null; // ný vinna eftir eyðinguna: borðið lifnar við MEÐ henni — engin vinna glatast
+    await skrifaISky(sb, id, doc);
+    // Breyttist borðið á meðan er það enn óýtt (tímamælir næstu ýtingar er þegar kominn af stað)
+    if (enn() && lastUpdatedAt === kl) {
+      dirtySincePush = false;
+      stada("synced");
+    }
+  } catch {
+    stada("error");
+  }
+  return false;
+}
+
+/** Borð sem voru yfirgefin með óýttri vinnu. Skýið er alltaf spurt fyrst: tíminn sem leið (t.d. án nets) getur hafa
+ * fært því nýrri útgáfu eða eyðingu af öðru tæki. Náist ekki í skýið bíður skjalið áfram. */
+async function ytaFyrriBordum(sb: NonNullable<ReturnType<typeof getSupabase>>) {
+  for (const [id, doc] of [...bidYting]) {
+    if (id === currentBoardId || eydd.has(id)) continue;
+    ytirId = id;
+    try {
+      const rod = await rodISkyi(sb, id);
+      if (bidYting.get(id) !== doc || eydd.has(id)) continue;
+      const gildir = !rod || (rod.updated_at ? erNyrra(doc.updatedAt, rod.updated_at) : !rod.deleted);
+      if (gildir) await skrifaISky(sb, id, doc);
+      if (bidYting.get(id) === doc) bidYting.delete(id);
+    } catch {
+      // reynt aftur við næstu ýtingu eða þegar netið kemur
+    }
+  }
+}
+
 async function pushBoard() {
-  // Skoðun: ekkert fer í skýið (hvorki borð né mynd) — fyrr en „Vista sem borð".
-  if (erSkodun()) return;
   const sb = getSupabase();
-  if (!sb || !currentBoardId) return;
+  if (!sb) return;
+  // Skoðun: ekkert fer í skýið (hvorki borð né mynd) — fyrr en „Vista sem borð". Sama um nýtt autt borð (erObirt).
+  // Óýtt vinna borðs sem var opið á UNDAN skoðuninni fer samt sína leið (bidYting).
+  const id = !erSkodun() && !erObirt() && currentBoardId !== bidurSkys ? currentBoardId : null;
+  if (!id && !bidYting.size) return;
   if (pushInFlight) {
     pushAgain = true;
     return;
   }
   pushInFlight = true;
-  useBoardStore.getState().setSyncState("saving");
+  let saekjaNyrra = false;
   try {
-    const doc = docFromState();
-    await pushAssets(doc);
-    const upsert = sb.from("turbopaint_boards").upsert({
-      id: currentBoardId,
-      name: doc.name,
-      doc,
-      deleted: false,
-      updated_at: doc.updatedAt,
-    });
-    const sig = timeoutSignal(15000);
-    const { error } = await (sig ? upsert.abortSignal(sig) : upsert);
-    if (error) throw error;
-    dirtySincePush = false;
-    useBoardStore.getState().setSyncState("synced");
-  } catch {
-    useBoardStore.getState().setSyncState("error");
+    ytirId = id;
+    if (id) saekjaNyrra = await ytaOpnaBordinu(sb, id);
+    await ytaFyrriBordum(sb);
   } finally {
+    ytirId = null;
     pushInFlight = false;
     if (pushAgain) {
       pushAgain = false;
       schedulePush();
     }
   }
+  if (saekjaNyrra) await pullIfNewer();
 }
 
 function schedulePush() {
-  if (typeof window === "undefined" || erSkodun()) return;
+  if (typeof window === "undefined") return;
   window.clearTimeout(pushTimer);
   pushTimer = window.setTimeout(() => void pushBoard(), 2500);
 }
@@ -262,15 +588,19 @@ function schedulePush() {
 /** Pull the current board from the cloud if a newer copy exists there. */
 export async function pullIfNewer() {
   const sb = getSupabase();
-  if (!sb || !currentBoardId || pushInFlight || erSkodun()) return;
+  const id = currentBoardId;
+  if (!sb || !id || pushInFlight || erSkodun() || erObirt()) return;
+  const seta = setaNr;
   // Óstaðfestar breytingar á þessu tæki eru rétthærri — aldrei draga skýið
-  // yfir vinnu sem hefur ekki náð að ýtast ("datt allt út"-veilan).
-  if (dirtySincePush) return;
+  // yfir vinnu sem hefur ekki náð að ýtast ("datt allt út"-veilan). Athugað aftur eftir hverja bið: á meðan getur
+  // notandinn hafa breytt borðinu eða opnað annað.
+  const maDraga = () => setaNr === seta && !erSkodun() && !dirtySincePush && contentSnapshot() === lastContentJson;
+  if (!maDraga()) return;
   try {
     const query = sb
       .from("turbopaint_boards")
       .select("doc, updated_at, deleted")
-      .eq("id", currentBoardId);
+      .eq("id", id);
     const sig = timeoutSignal(6000);
     const { data } = await (sig ? query.abortSignal(sig) : query).maybeSingle();
     if (!data || data.deleted) return;
@@ -279,17 +609,17 @@ export async function pullIfNewer() {
     // vinnur LWW ranglega) fær aldrei að draga sig yfir borð sem þetta tæki
     // heldur þegar á — t.d. sími með óendurhlaðinn flipa.
     if (!remoteDoc.syncRev) return;
-    const local = await get<BoardDocument>(boardKey(currentBoardId));
+    const local = await get<BoardDocument>(boardKey(id));
     const localTime = local?.updatedAt ?? "";
     const remoteTime = remoteDoc.updatedAt ?? (data.updated_at as string) ?? "";
     if (remoteTime && remoteTime > localTime) {
       await ensureAssetsLocal(remoteDoc);
+      if (!maDraga()) return;
       applyDoc(remoteDoc);
-      await set(boardKey(currentBoardId), remoteDoc);
       lastContentJson = contentSnapshot();
       lastUpdatedAt = remoteTime;
-      dirtySincePush = false;
       useBoardStore.getState().setSyncState("synced");
+      await set(boardKey(id), remoteDoc);
     }
   } catch {
     // quiet — next focus/persist retries
@@ -307,47 +637,122 @@ function installSyncListeners() {
   });
 }
 
-async function openBoardId(id: string, fallbackDoc?: BoardDocument) {
-  currentBoardId = id;
-  const local = (await get<BoardDocument>(boardKey(id))) ?? fallbackDoc ?? null;
-  if (local) {
-    await ensureAssetsLocal(local);
-    applyDoc(local);
-  }
-  let applied = local;
+/** Opnar borð. Fyrra borð er opið — með sínu efni og sinni vistun — þar til efni nýja borðsins er KOMIÐ. Náist það ekki kastar
+ * fallið BordNadistEkki og ekkert breytist (sé ekkert borð opið kemur autt). Skilar false hafi önnur opnun tekið við á meðan. */
+async function openBoardId(id: string, fallbackDoc?: BoardDocument): Promise<boolean> {
+  const nr = ++opnunNr;
+  const urelt = () => nr !== opnunNr;
+  const mistokst = (skilabod: string, netvilla: boolean) => {
+    if (!currentBoardId && !erSkodun()) opnaAuttBord("Nýtt borð"); // t.d. eftir eyðingu: efnið í store er ekki lengur neins
+    return new BordNadistEkki(skilabod, netvilla);
+  };
+  const taka = (doc: BoardDocument) => {
+    skiptaUm(id, () => applyDoc(doc));
+    // Grunnlína fyrir efnis-samanburðinn: það sem var opnað.
+    lastContentJson = contentSnapshot();
+    lastUpdatedAt = doc.updatedAt ?? new Date().toISOString();
+  };
+  const muna = () =>
+    rememberBoard({ id, name: useBoardStore.getState().name, updatedAt: lastUpdatedAt }, () => currentBoardId === id);
   const sb = getSupabase();
-  if (sb) {
+  const saekja = async () => {
+    const query = sb!
+      .from("turbopaint_boards")
+      .select("doc, updated_at, deleted")
+      .eq("id", id);
+    const sig = timeoutSignal(6000);
+    const { data, error } = await (sig ? query.abortSignal(sig) : query).maybeSingle();
+    if (error) throw error;
+    return data as { doc: BoardDocument | null; updated_at: string | null; deleted: boolean | null } | null;
+  };
+
+  const local = (await get<BoardDocument>(boardKey(id))) ?? fallbackDoc ?? null;
+  if (urelt()) return false;
+
+  if (!local) {
+    // Aðeins í skýinu: skjalið og myndirnar sótt ÁÐUR en skipt er
+    let rod: Awaited<ReturnType<typeof saekja>> = null;
     try {
-      const query = sb
-        .from("turbopaint_boards")
-        .select("doc, updated_at, deleted")
-        .eq("id", id);
-      const sig = timeoutSignal(6000);
-      const { data } = await (sig ? query.abortSignal(sig) : query).maybeSingle();
-      const remoteDoc = (data && !data.deleted ? (data.doc as BoardDocument) : null) ?? null;
-      const remoteTime = remoteDoc?.updatedAt ?? (data?.updated_at as string | undefined) ?? "";
-      if (remoteDoc && (!local || remoteTime > (local.updatedAt ?? ""))) {
-        await ensureAssetsLocal(remoteDoc);
-        applyDoc(remoteDoc);
-        await set(boardKey(id), remoteDoc);
-        applied = remoteDoc;
-        useBoardStore.getState().setSyncState("synced");
-      }
+      rod = sb ? await saekja() : null;
     } catch {
-      useBoardStore.getState().setSyncState("error");
+      if (urelt()) return false;
+      throw mistokst("Náði ekki í borðið. Athugaðu netið og reyndu aftur.", true);
     }
+    if (urelt()) return false;
+    const doc = rod && !rod.deleted ? rod.doc : null;
+    if (!doc) throw mistokst("Borðið fannst ekki. Því gæti hafa verið eytt.", false);
+    await ensureAssetsLocal(doc);
+    if (urelt()) return false;
+    taka({ ...doc, updatedAt: doc.updatedAt ?? rod?.updated_at ?? undefined });
+    if (eyttISkyi?.id === id) eyttISkyi = null;
+    if (ovisstUmSky === id) ovisstUmSky = null;
+    useBoardStore.getState().setSyncState("synced");
+    await set(boardKey(id), doc);
+    await muna();
+    return true;
   }
-  // Grunnlína fyrir efnis-samanburðinn: það sem var opnað. Ef local var nýrra
-  // en skýið heldur það SÍNUM updatedAt og ýtist með honum.
-  lastContentJson = contentSnapshot();
-  lastUpdatedAt = applied?.updatedAt ?? new Date().toISOString();
-  dirtySincePush = false;
-  if (sb && applied === local && local) {
-    dirtySincePush = true;
-    schedulePush();
+
+  await ensureAssetsLocal(local);
+  if (urelt()) return false;
+  taka(local);
+  await muna();
+  if (!sb) return true;
+
+  // Borðið er opið og nothæft; nú er skýið spurt hvort það eigi nýrri útgáfu. Ekkert er ýtt á meðan (bidurSkys).
+  const seta = setaNr;
+  const enn = () => setaNr === seta;
+  if (!enn() || currentBoardId !== id) return true;
+  bidurSkys = id;
+  try {
+    const rod = await saekja();
+    if (!enn()) return true;
+    // Staða raðarinnar í skýinu — pushBoard les hana svo eytt borð lifni ekki við (sjá eyttISkyi)
+    if (ovisstUmSky === id) ovisstUmSky = null;
+    if (rod?.deleted) eyttISkyi = { id, kl: rod.updated_at ?? "" };
+    else if (eyttISkyi?.id === id) eyttISkyi = null;
+    const remoteDoc = rod && !rod.deleted ? rod.doc : null;
+    const remoteTime = remoteDoc?.updatedAt ?? rod?.updated_at ?? "";
+    if (remoteDoc && remoteTime > (local.updatedAt ?? "")) {
+      await ensureAssetsLocal(remoteDoc);
+      if (!enn()) return true;
+      // Nýrri útgáfa af öðru tæki gengur fyrir því sem var gert hér á þessum örfáu sekúndum ofan á þá eldri.
+      applyDoc(remoteDoc);
+      lastContentJson = contentSnapshot();
+      lastUpdatedAt = remoteTime;
+      dirtySincePush = false;
+      bidurSkys = null;
+      useBoardStore.getState().setSyncState("synced");
+      await set(boardKey(id), remoteDoc);
+      await muna();
+      return true;
+    }
+  } catch {
+    if (!enn()) return true;
+    ovisstUmSky = id; // skýið svaraði ekki — fyrsta ýtingin spyr hvort borðinu hafi verið eytt
+    useBoardStore.getState().setSyncState("error");
   }
-  const state = useBoardStore.getState();
-  await rememberBoard({ id, name: state.name, updatedAt: lastUpdatedAt }, true);
+  // Tækið á nýjustu útgáfuna: hún heldur SÍNUM updatedAt og ýtist með honum. Grunnlínan er ekki hreyfð hér — það sem
+  // notandinn gerði á meðan beðið var telst þá áfram óvistað og vistast.
+  bidurSkys = null;
+  dirtySincePush = true;
+  schedulePush();
+  return true;
+}
+
+/** Djúptengill á borð (`?bord=<id>`): borðið verður „síðast opnað" ÁÐUR en loadBoard keyrir, svo aðeins það er sótt.
+ * false = borðið er hvorki í tækinu né skýinu; ekkert breytist þá og loadBoard opnar síðasta borð eins og venjulega. */
+export async function veljaBordVidRaesingu(id: string): Promise<boolean> {
+  if (!(await get(boardKey(id)))) {
+    const sb = getSupabase();
+    if (!sb) return false;
+    const q = sb.from("turbopaint_boards").select("id, deleted").eq("id", id);
+    const sig = timeoutSignal(6000);
+    const { data, error } = await (sig ? q.abortSignal(sig) : q).maybeSingle();
+    // Hægt eða ekkert net er ekki „borðið er ekki til": loadBoard reynir þá sjálft og kallarinn sér hvort það tókst.
+    if (!error && (!data || data.deleted)) return false;
+  }
+  await breytaIndex((index) => ({ ...index, currentId: id }));
+  return true;
 }
 
 export async function loadBoard() {
@@ -372,79 +777,71 @@ export async function loadBoard() {
     }
   }
 
+  let nadist = true; // svaraði skýið þegar síðasta borð var sótt?
   if (index.currentId) {
-    await openBoardId(index.currentId);
-    if (useBoardStore.getState().objects.length || (await get(boardKey(index.currentId)))) {
+    try {
+      if (!(await openBoardId(index.currentId))) return; // önnur opnun tók við (hún lýkur ræsingunni)
+      // Síðasta borðið á þessu tæki var eytt á öðru tæki (og hér er ekkert nýrra) — opna næsta í stað þess að sýna það
+      if (eyttAnnarsStadar(index.currentId)) await fjarlaegjaOgOpnaNaesta(index.currentId);
       useBoardStore.getState().setHydrated(true);
       return;
+    } catch (e) {
+      if (!(e instanceof BordNadistEkki)) throw e;
+      nadist = !e.netvilla;
     }
   }
 
   // Ekkert borð til staðar — reyna borð úr skýinu.
   const remote = await fetchRemoteBoards();
+  if (erSkodun()) return;
   if (remote.rows[0]) {
-    await openBoardId(remote.rows[0].id);
-    useBoardStore.getState().setHydrated(true);
-    return;
+    try {
+      if (!(await openBoardId(remote.rows[0].id))) return;
+      useBoardStore.getState().setHydrated(true);
+      return;
+    } catch (e) {
+      if (!(e instanceof BordNadistEkki)) throw e;
+      nadist = false;
+    }
   }
-  if (!remote.ok) {
+  if (!remote.ok || !nadist) {
     // Skýið næst ekki í augnablikinu — ALDREI sá demo-borðið yfir (borðin
     // hans gætu verið þar); tómt borð þar til tenging næst.
-    currentBoardId = newId();
-    lastContentJson = "";
-    lastUpdatedAt = "";
-    dirtySincePush = false;
-    useBoardStore.getState().replaceBoard({
-      name: "Nýtt borð",
-      objects: [],
-      camera: { x: 80, y: 80, scale: 1 },
-      pixelsPerMeter: null,
-      grid: true,
-      snap: true,
-    });
-    await persistBoard();
+    opnaAuttBord("Nýtt borð");
     useBoardStore.getState().setSyncState("error");
     useBoardStore.getState().setHydrated(true);
     return;
   }
   const objects = await createDemoBoard();
-  currentBoardId = newId();
-  lastContentJson = "";
-  lastUpdatedAt = "";
-  dirtySincePush = false;
-  useBoardStore.getState().replaceBoard({
-    name: "Helluhraun 10 · 2. hæð",
-    objects,
-    camera: { x: 40, y: 48, scale: 0.55 },
-    pixelsPerMeter: null,
-    grid: true,
-    snap: true,
-  });
-  await persistBoard();
-  await rememberBoard(
-    { id: currentBoardId, name: "Helluhraun 10 · 2. hæð", updatedAt: new Date().toISOString() },
-    true
+  if (erSkodun()) return;
+  skiptaUm(newId(), () =>
+    useBoardStore.getState().replaceBoard({
+      name: "Helluhraun 10 · 2. hæð",
+      objects,
+      camera: { x: 40, y: 48, scale: 0.55 },
+      pixelsPerMeter: null,
+      grid: true,
+      snap: true,
+    })
   );
+  await persistBoard();
   useBoardStore.getState().setHydrated(true);
 }
 
 export async function persistBoard() {
   // Skoðun: borðið er AÐEINS í minni — engin IndexedDB-færsla, enginn borðalisti, engin ský-ýting.
   if (erSkodun()) return;
-  if (!currentBoardId) currentBoardId = newId();
-  const content = contentSnapshot();
-  const changed = content !== lastContentJson;
-  if (changed) {
-    lastContentJson = content;
-    lastUpdatedAt = new Date().toISOString();
-    dirtySincePush = true;
-  }
+  // Ekkert borð opið (ræsing, eyðing í gangi): efnið í store tilheyrir engu borði. Áður fékk það nýtt auðkenni hér.
+  const id = currentBoardId;
+  if (!id || erObirt()) return;
+  const changed = skraBreytingu();
   const doc = docFromState();
-  await set(boardKey(currentBoardId), doc);
-  await rememberBoard(
-    { id: currentBoardId, name: doc.name, updatedAt: doc.updatedAt ?? "" },
-    true
-  );
+  await set(boardKey(id), doc);
+  if (eydd.get(id) === "eytt") {
+    await del(boardKey(id)); // borðinu var eytt á meðan
+    return;
+  }
+  await rememberBoard({ id, name: doc.name, updatedAt: doc.updatedAt ?? "" }, () => currentBoardId === id);
   // Camera-hreyfing ein og sér ýtir ekki í skýið og bumpar ekki updatedAt —
   // annars myndi iðjulaus flipi vinna LWW-kapphlaupið með gömlu efni.
   if (changed) schedulePush();
@@ -484,65 +881,93 @@ export async function listBoardsLocal(): Promise<BoardListEntry[]> {
   return [...index.boards].sort((a, b) => (b.updatedAt > a.updatedAt ? 1 : -1));
 }
 
-/** All boards: local index merged with the cloud list, newest first. */
+/** All boards: local index merged with the cloud list, newest first. Borð sem var eytt á ÖÐRU tæki hverfur líka héðan
+ * (hreinsaEyddStadbundid) — annars sæist það áfram í listunum og lifnaði við á öllum tækjum ef það væri opnað. */
 export async function listBoards(): Promise<BoardListEntry[]> {
   const index = await readIndex();
+  const remote = await fetchRemoteBoards();
   const merged = new Map<string, BoardListEntry>();
   for (const b of index.boards) merged.set(b.id, b);
-  for (const entry of (await fetchRemoteBoards()).rows) {
+  for (const entry of remote.rows) {
     const existing = merged.get(entry.id);
     if (!existing || entry.updatedAt > existing.updatedAt) merged.set(entry.id, entry);
     else merged.set(entry.id, { ...existing, remote: true });
   }
+  if (remote.ok) {
+    const iSkyi = new Set(remote.rows.map((r) => r.id));
+    for (const id of await hreinsaEyddStadbundid(index.boards.filter((b) => !iSkyi.has(b.id)))) merged.delete(id);
+  }
   return [...merged.values()].sort((a, b) => (b.updatedAt > a.updatedAt ? 1 : -1));
 }
 
+/** Staðbundin borð sem eru EYDD í skýinu (deleted=true, eytt á öðru tæki): eintakið og listafærslan eru fjarlægð ef þau
+ * geyma ekkert nýrra en eydda röðin. Opna borðið er látið vera (pushBoard ver það) og borð með óýttri vinnu líka.
+ * Svari skýið ekki er engu breytt. Skilar auðkennum þess sem var fjarlægt. */
+async function hreinsaEyddStadbundid(stadbundin: BoardListEntry[]): Promise<string[]> {
+  const sb = getSupabase();
+  const kandidatar = stadbundin.filter((b) => b.id !== currentBoardId);
+  if (!sb || !kandidatar.length) return [];
+  const eydd = new Map<string, string>();
+  try {
+    for (const hluti of bita(kandidatar.map((b) => b.id), 50)) {
+      const q = sb.from("turbopaint_boards").select("id, updated_at").eq("deleted", true).in("id", hluti);
+      const sig = timeoutSignal(4000);
+      const { data, error } = await (sig ? q.abortSignal(sig) : q);
+      if (error) return [];
+      for (const r of data ?? []) eydd.set(String(r.id), (r.updated_at as string) ?? "");
+    }
+  } catch {
+    return [];
+  }
+  const burt: string[] = [];
+  for (const b of kandidatar) {
+    if (b.id === currentBoardId || bidYting.has(b.id)) continue; // opnað á meðan, eða óýtt vinna bíður
+    const kl = eydd.get(b.id);
+    if (kl === undefined || !erEkkiNyrra(b.updatedAt, kl)) continue;
+    const doc = await get<BoardDocument>(boardKey(b.id));
+    if (doc && !erEkkiNyrra(doc.updatedAt, kl)) continue; // óýtt vinna í skjalinu sjálfu → halda
+    burt.push(b.id);
+  }
+  if (!burt.length) return [];
+  for (const id of burt) await del(boardKey(id));
+  const ids = new Set(burt);
+  await breytaIndex((index) => ({ ...index, boards: index.boards.filter((b) => !ids.has(b.id)) }));
+  return burt;
+}
+
+/** Skiptir yfir á annað borð. Kastar BordNadistEkki (skilaboð handa notandanum) náist það ekki — fyrra borð er þá áfram opið.
+ * Úr skoðun yfir í vistað borð: skoðuninni er hent þegar borðið er komið (hún var aldrei skrifuð neitt). */
 export async function switchBoard(id: string) {
-  if (id === currentBoardId) return;
+  if (id === currentBoardId) {
+    opnunNr++; // hætt við opnun sem er í gangi: notandinn valdi borðið sem er opið
+    return;
+  }
   await persistBoard();
-  // Úr skoðun yfir í vistað borð: skoðuninni er hent (hún var aldrei skrifuð neitt).
-  haettaSkodun();
-  useBoardStore.getState().setSyncState("idle");
   await openBoardId(id);
 }
 
 /** Tekur við borði ÁN þess að hlaða efni þess eða myndum — fyrir kallara sem endurbyggir borðið strax (úttektaropnun:
- * FloorPlan er sannleikurinn, WhiteboardApp kallar replaceBoard + innflutning beint á eftir). `switchBoard` sótti áður allt
- * gamla efnið og myndir þess til þess eins að henda því. Staðbundið efni telst rétthærra (dirtySincePush) svo pullIfNewer
- * dragi ekki gamla skýjaeintakið yfir borðið á meðan það er byggt upp. */
+ * FloorPlan er sannleikurinn, kallarinn setur efnið á beint á eftir). Borðið er autt þangað til og skrifast hvergi svo lengi
+ * sem ekkert er sett á það (obirt) — efni fyrra borðsins má ekki standa undir nýja auðkenninu. */
 export async function takaVidBordi(id: string, nafn: string) {
   if (id === currentBoardId) return;
   await persistBoard();
-  haettaSkodun();
   installSyncListeners();
-  useBoardStore.getState().setSyncState("idle");
-  currentBoardId = id;
-  lastContentJson = "";
-  lastUpdatedAt = "";
-  dirtySincePush = true;
+  opnaAuttBord(nafn);
+  bidYting.delete(id);
+  eydd.delete(id);
+  currentBoardId = id; // sama tif og autt efnið
+  obirt = { id, nafn };
   await rememberBoard({ id, name: nafn, updatedAt: new Date().toISOString() }, true);
 }
 
 export async function createBoard(name = "Nýtt borð") {
   await persistBoard();
-  haettaSkodun();
-  currentBoardId = newId();
-  lastContentJson = "";
-  lastUpdatedAt = "";
-  dirtySincePush = false;
-  useBoardStore.getState().replaceBoard({
-    name,
-    objects: [],
-    camera: { x: 80, y: 80, scale: 1 },
-    pixelsPerMeter: null,
-    grid: true,
-    snap: true,
-  });
-  useBoardStore.getState().setSyncState("idle");
-  await persistBoard();
+  opnaAuttBord(name); // vistast fyrst þegar eitthvað er gert (persistBoard)
 }
 
-/** Soft-delete the current board (cloud keeps the row with deleted=true). */
+/** Soft-delete the current board (cloud keeps the row with deleted=true). Viðmótið notar eydaBordi (ský fyrst — ekkert
+ * breytist ef skýið svarar ekki); þetta fall er eldri leiðin sem eyðir staðbundið þótt skýið náist ekki. */
 export async function deleteCurrentBoard() {
   const id = currentBoardId;
   if (!id || erSkodun()) return;
@@ -553,24 +978,124 @@ export async function deleteCurrentBoard() {
       const sig = timeoutSignal(6000);
       await (sig ? query.abortSignal(sig) : query);
     } catch {
-      // offline — row hverfur úr listanum næst þegar eyðingin nær í gegn
+      // offline — skýjaröðin stendur; eydaBordi er leiðin sem tryggir eyðingu á öllum tækjum
     }
   }
+  await fjarlaegjaOgOpnaNaesta(id);
+}
+
+/** Var opna borðinu eytt á öðru tæki, og geymir þetta tæki ekkert nýrra? (eyttISkyi er sett í openBoardId.) */
+function eyttAnnarsStadar(id: string): boolean {
+  return eyttISkyi?.id === id && !erNyrra(lastUpdatedAt, eyttISkyi.kl);
+}
+
+/** Opna borðið hverfur af ÞESSU tæki (skjal + listafærsla) og næsta borð opnast — skýið er ekki snert hér. Ekkert annað
+ * borð: nýtt autt borð. (createBoard vistar fyrst það sem er í minni, og þá yrði eydda borðið til aftur undir nýju
+ * auðkenni — sú draugafærsla birtist áður þegar síðasta borðinu var eytt.) */
+async function fjarlaegjaOgOpnaNaesta(id: string) {
+  // Auðkennið fer FYRST: á meðan næsta borð er sótt stendur efni eydda borðsins í store og má hvergi skrifast
+  const opid = currentBoardId === id;
+  if (opid) {
+    if (typeof window !== "undefined") {
+      window.clearTimeout(pushTimer);
+      window.clearTimeout(saveTimer);
+    }
+    currentBoardId = null;
+    dirtySincePush = false;
+    setaNr++;
+  }
+  eydd.set(id, "eytt");
+  bidYting.delete(id);
+  if (bidYting.size) schedulePush();
+  if (eyttISkyi?.id === id) eyttISkyi = null;
+  const nr = opnunNr;
   await del(boardKey(id));
-  const index = await readIndex();
-  const rest = index.boards.filter((b) => b.id !== id);
-  await writeIndex({ currentId: null, boards: rest });
-  currentBoardId = null;
-  const next = rest[0];
-  if (next) {
-    await openBoardId(next.id);
-  } else {
-    await createBoard();
+  const { boards } = await breytaIndex((index) => ({
+    currentId: index.currentId === id ? null : index.currentId,
+    boards: index.boards.filter((b) => b.id !== id),
+  }));
+  if (!opid || currentBoardId || erSkodun() || nr !== opnunNr) return; // notandinn er þegar kominn eða á leið annað
+  if (!boards[0]) {
+    opnaAuttBord("Nýtt borð");
+    return;
+  }
+  try {
+    await openBoardId(boards[0].id);
+  } catch (e) {
+    if (!(e instanceof BordNadistEkki)) throw e; // annars er autt borð komið (openBoardId)
   }
 }
 
+/** Staðbundið eintak borðs (IndexedDB) án þess að opna það. Sync-athugunin (sync-saekja.ts) notar það í stað þess að
+ * sækja sama skjal úr skýinu þegar útgáfan er sú sama. */
+export async function lesaBordDocStadbundid(id: string): Promise<BoardDocument | null> {
+  return (await get<BoardDocument>(boardKey(id))) ?? null;
+}
+
+/** Skjal borðs til LESTURS (staðbundið eintak eða skýið, það sem er nýrra) — opna borðið er ósnert.
+ * `naed` = skýið svaraði. Sé það ósatt er ekki vitað hvað er á borðinu og það má ekki skrifa yfir það. */
+export async function lesaBordDoc(id: string): Promise<{ doc: BoardDocument | null; naed: boolean }> {
+  const heima = await lesaBordDocStadbundid(id).catch(() => null);
+  const sb = getSupabase();
+  if (!sb) return { doc: heima, naed: !!heima };
+  try {
+    const q = sb.from("turbopaint_boards").select("doc").eq("id", id).eq("deleted", false);
+    const sig = timeoutSignal(8000);
+    const { data, error } = await (sig ? q.abortSignal(sig) : q).maybeSingle();
+    if (error) return { doc: heima, naed: false };
+    const sky = (data?.doc as BoardDocument | undefined) ?? null;
+    return { doc: sky && (!heima || erNyrra(sky.updatedAt, heima.updatedAt)) ? sky : heima, naed: true };
+  } catch {
+    return { doc: heima, naed: false };
+  }
+}
+
+/** Eyðir borði eftir auðkenni (Verkefni-forsíðan og „Eyða þessu borði", Agnar 15.11.2026: „ég eyði þá líklegast þeim
+ * úreltu"). Mjúk eyðing: röðin stendur í skýinu með deleted=true (og fyrri útgáfur í turbopaint_boards_history).
+ * SKÝ FYRST, líka fyrir opna borðið: mistakist ský-eyðingin er ENGU breytt staðbundið — annars kæmi borðið aftur úr
+ * skýinu við næstu hleðslu og liti út fyrir að hafa „lifnað við". Opna borðið: ýting sem bíður eða er í gangi (upsert
+ * skrifar deleted=false) má ekki lenda á eftir eyðingunni, svo hún er stöðvuð/beðið eftir henni og eyttISkyi lokar á
+ * frekari ýtingar á meðan. Á eftir opnast næsta borð. */
+export async function eydaBordi(id: string): Promise<void> {
+  const opid = id === currentBoardId;
+  if (opid && erSkodun()) return;
+  const sb = getSupabase();
+  if (sb) {
+    const fyrri = eyttISkyi;
+    const beid = bidYting.get(id);
+    eydd.set(id, "reynir"); // hvorki kvedjaBord né biðröðin ýta borðinu á meðan
+    if (opid) {
+      eyttISkyi = { id, kl: lastUpdatedAt || new Date().toISOString() };
+      if (typeof window !== "undefined") window.clearTimeout(pushTimer);
+    }
+    for (let i = 0; pushInFlight && (opid || ytirId === id) && i < 160; i++) await new Promise((r) => setTimeout(r, 100));
+    let villa: unknown = null;
+    try {
+      const query = sb.from("turbopaint_boards").update({ deleted: true }).eq("id", id);
+      const sig = timeoutSignal(8000);
+      villa = (await (sig ? query.abortSignal(sig) : query)).error;
+    } catch (e) {
+      villa = e;
+    }
+    if (villa) {
+      eydd.delete(id);
+      if (eyttISkyi?.id === id) eyttISkyi = fyrri?.id === id ? fyrri : null;
+      // Óýtt vinna fer áfram í skýið, hvort sem borðið er enn opið eða ekki
+      if (id !== currentBoardId && !beid) {
+        const doc = opid ? await get<BoardDocument>(boardKey(id)) : null;
+        if (doc && id !== currentBoardId) bidYting.set(id, doc);
+      }
+      if (bidYting.size || (id === currentBoardId && dirtySincePush)) schedulePush();
+      throw new Error("Náði ekki að eyða borðinu í skýinu — reyndu aftur með neti.");
+    }
+  }
+  await fjarlaegjaOgOpnaNaesta(id);
+}
+
 export async function resetBoard() {
+  const seta = setaNr;
   const objects = await createDemoBoard();
+  if (setaNr !== seta) return; // annað borð opnaðist á meðan — sýnidæmið má ekki lenda á því
   useBoardStore.getState().replaceBoard({
     name: "Nýtt TurboPaint borð",
     objects,
@@ -601,21 +1126,18 @@ export async function clearBoard() {
 
 /** Opnar tómt skoðunarborð í minni. Síðasta borðið, borðalistinn og samstillingin eru ósnert. */
 export function opnaSkodun(titill: string, slod: string) {
-  useSkodun.setState({ virk: true, titill, slod, grunnur: null, vistar: false, drog: null, uttekt: false });
-  if (typeof window !== "undefined") window.clearTimeout(pushTimer);
-  currentBoardId = null;
-  lastContentJson = "";
-  lastUpdatedAt = "";
-  dirtySincePush = false;
-  useBoardStore.getState().replaceBoard({
-    name: titill,
-    objects: [],
-    camera: { x: 80, y: 80, scale: 1 },
-    pixelsPerMeter: null,
-    grid: true,
-    snap: true,
-  });
-  useBoardStore.getState().setSyncState("idle");
+  // Borðið sem var opið er kvatt á undan (óýtt vinna þess fer í skýið undir sínu auðkenni), svo tekur skoðunin við.
+  skiptaUm(null, () =>
+    useBoardStore.getState().replaceBoard({
+      name: titill,
+      objects: [],
+      camera: { x: 80, y: 80, scale: 1 },
+      pixelsPerMeter: null,
+      grid: true,
+      snap: true,
+    })
+  );
+  useSkodun.setState({ virk: true, titill, slod, grunnur: null, vistar: false, drog: null, uttekt: false, vidBreytingu: false, bordId: null });
   useBoardStore.getState().setHydrated(true);
 }
 
@@ -631,7 +1153,7 @@ export async function haettaBidOgHlada() {
 /** Skoðun lýkur (vistuð, eða skipt yfir á annað borð) — venjuleg vistun tekur við. */
 function haettaSkodun() {
   if (!erSkodun()) return;
-  useSkodun.setState({ virk: false, grunnur: null, vistar: false, drog: null, uttekt: false });
+  useSkodun.setState({ virk: false, grunnur: null, vistar: false, drog: null, uttekt: false, vidBreytingu: false, bordId: null });
   installSyncListeners();
 }
 
@@ -656,12 +1178,20 @@ export async function vistaSkodunSemBord(): Promise<{ id: string; sky: "synced" 
       const merki: ThjalfunMerki = { drog: drog.fingur, yfirfarid: true, kl: new Date().toISOString() };
       useBoardStore.getState().patchObject(drog.planId, { thjalfun: merki } as Partial<BoardObject>, false);
     }
+    // Hæð sem á borð fyrir: sama borð, ekki annað með sama nafni. Efnið hér er nýrra en skýið (dirtySincePush) svo
+    // pullIfNewer dragi ekki gamla eintakið yfir það.
+    if (!erSkodun()) throw new Error("Skoðuninni var lokað áður en hún vistaðist"); // annað borð opnaðist á meðan
+    const fyrir = useSkodun.getState().bordId;
     haettaSkodun();
-    const id = newId();
+    // Efnið í store ER efni þessa borðs: auðkennið kemur á það hér, án þess að neitt sé kvatt
+    const id = fyrir ?? newId();
     currentBoardId = id;
+    setaNr++;
+    bidYting.delete(id);
+    eydd.delete(id);
     lastContentJson = "";
     lastUpdatedAt = "";
-    dirtySincePush = false;
+    dirtySincePush = !!fyrir;
     await persistBoard();
     if (typeof window !== "undefined") window.clearTimeout(pushTimer);
     await pushBoard();
@@ -670,8 +1200,6 @@ export async function vistaSkodunSemBord(): Promise<{ id: string; sky: "synced" 
     useSkodun.setState({ vistar: false });
   }
 }
-
-let saveTimer: number | undefined;
 
 export function schedulePersist() {
   if (typeof window === "undefined" || erSkodun()) return;

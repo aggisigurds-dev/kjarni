@@ -29,13 +29,13 @@ import {
   type PdfFlokkur,
 } from "../../lib/board/pdf-veggjaflokkar";
 import { lesaOgFestaEi } from "../../lib/board/ei-lestur";
+import { veggirTeikningar } from "../../lib/board/greining-teikning";
 import type { Bogi } from "../../lib/board/hurdabogar";
 import { hurdirBogarUrVegghjalpi, saekjaVegghjalp } from "../../lib/board/vegghjalp";
 import { greinaVeggiTeikningar, lesaPdfSidu, type PdfSida } from "../../lib/board/strip";
 import { greinaVeggiSkonnunar } from "../../lib/board/skonnun-veggir-mynd";
 import { newId, useBoardStore } from "../../lib/board/store";
-import type { BoardObject, ImageObject, LineObject } from "../../lib/board/types";
-import { erVeggur } from "../../lib/board/veggja-leidretting";
+import type { ImageObject } from "../../lib/board/types";
 import { nyGreiningarLota, nyrVeggur, sameinaVidVeggi, semButur, talningTexti, veggjaTalning, type Butur } from "../../lib/board/veggja-ritill";
 import { ritillDilarAMetra, skiptaUt } from "../../lib/board/veggja-ritill-adgerdir";
 import { useUttektGogn } from "../../lib/board/uttekt-gogn";
@@ -81,17 +81,6 @@ const klukka = (ms: number) => {
   const s = Math.max(0, Math.round(ms / 1000));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 };
-
-/** Veggir borðsins sem tilheyra teikningunni: festir við hana, eða lausir með miðju á henni. */
-function veggirTeikningar(objects: BoardObject[], plan: ImageObject): LineObject[] {
-  return objects.filter((o): o is LineObject => {
-    if (!erVeggur(o) || o.hidden) return false;
-    if (o.parentId) return o.parentId === plan.id;
-    const n = o.points.length;
-    const cx = o.x + (o.points[0] + o.points[n - 2]) / 2, cy = o.y + (o.points[1] + o.points[n - 1]) / 2;
-    return cx >= plan.x && cy >= plan.y && cx <= plan.x + plan.width && cy <= plan.y + plan.height;
-  });
-}
 
 export function VeggjaGreining({ planId, tillogur = false }: { planId: string; tillogur?: boolean }) {
   const objects = useBoardStore((s) => s.objects);

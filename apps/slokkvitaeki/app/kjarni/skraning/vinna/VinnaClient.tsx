@@ -10,21 +10,12 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { sb, publicUrl, minnkaMynd, hladaUpp } from "../lib/sb";
+import { sb, publicUrl } from "../lib/sb";
 import { lesaSkurd, skurdarBakgrunnur } from "../lib/skurdur";
 import { bidrod, erNetvilla, type BidPunktur } from "../lib/bidrod";
+import { LS_STARFSM, starfsmId, vistaNyjanPunkt, vistunarvilla, sendaBidrod, vistaMyndir, type Framvinda, type Verk, type Teikning, type Flokkur, type Atridi, type Skraning, type Mynd, type Svar, type Starfsm, type Atburdur } from "../lib/vinna-gogn";
+import { soekjaSkraningar, soekjaTalningu, soekjaMyndir, soekjaSvor, type Talning } from "../lib/saekja";
 
-type Verk = { id: number; heiti: string; heimilisfang: string | null; virkt: boolean };
-type Teikning = { id: number; verk_id: number; heiti: string; haed: string | null; mynd_path: string | null; breidd_px: number | null; haed_px: number | null; rod: number; skurdur: unknown };
-type Flokkur = { id: number; verk_id: number | null; heiti: string; tegund: string; rod: number };
-type Atridi = { id: number; verk_id: number | null; atridi: string; hopur: string | null; rod: number };
-type Skraning = { id: number; verk_id: number; radnr: number; teikning_id: number | null; x_px: number | null; y_px: number | null; flokkur_id: number | null; starfsmadur_id: number | null; stofnad_af: number | null; stada: string; lysing: string | null; framkvaemt_fra: string | null; lokid_at: string | null; created_at: string; eytt: boolean };
-type Mynd = { id: number; skraning_id: number; path: string; stig: string; rod: number; created_at: string };
-type Svar = { skraning_id: number; atridi_id: number; hakad: boolean };
-type Starfsm = { id: number; numer: number | null; nafn: string | null; virkur: boolean };
-type Atburdur = { id: number; hvad: string; gogn: Record<string, unknown> | null; hver: number | null; hvenaer: string };
-
-const LS_STARFSM = "skr_starfsmadur";
 const LOG_HEITI: Record<string, string> = { stofnad: "Stofnað", stada: "Staða breytt", mynd: "Mynd bætt við", eytt: "Falið", flokkur: "Flokkur breyttur", teikning: "Fært", texti: "Breytt", athugasemd: "Athugasemd", afrit: "Afritað" };
 function lysaGogn(g: Record<string, unknown>): string {
   const b: string[] = [];
@@ -37,7 +28,6 @@ function lysaGogn(g: Record<string, unknown>): string {
   if (Array.isArray(g.efni) && g.efni.length) b.push(`${g.efni.length} gátlistaatriði`);
   return b.join(" · ");
 }
-const isoDay = () => new Date().toISOString().slice(0, 10);
 
 function qs(): Record<string, string> {
   if (typeof window === "undefined") return {};
@@ -61,7 +51,10 @@ export default function VinnaClient() {
   const [menn, setMenn] = useState<Starfsm[]>([]);
   const [verkId, setVerkId] = useState<number | null>(null);
   const [teikId, setTeikId] = useState<number | null>(null);
-  const [villa, setVilla] = useState<string | null>(null);
+  const [villa, setVilla] = useState<string | null>(null);      // grunngögnin náðust ekki: ekkert er hægt að sýna
+  const [bordi, setBordi] = useState<string | null>(null);      // villa eftir það: borði ofan við skjáinn, opið form lifir
+  const [talning, setTalning] = useState<Talning[] | null>(null);
+  const [saekir, setSaekir] = useState(false);
   const [starfsm, setStarfsm] = useState<string>("");
   const [ready, setReady] = useState(false);
   const [hladid, setHladid] = useState(false);
@@ -89,52 +82,109 @@ export default function VinnaClient() {
     })();
   }, []);
 
-  const hladaSkraningar = useCallback(async (vid: number) => {
-    const s = sb();
-    const r = await s.from("skr_skraningar").select("id,verk_id,radnr,teikning_id,x_px,y_px,flokkur_id,starfsmadur_id,stofnad_af,stada,lysing,framkvaemt_fra,lokid_at,created_at,eytt").eq("verk_id", vid).eq("eytt", false).order("radnr");
-    if (r.error) { setVilla(r.error.message); return; }
-    const rows = r.data as Skraning[];
-    setSkr(rows);
-    const ids = rows.map((x) => x.id);
-    if (!ids.length) { setMyndir([]); setSvor([]); return; }
-    const [m, sv] = await Promise.all([
-      s.from("skr_myndir").select("id,skraning_id,path,stig,rod,created_at").in("skraning_id", ids).order("rod"),
-      s.from("skr_gatlisti_svor").select("skraning_id,atridi_id,hakad").in("skraning_id", ids),
-    ]);
-    setMyndir((m.data || []) as Mynd[]); setSvor((sv.data || []) as Svar[]);
+  /* Hæðalistinn þarf aðeins talningu per teikningu (léttar raðir); punktarnir sjálfir, myndir þeirra og gátlistasvör eru
+   * sótt fyrir valda teikningu (eða listann „án teikningar"). Stærsta verkið er með 11 þúsund punkta. */
+  const syn: number | "an" | null = teikId !== null && (!hladid || teikningar.some((t) => t.id === teikId)) ? teikId : anTeikn ? "an" : null;
+  const beidni = useRef(0);                           // aðeins síðasta beiðnin má skrifa
+  const fylgiNr = useRef(0);
+  const fylgi = useRef(new Map<number, number>());    // skráning → síðasta sókn á myndum hennar og svörum
+  const [komid, setKomid] = useState<Set<number>>(new Set());   // skráningar sem þau eru komin fyrir
+
+  const saekjaFylgi = useCallback(async (ids: number[]) => {
+    if (!ids.length) return;
+    const nr = ++fylgiNr.current, minar = fylgi.current;
+    ids.forEach((id) => minar.set(id, nr));
+    try {
+      const [m, sv] = await Promise.all([soekjaMyndir(ids), soekjaSvor(ids)]);
+      if (minar !== fylgi.current) return;            // annar skjár tók við
+      const nytt = new Set(ids.filter((id) => minar.get(id) === nr));
+      setMyndir((g) => [...g.filter((x) => !nytt.has(x.skraning_id)), ...m.filter((x) => nytt.has(x.skraning_id))]);
+      setSvor((g) => [...g.filter((x) => !nytt.has(x.skraning_id)), ...sv.filter((x) => nytt.has(x.skraning_id))]);
+      setKomid((g) => new Set([...g, ...nytt]));
+    } catch (e) {
+      ids.forEach((id) => { if (minar.get(id) === nr) minar.delete(id); });   // reynt aftur við næstu hleðslu
+      throw e;
+    }
   }, []);
-  useEffect(() => { if (verkId) hladaSkraningar(verkId); else { setSkr([]); setMyndir([]); setSvor([]); } }, [verkId, hladaSkraningar]);
+  /** `breytt`: skráning sem var verið að breyta — myndir hennar og svör eru sótt aftur þótt þau séu komin. */
+  const hlada = useCallback(async (vid: number, syn: number | "an" | null, breytt?: number) => {
+    const nr = ++beidni.current;
+    const urelt = () => nr !== beidni.current;
+    setSaekir(true);
+    try {
+      if (syn === null) {
+        const t = await soekjaTalningu(vid);
+        if (urelt()) return;
+        setTalning(t);
+      } else {
+        const rows = await soekjaSkraningar(vid, syn === "an" ? null : syn);
+        if (urelt()) return;
+        setSkr(rows);
+        await saekjaFylgi(rows.map((x) => x.id).filter((id) => id === breytt || !fylgi.current.has(id)));
+        if (urelt()) return;
+      }
+      setBordi(null);
+    } catch (e) {
+      if (!urelt()) setBordi(`Náði ekki í nýjustu skráningarnar: ${String((e as Error).message || e)}`);
+    } finally { if (!urelt()) setSaekir(false); }
+  }, [saekjaFylgi]);
+  useEffect(() => { setTalning(null); }, [verkId]);
+  useEffect(() => {
+    // Annar skjár: punktar fyrri teikningar mega ekki standa á meðan (né ef þessi næst ekki)
+    beidni.current++; fylgi.current = new Map(); setKomid(new Set()); setSkr([]); setMyndir([]); setSvor([]); setBordi(null); setSaekir(false);
+    if (verkId) hlada(verkId, syn);
+  }, [verkId, syn, hlada]);
   useEffect(() => {
     if (!verkId) return;
-    const t = setInterval(() => { if (document.visibilityState === "visible" && navigator.onLine) hladaSkraningar(verkId); }, 60000);
-    const vakna = () => { if (document.visibilityState === "visible") hladaSkraningar(verkId); };
+    const t = setInterval(() => { if (document.visibilityState === "visible" && navigator.onLine) hlada(verkId, syn); }, 60000);
+    const vakna = () => { if (document.visibilityState === "visible") hlada(verkId, syn); };
     document.addEventListener("visibilitychange", vakna);
     return () => { clearInterval(t); document.removeEventListener("visibilitychange", vakna); };
-  }, [verkId, hladaSkraningar]);
+  }, [verkId, syn, hlada]);
+  const breyttist = useCallback((id?: number) => { if (verkId) hlada(verkId, syn, id); }, [verkId, syn, hlada]);
+  // Opnuð skráning: aðrir geta hafa bætt við mynd síðan teikningin var sótt
+  const opnud = useCallback((id: number) => { saekjaFylgi([id]).catch(() => { /* það sem er komið stendur; borðinn segir frá netleysi */ }); }, [saekjaFylgi]);
+  const fjoldi = useMemo(() => {
+    const m = new Map<number | null, { alls: number; done: number }>();
+    for (const x of talning || []) {
+      const t = m.get(x.teikning_id) || { alls: 0, done: 0 };
+      t.alls++; if (x.stada === "done") t.done++;
+      m.set(x.teikning_id, t);
+    }
+    return m;
+  }, [talning]);
 
-  const veljaVerk = (id: number | null) => { setVerkId(id); setTeikId(null); setQs({ verk: id ? String(id) : undefined, teikning: undefined }); };
-  const veljaTeikningu = (id: number | null) => { setTeikId(id); setQs({ teikning: id ? String(id) : undefined }); };
+  const veljaVerk = (id: number | null) => { setVerkId(id); setTeikId(null); setAnTeikn(false); setQs({ verk: id ? String(id) : undefined, teikning: undefined }); };
+  const veljaTeikningu = (id: number | null) => { setTeikId(id); setAnTeikn(false); setQs({ teikning: id ? String(id) : undefined }); };
   const vistaStarfsm = (v: string) => { setStarfsm(v); try { window.localStorage.setItem(LS_STARFSM, v); } catch { /* */ } };
 
   const verkid = verk.find((v) => v.id === verkId) || null;
   const teikning = teikningar.find((t) => t.id === teikId) || null;
   const flokkarVerks = useMemo(() => flokkar.filter((f) => f.verk_id === null || f.verk_id === verkId), [flokkar, verkId]);
+  /* „Ég er" er bæði á bygginga- og hæðalistanum: skjárinn „Veldu byggingu" er sleppt þegar ?verk= er í slóðinni (flipar og hlekkir bera það),
+   * og punktur vistaður án valins starfsmanns fær engan starfsmann (starfsmId("") → null). Valið geymist í símanum (hver er við vélina). */
+  const egEr = (
+    <label className="vn-starfsm">Ég er
+      <select value={starfsm} onChange={(e) => vistaStarfsm(e.target.value)}>
+        <option value="">— veldu þig —</option>
+        {menn.map((m) => <option key={m.id} value={String(m.numer ?? "")}>{m.numer}. {m.nafn || `Starfsmaður ${m.numer}`}</option>)}
+      </select>
+    </label>
+  );
   const atridiVerks = useMemo(() => atridi.filter((a) => a.verk_id === null || a.verk_id === verkId), [atridi, verkId]);
 
   if (villa) return <div className="vn"><p className="skr-villa">Villa: {villa}</p></div>;
   if (!ready) return <div className="vn" />;
+  const villubordi = bordi && (
+    <div className="vn-bordi" role="alert">{bordi} <button type="button" disabled={saekir} onClick={() => { if (verkId) hlada(verkId, syn); }}>{saekir ? "Sæki…" : "Reyna aftur"}</button></div>
+  );
 
   /* ---------- 1. bygging ---------- */
   if (!verkid) {
     return (
       <div className="vn">
         <div className="vn-haus"><h1>Veldu byggingu</h1>
-          <label className="vn-starfsm">Ég er
-            <select value={starfsm} onChange={(e) => vistaStarfsm(e.target.value)}>
-              <option value="">— veldu þig —</option>
-              {menn.map((m) => <option key={m.id} value={String(m.numer ?? "")}>{m.numer}. {m.nafn || `Starfsmaður ${m.numer}`}</option>)}
-            </select>
-          </label>
+          {egEr}
         </div>
         <div className="vn-listi">
           {verk.map((v) => {
@@ -157,33 +207,34 @@ export default function VinnaClient() {
   /* ---------- 2. hæð ---------- */
   if (!teikning) {
     const tv = teikningar.filter((t) => t.verk_id === verkid.id);
+    const an = fjoldi.get(null)?.alls || 0;
     return (
       <div className="vn">
-        <div className="vn-haus"><button type="button" className="vn-til-baka" onClick={() => veljaVerk(null)}>‹ Byggingar</button><h1>{verkid.heiti}</h1><span className="vn-undir">Veldu hæð / teikningu</span></div>
+        {villubordi}
+        <div className="vn-haus"><button type="button" className="vn-til-baka" onClick={() => veljaVerk(null)}>‹ Byggingar</button><h1>{verkid.heiti}</h1><span className="vn-undir">Veldu hæð / teikningu · <a href={`/kjarni/skraning/starfsmadur?verk=${verkid.id}`}>📱 Starfsmannahamur</a></span>{egEr}</div>
         <div className="vn-listi">
           {tv.map((t) => {
-            const a = skr.filter((s) => s.teikning_id === t.id);
-            const done = a.filter((s) => s.stada === "done").length;
+            const { alls, done } = fjoldi.get(t.id) || { alls: 0, done: 0 };
             return (
               <button type="button" key={t.id} className="vn-kort vn-haed" onClick={() => veljaTeikningu(t.id)}>
                 {t.mynd_path && <div className="vn-haed-mynd" style={skurdarBakgrunnur(publicUrl(t.mynd_path), t.breidd_px || 1, t.haed_px || 1, lesaSkurd(t.skurdur, t.breidd_px || 1, t.haed_px || 1), 260, 110)} />}
                 <strong>{t.haed || t.heiti}</strong>
                 <span>{t.haed ? t.heiti : ""}</span>
-                <small><b className="g">{done}</b> lokið · <b className="y">{a.length - done}</b> opið</small>
+                <small>{talning ? <><b className="g">{done}</b> lokið · <b className="y">{alls - done}</b> opið</> : saekir ? "Sæki fjölda…" : "Fjöldi náðist ekki"}</small>
               </button>
             );
           })}
           {!tv.length && <p className="vn-tomt">Engin teikning á þessari byggingu enn.</p>}
-          {skr.some((x) => !x.teikning_id) && (
+          {an > 0 && (
             <button type="button" className="vn-kort vn-anteikn" onClick={() => setAnTeikn(true)}>
               <strong>☰ Skráningar án teikningar (listi)</strong>
-              <small><b>{skr.filter((x) => !x.teikning_id).length}</b> skráningar án pinna</small>
+              <small><b>{an}</b> skráningar án pinna</small>
             </button>
           )}
         </div>
         {anTeikn && (
-          <AnTeikningar skr={skr.filter((x) => !x.teikning_id)} myndir={myndir} svor={svor} flokkar={flokkarVerks} atridi={atridiVerks} starfsm={starfsm} menn={menn}
-            onClose={() => setAnTeikn(false)} onChanged={() => hladaSkraningar(verkid.id)} />
+          <AnTeikningar skr={skr} saekir={saekir} myndir={myndir} svor={svor} flokkar={flokkarVerks} atridi={atridiVerks} starfsm={starfsm} menn={menn}
+            onClose={() => setAnTeikn(false)} onChanged={breyttist} onOpnud={opnud} komid={komid} />
         )}
       </div>
     );
@@ -192,18 +243,20 @@ export default function VinnaClient() {
   /* ---------- 3. teikning með punktum ---------- */
   return (
     <Kort
-      verk={verkid} teikning={teikning} skr={skr.filter((s) => s.teikning_id === teikning.id)} myndir={myndir} svor={svor}
+      villubordi={villubordi} saekir={saekir}
+      verk={verkid} teikning={teikning} skr={skr} myndir={myndir} svor={svor}
       flokkar={flokkarVerks} atridi={atridiVerks} starfsm={starfsm} menn={menn}
-      onBack={() => veljaTeikningu(null)} onChanged={() => hladaSkraningar(verkid.id)} allar={skr}
+      onBack={() => veljaTeikningu(null)} onChanged={breyttist} onOpnud={opnud} komid={komid}
     />
   );
 }
 
 /* ===================== skráningar án teikningar ===================== */
-function AnTeikningar({ skr, myndir, svor, flokkar, atridi, starfsm, menn, onClose, onChanged }: {
-  skr: Skraning[]; myndir: Mynd[]; svor: Svar[]; flokkar: Flokkur[]; atridi: Atridi[]; starfsm: string; menn: Starfsm[]; onClose: () => void; onChanged: () => void;
+function AnTeikningar({ skr, saekir, myndir, svor, flokkar, atridi, starfsm, menn, onClose, onChanged, onOpnud, komid }: {
+  skr: Skraning[]; saekir: boolean; onOpnud: (id: number) => void; komid: Set<number>; myndir: Mynd[]; svor: Svar[]; flokkar: Flokkur[]; atridi: Atridi[]; starfsm: string; menn: Starfsm[]; onClose: () => void; onChanged: (id?: number) => void;
 }) {
   const [opid, setOpid] = useState<number | null>(null);
+  useEffect(() => { if (opid) onOpnud(opid); }, [opid, onOpnud]);
   const nafn = (id: number | null) => { const m = menn.find((x) => x.id === id); return m ? (m.nafn || `Starfsmaður ${m.numer}`) : null; };
   const opin = skr.find((x) => x.id === opid) || null;
   return (
@@ -220,22 +273,23 @@ function AnTeikningar({ skr, myndir, svor, flokkar, atridi, starfsm, menn, onClo
                 <i>{myndir.filter((m) => m.skraning_id === x.id).length ? "📷" : ""}</i>
               </li>
             ))}
+            {!skr.length && <li className="tomt">{saekir ? "Sæki…" : "Engar skráningar"}</li>}
           </ul>
         </div>
       )}
       {opin && (
-        <Punktur s={opin} myndir={myndir.filter((m) => m.skraning_id === opin.id)} svor={svor.filter((x) => x.skraning_id === opin.id && x.hakad)}
-          flokkar={flokkar} atridi={atridi} starfsm={starfsm} nafn={nafn} onClose={() => setOpid(null)} onChanged={onChanged}
- />
+        <Punktur s={opin} tilbuid={komid.has(opin.id)} myndir={myndir.filter((m) => m.skraning_id === opin.id)} svor={svor.filter((x) => x.skraning_id === opin.id && x.hakad)}
+          flokkar={flokkar} atridi={atridi} starfsm={starfsm} nafn={nafn} onClose={() => setOpid(null)} onChanged={onChanged} />
       )}
     </>
   );
 }
 
 /* ===================== teikningin ===================== */
-function Kort({ verk, teikning, skr, myndir, svor, flokkar, atridi, starfsm, menn, onBack, onChanged, allar }: {
+function Kort({ villubordi, saekir, verk, teikning, skr, myndir, svor, flokkar, atridi, starfsm, menn, onBack, onChanged, onOpnud, komid }: {
+  villubordi: React.ReactNode; onOpnud: (id: number) => void; komid: Set<number>; saekir: boolean;
   verk: Verk; teikning: Teikning; skr: Skraning[]; myndir: Mynd[]; svor: Svar[]; flokkar: Flokkur[]; atridi: Atridi[]; starfsm: string; menn: Starfsm[];
-  onBack: () => void; onChanged: () => void; allar: Skraning[];
+  onBack: () => void; onChanged: (id?: number) => void;
 }) {
   const nafn = (id: number | null) => { const m = menn.find((x) => x.id === id); return m ? (m.nafn || `Starfsmaður ${m.numer}`) : null; };
   const FW = teikning.breidd_px || 1000, FH = teikning.haed_px || 700;            // öll myndin
@@ -247,6 +301,7 @@ function Kort({ verk, teikning, skr, myndir, svor, flokkar, atridi, starfsm, men
   const [baeta, setBaeta] = useState(false);
   const [nyr, setNyr] = useState<{ x: number; y: number } | null>(null);
   const [opid, setOpid] = useState<number | null>(null);
+  useEffect(() => { if (opid) onOpnud(opid); }, [opid, onOpnud]);
   const [sia, setSia] = useState<"" | "created" | "done">("");
   const [hopur, setHopur] = useState<number | "">("");          // sía eftir flokki (Ajour: Filter → Group)
   const [faera, setFaera] = useState<number | null>(null);      // punktur sem verið er að færa
@@ -255,10 +310,12 @@ function Kort({ verk, teikning, skr, myndir, svor, flokkar, atridi, starfsm, men
   const [afrit, setAfrit] = useState<Skraning | null>(null);     // Copy registration
   const [bid, setBid] = useState(0);                             // punktar í biðröð (sambandslaust)
   const [sendi, setSendi] = useState(false);
+  const [villa, setVilla] = useState<string | null>(null);       // aðgerð á teikningunni sem tókst ekki
+  const [bidVilla, setBidVilla] = useState<string | null>(null);  // punktur í biðröðinni sem kerfið hafnaði
   const telja = async () => setBid(await bidrod.fjoldi());
   const senda = async () => {
     if (sendi) return; setSendi(true);
-    try { const r = await sendaBidrod(naestaRadnrUrGrunni); if (r.sent) onChanged(); setBid(r.eftir); } finally { setSendi(false); }
+    try { const r = await sendaBidrod(); if (r.sent) onChanged(); setBid(r.eftir); setBidVilla(r.villa || null); } finally { setSendi(false); }
   };
   useEffect(() => {
     telja(); if (navigator.onLine) senda();
@@ -287,10 +344,14 @@ function Kort({ verk, teikning, skr, myndir, svor, flokkar, atridi, starfsm, men
     const r = (e.currentTarget as HTMLDivElement).getBoundingClientRect();
     const x = Math.round(CX + (e.clientX - r.left) / scale), y = Math.round(CY + (e.clientY - r.top) / scale);   // hnit í allri myndinni
     if (faera) {
-      const id = faera; setFaera(null);
-      const af = await starfsmId(starfsm);
-      const u = await sb().from("skr_skraningar").update({ x_px: x, y_px: y }).eq("id", id);
-      if (!u.error) { await sb().from("skr_atburdir").insert({ skraning_id: id, hvad: "teikning", hver: af, gogn: { x, y } }); onChanged(); setOpid(id); }
+      const id = faera; setFaera(null); setVilla(null);
+      try {
+        const af = await starfsmId(starfsm);
+        const u = await sb().from("skr_skraningar").update({ x_px: x, y_px: y }).eq("id", id);
+        if (u.error) throw new Error(u.error.message);
+        await sb().from("skr_atburdir").insert({ skraning_id: id, hvad: "teikning", hver: af, gogn: { x, y } });
+        onChanged(id); setOpid(id);
+      } catch (e) { setVilla(`Punktur #${skr.find((s) => s.id === id)?.radnr ?? ""} færðist ekki: ${String((e as Error).message || e)}`); }
       return;
     }
     setNyr({ x, y }); setBaeta(false); setOpid(null);
@@ -303,6 +364,7 @@ function Kort({ verk, teikning, skr, myndir, svor, flokkar, atridi, starfsm, men
 
   return (
     <div className="vn vn-kortsida">
+      {villubordi}
       <div className="vn-stika">
         <button type="button" className="vn-til-baka" onClick={onBack}>‹ Hæðir</button>
         <div className="vn-titill"><strong>{verk.heiti}</strong><span>{teikning.haed || teikning.heiti}</span></div>
@@ -325,7 +387,9 @@ function Kort({ verk, teikning, skr, myndir, svor, flokkar, atridi, starfsm, men
         <button type="button" className={`vn-baeta ${baeta ? "on" : ""}`} onClick={() => { setBaeta((b) => !b); setNyr(null); setOpid(null); }}>{baeta ? "Smelltu á teikninguna…" : "+ Nýr punktur"}</button>
       </div>
 
-      {bid > 0 && <div className="vn-bordi vn-bordi-bid">📵 {bid} punkt{bid === 1 ? "ur bíður" : "ar bíða"} sendingar (sambandslaust þegar skráð var) <button type="button" onClick={senda} disabled={sendi}>{sendi ? "Sendi…" : "Senda núna"}</button></div>}
+      {villa && <div className="vn-bordi" role="alert">{villa} <button type="button" onClick={() => setVilla(null)}>Loka</button></div>}
+      {saekir && !skr.length && <div className="vn-bordi">Sæki punkta…</div>}
+      {bid > 0 && <div className="vn-bordi vn-bordi-bid">📵 {bid} punkt{bid === 1 ? "ur bíður" : "ar bíða"} sendingar {bidVilla ? `(${bidVilla})` : "(sambandslaust þegar skráð var)"} <button type="button" onClick={senda} disabled={sendi}>{sendi ? "Sendi…" : "Senda núna"}</button></div>}
       {faera && <div className="vn-bordi">Smelltu þar sem punktur #{skr.find((x) => x.id === faera)?.radnr} á að vera <button type="button" onClick={() => setFaera(null)}>Hætta við</button></div>}
       <div className={`vn-box ${baeta || faera ? "baeta" : ""}`} ref={boxRef} onPointerDown={pDown} onPointerMove={pMove} onPointerUp={pUp} onPointerCancel={pUp}>
         <div className="vn-flotur" style={{ width: W * scale, height: H * scale }} onClick={smella}>
@@ -345,21 +409,21 @@ function Kort({ verk, teikning, skr, myndir, svor, flokkar, atridi, starfsm, men
       <button type="button" className={`vn-fab ${baeta ? "on" : ""}`} onClick={() => { setBaeta((b) => !b); setNyr(null); setOpid(null); }} title="Nýr punktur">{baeta ? "✕" : "+"}</button>
 
       {nyr && (
-        <NyrPunktur verk={verk} teikning={teikning} x={nyr.x} y={nyr.y} flokkar={flokkar} atridi={atridi} starfsm={starfsm} allar={allar}
-          onClose={() => setNyr(null)} onSaved={() => { setNyr(null); onChanged(); }} />
+        <NyrPunktur verk={verk} teikning={teikning} x={nyr.x} y={nyr.y} flokkar={flokkar} atridi={atridi} starfsm={starfsm}
+          onClose={() => setNyr(null)} onSaved={(id) => { setNyr(null); onChanged(id); }} />
       )}
       {afrit && (
-        <NyrPunktur verk={verk} teikning={teikning} x={(Number(afrit.x_px) || 0) + 40} y={(Number(afrit.y_px) || 0) + 40} flokkar={flokkar} atridi={atridi} starfsm={starfsm} allar={allar}
+        <NyrPunktur verk={verk} teikning={teikning} x={(Number(afrit.x_px) || 0) + 40} y={(Number(afrit.y_px) || 0) + 40} flokkar={flokkar} atridi={atridi} starfsm={starfsm}
           forskrift={{ flokkur_id: afrit.flokkur_id, efni: svor.filter((x) => x.skraning_id === afrit.id && x.hakad).map((x) => x.atridi_id), lysing: afrit.lysing || "", fra: afrit.radnr }}
-          onClose={() => setAfrit(null)} onSaved={() => { setAfrit(null); onChanged(); }} />
+          onClose={() => setAfrit(null)} onSaved={(id) => { setAfrit(null); onChanged(id); }} />
       )}
       {breyta && (
-        <NyrPunktur verk={verk} teikning={teikning} x={Number(breyta.x_px) || 0} y={Number(breyta.y_px) || 0} flokkar={flokkar} atridi={atridi} starfsm={starfsm} allar={allar}
+        <NyrPunktur verk={verk} teikning={teikning} x={Number(breyta.x_px) || 0} y={Number(breyta.y_px) || 0} flokkar={flokkar} atridi={atridi} starfsm={starfsm}
           upphaf={{ id: breyta.id, radnr: breyta.radnr, flokkur_id: breyta.flokkur_id, efni: svor.filter((x) => x.skraning_id === breyta.id && x.hakad).map((x) => x.atridi_id), lysing: breyta.lysing || "" }}
-          onClose={() => setBreyta(null)} onSaved={() => { const id = breyta.id; setBreyta(null); onChanged(); setOpid(id); }} />
+          onClose={() => setBreyta(null)} onSaved={() => { const id = breyta.id; setBreyta(null); onChanged(id); setOpid(id); }} />
       )}
       {opin && !breyta && (
-        <Punktur s={opin} myndir={myndir.filter((m) => m.skraning_id === opin.id)} svor={svor.filter((x) => x.skraning_id === opin.id && x.hakad)}
+        <Punktur s={opin} tilbuid={komid.has(opin.id)} myndir={myndir.filter((m) => m.skraning_id === opin.id)} svor={svor.filter((x) => x.skraning_id === opin.id && x.hakad)}
           flokkar={flokkar} atridi={atridi} starfsm={starfsm} nafn={nafn} onClose={() => setOpid(null)} onChanged={onChanged}
           onBreyta={() => { setBreyta(opin); }} onFaera={() => { setFaera(opin.id); setOpid(null); }} onAfrita={() => { setAfrit(opin); setOpid(null); }} />
       )}
@@ -384,79 +448,11 @@ function Kort({ verk, teikning, skr, myndir, svor, flokkar, atridi, starfsm, men
 }
 
 /* ===================== nýr punktur ===================== */
-async function starfsmId(numer: string): Promise<number | null> {
-  const n = Number(numer); if (!n) return null;
-  const s = sb();
-  const r = await s.from("skr_starfsmenn").select("id").eq("numer", n).maybeSingle();
-  if (r.data) return r.data.id as number;
-  const ins = await s.from("skr_starfsmenn").insert({ numer: n, nafn: `Starfsmaður ${n}` }).select("id").single();
-  return ins.data ? (ins.data.id as number) : null;
-}
-
-/** Vistar nýjan punkt (skráning + gátlisti + myndir + logg). Kastar við villu — kallandi ákveður hvort hann fer í biðröð. */
-async function vistaNyjanPunkt(p: { verk_id: number; teikning_id: number; x_px: number; y_px: number; flokkur_id: number; efni: number[]; lysing: string | null; starfsm: string; myndir: File[]; radnr: number }) {
-  const s = sb();
-  const af = await starfsmId(p.starfsm);
-  const setja = (radnr: number) => s.from("skr_skraningar").insert({
-    verk_id: p.verk_id, radnr, teikning_id: p.teikning_id, x_px: p.x_px, y_px: p.y_px, flokkur_id: p.flokkur_id, starfsmadur_id: af, stofnad_af: af,
-    stada: "created", lysing: p.lysing, framkvaemt_fra: isoDay(), abyrgd_id: 1,
-  }).select("id").single();
-  let ins = await setja(p.radnr);
-  for (let reynt = 0; ins.error && /duplicate|23505|unique/i.test(ins.error.message) && reynt < 3; reynt++) {
-    // annar starfsmaður tók númerið á sömu stundu — næsta laust úr grunni
-    ins = await setja(await naestaRadnrUrGrunni(p.verk_id));
-  }
-  if (ins.error) throw new Error(ins.error.message);
-  const id = ins.data.id as number;
-  if (p.efni.length) {
-    const r = await s.from("skr_gatlisti_svor").insert(p.efni.map((atridi_id) => ({ skraning_id: id, atridi_id, hakad: true, hakad_af: af, hakad_at: new Date().toISOString() })));
-    if (r.error) throw new Error(r.error.message);
-  }
-  await vistaMyndir(p.verk_id, id, p.myndir, "fyrir", af);
-  await s.from("skr_atburdir").insert({ skraning_id: id, hvad: "stofnad", hver: af, gogn: { flokkur: p.flokkur_id, efni: p.efni, myndir: p.myndir.length } });
-  return id;
-}
-
-/** Sendir biðröðina (punkta sem urðu til án nets). Raðnúmer er úthlutað við sendingu. Skilar fjölda sem tókst. */
-export async function sendaBidrod(naestaRadnr: (verkId: number) => Promise<number>): Promise<{ sent: number; eftir: number }> {
-  const oll = await bidrod.oll();
-  let sent = 0;
-  for (const b of oll) {
-    try {
-      const radnr = await naestaRadnr(b.verk_id);
-      await vistaNyjanPunkt({ verk_id: b.verk_id, teikning_id: b.teikning_id, x_px: b.x_px, y_px: b.y_px, flokkur_id: b.flokkur_id, efni: b.efni, lysing: b.lysing, starfsm: b.starfsm,
-        myndir: b.myndir.map((m) => new File([m.blob], m.name, { type: m.blob.type || "image/jpeg", lastModified: m.lastModified })), radnr });
-      await bidrod.eyda(b.id); sent++;
-    } catch (e) {
-      if (!erNetvilla(e)) { await bidrod.setja({ ...b, villa: String((e as Error).message || e) }); }
-      else break; // enn sambandslaust — reyna seinna
-    }
-  }
-  return { sent, eftir: await bidrod.fjoldi() };
-}
-
-async function naestaRadnrUrGrunni(verkId: number): Promise<number> {
-  const r = await sb().from("skr_skraningar").select("radnr").eq("verk_id", verkId).order("radnr", { ascending: false }).limit(1);
-  if (r.error) throw new Error(r.error.message);
-  return ((r.data?.[0]?.radnr as number) || 0) + 1;
-}
-
-async function vistaMyndir(verkId: number, skraningId: number, files: File[], stig: "fyrir" | "eftir", af: number | null) {
-  const s = sb();
-  let rod = 0;
-  for (const f of files) {
-    const { blob, w, h } = await minnkaMynd(f);
-    const path = `verk/${verkId}/skr/${skraningId}/${stig}-${Date.now()}-${rod}.jpg`;
-    await hladaUpp(path, blob, "image/jpeg");
-    const r = await s.from("skr_myndir").insert({ skraning_id: skraningId, path, stig, breidd: w, haed: h, af, rod: rod++, tekin_at: new Date(f.lastModified || Date.now()).toISOString() });
-    if (r.error) throw new Error(r.error.message);
-  }
-}
 
 type Upphaf = { id: number; radnr: number; flokkur_id: number | null; efni: number[]; lysing: string };
 type Forskrift = { flokkur_id: number | null; efni: number[]; lysing: string; fra: number };
-function NyrPunktur({ verk, teikning, x, y, flokkar, atridi, starfsm, allar, upphaf, forskrift, onClose, onSaved }: {
-  verk: Verk; teikning: Teikning; x: number; y: number; flokkar: Flokkur[]; atridi: Atridi[]; starfsm: string; allar: Skraning[]; upphaf?: Upphaf; forskrift?: Forskrift; onClose: () => void; onSaved: () => void;
+function NyrPunktur({ verk, teikning, x, y, flokkar, atridi, starfsm, upphaf, forskrift, onClose, onSaved }: {
+  verk: Verk; teikning: Teikning; x: number; y: number; flokkar: Flokkur[]; atridi: Atridi[]; starfsm: string; upphaf?: Upphaf; forskrift?: Forskrift; onClose: () => void; onSaved: (id?: number) => void;
 }) {
   const [flokkur, setFlokkur] = useState<number | "">(upphaf?.flokkur_id ?? forskrift?.flokkur_id ?? flokkar[0]?.id ?? "");
   const [efni, setEfni] = useState<Set<number>>(new Set(upphaf?.efni || forskrift?.efni || []));
@@ -468,6 +464,7 @@ function NyrPunktur({ verk, teikning, x, y, flokkar, atridi, starfsm, allar, upp
   const eiListi = atridi.filter((a) => a.hopur === "brunamotstada");
   const toggle = (id: number) => setEfni((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
+  const framvinda = useRef<Framvinda>({});   // sé reynt aftur eftir villu er haldið áfram með sama punkt
   const vista = async () => {
     if (!flokkur) { setVilla("Veldu stærð (flokk)."); return; }
     setBusy(true); setVilla(null);
@@ -487,22 +484,22 @@ function NyrPunktur({ verk, teikning, x, y, flokkar, atridi, starfsm, allar, upp
         await s.from("skr_atburdir").insert({ skraning_id: upphaf.id, hvad: "texti", hver: af, gogn: { flokkur, efni: [...efni], myndir: files.length } });
         onSaved(); return;
       }
-      const radnr = allar.reduce((m, r) => Math.max(m, r.radnr), 0) + 1;
-      const nyr = { verk_id: verk.id, teikning_id: teikning.id, x_px: x, y_px: y, flokkur_id: flokkur as number, efni: [...efni], lysing: lysing || null, starfsm, myndir: files, radnr };
+      const nyr = { verk_id: verk.id, teikning_id: teikning.id, x_px: x, y_px: y, flokkur_id: flokkur as number, efni: [...efni], lysing: lysing || null, starfsm, myndir: files };
+      let id: number;
       try {
-        const id = await vistaNyjanPunkt(nyr);
+        id = await vistaNyjanPunkt(nyr, framvinda.current);
         if (forskrift) await sb().from("skr_atburdir").insert({ skraning_id: id, hvad: "afrit", gogn: { fra: forskrift.fra } });
       } catch (e) {
         if (!erNetvilla(e) || !bidrod.studd()) throw e;
         // sambandslaust: geyma í símanum og senda þegar netið kemur
         const b: BidPunktur = { id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, verk_id: verk.id, teikning_id: teikning.id, x_px: x, y_px: y, flokkur_id: flokkur as number,
-          efni: [...efni], lysing: lysing || null, starfsm, myndir: files.map((f) => ({ blob: f, name: f.name, lastModified: f.lastModified })), stofnad: new Date().toISOString() };
+          efni: [...efni], lysing: lysing || null, starfsm, myndir: files.map((f) => ({ blob: f, name: f.name, lastModified: f.lastModified })), stofnad: new Date().toISOString(), framvinda: framvinda.current };
         await bidrod.setja(b);
         window.dispatchEvent(new Event("skr-bidrod"));
-        onSaved(); return;
+        onSaved(framvinda.current.skraning_id); return;
       }
-      onSaved();
-    } catch (e) { setVilla(String((e as Error).message || e)); } finally { setBusy(false); }
+      onSaved(id);
+    } catch (e) { setVilla(vistunarvilla(e, framvinda.current)); } finally { setBusy(false); }
   };
 
   return (
@@ -529,15 +526,19 @@ function NyrPunktur({ verk, teikning, x, y, flokkar, atridi, starfsm, allar, upp
 }
 
 /* ===================== punktur sem er til ===================== */
-function Punktur({ s, myndir, svor, flokkar, atridi, starfsm, nafn, onClose, onChanged, onBreyta, onFaera, onAfrita }: {
-  s: Skraning; myndir: Mynd[]; svor: Svar[]; flokkar: Flokkur[]; atridi: Atridi[]; starfsm: string; nafn: (id: number | null) => string | null; onClose: () => void; onChanged: () => void; onBreyta?: () => void; onFaera?: () => void; onAfrita?: () => void;
+function Punktur({ s, tilbuid, myndir, svor, flokkar, atridi, starfsm, nafn, onClose, onChanged, onBreyta, onFaera, onAfrita }: {
+  s: Skraning; tilbuid: boolean; myndir: Mynd[]; svor: Svar[]; flokkar: Flokkur[]; atridi: Atridi[]; starfsm: string; nafn: (id: number | null) => string | null; onClose: () => void; onChanged: (id?: number) => void; onBreyta?: () => void; onFaera?: () => void; onAfrita?: () => void;
 }) {
   const [ath, setAth] = useState("");
   const sendaAth = async () => {
     const t = ath.trim(); if (!t) return;
-    const af = await starfsmId(starfsm);
-    const r = await sb().from("skr_atburdir").insert({ skraning_id: s.id, hvad: "athugasemd", hver: af, gogn: { texti: t } });
-    if (!r.error) { setAth(""); setSynaLog(true); setLog(null); }
+    setBusy(true); setVilla(null);
+    try {
+      const af = await starfsmId(starfsm);
+      const r = await sb().from("skr_atburdir").insert({ skraning_id: s.id, hvad: "athugasemd", hver: af, gogn: { texti: t } });
+      if (r.error) throw new Error(r.error.message);
+      setAth(""); setSynaLog(true); setLog(null);
+    } catch (e) { setVilla(`Athugasemdin fór ekki inn: ${String((e as Error).message || e)}`); } finally { setBusy(false); }
   };
   // skráningalog (= Ajour „Show registration log")
   const [log, setLog] = useState<Atburdur[] | null>(null);
@@ -545,7 +546,7 @@ function Punktur({ s, myndir, svor, flokkar, atridi, starfsm, nafn, onClose, onC
   useEffect(() => {
     if (!synaLog || log) return;
     sb().from("skr_atburdir").select("id,hvad,gogn,hver,hvenaer").eq("skraning_id", s.id).order("hvenaer", { ascending: false })
-      .then((r) => setLog((r.data || []) as Atburdur[]));
+      .then((r) => { if (r.error) setVilla(r.error.message); else setLog(r.data as Atburdur[]); });
   }, [synaLog, log, s.id]);
   useEffect(() => { setLog(null); }, [myndir.length, s.stada, s.id]);
   const [busy, setBusy] = useState(false);
@@ -558,7 +559,7 @@ function Punktur({ s, myndir, svor, flokkar, atridi, starfsm, nafn, onClose, onC
   const baetaMynd = async (files: File[], stig: "fyrir" | "eftir") => {
     if (!files.length) return;
     setBusy(true); setVilla(null);
-    try { const af = await starfsmId(starfsm); await vistaMyndir(s.verk_id, s.id, files, stig, af); await sb().from("skr_atburdir").insert({ skraning_id: s.id, hvad: "mynd", hver: af, gogn: { stig, n: files.length } }); onChanged(); }
+    try { const af = await starfsmId(starfsm); await vistaMyndir(s.verk_id, s.id, files, stig, af); await sb().from("skr_atburdir").insert({ skraning_id: s.id, hvad: "mynd", hver: af, gogn: { stig, n: files.length } }); onChanged(s.id); }
     catch (e) { setVilla(String((e as Error).message || e)); } finally { setBusy(false); }
   };
   const merkja = async (stada: "done" | "created") => {
@@ -568,14 +569,19 @@ function Punktur({ s, myndir, svor, flokkar, atridi, starfsm, nafn, onClose, onC
       const r = await sb().from("skr_skraningar").update({ stada, lokid_at: stada === "done" ? new Date().toISOString() : null }).eq("id", s.id);
       if (r.error) throw new Error(r.error.message);
       await sb().from("skr_atburdir").insert({ skraning_id: s.id, hvad: "stada", hver: af, gogn: { stada } });
-      onChanged();
+      onChanged(s.id);
     } catch (e) { setVilla(String((e as Error).message || e)); } finally { setBusy(false); }
   };
   const eyda = async () => {
     if (!window.confirm(`Fela punkt #${s.radnr}?`)) return;
-    setBusy(true);
-    try { const af = await starfsmId(starfsm); await sb().from("skr_skraningar").update({ eytt: true }).eq("id", s.id); await sb().from("skr_atburdir").insert({ skraning_id: s.id, hvad: "eytt", hver: af }); onChanged(); onClose(); }
-    finally { setBusy(false); }
+    setBusy(true); setVilla(null);
+    try {
+      const af = await starfsmId(starfsm);
+      const r = await sb().from("skr_skraningar").update({ eytt: true }).eq("id", s.id);
+      if (r.error) throw new Error(r.error.message);
+      await sb().from("skr_atburdir").insert({ skraning_id: s.id, hvad: "eytt", hver: af });
+      onChanged(); onClose();
+    } catch (e) { setVilla(`Punkturinn var ekki falinn: ${String((e as Error).message || e)}`); } finally { setBusy(false); }
   };
 
   const [stodu, setStodu] = useState(false);
@@ -632,9 +638,10 @@ function Punktur({ s, myndir, svor, flokkar, atridi, starfsm, nafn, onClose, onC
       )}
       <div className="vn-sheet-takkar">
         <button type="button" onClick={eyda} disabled={busy} className="vn-eyda">Fela</button>
-        {onBreyta && <button type="button" onClick={onBreyta} disabled={busy}>✎ Breyta</button>}
+        {/* gátlistinn þarf að vera kominn: annars opnast formið með tóman lista */}
+        {onBreyta && <button type="button" onClick={onBreyta} disabled={busy || !tilbuid}>✎ Breyta</button>}
         {onFaera && <button type="button" onClick={onFaera} disabled={busy}>✥ Færa</button>}
-        {onAfrita && <button type="button" onClick={onAfrita} disabled={busy} title="Nýr punktur með sömu stærð, efni og athugasemd rétt hjá">⧉ Afrita</button>}
+        {onAfrita && <button type="button" onClick={onAfrita} disabled={busy || !tilbuid} title="Nýr punktur með sömu stærð, efni og athugasemd rétt hjá">⧉ Afrita</button>}
         {s.stada === "done"
           ? <button type="button" onClick={() => merkja("created")} disabled={busy}>Opna aftur</button>
           : <button type="button" className="vn-lokid" onClick={() => merkja("done")} disabled={busy}>{busy ? "…" : "✓ Merkja lokið"}</button>}

@@ -11,9 +11,8 @@
 type Verkhringur = { label: string; detail?: string };
 
 const SUGGESTIONS: Record<string, Verkhringur[]> = {
-  // Hraðbreyta er fasti low-res -> upscale er næstum alltaf næsta skref
   breyta: [
-    { label: "Upplyfting", detail: "fyrir fullgæða útgáfu í prent/vef" },
+    { label: "Upplyfting", detail: "aðeins ef þú valdir Pruna-hraðlíkan án forgrunnsvarðveislu" },
     { label: "Endurljós", detail: "ef lýsingin þarf að breytast" },
   ],
   innblastur: [
@@ -39,7 +38,16 @@ const SUGGESTIONS: Record<string, Verkhringur[]> = {
     { label: "Endurljós", detail: "fyrir nýja/stílíska lýsingu" },
   ],
   vidgerd: [
-    { label: "Upplyfting", detail: "fyrir prent-gæða útgáfu" },
+    { label: "Upplyfting → Real-ESRGAN", detail: "ef þú vilt 2×/4× á ALLA rammann, ekki bara andlit" },
+    { label: "Heilmynd", detail: "SeedVR2 ofan á, ef áferðin þarf enn meira" },
+    { label: "Endurljós", detail: "ef lýsingin þarf líka að laga" },
+  ],
+  heilmynd: [
+    { label: "Upplyfting", detail: "ef þú vilt Topaz-stækkun ofan á SeedVR2-áferðina" },
+    { label: "DiffBIR", detail: "ef húðin þarf ennþá meiri viðgerð (hægara, dýrara)" },
+  ],
+  diffbir: [
+    { label: "Upplyfting", detail: "ef þú vilt Topaz-stækkun ofan á DiffBIR" },
     { label: "Endurljós", detail: "ef lýsingin þarf líka að laga" },
   ],
   bakgrunnur: [
@@ -48,6 +56,11 @@ const SUGGESTIONS: Record<string, Verkhringur[]> = {
   ],
   // Video-tólin — hjálpa notanda að byggja upp lengri senur
   skyjahreyfimynd: [
+    { label: "Myndband-framhald", detail: "teygja í lengri klippu með því að taka last-frame" },
+    { label: "Myndband-andlit", detail: "læsa persónu ef andlitið drift-aði í Wan 2.2" },
+    { label: "Myndbanda-upplyfting", detail: "stækka 480p útkomuna í 4K" },
+  ],
+  "skyjahreyfi-v2": [
     { label: "Myndband-framhald", detail: "teygja í lengri klippu með því að taka last-frame" },
     { label: "Myndband-andlit", detail: "læsa persónu ef andlitið drift-aði í Wan 2.2" },
     { label: "Myndbanda-upplyfting", detail: "stækka 480p útkomuna í 4K" },

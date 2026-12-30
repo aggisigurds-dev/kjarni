@@ -153,7 +153,7 @@ export default function LeidarvisirClient() {
 
           <section className="ac-panel">
             <h2>Ljósmyndaviðgerð</h2>
-            <p className="ac-hint">Laga óskýr andlit (GFPGAN), rauð augu og áferð. Veldu á milli þriggja leiða efst á síðunni.</p>
+            <p className="ac-hint">Skerpir alla myndina (Real-ESRGAN) eða bara andlit (GFPGAN). Veldu á milli þriggja leiða efst á síðunni.</p>
             <Shot src="/leidarvisir/vidgerd.png" alt="Ljósmyndaviðgerð: skerpt fyrir/eftir útkoma úr í-vafra leiðinni" />
             <div className="ac-grid">
               <a className="ac-card" href="/kjarni/artcraft/vidgerd">

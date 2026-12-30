@@ -12,6 +12,7 @@ import "../artcraft.css";
 import { createRaster, fitSize, strokePoints, type Raster } from "../studio/adjust";
 import { compositeMaskOverlay, maskCoverage, paintCircle } from "../skyjastudio/maskPaint";
 import { upscaleMaskToBlob } from "../maskUpscale";
+import { FaceProtectCheck, useFaceProtect } from "../AndlitsvornRofi";
 import { eraseObject } from "./eraser";
 
 const PHOTO_ACCEPT = "image/jpeg,image/png,image/webp";
@@ -65,6 +66,7 @@ export default function FjarlaegjaHlutClient() {
   const sourceRef = useRef<Raster | null>(null);
   const maskRef = useRef<Raster | null>(null);
   const originalFileRef = useRef<File | null>(null);
+  const faceProtect = useFaceProtect("fjarlaegjahlut");
   const lastPointRef = useRef<{ x: number; y: number } | null>(null);
   const drawingRef = useRef(false);
   const brushSizeRef = useRef(40);
@@ -214,7 +216,8 @@ export default function FjarlaegjaHlutClient() {
       // match it before both go to Replicate.
       const img = await loadImage(URL.createObjectURL(originalFile));
       const maskBlob = await upscaleMaskToBlob(mask, img.naturalWidth || img.width, img.naturalHeight || img.height);
-      const blob = await eraseObject(originalFile, maskBlob);
+      const erased = await eraseObject(originalFile, maskBlob);
+      const [blob] = await faceProtect.apply(img.src, [erased]);
       setResultBlob(blob);
       setResultUrl(URL.createObjectURL(blob));
     } catch (err) {
@@ -325,6 +328,7 @@ export default function FjarlaegjaHlutClient() {
                 </button>
               </div>
 
+              <FaceProtectCheck control={faceProtect} hint="Slökktu ef hluturinn sem á að hverfa er á andlitinu." />
               {error && <p className="ac-error">{error}</p>}
               <button type="button" className="ac-btn" onClick={() => void run()} disabled={busy || !maskPainted}>
                 {busy ? "Fjarlægi…" : "Fjarlægja"}

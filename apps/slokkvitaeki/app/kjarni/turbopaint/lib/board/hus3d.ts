@@ -10,7 +10,7 @@
 // (teikn-blad / PDF-síðan í 1:100) eða A1-ágiskun — með sömu trúverðugleikamörkum og 383 (hús 4–300 m).
 
 import { objectsOnDocument } from "./geometry";
-import { erNyttLykill, lykillTakns, STIMPLAR, stimpillSigns } from "./merkjasafn";
+import { erNyttLykill, lykillTakns, STIMPLAR, stimpillSigns, VANTAR_LITUR } from "./merkjasafn";
 import { erOtengtTaekjaTakn, MIDI_NYTT, MIDI_OTENGT, MIDI_TENGT, MIDI_YFIR, TEGUND_HEITI, tegundTakns } from "./sjalftenging";
 import { getSymbol, symbolPaint } from "./symbols";
 import { dilarAMetraGisk } from "./teikning-veggir";
@@ -257,7 +257,7 @@ export function midiTakns(o: SymbolObject, taeki?: Taekjaupplysingar | null): { 
   const sign = stimpillTakns(o);
   if (sign || o.uttektKind === "sign") {
     const def = stimpillSigns(sign) ?? STIMPLAR.find((s) => s.id === sign) ?? null;
-    return { texti: def?.nafn || getSymbol(o.symbolId).name || "Merki", litur: o.uttektLitur || def?.litur || "#c93c1d" };
+    return { texti: def?.nafn || getSymbol(o.symbolId).name || "Merki", litur: o.uttektVantar ? VANTAR_LITUR : o.uttektLitur || def?.litur || "#c93c1d" };
   }
   if (erTengtTaeki(o)) {
     const radnr = taeki ? String(taeki.serial || "") : "";

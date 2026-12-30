@@ -20,12 +20,14 @@ import {
   Ruler,
   ScanSearch,
   Scissors,
+  Pentagon,
   Square,
   SquareDashed,
+  SquareDashedMousePointer,
   Waypoints,
 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
-import { GREININGAR_ADGERDIR, HAMIR, getHamur, hladaHam, useHamur, type HamAdgerd } from "../../lib/board/hamir";
+import { GREININGAR_ADGERDIR, getHamur, useHamur, type HamAdgerd } from "../../lib/board/hamir";
 import { DRAEGI_LYKILL } from "../../lib/board/slt-brsl";
 
 export const ADGERDIR: Record<HamAdgerd, { texti: string; titill: string; takn: ReactNode }> = {
@@ -64,13 +66,17 @@ export const ADGERDIR: Record<HamAdgerd, { texti: string; titill: string; takn: 
   eldveggur: { texti: "Eldveggur", titill: "Teikna eldvegg EI-60 — haltu inni og dragðu", takn: <Waypoints className="size-3.5" /> },
   gegnumtok: { texti: "Gegnumtök", titill: "Merkja þar sem lagnir krossa veggi — sterkari merki á EI-veggjum", takn: <Crosshair className="size-3.5" /> },
   rymi: { texti: "Teikna rými", titill: "Teikna rými — ferningar sem mynda eitt rými; Enter lýkur", takn: <Square className="size-3.5" /> },
+  "finna-rymi": {
+    texti: "Finna rými",
+    titill: "Lokuðu hólfin milli veggjanna verða rými með m² — þú sérð tillöguna og samþykkir áður en nokkuð fer á borðið. ⌘Z tekur þau öll til baka.",
+    takn: <SquareDashedMousePointer className="size-3.5 text-teal-300" />,
+  },
+  "rymi-horn": { texti: "Rými með hornum", titill: "Óreglulegt rými — smelltu á hvert horn og lokaðu fjölhyrningnum", takn: <Pentagon className="size-3.5" /> },
   gatreitur: { texti: "Gátreitur", titill: "Setja gátreit — hakað = klárt", takn: <CheckSquare className="size-3.5" /> },
 };
 
 export function HamStika({ onAdgerd }: { onAdgerd: (a: HamAdgerd) => void }) {
   const hamur = useHamur((s) => s.hamur);
-  const setHamur = useHamur((s) => s.setHamur);
-  useEffect(() => hladaHam(), []);
   const h = getHamur(hamur);
   // Greiningartólin eru í efstu stikunni / Greining-flipanum — hér aðeins teikni- og breytitól hamsins.
   const adgerdir = h.adgerdir.filter((a) => !GREININGAR_ADGERDIR.includes(a));
@@ -105,23 +111,7 @@ export function HamStika({ onAdgerd }: { onAdgerd: (a: HamAdgerd) => void }) {
 
   return (
     <div className="border-b border-white/8 py-2.5 pr-6 pl-3" title={h.lysing}>
-      <div className="flex flex-wrap gap-1" role="tablist" aria-label="Hamur">
-        {HAMIR.map((x) => (
-          <button
-            key={x.id}
-            type="button"
-            role="tab"
-            aria-selected={x.id === hamur}
-            title={x.lysing}
-            onClick={() => setHamur(x.id)}
-            className={`rounded-md px-2 py-1 text-[11.5px] font-semibold whitespace-nowrap transition-colors ${
-              x.id === hamur ? "bg-[#FE653F] text-white" : "bg-white/5 text-stone-300 hover:bg-white/10 hover:text-white"
-            }`}
-          >
-            {x.stutt}
-          </button>
-        ))}
-      </div>
+      <h2 className="tp-panel-title">{h.heiti}</h2>
       {adgerdir.length ? (
       <>
       <div className="mt-1.5 flex flex-wrap gap-1">

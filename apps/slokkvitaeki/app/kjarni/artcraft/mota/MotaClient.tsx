@@ -7,6 +7,7 @@ import StagingPicker from "../StagingPicker";
 import { useStagedSource } from "../useStagedSource";
 import type { Raster } from "../studio/adjust";
 import "../artcraft.css";
+import { EXPORT_JPEG_QUALITY } from "../nativePixels";
 import { MAX_WORKING, loadRaster } from "./canvasUtil";
 import CropView from "./CropView";
 import type { CropRect } from "./crop";
@@ -25,11 +26,11 @@ function isPhotoFile(file: { type: string; name: string }): boolean {
 type Loaded = { raster: Raster; name: string; mime: string; key: number };
 type Cropping = { file: File; url: string; width: number; height: number };
 
-/** Klippir `rect` úr skránni (í fullri upplausn, mest 4096 px á lengri hlið). */
+/** Klippir `rect` úr skránni í fullri upplausn, mest MAX_WORKING á lengri hlið. */
 async function cropFile(file: File, rect: CropRect): Promise<File> {
   const bmp = await createImageBitmap(file);
   try {
-    const k = Math.min(1, 4096 / Math.max(rect.w, rect.h));
+    const k = Math.min(1, MAX_WORKING / Math.max(rect.w, rect.h));
     const c = document.createElement("canvas");
     c.width = Math.max(1, Math.round(rect.w * k));
     c.height = Math.max(1, Math.round(rect.h * k));
@@ -39,7 +40,7 @@ async function cropFile(file: File, rect: CropRect): Promise<File> {
     ctx.drawImage(bmp, rect.x, rect.y, rect.w, rect.h, 0, 0, c.width, c.height);
     const png = file.type === "image/png";
     const blob = await new Promise<Blob>((resolve, reject) =>
-      c.toBlob((b) => (b ? resolve(b) : reject(new Error("Gat ekki klippt myndina"))), png ? "image/png" : "image/jpeg", 0.95),
+      c.toBlob((b) => (b ? resolve(b) : reject(new Error("Gat ekki klippt myndina"))), png ? "image/png" : "image/jpeg", EXPORT_JPEG_QUALITY),
     );
     return new File([blob], file.name || (png ? "mynd.png" : "mynd.jpg"), { type: blob.type });
   } finally {
@@ -140,7 +141,8 @@ export default function MotaClient() {
           <p className="ac-lead">
             Mynd- og myndbandaritill eins og í símanum: líkamsmótun, burstar, ljós og litir, gervigreindartól
             (bakgrunnur, endurljós, fjarlægja hlut …) og myndbandshamur með framhaldi frá völdum ramma. Klíptu
-            með tveimur fingrum til að zoom-a. Myndir eru vistaðar í allt að {MAX_WORKING} punkta upplausn.
+            með tveimur fingrum til að zoom-a. Myndir eru vistaðar í upprunalegri upplausn
+            (JPEG hæstu gæði eða PNG). Þak {MAX_WORKING} px er aðeins ef vafri-striginn myndi springa.
           </p>
 
           <section

@@ -9,10 +9,10 @@
 //             framvinduspjaldinu.
 //   Stök tól — hvert tól opnast sér með skýringu á því hvað það gerir og hvaða vél vinnur.
 
-import { Box, ChevronDown, DoorOpen, Flame, ScanSearch, ScanText, Wand2, BrickWall, Search } from "lucide-react";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Box, ChevronDown, DoorOpen, Flame, ScanSearch, ScanText, Wand2, BrickWall, Search, SquareDashedMousePointer, X } from "lucide-react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import type { HamAdgerd } from "../../lib/board/hamir";
+import { useHamur, type HamAdgerd } from "../../lib/board/hamir";
 import type { SkrefId } from "../../lib/board/sjalfvirkt-stada";
 import { finnaHurdirTillogur, finnaVeggiTillogur } from "./VeggjaRitill";
 
@@ -40,6 +40,7 @@ export function GreiningTolSpjald({
   uttekt: boolean;
 }) {
   const [opid, setOpid] = useState(false);
+  const ajour = useHamur((s) => s.hamur === "brunathettingar");
   // Valmyndin er teiknuð á body með föstum stað (Agnar 05.11.2026: „greiningarglugginn opnast ekki"): efsta stikan (header með
   // overflow: auto) klippti hana af svo hún sást ekki á tölvu. Staðurinn kemur af hnappinum; lokast við smell utan og Esc.
   const hnappur = useRef<HTMLButtonElement>(null);
@@ -86,6 +87,7 @@ export function GreiningTolSpjald({
     { id: "veggir", heiti: "Greina veggi", skyring: "Opnar greiningargluggann: vigur-PDF lesið beint, skönnun greind af veggjavélinni eða í vafranum. Þú sérð niðurstöðuna áður en hún fer á borðið.", takn: <BrickWall className="size-4" />, keyra: () => onAdgerd("veggir") },
     { id: "finna-veggi", heiti: "Finna veggi", skyring: "Veggjavélin stingur upp á veggjum sem punktalínum. Smellur samþykkir, Shift+smellur hafnar.", takn: <ScanSearch className="size-4 text-teal-300" />, keyra: finnaVeggiTillogur },
     { id: "finna-hurdir", heiti: "Finna hurðir", skyring: "Hurðabogar og op í veggjum verða rauðar tillögur. Samþykkt hurð klippir vegginn undir sér.", takn: <DoorOpen className="size-4 text-[#ef5350]" />, keyra: () => void finnaHurdirTillogur() },
+    { id: "finna-rymi", heiti: "Finna rými", skyring: "Lokuðu hólfin milli veggjanna verða rými með m² í Magntöflu. Þú sérð tillöguna og samþykkir fyrst.", takn: <SquareDashedMousePointer className="size-4 text-teal-300" />, keyra: () => onAdgerd("finna-rymi") },
     { id: "ei", heiti: "Lesa EI", skyring: "Les EI-merkingar teikningarinnar með OCR og litar eldveggina rauða.", takn: <Flame className="size-4 text-[#FE653F]" />, keyra: () => onAdgerd("ei") },
     { id: "slt-brsl", heiti: "Búnaður af teikningu", skyring: "Les SLT, BRSL, reykskynjara og skilti af teikningunni og setur tækin á táknin.", takn: <ScanText className="size-4" />, keyra: () => onAdgerd("slt-brsl") },
     { id: "gegnumtok", heiti: "Gegnumtök", skyring: "Merkir þar sem lagnir krossa veggi, sterkast á EI-veggjum.", takn: <Search className="size-4" />, keyra: () => onAdgerd("gegnumtok") },
@@ -101,7 +103,7 @@ export function GreiningTolSpjald({
         data-greining-takki
         title="Öll greiningartólin á einum stað: combo eða stök tól"
         onClick={() => setOpid(!opid)}
-        className="flex items-center gap-1.5 rounded-full border border-white/10 bg-[#1a1d2e]/95 py-1.5 pr-2.5 pl-3 text-[12px] font-semibold whitespace-nowrap text-stone-100 shadow-xl shadow-black/40 active:translate-y-px"
+        className="tp-action-button"
       >
         <Wand2 className="size-3.5 text-[#FE653F]" />
         Greining
@@ -113,10 +115,17 @@ export function GreiningTolSpjald({
           id="greining-spjald"
           role="region"
           aria-label="Greining"
-          style={{ position: "fixed", top: stadur.top, right: stadur.right, maxHeight: `calc(100dvh - ${stadur.top}px - 12px)` }}
-          className="z-[80] w-[min(88vw,21rem)] overflow-y-auto rounded-xl border border-white/10 bg-[#1a1d2e] p-2.5 text-stone-100 shadow-2xl shadow-black/50"
+          style={{ "--tp-analysis-top": `${stadur.top}px`, "--tp-analysis-right": `${stadur.right}px` } as CSSProperties}
+          className="tp-analysis-sheet fixed inset-x-0 bottom-0 z-[80] max-h-[min(70dvh,42rem)] overflow-y-auto p-3 text-stone-100 shadow-2xl shadow-black/50 sm:inset-x-auto sm:bottom-auto sm:top-[var(--tp-analysis-top)] sm:right-[var(--tp-analysis-right)] sm:w-[21rem] sm:max-h-[calc(100dvh-var(--tp-analysis-top)-12px)] sm:rounded-xl"
         >
-          <div className="text-[10.5px] font-semibold tracking-wide text-white/45 uppercase">Combo — keyrt í röð</div>
+          <div className="mb-2 flex items-center justify-between gap-2">
+            <h2 className="text-base font-semibold">Greining</h2>
+            <button type="button" aria-label="Loka greiningu" className="tp-action-button"
+              onClick={() => { setOpid(false); hnappur.current?.focus(); }}>
+              <X className="size-4" aria-hidden="true" />
+            </button>
+          </div>
+          <div className="text-[10.5px] font-semibold tracking-wide text-white/65 uppercase">Keyra saman</div>
           <div className="mt-1.5 flex flex-col gap-1">
             {HOPAR.map((h) => (
               <label key={h.id} className="flex cursor-pointer items-start gap-2 rounded-lg bg-white/5 px-2 py-1.5 hover:bg-white/8">
@@ -145,7 +154,7 @@ export function GreiningTolSpjald({
 
           <div className="mt-3 text-[10.5px] font-semibold tracking-wide text-white/45 uppercase">Stök tól</div>
           <div className="mt-1.5 flex flex-col gap-0.5">
-            {tol.map((t) => (
+            {tol.filter(({ id }) => !ajour || id !== "thrividd").map((t) => (
               <button
                 key={t.id}
                 type="button"

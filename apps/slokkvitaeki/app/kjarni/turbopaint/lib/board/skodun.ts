@@ -29,6 +29,12 @@ export const SKJALASAFNS_HYSLAR = [
   "teikningar.hafnarfjordur.is",
   "teikningar.gardabaer.is",
   "gagnasja.kopavogur.is",
+  "luks.seltjarnarnes.is",
+  "luks.mos.is",
+  "teikningar.rnb.is",
+  "snorri.borgarbyggd.is",
+  "skrar.gagnaland.is",
+  "loftmyndir.arborg.is",
 ];
 
 const NETAFOLL = /\/\.netlify\/functions\/teikn-(mynd|pdf|blad)$/;
@@ -182,9 +188,14 @@ interface SkodunState {
    * þarna … tekur smá tíma að fara inn í og eyða“): ekkert borð verður til fyrr en eitthvað er teiknað/fært/merkt eða
    * „Vista í úttekt“ ýtt — þá verður skoðunin að borði sjálfkrafa (WhiteboardApp). */
   uttekt: boolean;
+  /** Borðið verður til sjálfkrafa við fyrstu breytingu: hæð úr úttekt og teikningar opnaðar af forsíðunni eftir
+   * heimilisfangi. `?skoda=` (Greining fasteignar) hefur þetta ekki — þar vistar aðeins „Vista sem borð". */
+  vidBreytingu: boolean;
+  /** Borð sem er til fyrir þessa hæð: vistist skoðunin fer hún í ÞAÐ borð (sama röð) í stað þess að búa til annað. */
+  bordId: string | null;
 }
 
-export const useSkodun = create<SkodunState>(() => ({ virk: false, titill: "", slod: "", grunnur: null, vistar: false, drog: null, uttekt: false }));
+export const useSkodun = create<SkodunState>(() => ({ virk: false, titill: "", slod: "", grunnur: null, vistar: false, drog: null, uttekt: false, vidBreytingu: false, bordId: null }));
 
 export function erSkodun(): boolean {
   return useSkodun.getState().virk;

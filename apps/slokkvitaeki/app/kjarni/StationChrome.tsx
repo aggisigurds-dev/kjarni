@@ -3,11 +3,12 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import { ArtCraftDock } from "./artcraft/ArtCraftDock";
 import { DesktopView } from "./DesktopView";
-import { SKINS, TOOLS, SKIN_KEY, DEFAULT_SKIN, readSkin, type SkinId, type ToolId } from "./skins";
-import { rgFont, rgMono } from "./ragnarok/fonts";
+import { ARTCRAFT_SKIN, SKINS, TOOLS, SKIN_KEY, DEFAULT_SKIN, readSkin, type SkinId, type ToolId } from "./skins";
+import "./ragnarok/fonts";
 import { playfair, plexMono, plexSans, poppins } from "./skin-fonts";
 import "./ragnarok/ragnarok.css";
 import "./ragnarok/kjarni-ragnarok.css";
+import "./ragnarok/kjarni-fenrir.css";
 import "./artcraft/artcraft.css";
 import "./skins.css";
 
@@ -29,25 +30,30 @@ export function StationChrome({
 }) {
   const [skin, setSkin] = useState<SkinId>(DEFAULT_SKIN);
   const [ready, setReady] = useState(false);
+  /* Útlitið sem málað er; `skin` er val notandans og er það sem vistast. */
+  const painted: SkinId = tool === "artcraft" ? ARTCRAFT_SKIN : skin;
 
   useEffect(() => {
-    setSkin(readSkin());
+    setSkin(readSkin(tool !== "artcraft"));
     setReady(true);
-  }, []);
+  }, [tool]);
 
   useEffect(() => {
     if (!ready) return;
     window.localStorage.setItem(SKIN_KEY, skin);
-    document.documentElement.dataset.kjarniSkin = skin;
+    /* Fenrir byggir á Ragnarök: síðan fær ragnarok-reglurnar + data-fenrir ofan á (kjarni-fenrir.css) */
+    document.documentElement.dataset.kjarniSkin = painted === "fenrir" ? "ragnarok" : painted;
+    document.documentElement.toggleAttribute("data-fenrir", painted === "fenrir");
     return () => {
       delete document.documentElement.dataset.kjarniSkin;
+      document.documentElement.removeAttribute("data-fenrir");
     };
-  }, [skin, ready]);
+  }, [skin, painted, ready]);
 
   return (
     <SkinCtx.Provider value={{ skin, setSkin }}>
-      <DesktopView enabled={tool !== "turbopaint" && tool !== "artcraft" && tool !== "officecraft" && tool !== "bord" && tool !== "kjarni" && tool !== "borgarferdir"}>
-        <div className={`stn ${rgFont.variable} ${rgMono.variable} ${plexSans.variable} ${plexMono.variable} ${playfair.variable} ${poppins.variable}`} data-skin={skin} data-tool={tool}>
+      <DesktopView enabled={tool !== "turbopaint" && tool !== "artcraft" && tool !== "officecraft" && tool !== "simi" && tool !== "bord" && tool !== "kjarni" && tool !== "borgarferdir"}>
+        <div className={`stn ${plexSans.variable} ${plexMono.variable} ${playfair.variable} ${poppins.variable}`} data-skin={painted === "fenrir" ? "ragnarok" : painted} data-tool={tool}>
           <header className="stn-bar">
             <a className="stn-home" href="/kjarni">
               <span className="stn-mark" aria-hidden="true"><i /><i /></span>
@@ -67,7 +73,7 @@ export function StationChrome({
                 </a>
               ))}
             </nav>
-            {skin === "ragnarok" && <Klukka />}
+            {(painted === "ragnarok" || painted === "fenrir") && <Klukka />}
             <div className="stn-skins" role="tablist" aria-label="Þema og útlit">
               {SKINS.map((option) => (
                 <button

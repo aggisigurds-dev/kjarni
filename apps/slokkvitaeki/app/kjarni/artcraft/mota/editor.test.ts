@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Raster } from "../studio/adjust.ts";
 import { EditHistory, clipRect, cutRect, unionRect } from "./history.ts";
-import { NEUTRAL_LOOKS, applyLooks, looksIsNeutral, normalizeLooks, toneCurve } from "./looks.ts";
-import { BODY_TOOLS, LOOK_TOOLS, ZERO_BODY, ZERO_LOOKS, bodyTuneFromValues, looksFromValues } from "./tools.ts";
+import { NEUTRAL_LOOKS, TAN_PRESETS, applyLooks, looksIsNeutral, normalizeLooks, toneCurve } from "./looks.ts";
+import { BODY_TOOLS, BUST_STYLES, LOOK_TOOLS, ZERO_BODY, ZERO_LOOKS, bodyTuneFromValues, looksFromValues } from "./tools.ts";
 import { clampView, fitView, pinchView, toImage, toScreen, toggleZoom, zoomAt, zoomLimits } from "./viewport.ts";
 
 const near = (a: number, b: number, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} ≉ ${b}`);
@@ -217,9 +217,10 @@ test("brightness, contrast, warmth and saturation move the image the right way",
 });
 
 test("normalizeLooks clamps one-sided sliders to 0..1", () => {
-  const l = normalizeLooks({ sharpen: -1, skinEven: 3, brightness: -7, warmth: Number.NaN });
+  const l = normalizeLooks({ sharpen: -1, skinEven: 3, skinTan: 2, brightness: -7, warmth: Number.NaN });
   assert.equal(l.sharpen, 0);
   assert.equal(l.skinEven, 1);
+  assert.equal(l.skinTan, 1);
   assert.equal(l.brightness, -1);
   assert.equal(l.warmth, 0);
 });
@@ -227,7 +228,17 @@ test("normalizeLooks clamps one-sided sliders to 0..1", () => {
 // ---------------------------------------------------------------- tools
 
 test("body sliders map onto the body tune; auto adds a gentle preset", () => {
-  assert.deepEqual(bodyTuneFromValues(ZERO_BODY), { waist: 0, hips: 0, bust: 0, shoulders: 0, slim: 0, legs: 0, head: 0 });
+  assert.deepEqual(bodyTuneFromValues(ZERO_BODY), {
+    waist: 0,
+    hips: 0,
+    bust: 0,
+    shoulders: 0,
+    slim: 0,
+    legs: 0,
+    head: 0,
+    arms: 0,
+    thighs: 0,
+  });
   const t = bodyTuneFromValues({ ...ZERO_BODY, waist: -50, legs: 40 });
   near(t.waist, -0.5);
   near(t.legs, 0.4);
@@ -235,13 +246,32 @@ test("body sliders map onto the body tune; auto adds a gentle preset", () => {
   assert.ok(auto.waist < 0 && auto.slim < 0 && auto.hips < 0 && auto.legs > 0);
   const capped = bodyTuneFromValues({ ...ZERO_BODY, auto: 100, waist: -100 });
   assert.equal(capped.waist, -1);
+  const sculpt = bodyTuneFromValues({ ...ZERO_BODY, sculpt: 100 });
+  assert.ok(sculpt.waist < 0 && sculpt.hips > 0);
+  assert.equal(BODY_TOOLS[0].id, "slim");
+  assert.ok(BODY_TOOLS.some((t) => t.id === "sculpt"));
+  assert.ok(BODY_TOOLS.some((t) => t.id === "skinTan") && BODY_TOOLS.some((t) => t.id === "skinTone"));
+  const tanned = bodyTuneFromValues({ ...ZERO_BODY, skinTan: 80, skinTone: 10 });
+  assert.equal(tanned.waist, 0);
+  assert.equal(BUST_STYLES.length, 3);
 });
 
 test("every tool has a slider spec and look values map to looks", () => {
   for (const tool of [...BODY_TOOLS, ...LOOK_TOOLS]) assert.ok(tool.slider.max > tool.slider.min, tool.id);
+  assert.ok(BODY_TOOLS.some((t) => t.id === "arms") && BODY_TOOLS.some((t) => t.id === "thighs"));
+  assert.ok(BODY_TOOLS.find((t) => t.id === "bust")?.hint.includes("hringir"));
   const looks = looksFromValues({ ...ZERO_LOOKS, brightness: 50, sharpen: 30 });
   near(looks.brightness, 0.5);
   near(looks.sharpen, 0.3);
+});
+
+test("tan presets are brown variants, not yellow or red sprays", () => {
+  assert.equal(TAN_PRESETS.length, 3);
+  for (const p of TAN_PRESETS) {
+    assert.ok(p.tan > 0 && p.tan <= 100, p.id);
+    assert.ok(p.tone >= 0 && p.tone <= 20, `${p.id} tone stays on the brown side`);
+  }
+  assert.ok(TAN_PRESETS[2].tan > TAN_PRESETS[0].tan);
 });
 
 // ---------------------------------------------------------------- snjallt
@@ -258,6 +288,10 @@ test("AI tools and presets are complete and unambiguous", async () => {
     else assert.equal(c.prompt, undefined, `${c.id} needs no prompt`);
   }
   for (const p of [...LIGHT_PRESETS, ...QUICK_EDITS, ...PORTRAIT_PRESETS]) assert.ok(p.prompt.trim().length > 10, p.label);
+  const byLabel = Object.fromEntries(QUICK_EDITS.map((p) => [p.label, p]));
+  assert.equal(byLabel["Bros"]?.keepForeground, undefined);
+  assert.equal(byLabel["Svarthvít"]?.keepForeground, undefined);
+  assert.equal(byLabel["Fjarlægja fólk í bakgrunni"]?.keepForeground, true);
 });
 
 test("Replicate throttling is recognised and waits as long as Replicate asks", async () => {

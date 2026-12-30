@@ -10,6 +10,8 @@
  *
  * Þannig þurfum við ekki eitt stórt Vercel-fall sem bíður í 10 mín. */
 
+import { replicateUtgafa } from "./replicateUtgafa";
+
 const REPLICATE_API = "https://api.replicate.com/v1";
 
 export type ReplicatePrediction = {
@@ -32,15 +34,12 @@ export class ReplicateError extends Error {
   }
 }
 
-async function resolveLatestVersion(token: string, owner: string, name: string): Promise<string> {
-  const res = await fetch(`${REPLICATE_API}/models/${owner}/${name}`, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  if (!res.ok) throw new ReplicateError(502, `Fann ekki ${owner}/${name} á Replicate (${res.status})`);
-  const data = (await res.json()) as { latest_version?: { id?: string } };
-  const id = data.latest_version?.id;
-  if (!id) throw new ReplicateError(502, `Replicate skilaði engri útgáfu af ${owner}/${name}`);
-  return id;
+async function utgafa(token: string, owner: string, name: string): Promise<string> {
+  try {
+    return await replicateUtgafa(token, owner, name);
+  } catch (err) {
+    throw new ReplicateError(502, err instanceof Error ? err.message : `Fann ekki útgáfu af ${owner}/${name}`);
+  }
 }
 
 export async function submitReplicate(opts: {
@@ -49,7 +48,7 @@ export async function submitReplicate(opts: {
   name: string;
   input: Record<string, unknown>;
 }): Promise<ReplicatePrediction> {
-  const version = await resolveLatestVersion(opts.token, opts.owner, opts.name);
+  const version = await utgafa(opts.token, opts.owner, opts.name);
   const createRes = await fetch(`${REPLICATE_API}/predictions`, {
     method: "POST",
     headers: {

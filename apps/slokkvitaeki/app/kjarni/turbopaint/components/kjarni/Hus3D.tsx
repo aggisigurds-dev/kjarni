@@ -42,31 +42,8 @@ import { SVALIR_HAED_M } from "../../lib/board/teikning-veggir";
 import type { BoardObject } from "../../lib/board/types";
 import { useBoardStore } from "../../lib/board/store";
 import { GOLFAFERDIR, aferdarMetrar, erGlansAferd, lesaUtlit3D, teiknaGolfAferd, type Utlit3D } from "../../lib/board/golfaferdir";
+import { saekjaThree, type Three } from "../../lib/board/three-hleda";
 import { useUttektGogn } from "../../lib/board/uttekt-gogn";
-
-const THREE_SLOD = "https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js";
-
-// three.js UMD-útgáfan hefur engar tegundir hér; þeir klasar sem eru notaðir eru meðhöndlaðir sem óþekktir hlutir.
-// oxlint-disable-next-line no-explicit-any
-type Three = any;
-
-let threeBid: Promise<Three> | null = null;
-function saekjaThree(): Promise<Three> {
-  const w = window as unknown as { THREE?: Three };
-  if (w.THREE) return Promise.resolve(w.THREE);
-  if (threeBid) return threeBid;
-  threeBid = new Promise((res, rej) => {
-    const s = document.createElement("script");
-    s.src = THREE_SLOD;
-    s.onload = () => res(w.THREE);
-    s.onerror = () => {
-      threeBid = null;
-      rej(new Error("Náði ekki í three.js"));
-    };
-    document.head.appendChild(s);
-  });
-  return threeBid;
-}
 
 // Litir 383: ljósir veggir með dökkri efri brún (grunnmyndin lesist ofan frá), EI-60 rauður, EI-30 ljósrauður; hurðir
 // sjást ofan frá á litaðri rönd — brunahurð appelsínugul, önnur brún.

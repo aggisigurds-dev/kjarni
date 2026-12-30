@@ -251,7 +251,7 @@ export default function TonsmidClient() {
                 checked={settings.forceInstrumental}
                 onChange={(e) => updateSettings({ forceInstrumental: e.target.checked })}
               />
-              Aðeins hljóðfæri (engin söngur)
+              Aðeins hljóðfæri (enginn söngur)
               <small className="ac-rec" style={{ marginLeft: 8 }}>mælt: AF nema prompt-ið biðji sérstaklega um instrumental; þá ON</small>
             </label>
 

@@ -18,9 +18,17 @@ export default function OfficeCraftHub() {
           <h1>{apps.length} forrit. Ein skrifstofa.</h1>
           <p className="ac-lead">
             Ritvinnsla, töflureiknir, kynningar, PDF, CAD, viðmótshönnun, vektorar og hljóð —
-            opin uppspretta, keyrir í vafranum á þínum skrám. Ekkert að setja upp, engin áskrift.
+            opin uppspretta. WASM keyrir í vafranum; heila borðtölvu-útgáfan (stærri) er á
+            Sækja-stikunni inni í hverju forriti.
           </p>
           <div className="ac-grid">
+            <a className="ac-card" href="/kjarni/officecraft/skyrslur">
+              <span className="ac-ico" aria-hidden="true">✎</span>
+              <b>Skýrslur</b>
+              <span className="ac-role">PDF-ritill</span>
+              <p>Dragðu inn úttektarskýrslu, breyttu textanum og sæktu PDF-ið. Ekki tengt fyrirtæki.</p>
+              <span className="ac-meta">hér · ekki WASM</span>
+            </a>
             {apps.map((app) => (
               <a key={app.id} className="ac-card" href={artcraftAppHref(app.id)}>
                 <span className="ac-ico" aria-hidden="true">

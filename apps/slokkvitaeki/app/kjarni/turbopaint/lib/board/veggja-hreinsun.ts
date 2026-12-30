@@ -53,6 +53,26 @@ export interface Vikmork {
    * 30 m „veggur"). Veggur sem endar hvergi í öðrum vegg er ekki veggur. 0 = slökkt. Mælt 04.11.2026 á Nesdekk Breiðhöfða 13 1. hæð:
    * 6 langar línur, 28–35 m, allar frístandandi. Sjálfgefið 6 m. */
   hillurM: number;
+  /** Endi „hillu" telst tengdur ef annar veggur er nær en þetta (auk hálfrar þykktar beggja). Sjálfgefið 0,15 m. */
+  hillurTengingM: number;
+  /** Rekkar standa í RÖÐ: frístandandi löng lína fer aðeins ef a.m.k. svo margar AÐRAR frístandandi línur eru samsíða henni,
+   * álíka langar (−20 % / +25 %) og skarast að hálfu, innan hillurRodM þvert á hana. 0 = gamla reglan (hver frístandandi lína fer). */
+  hillurSystkini: number;
+  hillurRodM: number;
+  /** Frístandandi línur styttri en þetta fara ÞÓTT þær standi ekki í röð (gamla reglan) — röðin verndar aðeins langar línur. */
+  hillurEinarUndirM: number;
+  /** KASSAR (lota 5, umferð 3): einangraður LOKAÐUR hópur lína (tengist engu utan sín, enginn laus endi) sem er mjór —
+   * skemmri hlið ≥ kassiMinM og ≤ kassiMaxM — er hlutur (smurgryfja, afgreiðsluborð, bekkur), ekki veggir. 0 = slökkt. */
+  kassiMinM: number;
+  kassiMaxM: number;
+  /** Opinn (laus endi) einangraður hópur fer líka ef hann er ekki lengri en þetta (bílar, borð). 0 = aðeins lokaðir. */
+  kassiOpinnM?: number;
+  /** Fæstar línur í opnum hópi. */
+  kassiOpinnFjoldi?: number;
+  /** Útstæðar línur (utan húss á báða vegu í þessari fjarlægð, m) falla með „utan húss". 0 = slökkt. */
+  utstaedM?: number;
+  /** 1 = endar sem standa út úr húsinu eru skornir af línunum (skeraUtstaedaEnda). */
+  utstaedirEndar?: number;
   /** Op í útlínu hússins sem lokast þegar „utan húss" er metið (hurðargöt sem fundust ekki). Sjálfgefið 1,30 m. */
   lokunM: number;
   /** Hlutfall af heildar veggjaþunga sem gerir klasa að hluta hússins óháð fjarlægð (husKassi). Sjálfgefið 0,08. */
@@ -86,6 +106,16 @@ export const SJALFGEFIN_VIKMORK: Vikmork = {
   stakurM: 0.5,
   stakurSkonnunM: 1,
   hillurM: 6,
+  hillurTengingM: 0.15,
+  hillurSystkini: 2,
+  hillurRodM: 15,
+  hillurEinarUndirM: 12,
+  kassiMinM: 0.5,
+  kassiMaxM: 2.5,
+  kassiOpinnM: 6,
+  kassiOpinnFjoldi: 4,
+  utstaedM: 0.95,
+  utstaedirEndar: 1,
   lokunM: 1.3,
   husHlutur: 0.08,
   strikPunkt: { butar: 4, bilMinM: 0.03, bilMaxM: 0.65, spannM: 3 },
@@ -141,14 +171,16 @@ export interface HreinsunTalning {
   skekkja: number;
   /** Langir frístandandi bútar (hillurekkar) fjarlægðir. */
   hillur: number;
+  /** Línur einangraðra mjórra kassa (smurgryfja, borð) fjarlægðar. */
+  kassar?: number;
 }
 
 export interface Fjarlaegd {
   p: number[];
-  astaeda: "strikpunkt" | "stakur" | "hilla" | "utan";
+  astaeda: "strikpunkt" | "stakur" | "hilla" | "kassi" | "utan";
 }
 
-const tomTalning = (): HreinsunTalning => ({ strikPunkt: 0, rettir: 0, sameinadir: 0, smellt: 0, lengdir: 0, stakir: 0, hillur: 0, skekkja: 0 });
+const tomTalning = (): HreinsunTalning => ({ strikPunkt: 0, rettir: 0, sameinadir: 0, smellt: 0, lengdir: 0, stakir: 0, hillur: 0, kassar: 0, skekkja: 0 });
 
 // ── grunnur ────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -505,7 +537,7 @@ function endiTengdur(x: number, y: number, t: number, sjalfur: number, allar: HL
 
 /** Vísar langra búta (≥ lagmark) sem tengjast engu í hvorugum enda — hvort sem þeir skera aðra línu eða ekki (rekki með
  * þverstrikum sker aðrar línur en er samt enginn veggur). Aðeins veggir, ekki gler/hurðir/svalir/stigar. */
-export function hillurButar(butar: HLina[], fastar: HLina[], lagmark: number, bil: number): Set<number> {
+export function hillurButar(butar: HLina[], fastar: HLina[], lagmark: number, bil: number, systkini = 0, rod = Infinity, einarUndir = 0): Set<number> {
   const allar = [...butar, ...fastar];
   const ut = new Set<number>();
   if (!(lagmark > 0)) return ut;
@@ -517,6 +549,79 @@ export function hillurButar(butar: HLina[], fastar: HLina[], lagmark: number, bi
     if (endiTengdur(b.p[n - 2], b.p[n - 1], b.t, i, allar, bil)) return;
     ut.add(i);
   });
+  if (!(systkini > 0) || ut.size === 0) return ut;
+  // RÖÐ (Powerplan lota 5, 17.11.2026 — mælt á 4 raunhæðum, tools/veggja-maeling.ts): gamla reglan felldi HVERJA langa
+  // frístandandi línu, líka útveggi og brunaveggi sem greiningin náði ekki að tengja í hornum (iðnaðarhús: hittni
+  // myndgreiningarinnar 67 % → 12 %). Rekkar standa hins vegar í röð: frambjóðendur sem eru samsíða (≤ ~3°), álíka langir
+  // (−20 % / +25 %), skarast að hálfu og liggja innan `rod` þvert hver á annan mynda klasa (keðja — endarekki raðarinnar er með).
+  // Klasi með ≥ `systkini` + 1 línum fer; stakur langur veggur stendur. Styttri en `einarUndir` fara eins og áður.
+  const C = [...ut].map((i) => {
+    const p = butar[i].p, n = p.length, ax = p[0], ay = p[1], bx = p[n - 2], by = p[n - 1], L = Math.hypot(bx - ax, by - ay) || 1;
+    return { i, ax, ay, ux: (bx - ax) / L, uy: (by - ay) / L, L };
+  });
+  const foreldri = C.map((_, k) => k);
+  const rot = (k: number): number => (foreldri[k] === k ? k : (foreldri[k] = rot(foreldri[k])));
+  for (let x = 0; x < C.length; x++)
+    for (let y = x + 1; y < C.length; y++) {
+      const a = C[x], b = C[y];
+      if (Math.abs(a.ux * b.ux + a.uy * b.uy) < 0.9986) continue;
+      if (b.L < a.L * 0.8 || b.L > a.L * 1.25) continue;
+      const d = Math.abs((b.ax - a.ax) * -a.uy + (b.ay - a.ay) * a.ux);
+      if (d > rod) continue;
+      const s0 = (b.ax - a.ax) * a.ux + (b.ay - a.ay) * a.uy, s1 = s0 + b.L * (a.ux * b.ux + a.uy * b.uy);
+      const ov = Math.min(Math.max(s0, s1), a.L) - Math.max(Math.min(s0, s1), 0);
+      if (ov >= 0.5 * Math.min(a.L, b.L)) foreldri[rot(x)] = rot(y);
+    }
+  const staerd = new Map<number, number>();
+  C.forEach((_, k) => staerd.set(rot(k), (staerd.get(rot(k)) ?? 0) + 1));
+  const rodin = new Set<number>();
+  C.forEach((a, k) => {
+    if ((staerd.get(rot(k)) ?? 0) >= systkini + 1 || a.L < einarUndir) rodin.add(a.i);
+  });
+  return rodin;
+}
+
+/** Vísar lína í EINANGRUÐUM, LOKUÐUM, MJÓUM hópum: hópur = línur tengdar enda-í-línu (≤ bil + hálf þykkt) eða í krossi;
+ * einangraður = engin lína hópsins tengist línu utan hans (né föstum veggjum); lokaður = enginn laus endi; mjór = skemmri
+ * hlið rammans (í stefnu lengstu línunnar) á bilinu [minL, maxL]. Aðeins veggir; hópur með gleri/hurð stendur. */
+export function kassaButar(butar: HLina[], fastar: HLina[], bil: number, minL: number, maxL: number, opinnLang = 0, opinnFjoldi = 3): Set<number> {
+  const ut = new Set<number>();
+  if (!(maxL > 0) || butar.length < 3) return ut;
+  const allar = [...butar, ...fastar], n = allar.length;
+  const f = allar.map((_, k) => k);
+  const rot = (k: number): number => (f[k] === k ? k : (f[k] = rot(f[k])));
+  const nalaegt = (a: HLina, b: HLina) => {
+    const q = a.p.length;
+    for (const [x, y] of [[a.p[0], a.p[1]], [a.p[q - 2], a.p[q - 1]]]) if (fjarlaegdFraLinu(x, y, b.p) <= (a.t + b.t) / 2 + bil) return true;
+    return false;
+  };
+  for (let i = 0; i < n; i++)
+    for (let j = i + 1; j < n; j++) {
+      const a = allar[i], b = allar[j];
+      const A: P = [a.p[0], a.p[1]], B: P = [a.p[a.p.length - 2], a.p[a.p.length - 1]], C: P = [b.p[0], b.p[1]], D: P = [b.p[b.p.length - 2], b.p[b.p.length - 1]];
+      if (nalaegt(a, b) || nalaegt(b, a) || skerast(A, B, C, D)) f[rot(i)] = rot(j);
+    }
+  const hopar = new Map<number, number[]>();
+  for (let i = 0; i < n; i++) hopar.set(rot(i), [...(hopar.get(rot(i)) ?? []), i]);
+  for (const h of hopar.values()) {
+    if (h.length < 3 || h.some((i) => i >= butar.length || (butar[i].tegund && butar[i].tegund !== "veggur"))) continue;
+    const L = h.map((i) => butar[i]);
+    // lokaður: báðir endar hverrar línu snerta aðra línu hópsins (opinn hópur: aðeins ef hann er smár, ≤ opinnLang á lengd)
+    const lokadur = h.every((i) => { const b = butar[i], q = b.p.length; return endiTengdur(b.p[0], b.p[1], b.t, i, butar, bil) && endiTengdur(b.p[q - 2], b.p[q - 1], b.t, i, butar, bil); });
+    if (!lokadur && !(opinnLang > 0)) continue;
+    // rammi í stefnu lengstu línunnar
+    const lengst = L.reduce((x, y) => (lengdLinu(y.p) > lengdLinu(x.p) ? y : x));
+    const q = lengst.p.length, ll = lengdLinu(lengst.p) || 1, ux = (lengst.p[q - 2] - lengst.p[0]) / ll, uy = (lengst.p[q - 1] - lengst.p[1]) / ll;
+    let s0 = Infinity, s1 = -Infinity, t0 = Infinity, t1 = -Infinity;
+    for (const b of L)
+      for (let k = 0; k + 1 < b.p.length; k += 2) {
+        const s = b.p[k] * ux + b.p[k + 1] * uy, t = -b.p[k] * uy + b.p[k + 1] * ux;
+        s0 = Math.min(s0, s); s1 = Math.max(s1, s); t0 = Math.min(t0, t); t1 = Math.max(t1, t);
+      }
+    const mjo = Math.min(s1 - s0, t1 - t0), langt = Math.max(s1 - s0, t1 - t0);
+    if (!lokadur && (langt > opinnLang || h.length < opinnFjoldi)) continue;
+    if (mjo >= minL && mjo <= maxL) for (const i of h) ut.add(i);
+  }
   return ut;
 }
 
@@ -601,11 +706,18 @@ export function hreinsaVeggi(nyjar: HLina[], fastar: HLina[], dpm: number, vik: 
     talning.stakir += st.size;
   }
   // 6b. hillur: langir bútar sem enda hvergi í vegg (einn skammtur — rekkar tengjast ekki hver öðrum)
-  const hi = hillurButar(butar, fastar, m(vik.hillurM), m(0.15));
+  const hi = hillurButar(butar, fastar, m(vik.hillurM), m(vik.hillurTengingM), vik.hillurSystkini, m(vik.hillurRodM), m(vik.hillurEinarUndirM));
   if (hi.size) {
     butar.forEach((b, i) => hi.has(i) && fjarlaegdar.push({ p: b.p, astaeda: "hilla" }));
     butar = butar.filter((_, i) => !hi.has(i));
     talning.hillur = hi.size;
+  }
+  // 6c. einangraðir mjóir kassar (smurgryfja, borð)
+  const ka = kassaButar(butar, fastar, m(vik.hillurTengingM), m(vik.kassiMinM), m(vik.kassiMaxM), m(vik.kassiOpinnM ?? 0), vik.kassiOpinnFjoldi ?? 3);
+  if (ka.size) {
+    butar.forEach((b, i) => ka.has(i) && fjarlaegdar.push({ p: b.p, astaeda: "kassi" }));
+    butar = butar.filter((_, i) => !ka.has(i));
+    talning.kassar = ka.size;
   }
   butar = butar.filter((b) => lengdLinu(b.p) > m(0.02));
   return { linur: butar, talning, fjarlaegdar };
@@ -872,29 +984,65 @@ export function husUtlina(
   return { inni, lokud, kassi, reitur };
 }
 
-/** Vísar línanna (`nyjar`) sem standa utan húss: minna en helmingur sýna á miðlínunni er innan útlínunnar. */
-export function utanHuss(nyjar: HLina[], hus: HusUtlina): Set<number> {
+/** Vísar línanna (`nyjar`) sem standa utan húss: minna en helmingur sýna á miðlínunni er innan útlínunnar.
+ * ÚTSTÆÐAR (lota 5, umferð 3; `utstaedD` > 0, dílar): lína sem stendur ÚT úr húsinu — ás-, málsetningar- og hjálparlínur
+ * sem byrja á útvegg — telst líka utan: meirihluti sýnanna hefur utanhúss á BÁÐA vegu í `utstaedD` fjarlægð þvert á línuna
+ * (útlínan er flóð um þykkt teiknaðar línur, svo slík lína fær sína eigin „inni"-rönd). Útveggur hefur hús öðrum megin. */
+export function utanHuss(nyjar: HLina[], hus: HusUtlina, utstaedD = 0): Set<number> {
   const ut = new Set<number>();
   nyjar.forEach((l, i) => {
-    let alls = 0, inni = 0;
+    let alls = 0, inni = 0, utst = 0;
     for (let k = 2; k + 1 < l.p.length; k += 2) {
       const ax = l.p[k - 2], ay = l.p[k - 1], bx = l.p[k], by = l.p[k + 1];
+      const L = Math.hypot(bx - ax, by - ay) || 1, nx = (-(by - ay) / L) * utstaedD, ny = ((bx - ax) / L) * utstaedD;
       for (const f of [0.1, 0.3, 0.5, 0.7, 0.9]) {
         alls++;
-        if (hus.inni(ax + (bx - ax) * f, ay + (by - ay) * f)) inni++;
+        const x = ax + (bx - ax) * f, y = ay + (by - ay) * f;
+        if (hus.inni(x, y)) inni++;
+        if (utstaedD > 0 && !hus.inni(x + nx, y + ny) && !hus.inni(x - nx, y - ny)) utst++;
       }
     }
-    if (alls && inni * 2 < alls) ut.add(i);
+    if (alls && (inni * 2 < alls || utst * 2 > alls)) ut.add(i);
   });
   return ut;
+}
+
+/** ÚTSTÆÐIR ENDAR (lota 5, umferð 3): lína sem nær út fyrir húsið — eldveggur sem rann saman við áslínu, útveggur sem
+ * lengdist í málsetningu — er skorin við útlínuna: endabútar þar sem sýnin (á `skref` dílum) eru utan húss eða hafa utanhúss á
+ * BÁÐA vegu í `utstaedD` fjarlægð falla af. Skilar nýjum línum (sami fjöldi og röð; óbreyttar þar sem ekkert stóð út). */
+export function skeraUtstaedaEnda(linur: HLina[], hus: HusUtlina, utstaedD: number, skref: number, lagmark: number): { linur: HLina[]; skornir: number } {
+  let skornir = 0;
+  const ut = linur.map((l) => {
+    if (l.p.length !== 4 || !(utstaedD > 0)) return l;
+    const [ax, ay, bx, by] = l.p, L = Math.hypot(bx - ax, by - ay);
+    if (L < 2 * skref) return l;
+    const n = Math.ceil(L / skref), nx = (-(by - ay) / L) * utstaedD, ny = ((bx - ax) / L) * utstaedD;
+    const gott = (k: number) => {
+      const f = k / n, x = ax + (bx - ax) * f, y = ay + (by - ay) * f;
+      return hus.inni(x, y) && (hus.inni(x + nx, y + ny) || hus.inni(x - nx, y - ny));
+    };
+    let k0 = 0, k1 = n;
+    while (k0 <= n && !gott(k0)) k0++;
+    while (k1 >= k0 && !gott(k1)) k1--;
+    if (k0 > k1) return l; // öll lína utan — utanHuss sér um hana
+    if (k0 === 0 && k1 === n) return l;
+    const f0 = k0 / n, f1 = k1 / n;
+    if ((f1 - f0) * L < lagmark) return l;
+    skornir++;
+    return { ...l, p: [ax + (bx - ax) * f0, ay + (by - ay) * f0, ax + (bx - ax) * f1, ay + (by - ay) * f1] };
+  });
+  return { linur: ut, skornir };
 }
 
 // ── húsið á blaðinu (skurður) ──────────────────────────────────────────────────────────────────────────────
 
 /** Kassi hússins á blaðinu úr veggjunum: klasar veggjanetsins (veggir sem snertast innan `tengiM`), vegnir með lengd ×
- * þykkt (hús er úr þykkum veggjum, titilreitur og málsetning úr línum); stærsti klasinn + álmur (≥ 20 % af honum, innan
- * `almaM` frá því sem er með). Skilar kassanum með `spassia` (hlutfall lengri hliðar) hvoru megin, eða null. */
-export function husKassi(linur: HLina[], dpm: number, st: { tengiM?: number; almaM?: number; spassia?: number; hlutur?: number } = {}): (Rammi & { veggir: number; klasar: number }) | null {
+ * þykkt (hús er úr þykkum veggjum, titilreitur og málsetning úr línum); stærsti klasinn + álmur (≥ 20 % af honum eða heil
+ * herbergi, innan `almaM` frá því sem er með). Álma með þunna veggi (< 0,6 af þykkt hússins) kemst aðeins inn ef hún hallar
+ * sér að húsinu: veggir á þrem hliðum og opin að því. Þunnur klasi sem UMLYKUR veggjaklasa er lóðarmörk eða rammi; bygging (heil, eða opin
+ * en með vegg að aðalhúsinu) meira en `annadHusM` frá heilum aðalklasa er annað hús. Skilar kassanum með `spassia` (hlutfall
+ * lengri hliðar) hvoru megin, eða null. */
+export function husKassi(linur: HLina[], dpm: number, st: { tengiM?: number; almaM?: number; spassia?: number; hlutur?: number; annadHusM?: number } = {}): (Rammi & { veggir: number; klasar: number }) | null {
   const butar = iButa(linur).filter((b) => tegundAf(b) !== "hurd");
   const n = butar.length;
   if (n < 4) return null;
@@ -923,10 +1071,12 @@ export function husKassi(linur: HLina[], dpm: number, st: { tengiM?: number; alm
       if (d <= bil) rot[finna(i)] = finna(j);
     }
   }
-  const K = new Map<number, { flat: number; thungi: number; lengd: number; thykktSum: number; x0: number; y0: number; x1: number; y1: number; med: boolean }>();
+  type Klasi = Rammi & { flat: number; thungi: number; lengd: number; thykktSum: number; butar: HLina[]; med: boolean };
+  const K = new Map<number, Klasi>();
   butar.forEach((b, i) => {
     const r = finna(i);
-    const q = K.get(r) ?? { flat: 0, thungi: 0, lengd: 0, thykktSum: 0, x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity, med: false };
+    const q: Klasi = K.get(r) ?? { flat: 0, thungi: 0, lengd: 0, thykktSum: 0, butar: [], x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity, med: false };
+    q.butar.push(b);
     q.flat += lengdLinu(b.p) * Math.max(b.t, 0.05 * dpm);
     // Þungi ÁN þykktargólfs: gólfið (0,05 · dpm) lætur langa hárlínu vega meira en stuttan þykkan vegg — titilreitur,
     // ásalínur og lóðarmörk eru löng og þunn. Hlutfallsreglan hér neðar notar þennan þunga, ekki `flat` (Lisbeth 05.11.2026).
@@ -939,10 +1089,84 @@ export function husKassi(linur: HLina[], dpm: number, st: { tengiM?: number; alm
     q.y1 = Math.max(q.y1, kassi[i][3]);
     K.set(r, q);
   });
-  let adal: { flat: number; thungi: number; lengd: number; thykktSum: number; x0: number; y0: number; x1: number; y1: number; med: boolean } | null = null;
+  const klasar = K.size;
+  const thykkt = (q: Klasi) => (q.lengd > 0 ? q.thykktSum / q.lengd : 0);
+  // Þykkt ÚTVEGGJA klasans: sú þykkt sem efsti fjórðungur af lengd hans nær. Meðalþykktin (thykkt) togast niður af þunnum
+  // innveggjum og lætur 15 cm lóðarmörk líta út eins og veggi 25 cm húss.
+  const efriCache = new Map<Klasi, number>();
+  const thykktEfri = (q: Klasi) => {
+    let v = efriCache.get(q);
+    if (v === undefined) {
+      v = 0;
+      let s = 0;
+      for (const b of [...q.butar].sort((a, c) => c.t - a.t)) {
+        s += lengdLinu(b.p);
+        if (s >= q.lengd * 0.25) {
+          v = b.t;
+          break;
+        }
+      }
+      efriCache.set(q, v);
+    }
+    return v;
+  };
+  // Hliðar kassa klasans sem hafa veggi eftir sér: [efri, hægri, neðri, vinstri] (sama röð og útlínan í utveggirSemVantar).
+  const thaktarCache = new Map<Klasi, boolean[]>();
+  const thaktar = (q: Klasi): boolean[] => {
+    let t = thaktarCache.get(q);
+    if (!t) {
+      const p = [q.x0, q.y0, q.x1, q.y0, q.x1, q.y1, q.x0, q.y1];
+      const vantar = utveggirSemVantar(p, q.butar, dpm);
+      t = [0, 1, 2, 3].map((i) => !vantar.some((s) => s[0] === p[2 * i] && s[1] === p[2 * i + 1] && s[2] === p[(2 * i + 2) % 8] && s[3] === p[(2 * i + 3) % 8]));
+      thaktarCache.set(q, t);
+    }
+    return t;
+  };
+  // Heil bygging eða herbergi: a.m.k. 3 m á báða vegu og veggir eftir hliðum kassans (mest `vantar` hliðar óþaktar).
+  const heill = (q: Klasi, vantar: number) => Math.min(q.x1 - q.x0, q.y1 - q.y0) >= 3 * dpm && thaktar(q).filter((t) => !t).length <= vantar;
+  const umlykur = (f: Rammi, g: Rammi, bil: number) => g.x0 - f.x0 >= bil && g.y0 - f.y0 >= bil && f.x1 - g.x1 >= bil && f.y1 - g.y1 >= bil;
+  // LÓÐARMÖRK OG RAMMI (7663bfd9): klasi sem umlykur annan veggjaklasa með ≥ 1 m bili á öllum hliðum OG er miklu þynnri en
+  // hann (< 12 cm og < 0,6 af þykkt hans) er ekki hús. Útveggir eru aldrei svo þunnir á við það sem þeir umlykja. Tekinn út
+  // áður en aðalklasinn er valinn — á lítið hús á stórri lóð báru mörkin meiri flöt en húsið.
+  // VEGGJAÞYKK LÓÐARMÖRK (7663bfd9, seinni umferð): lóðarmörk teiknuð 12–18 cm þykk komust enn inn. Þau eru líka mörk ef þau
+  // umlykja klasa á stærð við hús (≥ 3 m á báða vegu, ≥ 20 % af þeirra eigin fleti) með ≥ 2 m bili á öllum hliðum og eru þynnri
+  // en þrír fjórðu af þykkt ÚTVEGGJA hans (efsti fjórðungur lengdar, ekki meðalþykkt). Þakið 18 cm er það eina sem skilur lóð frá
+  // útveggjum vöruhúss utan um þykkari kjarna: útveggir 18 cm og þykkari standa því áfram, líka þótt þeir séu lóð (þekkt takmörk).
+  const mork = [...K].filter(([, f]) => {
+    const tf = thykkt(f);
+    if (!(tf < 0.18 * dpm)) return false;
+    return [...K.values()].some((g) => {
+      if (g === f || g.flat < f.flat * 0.2) return false;
+      if (tf < 0.12 * dpm && tf < 0.6 * thykkt(g) && umlykur(f, g, dpm)) return true;
+      return tf < 0.75 * thykktEfri(g) && umlykur(f, g, 2 * dpm) && Math.min(g.x1 - g.x0, g.y1 - g.y0) >= 3 * dpm;
+    });
+  });
+  for (const [r] of mork) K.delete(r);
+  let adal: Klasi | null = null;
   for (const q of K.values()) if (!adal || q.flat > adal.flat) adal = q;
   if (!adal) return null;
   adal.med = true;
+  const bilK = (a: Rammi, b: Rammi) => Math.max(0, Math.max(a.x0, b.x0) - Math.min(a.x1, b.x1), Math.max(a.y0, b.y0) - Math.min(a.y1, b.y1));
+  // Hliðin á q sem snýr að o: 0 efri, 1 hægri, 2 neðri, 3 vinstri (eftir því á hvorum ásnum kassarnir eru lengra í sundur).
+  const hlidAdHusi = (q: Rammi, o: Rammi) => {
+    const ex = Math.max(o.x0 - q.x1, q.x0 - o.x1), ey = Math.max(o.y0 - q.y1, q.y0 - o.y1);
+    return ex >= ey ? (q.x0 >= o.x1 ? 3 : 1) : q.y0 >= o.y1 ? 0 : 2;
+  };
+  // Álma sem hallar sér að húsinu: nákvæmlega EIN hlið er án veggja og hún er sú hlið sem er næst klasa sem er þegar með
+  // (miðja hennar innan `alma` frá veggjum hans, nær en miðjur hinna hliða).
+  const hallarSer = (q: Klasi) => {
+    const th = thaktar(q);
+    if (th.filter((t) => !t).length !== 1) return false;
+    const p = [q.x0, q.y0, q.x1, q.y0, q.x1, q.y1, q.x0, q.y1];
+    const naest = (i: number) => {
+      const mx = (p[2 * i] + p[(2 * i + 2) % 8]) / 2, my = (p[2 * i + 1] + p[(2 * i + 3) % 8]) / 2;
+      let d = Infinity;
+      for (const o of K.values()) if (o.med) for (const b of o.butar) d = Math.min(d, fjarlaegdFraLinu(mx, my, b.p));
+      return d;
+    };
+    const ops = th.indexOf(false), dOpin = naest(ops);
+    return dOpin <= alma && [0, 1, 2, 3].every((i) => i === ops || naest(i) > dOpin);
+  };
   // ÞUNGIR KLASAR ERU LÍKA HÚSIÐ (Agnar 05.11.2026, Nesdekk Breiðhöfði 13, 2. hæð: „2. hæð er ennþá krapp" — 41 af 66 veggjum fóru
   // sem „utan húss"). Stærsti klasinn var skrifstofuhornið (margir stuttir þykkir veggir) og ytri veggir lagersins voru hvorki
   // 20 % af honum né innan 4 m, svo kassinn náði aðeins yfir hornið. Klasi sem ber ≥ `hlutur` af heildar VEGGJAÞUNGA blaðsins
@@ -955,17 +1179,30 @@ export function husKassi(linur: HLina[], dpm: number, st: { tengiM?: number; alm
     const thvermal = (q: { x0: number; y0: number; x1: number; y1: number }) => Math.hypot(q.x1 - q.x0, q.y1 - q.y0);
     const heild = [...K.values()].reduce((t, q) => t + q.thungi, 0);
     const lagm = heild * (st.hlutur ?? 0.08), stort = thvermal(adal) * 0.6;
-    if (lagm > 0) for (const q of K.values()) if (q.thungi >= lagm && thvermal(q) >= stort) q.med = true;
+    // ANNAÐ HÚS (7663bfd9): aðalklasinn og hinn eru báðir heilar byggingar og langt á milli. Fjarlægðin ein dugar ekki —
+    // brotakenndir útveggir sama vöruhúss liggja 30–45 m frá aðalklasanum (Breiðhöfði 13, mæligögn R3) og eru ekki heilir.
+    // OPIÐ NÁGRANNAHÚS (seinni umferð): hús sem blaðið klippir (tvær eða þrjár hliðar sjást) er líka annað hús ef HLIÐIN SEM
+    // SNÝR AÐ AÐALHÚSINU er veggur — brot af sama húsi hafa þá hlið opna því húsið heldur áfram þangað. Aðalhúsið má vanta eina
+    // hlið (skönnuð hús sjást sjaldan lokuð); lokaða nágrannann má aftur ekkert vanta.
+    const annadHus = (q: Klasi) => {
+      if (!(bilK(q, adal) > (st.annadHusM ?? 10) * dpm && heill(adal, 1))) return false;
+      if (heill(q, 0)) return true;
+      return heill(q, 2) && thaktar(q)[hlidAdHusi(q, adal)];
+    };
+    if (lagm > 0) for (const q of K.values()) if (q.thungi >= lagm && thvermal(q) >= stort && !annadHus(q)) q.med = true;
   }
-  const bilK = (a: Rammi, b: Rammi) => Math.max(0, Math.max(a.x0, b.x0) - Math.min(a.x1, b.x1), Math.max(a.y0, b.y0) - Math.min(a.y1, b.y1));
   for (let breytt = true; breytt; ) {
     breytt = false;
     for (const q of K.values()) {
       // Álman verður að vera úr VEGGJAÞYKKUM línum: `flat` hefur þykktargólf svo blaðrammi og hárfín lóðarmörk (sem UMLYKJA
       // húsið, bilK = 0) komust inn sem „álma" (Lisbeth 05.11.2026). Meðalþykkt klasans (vegin með lengd) sker þau frá — og
       // hún fellir ekki litlar álmur eins og hlutfall af þunga HÚSSINS gerði: 8 × 6 m inngangsskúr úr 20 cm veggjum féll þá út.
-      if (q.med || q.flat < adal.flat * 0.2) continue;
-      if (q.lengd > 0 && q.thykktSum / q.lengd < 0.07 * dpm) continue;
+      // Undir 20 % kemst klasinn samt inn ef hann er heilt herbergi úr veggjum á við húsið (6 × 5 m álma, 7663bfd9).
+      // ÞUNNIR VEGGIR (seinni umferð): álma með veggi undir 0,6 af þykkt hússins komst ekki inn. Hún á samt heima ef hún HALLAR
+      // SÉR AÐ HÚSINU: veggir á þrem hliðum og opin að húsinu, sem lokar henni — lokaður kassi úr þunnum línum (titilreitur,
+      // gámur, húsgögn) gerir það ekki, og málsetningalínur eru undir 7 cm gólfinu hér neðar.
+      if (q.med || (q.flat < adal.flat * 0.2 && !(heill(q, 1) && (thykkt(q) >= 0.6 * thykkt(adal) || hallarSer(q))))) continue;
+      if (q.lengd > 0 && thykkt(q) < 0.07 * dpm) continue;
       for (const o of K.values()) {
         if (o.med && bilK(o, q) <= alma) {
           q.med = true;
@@ -984,5 +1221,5 @@ export function husKassi(linur: HLina[], dpm: number, st: { tengiM?: number; alm
     y1 = Math.max(y1, q.y1);
   }
   const sp = Math.max(x1 - x0, y1 - y0) * (st.spassia ?? 0.025);
-  return { x0: x0 - sp, y0: y0 - sp, x1: x1 + sp, y1: y1 + sp, veggir: n, klasar: K.size };
+  return { x0: x0 - sp, y0: y0 - sp, x1: x1 + sp, y1: y1 + sp, veggir: n, klasar };
 }

@@ -46,6 +46,8 @@ const fruminn = existsSync(P433) && existsSync(P434);
 
 /** `const NAFN = [ … ];` / `{ … };` úr frumkóðanum → gildið (svigar taldir; athugasemdir leyfðar). */
 function lesaFasta(kodi: string, nafn: string): unknown {
+  // 433 heldur sjálfgefnu listunum í DEF_… síðan Táknasafnið (532) gat bætt við þá
+  if (kodi.includes(`const DEF_${nafn} = `)) nafn = `DEF_${nafn}`;
   const i = kodi.indexOf(`const ${nafn} = `);
   assert.ok(i >= 0, `${nafn} fannst ekki`);
   let j = i + `const ${nafn} = `.length;
@@ -67,9 +69,11 @@ test("merkjasafnið er nákvæmlega safn Teikning-gluggans (433 STIMPLAR/TAEKI_T
   assert.deepEqual(TAEKI_TAKN, lesaFasta(k433, "TAEKI_TAKN"));
   assert.deepEqual(GLYFF, lesaFasta(k434, "GLYFF"));
   assert.deepEqual(GLYFF_NOFN, lesaFasta(k434, "GLYFF_NOFN"));
-  assert.deepEqual(SJALF, lesaFasta(k434, "SJALF"));
-  assert.deepEqual(LITIR, lesaFasta(k434, "LITIR"));
-  assert.deepEqual(STIMPIL_LYKILL, lesaFasta(k434, "STIMPIL_LYKILL"));
+  // Herbergi teiknar 557 sjálft í appinu (kassi með númeri) og er því ekki í töflum 434
+  const an = (t: Record<string, unknown>) => Object.fromEntries(Object.entries(t).filter(([k]) => k !== "herbergi"));
+  assert.deepEqual(an(SJALF), lesaFasta(k434, "SJALF"));
+  assert.deepEqual(an(LITIR), lesaFasta(k434, "LITIR"));
+  assert.deepEqual(an(STIMPIL_LYKILL), lesaFasta(k434, "STIMPIL_LYKILL"));
 });
 
 test("segulloki er í safninu: SG, Segulloki, segull-glyff, tákn teikn:segull", () => {

@@ -8,6 +8,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { sb, publicUrl } from "../lib/sb";
 import { lesaSkurd } from "../lib/skurdur";
+import { soekjaSkraningar, soekjaMyndir, soekjaSvor } from "../lib/saekja";
 
 type Verk = { id: number; heiti: string; heimilisfang: string | null; verkkaupi: string | null };
 type Teikning = { id: number; verk_id: number; heiti: string; haed: string | null; mynd_path: string | null; breidd_px: number | null; haed_px: number | null; skurdur: unknown };
@@ -33,23 +34,20 @@ export default function PrentaClient() {
     if (!verkId || !teikId) { setVilla("Vantar ?verk= og ?teikning= í slóðina."); return; }
     (async () => {
       const s = sb();
-      const [v, t, r, f, m, a] = await Promise.all([
+      const [v, t, skr, f, m, a] = await Promise.all([
         s.from("skr_verk").select("id,heiti,heimilisfang,verkkaupi").eq("id", verkId).single(),
         s.from("skr_teikningar").select("id,verk_id,heiti,haed,mynd_path,breidd_px,haed_px,skurdur").eq("id", teikId).single(),
-        s.from("skr_skraningar").select("id,radnr,x_px,y_px,flokkur_id,starfsmadur_id,stada,lysing,framkvaemt_fra,lokid_at").eq("teikning_id", teikId).eq("eytt", false).order("radnr"),
+        soekjaSkraningar(verkId, teikId),
         s.from("skr_flokkar").select("id,heiti"),
         s.from("skr_starfsmenn").select("id,numer,nafn"),
         s.from("skr_gatlisti").select("id,atridi"),
       ]);
-      const err = v.error || t.error || r.error || f.error || m.error || a.error;
-      if (err) { setVilla(err.message); return; }
-      const ids = (r.data as Skraning[]).map((x) => x.id);
-      const [sv, my] = ids.length ? await Promise.all([
-        s.from("skr_gatlisti_svor").select("skraning_id,atridi_id").in("skraning_id", ids).eq("hakad", true),
-        s.from("skr_myndir").select("skraning_id,path,stig").in("skraning_id", ids).order("rod"),
-      ]) : [{ data: [] }, { data: [] }];
-      setData({ verk: v.data as Verk, teikning: t.data as Teikning, skr: r.data as Skraning[], flokkar: f.data as Flokkur[], menn: m.data as Starfsm[], svor: (sv.data || []) as Svar[], atridi: a.data as Atridi[], myndir: (my.data || []) as Mynd[] });
-    })();
+      const err = v.error || t.error || f.error || m.error || a.error;
+      if (err) throw new Error(err.message);
+      const ids = skr.map((x) => x.id);
+      const [svor, myndir] = await Promise.all([soekjaSvor(ids), soekjaMyndir(ids)]);
+      setData({ verk: v.data as Verk, teikning: t.data as Teikning, skr, flokkar: f.data as Flokkur[], menn: m.data as Starfsm[], svor: svor.filter((x) => x.hakad), atridi: a.data as Atridi[], myndir });
+    })().catch((e) => setVilla(String((e as Error).message || e)));   // skýrsla með hálfum gögnum er verri en engin
   }, []);
 
   const synd = useMemo(() => (data ? data.skr.filter((x) => !stada || x.stada === stada) : []), [data, stada]);
@@ -58,6 +56,15 @@ export default function PrentaClient() {
     for (const x of synd) { const k = data?.flokkar.find((f) => f.id === x.flokkur_id)?.heiti || "—"; m.set(k, (m.get(k) || 0) + 1); }
     return [...m.entries()].sort((a, b) => b[1] - a[1]);
   }, [synd, data]);
+
+  // Flett upp per skráningu: teikning getur verið með þúsundir punkta og enn fleiri svör
+  const { efniVid, myndirVid } = useMemo(() => {
+    const efniVid = new Map<number, string[]>(), myndirVid = new Map<number, Mynd[]>();
+    const heiti = new Map(data?.atridi.map((a) => [a.id, a.atridi]));
+    for (const x of data?.svor || []) { const h = heiti.get(x.atridi_id); if (h) efniVid.set(x.skraning_id, [...(efniVid.get(x.skraning_id) || []), h]); }
+    for (const m of data?.myndir || []) myndirVid.set(m.skraning_id, [...(myndirVid.get(m.skraning_id) || []), m]);
+    return { efniVid, myndirVid };
+  }, [data]);
 
   if (villa) return <div className="pr"><p className="skr-villa">{villa}</p></div>;
   if (!data) return <div className="pr"><p>Sæki…</p></div>;
@@ -68,7 +75,7 @@ export default function PrentaClient() {
   const CX = sk ? sk.x : 0, CY = sk ? sk.y : 0, W = sk ? sk.w : FW, H = sk ? sk.h : FH;
   const fl = (id: number | null) => data.flokkar.find((f) => f.id === id)?.heiti || "—";
   const nafn = (id: number | null) => { const m = data.menn.find((x) => x.id === id); return m ? (m.nafn || `Starfsmaður ${m.numer}`) : ""; };
-  const efni = (id: number) => data.svor.filter((x) => x.skraning_id === id).map((x) => data.atridi.find((a) => a.id === x.atridi_id)?.atridi).filter(Boolean).join(", ");
+  const efni = (id: number) => (efniVid.get(id) || []).join(", ");
   const done = synd.filter((x) => x.stada === "done").length;
   const R = Math.max(10, Math.round(W / 140)); // pinnastærð í teikningarpixlum
 
@@ -123,7 +130,7 @@ export default function PrentaClient() {
                 <td>{x.stada === "done" ? "Done" : "Created"}</td>
                 <td>{dmy(x.framkvaemt_fra)}</td><td>{x.lokid_at ? dmy(x.lokid_at.slice(0, 10)) : ""}</td>
                 <td>{nafn(x.starfsmadur_id)}</td><td>{x.lysing}</td>
-                {synaMyndir && <td className="pr-myndir">{data.myndir.filter((m) => m.skraning_id === x.id).map((m) => <img key={m.path} src={publicUrl(m.path)} alt="" title={m.stig} />)}</td>}
+                {synaMyndir && <td className="pr-myndir">{(myndirVid.get(x.id) || []).map((m) => <img key={m.path} src={publicUrl(m.path)} alt="" title={m.stig} />)}</td>}
               </tr>
             ))}
             {!synd.length && <tr><td colSpan={9}>Engar skráningar</td></tr>}

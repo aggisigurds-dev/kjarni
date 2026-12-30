@@ -12,17 +12,19 @@ import { useUttektGogn } from "../../lib/board/uttekt-gogn";
 import { StaerdValinna } from "./StaerdAllra";
 import { TaekjaListi } from "./TaekjaListi";
 import { TengjaVidHaed } from "./TengjaVidHaed";
+import { useStadurOgHaed } from "./StadurOgHaed";
 import { raesaFjolcrop } from "../../lib/board/fjolcrop";
 import { useBoardStore } from "../../lib/board/store";
 import { getSymbol } from "../../lib/board/symbols";
-import { Button } from "../ui/button";
-import { Input } from "../ui/input";
-import { Slider } from "../ui/slider";
-import { Textarea } from "../ui/textarea";
+import { Button } from "@kjarni/ui/components/button";
+import { Input } from "@kjarni/ui/components/input";
+import { Slider } from "@kjarni/ui/components/slider";
+import { Textarea } from "@kjarni/ui/components/textarea";
 import { LayerList } from "./LayerList";
 import { HamStika } from "./HamStika";
 import { VeggjaHamSpjald } from "./VeggjaRitill";
 import { LagnaHamSpjald } from "./LagnaHamSpjald";
+import { HusgerdHamSpjald } from "./HusgerdHamSpjald";
 import { useHamur, type HamAdgerd, type HamurId } from "../../lib/board/hamir";
 import { RoomList } from "./RoomList";
 import { CustomColorSwatch } from "./ColorPicker";
@@ -68,6 +70,8 @@ const HAM_HOPAR: Record<HamurId, LayerGroupId[]> = {
   veggir: [],
   // Lagnir-hamur: tólin í LagnaHamSpjald — enginn hlutalisti
   lagnir: [],
+  // Hús og breytingar: tólin í HusgerdHamSpjald — enginn hlutalisti
+  husgerd: [],
 };
 
 function layerGroupOf(obj: BoardObject): LayerGroupId {
@@ -127,7 +131,7 @@ export function RightPanel({
   })();
 
   return (
-    <aside className="relative flex h-full w-[264px] shrink-0 flex-col border-l border-white/8 bg-[#12141c] text-stone-200">
+    <aside className="tp-inspector relative flex h-full w-[264px] shrink-0 flex-col border-l border-white/8 bg-[#12141c] text-stone-200">
       {onFela ? (
         <button
           type="button"
@@ -141,6 +145,7 @@ export function RightPanel({
       {onHamAdgerd ? <HamStika onAdgerd={onHamAdgerd} /> : null}
       {hamur === "veggir" ? <VeggjaHamSpjald /> : null}
       {hamur === "lagnir" ? <LagnaHamSpjald /> : null}
+      {hamur === "husgerd" ? <HusgerdHamSpjald /> : null}
       {selected.length ? (
       <div className="border-b border-white/8 px-4 py-3">
         <div className="text-[11px] font-medium tracking-[0.12em] text-[#FE653F]">EIGINLEIKAR</div>
@@ -154,7 +159,7 @@ export function RightPanel({
       </div>
       ) : null}
       <div className="flex-1 overflow-y-auto px-4 py-3">
-        {hamur === "rymi" ? <RoomList onFocusObject={onFocusObject} /> : null}
+        {hamur === "rymi" ? <RoomList onFocusObject={onFocusObject} onFinnaRymi={onHamAdgerd ? () => onHamAdgerd("finna-rymi") : undefined} /> : null}
         {primary ? (
           <div className="space-y-4">
             {tengdTakn.length ? (
@@ -205,6 +210,17 @@ export function RightPanel({
             {primary.type === "image" ? (
               <>
                 {primary.bladhluti ? <TengjaVidHaed mynd={primary} /> : null}
+                {primary.bladhluti || !primary.uttekt ? (
+                  <button
+                    type="button"
+                    data-stadur-og-haed-mynd
+                    onClick={() => useStadurOgHaed.getState().opna(primary.id)}
+                    className="w-full rounded-md border border-amber-300/40 bg-amber-300/10 px-2 py-1.5 text-left text-[12px] font-semibold text-amber-200 hover:bg-amber-300/20"
+                    title="Fletta upp stað eða heimilisfangi í kerfinu og velja hæð — eða stofna nýja hæð"
+                  >
+                    🏢 Staður og hæð…
+                  </button>
+                ) : null}
                 <p className="text-xs leading-relaxed text-stone-400">
                   Dragðu gólfplönið til að færa skjalið. Merkingar, tákn og minnismiðar ofan á síðunni
                   fylgja með. Læstu síðunni ef þú vilt ekki hreyfa hana óvart.

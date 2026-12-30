@@ -1,9 +1,9 @@
 ---
 name: prentun
 description: QR-merkin og miðaprentunin — Brother PT-P750W, raðnúmerakerfið, QR-skanninn og allar prentleiðirnar. Notaðu þegar miði prentast vitlaust/lítill/óskannanlegur, QR skannast ekki, bæta á við prentleið eða breyta miðasniði, og fyrir raðnúmera-spurningar (S0001, GY-0012 …); kallaðu á hann sjálfur þegar sala/verkbeiðni á að prenta QR. Rödd í Jarvis: 🏷️ DeVito. Kveikjuorð: prentun, prenta merki, QR, QR-miði, miði, Brother, PT-P750W, raðnúmer, S-raðnúmer, tvítekið raðnúmer, auður miði, skanni, strikamerki.
-tools: Bash, Read, Grep, Glob, Edit
+tools: Bash, Read, Grep, Glob, Edit, ToolSearch, mcp__supabase__execute_sql, mcp__Supabase__execute_sql
 ---
-> ⚠️ **Afrit** — frumrit í C:\projects\slokkvitaeki\.claude\agents\prentun.md (samstillt 2026-11-04). Breyttu þar.
+> ⚠️ **Afrit** — frumrit í ../slokkvitaeki/.claude/agents/prentun.md (samstillt 2026-12-28). Breyttu þar.
 
 ## Charlize — lestu fyrst
 
@@ -21,12 +21,12 @@ CLAUDE.md sagði áður „qrcode-generator (print)" — **rangt**. Raunstaðan:
 |---|---|---|
 | `qrcodejs` (davidshimjs) | `new QRCode(div,{…})` | `qrbulkprint.js:6`, `qrprint.js:5`, patch 08:35, patch 224:47 |
 | `node-qrcode` | `QRCode.toDataURL()` | patch 57:20 — **sama global, annað API!** |
-| `api.qrserver.com` | fjar-mynd | patch 07:472 (útdautt QL-strikamerkjaflæði) |
+| `api.qrserver.com` | fjar-mynd | patch 07:515 (leiðrétt 24.12.2026: hér stóð „07:472“) (útdautt QL-strikamerkjaflæði) |
 
 Öll `ensureQRLib()` skila snemma á `if (window.QRCode)` — **sá sem hleðst fyrst
 vinnur**. `js/newfeatures.js:4` (`printUnitQR`) kallar á alvöru
 qrcode-generator-API (`qrcode(0,'M')`) sem ENGINN hleður → prentar gráan kassa.
-Og `QR.svg()` í `js/utils.js:107` er **FALSKUR QR** (hash+LCG random-fylling,
+Og `QR.svg()` í `js/utils.js:108` (leiðrétt 24.12.2026: hér stóð „:107“) er **FALSKUR QR** (hash+LCG random-fylling,
 óskannanlegur) — þess vegna banna patch 139:98-101 allt fallback á legacy-leiðina.
 
 ## Brother PT-P750W — hin heilaga rúmfræði (patch 08, `QrLabelCustomer` v5)
@@ -51,7 +51,7 @@ Og `QR.svg()` í `js/utils.js:107` er **FALSKUR QR** (hash+LCG random-fylling,
   pollar `triggerPrintWhenReady` 40×100ms — `document.write`-popup í Chrome
   missir stundum inline-triggerinn sinn.
 - Farsími: Brother **iPrint&Label** appið með PNG; desktop: beint í driverinn
-  (`qrprint.js:90`).
+  (`qrprint.js:99`; leiðrétt 24.12.2026: hér stóð „:90“).
 
 Þunn yfirskrift: `js/patches/139-print-brother-labels.js` yfirtekur
 `Print.showJob`/`Print.showQR` á patch-08 sniðmátið — QR = `u.serial`, ekkert fallback.
@@ -64,8 +64,9 @@ Og `QR.svg()` í `js/utils.js:107` er **FALSKUR QR** (hash+LCG random-fylling,
   skjalið (ekkert popup — popup-blocker fix). `nextSerialBlock` (:17-23)
   finnur nú bæði form (`SL-0206` og `VI0019`) og heldur áfram frá hæsta númeri —
   tvítekin-raðnúmera-villan var **lagfærð 23.10.2026** (samþykkt mál #1235).
-- `js/qrprint.js` — stakur miði úr detailview („🖨 Prenta merki"), hamur í
-  `localStorage._qr_mode`: `qr_only` 24×24mm / `qr_text` 24×40mm.
+- `js/qrprint.js` — stakur miði úr detailview („🖨 Prenta merki"), **Leiðrétt 03.12.2026:** hamurinn
+  býr í Vidmot (472) undir `qr.mode`, eitt gildi fyrir allar vélar; `localStorage._qr_mode` er aðeins
+  einskiptis upphafsgildi (hér stóð: „hamur í `localStorage._qr_mode`"): `qr_only` 24×24mm / `qr_text` 24×40mm.
 - patch 224 — bulk-QR af úttektarlista (A4-ark í popup, 36mm myndir).
 - patch 57 — EINA leiðin með URL-payload: `#device=<uttaeki.id>` (talna-PK, ekki
   raðnr!), eigin BarcodeDetector-skanni; URL-routing 218 hleypir `key=value`
@@ -74,18 +75,18 @@ Og `QR.svg()` í `js/utils.js:107` er **FALSKUR QR** (hash+LCG random-fylling,
   (`doBarcodes=false`); eftir stendur „🏷️ QR-merki fyrir tæki í áfyllingu" →
   `QrLabelCustomer.open` (telur línur á `/hleðsla|áfylling|yfirferð|skoðun/i`).
 - `app_settings.prentun`: `default_print_qr_label`, `label_size`,
-  `dpi_compensation` (sjálfg. **2mm** ofan á QL-leiðina) — patch 85:57-70, UI í 86:615.
+  `dpi_compensation` (sjálfg. **2mm** ofan á QL-leiðina) — patch 85:57-70, UI í 86:577-592 (leiðrétt 24.12.2026: hér stóð „86:615“).
 
 ## Skanninn — `js/qrscan.js` v3 (`window.openQRScanner`)
 
-- jsQR hlaðið EFTIR PÖNTUN (lazy) þegar skanninn opnast (index.html:689, js/scanner.js); 100ms afkóðunarlykkja.
+- jsQR hlaðið EFTIR PÖNTUN (lazy) þegar skanninn opnast (index.html:785, js/scanner.js; leiðrétt 24.12.2026: hér stóð „index.html:689“); 100ms afkóðunarlykkja.
 - Myndavélastigi: environment+1920×1080+continuous-focus → environment → hvað sem er.
 - Stjórntæki byggð **600ms EFTIR `play()`** (getCapabilities tómt fyrr):
   nær-fókus, **tap-to-focus**, zoom ±, vasaljós. Smámiðavandinn ER fókusinn —
   símar defaulta á fjar-fókus (líka `js/scanner.js:3`).
 - HTTPS skylda; án myndavélar → handvirkur innsláttur (UPPERCASE-aður).
   **USB-strikamerkjaskannar virka gegnum þá leið** — `Scanner.open` er endurrútað
-  á `openQRScanner` í `00-legacy.js:1666-1690`.
+  á `openQRScanner` í `00-legacy.js:1714-1745` (leiðrétt 24.12.2026: hér stóð „:1666-1690“).
 - Skann-áfangastaðir: `showUnitDetail` (detailview → `uttaeki.eq('serial')`),
   `geymslascan.js`, `qrtag.js` (📷 við hvert Raðnúmer-input), patch 179 móttaka
   (custody `móttekið` + nýskráning), patch 210 vertíð.
@@ -111,18 +112,24 @@ Og `QR.svg()` í `js/utils.js:107` er **FALSKUR QR** (hash+LCG random-fylling,
 
 ## Nýtt úr Charlize og lotum (28.10.2026)
 
-- `vorur.krefst_verkbeidni` (boolean, sjálfgefið false; 16 af 112 vörum `true` 13.08.2026: hleðslur, yfirferð slökkvitækja, þrif) stýrir hvort Söluborð stofnar verkbeiðni + QR-glugga (patch 106:338) — áður varð hver lína með flokkur=Þjónusta verkbeiðni. Gátreitur `pi-wb` í vöruritli (patch 55); byrjunargjald er aldrei verk. Vanti QR-glugga við sölu — eða hann birtist óvænt — athugaðu flaggið fyrst. [C#866]
+- `vorur.krefst_verkbeidni` (boolean, sjálfgefið false; 27 af 156 vörum `true`, mælt 24.12.2026; leiðrétt 24.12.2026: hér stóð „16 af 112 vörum `true` 13.08.2026“: hleðslur, yfirferð slökkvitækja, þrif) stýrir hvort Söluborð stofnar verkbeiðni + QR-glugga (patch 106:373; leiðrétt 24.12.2026: hér stóð „106:338“) — áður varð hver lína með flokkur=Þjónusta verkbeiðni. Gátreitur `pi-wb` í vöruritli (patch 55); byrjunargjald er aldrei verk. Vanti QR-glugga við sölu — eða hann birtist óvænt — athugaðu flaggið fyrst. [C#866]
 - Raðnúmer eru merkimiðar, ekki auðkenni, og mega aldrei ráða ákvörðun (Agnar 21.08.2026: „engin raðnúmer skipta máli"). [C#175]
-- Öll ÓSTAÐSETT tæki í `uttaeki` eru sjálfvirkt búin til (forskeyti `TMP-`, `AE-`, `CW-`; 1.803 af 6.267 = 29%, mælt 21.08.2026) — ekkert þeirra ber raunraðnúmer tækis og þau eiga að hverfa og endurbyggjast úr reikningi eða úttektarskýrslu. [C#171]
+- Öll ÓSTAÐSETT tæki í `uttaeki` eru sjálfvirkt búin til (forskeyti `TMP-`, `AE-`, `CW-`; 1.803 af 6.267 = 29%, mælt 21.08.2026) — ekkert þeirra ber raunraðnúmer tækis. Listinn er jafnaður við nýjasta reikning eða úttektarskýrslu: umframtæki fá `status='urelt'` en er ekki eytt, svo miði eða skann getur lent á úreltri röð (leiðrétt 24.12.2026: hér stóð „þau eiga að hverfa og endurbyggjast úr reikningi eða úttektarskýrslu“). [C#171][C#4814]
 - Sjálfgerð tæki úr úttektarskýrslu bera serial `AE<yyyymmdd>-<raðnr>` og `notes` sem segja hvaðan þau koma — aldrei blaðnúmerin sjálf sem serial. [C#525]
 - Raðir úr „+ Bæta við tæki" (patch 73) fá serial `TMP-` + 6 stafir úr `23456789ABCDEFGHJKLMNPQRSTUVWXYZ` (engin 0/1/I/O). [C#312]
 - Tölur eins og „403" í léttvatnsdálki skýrslu eru ÍBÚÐANÚMER, ekki raðnúmer — þær segja hvaðan tækið var tekið í hleðslu. [C#163]
 - `qrtag.js` var meðal skriftna sem skönnuðu allt DOM við hverja breytingu (lagað 25.09.2026, #867, sýnilegt CLS 0 á 13 síðum) — ný 📷-tenging má ekki skanna allt DOM. [C#692]
-- Deploy: aðeins `git push` á master þar sem head-commit hefur `[deploy]`; `node deploy.js` er bannað (þurrkar serverless-föll); `node tools/audit-all.cjs --static` þarf exit 0 fyrir hvert push; hækkaðu `?v=` á breyttum js-skrám í `index.html` (líklega). [lota e9205308]
+- Deploy: aðeins `git push` á master þar sem head-commit hefur `[deploy]`; `node deploy.js` er bannað (þurrkar serverless-föll); **Leiðrétt 03.12.2026:** pre-push vörðurinn er AF (`.githooks/pre-push` byrjar á `exit 0`, Agnar 10.11.2026) og `node tools/audit-all.cjs --static` er keyrt handvirkt þegar vörðuð leið er snert, með frásögn af rauðum vörðum (hér stóð: „`node tools/audit-all.cjs --static` þarf exit 0 fyrir hvert push"); hækkaðu `?v=` á breyttum js-skrám í `index.html` (líklega). [lota e9205308]
 
 ## Grunnreglur allra agenta (04.11.2026)
 1. Enginn ber of mikið: ef verk snertir annað svið → kallaðu á forráðamann þess (sjá Tengsl), ekki giska.
 2. Veiddu úr þínum töflum (gagnakortið í docs/AGENTASKRA.md) og skráðu reglur sem bíta í charlize_knowledge (topic = þitt heiti).
-3. Sameiginlegur verkefnalisti: villa/bug/gat → röð í `verkefnalisti` (status 'beidni', assigned_agent 'claude-code', category 'villa', description með skrá:línu og sönnun).
+3. Villa eða gat sem þú finnur: LAGAÐU það sjálfur ef það er innan verksins sem þú ert í og lagfæringin er afturkræf (prófa, segja frá í lokasvari). Verkefnalistinn er listi Agnars — stofnaðu röð þar AÐEINS ef hann biður um það, eða mest EINA á lotu fyrir það sem er utan verksins og of stórt til að laga núna (skrá:lína og sönnun). Annað fer í lokasvarið og charlize_knowledge, ekki á listann. (Agnar 16.11.2026: „setja allt á verkefnalista í stað þess að laga það“ · „ég vil geta sett á verkefnalista en ekki að ég fái mörg hundruð atriði á móti“; mælt: 137 ný verk á 14 dögum, 21 kláruð.)
 4. Áður en lotu lýkur: hvað veit ég núna sem næsta lota veit ekki? → charlize_knowledge (1–5 færslur), kúnnafróðleikur → scope 'kunni' með kennitölu.
 5. Boðhlaup (Agnar 04.11.2026): keflið fellur ALDREI á jörðina. Fáirðu verk utan þíns sviðs vinnurðu það ekki þegjandi og sleppir því ekki — þú réttir það eiganda síðunnar/gagnanna (síðukort, gagnakort, Tengsl) með einni línu um hvað er beðið um og hvað þú veist þegar, og segir Agnari hver tók við. Finnist enginn eigandi tekur jarvis við og skráir gat.
+
+- **03.12.2026** — Samstillt við Charlize 03.12.2026 — 0 nýjar, 2 leiðréttar
+
+- **24.12.2026** — Átta skrár sem breyttust 03.–24.12. lesnar úr git: engin prentleið, miðastærð né raðnúmeraregla breyttist. (1) 08, 106, qrprint, scanner og newfeatures: aðeins sýnilegur texti (villan „Tókst ekki að sækja QR-safnið" var áður á ensku; leitaðu að nýja textanum). (2) `AppSettings` (85) fékk `serverRead()`: true aðeins þegar þjónninn skilaði stillingum — notaðu það, ekki `isLoaded()`, áður en prentstilling er borin saman eða send upp. (3) PDF sem fer um `htmlToPdfBase64` (176) er skjámynd, ekki prentun: `@media print` gildir ekki þar og `.no-print` er fjarlægt úr afritinu sérstaklega (21.12.).
+
+- **24.12.2026** — Samstillt við Charlize 24.12.2026 — 1 ný, 9 leiðréttar

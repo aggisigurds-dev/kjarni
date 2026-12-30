@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   erStimpil,
+  taknFyrirMerki,
   giskaFrumStaerd,
   innflutningsSlod,
+  sidaHaedar,
   merkiIBord,
   merkiLykill,
   skrifaStillingarIHaed,
@@ -23,6 +25,7 @@ import {
   veljaUttektHaed,
   type UttektHaed,
 } from "./uttekt";
+import { veggirHaedar, type FrumVeggur } from "./teikning-veggir";
 import type { BoardObject } from "./types";
 import { VEGG_LITIR } from "./veggja-leidretting";
 
@@ -110,6 +113,8 @@ test("veljaUttektHaed prefers id, then matching plan permalink, then first floor
   assert.equal(veljaUttektHaed(haedir, "h2")?.id, "h2");
   assert.equal(veljaUttektHaed(haedir, "", info)?.id, "h1");
   assert.equal(veljaUttektHaed(haedir)?.id, "h1");
+  assert.equal(veljaUttektHaed(haedir, "horfin-haed"), null);
+  assert.equal(veljaUttektHaed(haedir, "", "https://example.com/unknown.pdf"), null);
   assert.equal(uttektBordNafn("Bílabúð Benna - Fiskislóð", haedir[0]), "Bílabúð Benna - Fiskislóð — 1. hæð");
 });
 
@@ -271,4 +276,36 @@ test("skrifaStillingarIHaed: vélmæld skekkja (ekki handvirk) skrifast aldrei, 
   const ut = skrifaStillingarIHaed([{ id: "a" }], "a", { skekkja: -0.64, husUtlina: [1, 2, 3, 4] }, mynd, frum);
   assert.equal("skekkja" in ut[0], false, "vélin skrifar aldrei hallann — aðeins handvirkt gildi");
   assert.equal("husUtlina" in ut[0], false, "tvö horn eru ekki útlína");
+});
+
+test("mini wall finishes survive reopening the saved floor in TurboPrint", () => {
+  const frum = { b: 600, h: 800 };
+  const mynd = { id: "plan", x: 20, y: 40, width: 300, height: 400 };
+  const veggir: FrumVeggur[] = [
+    { p: [10, 20, 100, 20], t: 8, tegund: "veggur", eld: 60, litur: "#ee1166" },
+    { p: [20, 30, 140, 30], t: 8, tegund: "svalir", afbrigdi: "lagur" },
+    { p: [50, 60, 180, 60], t: 8, tegund: "gler", afbrigdi: "gluggi" },
+  ];
+  const enduropnad = veggirIBord(veggirHaedar({ veggjaLinur: veggir }, frum).veggir, mynd, frum);
+  assert.equal(enduropnad[0].stroke, "#ee1166");
+  assert.equal(enduropnad[0].veggTegund, "ei60");
+  assert.equal(enduropnad[1].dash, "dashed");
+  assert.equal(enduropnad[2].veggAfbrigdi, "gluggi");
+  assert.deepEqual(veggirIFrum(enduropnad, mynd, frum), veggir);
+});
+
+test("a linked floor opens its saved page of a multi-page archive PDF", () => {
+  const url = "/.netlify/functions/teikn-mynd?url=https%3A%2F%2Fteikningar.hafnarfjordur.is%2Falhella.pdf";
+  assert.equal(sidaHaedar(url), 1);
+  assert.equal(sidaHaedar(url + "&sida=2"), 2);
+  assert.equal(sidaHaedar(url + "&sida=0"), 1);
+  assert.equal(innflutningsSlod(url + "&sida=2"), "https://teikningar.hafnarfjordur.is/alhella.pdf");
+});
+
+test("taknFyrirMerki: „Vantar“-merking Teikning-gluggans fylgir tákninu (fjólublátt)", () => {
+  const mynd = { id: "m", x: 0, y: 0, width: 1000, height: 800 };
+  const frum = { b: 1000, h: 800 };
+  const merki = { unitId: 7, x: 100, y: 100 };
+  assert.equal(taknFyrirMerki({ ...merki, vantar: true }, [], mynd, frum, 56).uttektVantar, true);
+  assert.equal(taknFyrirMerki(merki, [], mynd, frum, 56).uttektVantar, undefined);
 });

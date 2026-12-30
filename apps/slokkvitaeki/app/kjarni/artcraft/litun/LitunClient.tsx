@@ -249,7 +249,7 @@ export default function LitunClient() {
           <section className="ac-panel">
             <h2>Stillingar</h2>
             <div className="ac-settings">
-              <label title="Stærð DDColor-líkansins. Large = nákvæmari litir en lengri tími, Tiny = hraðari en gróari litir.">
+              <label title="Stærð DDColor-líkansins. Large = nákvæmari litir en lengri tími, Tiny = hraðari en grófari litir.">
                 Líkanstærð
                 <select
                   value={settings.modelSize}

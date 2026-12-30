@@ -118,7 +118,7 @@ export async function listCloudProjects(): Promise<CloudProjectIndexEntry[]> {
     .eq('deleted', false)
     .neq('id', FAVORITES_ID)
     .order('updated_at', { ascending: false })
-    .limit(40);
+    .limit(200);
   if (error) throw new Error(error.message);
   return (data ?? []).map((row) => ({
     id: row.id as string,

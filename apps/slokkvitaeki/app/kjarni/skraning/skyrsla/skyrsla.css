@@ -1,0 +1,576 @@
+/* Stöðuskýrsla — /kjarni/skraning/skyrsla. Skjár: breytanlegir reitir; prentun: hrein skýrsla án stjórntækja. */
+.sk { max-width: 1120px; margin: 0 auto; padding: 0 20px 60px; font-size: 13.5px; color: var(--aj-ink); }
+.sk-hl { padding: 24px; color: var(--aj-dim); }
+.sk-stika { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 0; margin-bottom: 8px; background: #fff; border-bottom: 1px solid var(--aj-line); }
+.sk-stika span { flex: 1 1 200px; color: var(--aj-dim); font-size: 12.5px; }
+.sk-stika em { flex: 1 1 100%; color: #b91c1c; font-style: normal; font-size: 12.5px; }
+.sk-stika button { font: inherit; font-size: 13px; font-weight: 600; padding: 7px 14px; border: 1px solid #8a9199; border-radius: 5px; background: #fff; color: var(--aj-ink); cursor: pointer; }
+.sk-stika button:first-of-type { background: var(--aj-black); border-color: var(--aj-black); color: #fff; }
+.sk-stika button:disabled { opacity: .45; cursor: default; }
+.sk-haus { margin: 14px 0 6px; }
+.sk-titill { width: 100%; font: inherit; font-size: 24px; font-weight: 700; border: 1px solid transparent; border-radius: 4px; padding: 2px 4px; margin-left: -4px; color: var(--aj-ink); background: none; }
+.sk-titill:hover, .sk-titill:focus { border-color: #b9bec4; background: #fff; }
+.sk-haus p { margin: 4px 0 10px; color: var(--aj-dim); }
+.sk-haus input[type="date"] { font: inherit; border: 1px solid #b9bec4; border-radius: 4px; padding: 2px 4px; }
+.sk-texti { width: 100%; font: inherit; line-height: 1.5; border: 1px solid #b9bec4; border-radius: 5px; padding: 8px 10px; resize: vertical; color: var(--aj-ink); background: #fff; }
+.sk h2 { margin: 28px 0 6px; font-size: 17px; }
+.sk-haed h3 { margin: 18px 0 6px; font-size: 15px; display: flex; align-items: baseline; gap: 12px; }
+.sk-haed h3 span { font-size: 13px; font-weight: 600; color: var(--aj-dim); font-variant-numeric: tabular-nums; }
+.sk-smatt { margin: 6px 0 10px; font-size: 12.5px; line-height: 1.5; color: var(--aj-dim); max-width: 100ch; }
+.sk-tafla { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.sk-tafla th, .sk-tafla td { padding: 4px 8px; border-bottom: 1px solid var(--aj-line); text-align: right; vertical-align: middle; white-space: nowrap; }
+.sk-tafla th { font-size: 11.5px; font-weight: 600; color: var(--aj-dim); background: var(--aj-head); }
+.sk-tafla th:nth-child(-n+2), .sk-tafla td.sk-deild, .sk-tafla td.sk-v, .sk-tafla td.sk-ath, .sk-tafla th:last-child { text-align: left; }
+.sk-utbod th:first-child, .sk-utbod td:first-child { text-align: left; }
+.sk-utbod td.sk-v { white-space: normal; min-width: 180px; }
+.sk-deild { font-weight: 700; font-size: 15px; vertical-align: top !important; border-right: 1px solid var(--aj-line); }
+.sk-undir td { font-size: 12px; color: var(--aj-dim); padding-top: 2px; padding-bottom: 2px; border-bottom-color: #eef0f2; }
+.sk-undir td.sk-v { padding-left: 26px; }
+.sk-undir td.sk-stikud i { background: #9ca3af; height: 5px; }
+.sk-undir td.sk-stikud::before { height: 5px; margin-top: -2.5px; }
+.sk-val { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; }
+.sk-sum td { font-weight: 700; background: #f6f7f8; }
+.sk-kafli td { text-align: left !important; font-weight: 700; background: #f6f7f8; padding-top: 10px; }
+.sk-yfir { color: #b45309; font-weight: 600; }
+.sk-stikud { width: 110px; padding-right: 0 !important; }
+td.sk-stikud { position: relative; }
+td.sk-stikud::before { content: ""; position: absolute; left: 8px; right: 0; top: 50%; height: 8px; margin-top: -4px; background: #e5e7eb; border-radius: 4px; }
+td.sk-stikud i { position: relative; display: block; height: 8px; margin-left: 0; background: #15803d; border-radius: 4px; max-width: 100%; }
+.sk-tala { display: inline-block; }
+.sk-tala input { width: 74px; font: inherit; font-variant-numeric: tabular-nums; text-align: right; padding: 3px 6px; border: 1px solid #c9ced4; border-radius: 4px; background: #fff; color: var(--aj-ink); }
+.sk-tala input::placeholder { color: var(--aj-ink); opacity: 1; }
+.sk-tala.br input { background: #fef9c3; border-color: #ca8a04; font-weight: 700; }
+.sk-ath { min-width: 150px; white-space: normal !important; }
+.sk-ath input { width: 100%; min-width: 130px; font: inherit; font-size: 12.5px; padding: 3px 6px; border: 1px solid #e2e5e8; border-radius: 4px; background: #fff; color: var(--aj-ink); }
+.sk-prent { display: none; }
+.sk-malsgr { white-space: pre-wrap; line-height: 1.5; }
+.sk-tafla small { color: var(--aj-dim); font-size: 11px; }
+
+/* ---- hæðakort með síum (Haedir.tsx) ---- */
+.sk-sia { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; margin: 8px 0 10px; border: 1px solid var(--aj-line); border-radius: 8px; background: #f8f9fa; }
+.sk-sia-rod { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.sk-sia-rod > span { flex: 0 0 96px; font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--aj-dim); }
+.sk-sia-rod > i { width: 14px; }
+.sk-sia button { font: inherit; font-size: 12.5px; font-weight: 600; min-height: 30px; padding: 3px 11px; border: 1px solid #b9bec4; border-radius: 999px; background: #fff; color: var(--aj-ink); cursor: pointer; }
+.sk-sia button.on { background: var(--aj-black); border-color: var(--aj-black); color: #fff; }
+.sk-sia button small { font-weight: 500; opacity: .75; }
+.sk-sia label { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--aj-dim); }
+.sk-sia select { font: inherit; font-size: 12.5px; padding: 4px 6px; border: 1px solid #b9bec4; border-radius: 5px; background: #fff; color: var(--aj-ink); }
+.sk-sia button.sk-sia-hreinsa { margin-left: auto; border-color: #b91c1c; color: #b91c1c; }
+.sk-hk-tolur { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; margin: 8px 0 4px; }
+.sk-hk-tolur div { padding: 8px 12px; border: 1px solid var(--aj-line); border-radius: 8px; background: #fff; }
+.sk-hk-tolur span { display: block; font-size: 11.5px; color: var(--aj-dim); }
+.sk-hk-tolur b { font-size: 20px; font-variant-numeric: tabular-nums; }
+.sk-hk-tolur .sk-hk-pros { background: var(--aj-black); border-color: var(--aj-black); }
+.sk-hk-tolur .sk-hk-pros span, .sk-hk-tolur .sk-hk-pros b { color: #fff; }
+.sk-hk-haed { margin: 18px 0 22px; }
+.sk-hk-haed h3 { margin: 0 0 6px; font-size: 16px; display: flex; align-items: baseline; gap: 12px; }
+.sk-hk-haed h3 span { font-size: 13px; font-weight: 600; color: var(--aj-dim); font-variant-numeric: tabular-nums; }
+.sk-hk-flogg { position: relative; height: 40px; margin-bottom: 4px; }
+.sk-hk-flogg div { position: absolute; top: 0; bottom: 0; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 1.5px solid; border-radius: 6px; line-height: 1.2; text-align: center; font-variant-numeric: tabular-nums; }
+.sk-hk-flogg b { font-size: 13px; }
+.sk-hk-flogg small { font-size: 11px; opacity: .85; }
+.sk-hk-mynd { position: relative; width: 100%; border: 1px solid var(--aj-line); border-radius: 6px; overflow: hidden; background: #fff; }
+.sk-hk-mynd img, .sk-hk-mynd canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; display: block; }
+.sk-hk-mynd img { opacity: .8; }
+.sk-hk-hluti { position: absolute; box-sizing: border-box; border: 1.5px solid; border-radius: 4px; pointer-events: auto; }
+.sk-hk-hluti span { position: absolute; left: 3px; top: 3px; display: flex; flex-direction: column; padding: 1px 5px; border-radius: 4px; background: rgba(255, 255, 255, .93); line-height: 1.15; box-shadow: 0 0 0 1px rgba(0, 0, 0, .08); }
+.sk-hk-hluti b { font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.sk-hk-hluti small { font-size: 9.5px; font-weight: 600; opacity: .8; }
+.sk-hk-tafla { margin-top: 8px; }
+.sk-hk-tafla th:first-child, .sk-hk-tafla td:first-child { text-align: left; width: 60px; }
+.sk-hk-tafla th { text-align: right !important; }
+.sk-hk-tafla th:first-child { text-align: left !important; }
+.sk-hk-tafla td b { font-size: 13.5px; }
+.sk-hk-skyring { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 4px 0; font-size: 12px; color: var(--aj-dim); }
+.sk-hk-skyring i { display: inline-block; width: 10px; height: 10px; margin-left: 8px; border-radius: 50%; box-sizing: border-box; }
+.sk-hk-skyring i.g { background: #15803d; } .sk-hk-skyring i.o { background: #fff; border: 2px solid #dc2626; } .sk-hk-skyring i.e { background: #dc2626; border-radius: 0; transform: rotate(45deg); }
+.sk-hk-skyring i.l1, .sk-hk-skyring i.l2, .sk-hk-skyring i.l3, .sk-hk-skyring i.l0 { border-radius: 2px; border: 1.5px solid; }
+.sk-hk-skyring i.l1 { background: rgba(22, 101, 52, .17); border-color: #166534; } .sk-hk-skyring i.l2 { background: rgba(134, 239, 172, .24); border-color: #16a34a; }
+.sk-hk-skyring i.l3 { background: rgba(253, 186, 116, .30); border-color: #e8590c; } .sk-hk-skyring i.l0 { background: rgba(226, 232, 240, .30); border-color: #94a3b8; }
+
+@media (max-width: 860px) {
+  .sk-hk-tolur { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sk-sia-rod > span { flex-basis: 100%; }
+  .sk-hk-flogg small, .sk-hk-hluti small { display: none; }
+  .sk { padding: 0 12px 40px; }
+  .sk-haed, .sk section { overflow-x: auto; }
+}
+
+@media print {
+  .aj-top, .sk-stika, .sk-tala input, .sk-ath input, .sk-texti, .sk-haus input[type="date"] { display: none !important; }
+  .sk-skjar { display: none !important; }
+  html, body, .aj { background: #fff !important; }
+  .sk-prent { display: inline !important; }
+  p.sk-prent { display: block !important; }
+  b.sk-prent { font-weight: inherit; }
+  .sk-tala.br b.sk-prent { font-weight: 700; }
+  .sk { max-width: none; padding: 0; font-size: 10.5pt; }
+  .sk-titill { border: 0; padding: 0; margin: 0; font-size: 18pt; }
+  .sk-tafla th, .sk-tafla td { padding: 2.5pt 5pt; }
+  .sk-haed { break-inside: avoid; }
+  .sk-hk-haed { break-inside: avoid; }
+  .sk-hk-mynd, .sk-hk-mynd img, .sk-hk-hluti, .sk-hk-hluti span, .sk-hk-flogg div, .sk-hk-tolur div, .sk-hk-tafla td, .sk-hk-skyring i { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .sk-hk-tolur b { font-size: 14pt; }
+  .sk-utbod { break-inside: auto; }
+  td.sk-stikud i, td.sk-stikud::before, .sk-sum td, .sk-kafli td, .sk-tafla th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  @page { margin: 14mm 12mm; }
+}
+
+/* =====================================================================================================================
+   Snið hönnunarinnar (Claude Design „Stöðuskýrsla NLSH“, Brunahólf V2): dökkblár haus, appelsínugul áhersla, Poppins, spjöld.
+   .sk-v2 yfirskrifar litabreytur Ajour-eftirlíkingarinnar innan skýrslunnar, svo töflur og hnappar fylgja sama litakerfi.
+   ===================================================================================================================== */
+.aj:has(.sk-v2) { background: #e9f0fa; }
+.sk-v2 { --bh-navy: #02193c; --bh-navy2: #011f40; --bh-navy3: #0b2d5f; --bh-or: #ff6702; --bh-or2: #ff8a1f; --bh-flotur: #f3f6fb; --bh-lina: #e7ecf3; --bh-lina2: #d8dee9;
+  --aj-black: #0b2d5f; --aj-ink: #101e43; --aj-dim: #5a6882; --aj-line: #e7ecf3; --aj-head: #f3f6fb;
+  max-width: 1480px; padding: 0 24px 60px; font-family: var(--font-poppins), system-ui, sans-serif; font-size: 13.5px; line-height: 1.5; color: #101e43; }
+.sk-v2 .sk-stika { margin: 0 -24px 20px; padding: 8px 24px; background: var(--bh-navy2); border-bottom: 0; }
+.sk-v2 .sk-stika span { color: #c9d3e3; }
+.sk-v2 .sk-stika .sk-val { color: #fff; }
+.sk-v2 .sk-stika button { border-radius: 10px; border-color: rgba(255, 255, 255, .22); background: transparent; color: #fff; }
+.sk-v2 .sk-stika button:first-of-type { border: 0; background: linear-gradient(#ff8a1f, #ec5300); box-shadow: 0 6px 16px rgba(255, 103, 2, .35); }
+.sk-v2 .sk-stika em { color: #fecaca; }
+.sk-rammi { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 20px; align-items: start; }
+.sk-hlid { position: sticky; top: 62px; display: flex; flex-direction: column; gap: 20px; }
+.sk-spjald { background: #fff; border-radius: 14px; box-shadow: 0 1px 2px rgba(2, 25, 60, .06), 0 8px 24px rgba(2, 25, 60, .08); overflow: hidden; }
+.sk-spjald h3 { margin: 0; height: 40px; display: flex; align-items: center; padding: 0 16px; background: linear-gradient(#012548, #011f40); color: #fff; font-size: 15px; font-weight: 600; }
+.sk-spjald-efni { padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 8px; }
+.sk-spjald-efni p { margin: 0; font-size: 12.5px; color: #5a6882; }
+.sk-spjald-efni p.sk-ovistad { color: #c2410c; font-weight: 600; }
+.sk-spjald-efni input[type="date"] { font: inherit; padding: 6px 8px; border: 1px solid var(--bh-lina2); border-radius: 10px; color: #101e43; }
+.sk-spjald-efni button { height: 40px; border-radius: 10px; border: 1px solid var(--bh-lina2); background: #fff; color: #101e43; font: inherit; font-weight: 600; cursor: pointer; }
+.sk-spjald-efni button.sk-adal { border: 0; background: linear-gradient(#ff8a1f, #ec5300); color: #fff; box-shadow: 0 6px 16px rgba(255, 103, 2, .3); }
+.sk-spjald-efni button:disabled { opacity: .45; cursor: default; box-shadow: none; }
+.sk-merki { margin-top: 6px; font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: #2e4064; }
+.sk-merki:first-child { margin-top: 0; }
+.sk-rofi { display: flex; align-items: center; gap: 10px; min-height: 28px; cursor: pointer; }
+.sk-rofi input { position: absolute; opacity: 0; pointer-events: none; }
+.sk-rofi i { flex: none; position: relative; width: 34px; height: 20px; border-radius: 999px; background: #c3ccd9; transition: background .15s; }
+.sk-rofi i::after { content: ""; position: absolute; left: 2px; top: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left .15s; }
+.sk-rofi input:checked + i { background: var(--bh-or); }
+.sk-rofi input:checked + i::after { left: 16px; }
+.sk-rofi input:focus-visible + i { outline: 2px solid #1d4ed8; outline-offset: 2px; }
+.sk-blad { min-width: 0; background: #fff; border-radius: 14px; box-shadow: 0 1px 2px rgba(2, 25, 60, .06), 0 8px 24px rgba(2, 25, 60, .08); overflow: hidden; }
+.sk-hetja { display: flex; align-items: flex-end; gap: 32px; padding: 28px 32px 30px; background: linear-gradient(120deg, #02193c 55%, #0b2d5f); color: #fff; }
+.sk-hetja-v { flex: 1 1 auto; min-width: 0; }
+.sk-kicker { font-size: 12px; font-weight: 600; letter-spacing: .18em; text-transform: uppercase; color: var(--bh-or2); }
+.sk-v2 .sk-titill { margin: 6px 0 4px -4px; font-size: 34px; line-height: 1.15; font-weight: 700; letter-spacing: -.02em; color: #fff; background: none; }
+.sk-v2 .sk-titill:hover, .sk-v2 .sk-titill:focus { border-color: rgba(255, 255, 255, .35); background: rgba(255, 255, 255, .06); }
+.sk-hetja p { margin: 0; color: #c9d3e3; }
+.sk-hetja-h { flex: none; text-align: right; }
+.sk-hetja-h b { display: block; font-size: 64px; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; }
+.sk-hetja-h b i { font-style: normal; font-size: 30px; color: var(--bh-or2); }
+.sk-hetja-h span { font-size: 12.5px; color: #c9d3e3; }
+.sk-efni { padding: 22px 32px 30px; }
+.sk-v2 .sk-texti { border-color: var(--bh-lina2); border-radius: 10px; }
+.sk-inngangur { margin-bottom: 18px; }
+.sk-haedaspjold { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
+.sk-haedaspjold > div { display: flex; flex-direction: column; gap: 8px; padding: 16px 18px; border-radius: 14px; background: var(--bh-flotur); }
+.sk-haedaspjold > div > div { display: flex; align-items: baseline; gap: 10px; }
+.sk-haedaspjold span { flex: 1 1 auto; font-size: 16px; font-weight: 600; }
+.sk-haedaspjold em { font-style: normal; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: #feecd2; color: #9a3412; }
+.sk-haedaspjold em.ok { background: #ddfada; color: #166534; }
+.sk-haedaspjold em.eftir { background: #fee2de; color: #b91c1c; }
+.sk-haedaspjold b { font-size: 28px; line-height: 1.1; font-weight: 700; font-variant-numeric: tabular-nums; }
+.sk-haedaspjold > div > i { display: block; height: 8px; border-radius: 999px; background: var(--bh-lina2); overflow: hidden; }
+.sk-haedaspjold u { display: block; height: 100%; border-radius: 999px; background: var(--bh-or); }
+.sk-haedaspjold u.ok { background: #16a34a; }
+.sk-haedaspjold small { font-size: 12.5px; color: #5a6882; font-variant-numeric: tabular-nums; }
+.sk-haedaspjold > div.sk-vidbot { background: #fff; border: 1.5px dashed #f2a65a; }   /* viðbótarverkið: hluti af gólfi 5. hæðar, ekki sér hæð */
+.sk-v2 h2 { margin: 30px 0 10px; font-size: 20px; font-weight: 700; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.sk-v2 h2 small { font-size: 12.5px; font-weight: 400; color: #5a6882; }
+.sk-falinn { display: none !important; }
+.sk-deild { white-space: nowrap; }
+.sk-deild small { display: block; margin-top: 2px; font-size: 11.5px; font-weight: 600; color: #5a6882; }
+.sk-hk-tafla th:first-child, .sk-hk-tafla td:first-child { width: 130px; white-space: nowrap; }
+.sk-forsendur { margin-top: 20px; padding: 14px 18px 12px; border: 1px solid #f8b98c; border-radius: 12px; background: #ffeee0; break-inside: avoid; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.sk-v2 .sk-forsendur h2 { margin: 0 0 6px; font-size: 15px; }
+.sk-forsendur ul { margin: 0; padding-left: 18px; }
+.sk-forsendur li { margin: 4px 0; font-size: 12.5px; line-height: 1.5; color: #2e4064; }
+.sk-v2 .sk-efni > section { overflow-x: auto; }   /* breiðar töflur skruna innan kaflans, ekki út fyrir blaðið */
+.sk-v2 .sk-tafla th { font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: #2e4064; padding: 9px 10px; }
+.sk-v2 .sk-tafla td { padding: 6px 10px; }
+.sk-v2 .sk-sum td, .sk-v2 .sk-kafli td { background: var(--bh-flotur); }
+.sk-v2 td.sk-stikud::before { background: var(--bh-lina); }
+.sk-v2 td.sk-stikud i { background: #16a34a; }
+.sk-v2 td.sk-stikud i.lagt { background: var(--bh-or); }
+.sk-v2 .sk-tala input { border-color: var(--bh-lina2); border-radius: 6px; }
+.sk-v2 .sk-tala.br input { background: #fde5a4; border-color: #d9a400; color: #7a4b00; }
+.sk-flokkar td:first-child { width: 34%; }
+.sk-v2 .sk-sia { border-color: var(--bh-lina); border-radius: 12px; background: var(--bh-flotur); }
+.sk-v2 .sk-sia button { border-color: var(--bh-lina2); color: #2e4064; }
+.sk-v2 .sk-sia button.on { background: var(--bh-navy3); border-color: var(--bh-navy3); color: #fff; }
+.sk-v2 .sk-hk-tolur div { border: 0; border-radius: 12px; background: var(--bh-flotur); }
+.sk-v2 .sk-hk-tolur .sk-hk-pros { background: var(--bh-navy3); }
+.sk-v2 .sk-hk-mynd { border-color: var(--bh-lina); border-radius: 10px; }
+.sk-v2 .sk-hk-flogg div { border-radius: 10px; }
+.sk-ustikur { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 36px; margin: 4px 0 18px; }
+.sk-ustikur > div { display: grid; grid-template-columns: 40px minmax(0, 1fr) 128px; gap: 10px; align-items: center; font-variant-numeric: tabular-nums; }
+.sk-ustikur > div > span { font-size: 12.5px; color: #5a6882; }
+.sk-ustikur > div > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.sk-ustikur > div > div b { font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sk-ustikur i { position: relative; display: block; height: 10px; border-radius: 999px; background: var(--bh-lina); }
+.sk-ustikur u { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 999px; background: var(--bh-or); }
+.sk-ustikur u.ok { background: #16a34a; }
+.sk-ustikur u.yfir { background: var(--bh-navy3); }
+.sk-ustikur s { position: absolute; left: 66.6%; top: -3px; width: 2px; height: 16px; background: #101e43; }
+.sk-ustikur em { font-style: normal; text-align: right; }
+.sk-ustikur em b { display: block; font-weight: 700; }
+.sk-ustikur em small { display: block; font-size: 12px; color: #5a6882; }
+
+@media (max-width: 1100px) {
+  .sk-rammi { grid-template-columns: minmax(0, 1fr); }
+  .sk-hlid { position: static; }
+  .sk-hetja { flex-direction: column; align-items: flex-start; gap: 14px; padding: 22px 20px; }
+  .sk-hetja-h { text-align: left; }
+  .sk-hetja-h b { font-size: 48px; }
+  .sk-v2 .sk-titill { font-size: 26px; }
+  .sk-efni { padding: 16px 16px 24px; }
+  .sk-haedaspjold, .sk-ustikur { grid-template-columns: minmax(0, 1fr); }
+  .sk-v2 { padding: 0 12px 40px; }
+  .sk-v2 .sk-stika { margin: 0 -12px 12px; padding: 8px 12px; }
+}
+
+@media print {
+  .aj:has(.sk-v2) { background: #fff !important; }
+  .sk-v2 { padding: 0; }
+  .sk-rammi { display: block; }
+  .sk-blad { box-shadow: none; border-radius: 0; overflow: visible; }
+  .sk-hetja { padding: 18pt 20pt; border-radius: 8pt; }
+  .sk-v2 .sk-titill { font-size: 22pt; color: #fff; }
+  .sk-hetja-h b { font-size: 40pt; }
+  .sk-efni { padding: 12pt 0 0; }
+  .sk-v2 h2 { margin: 18pt 0 6pt; font-size: 14pt; break-after: avoid; }
+  .sk-haedaspjold { gap: 10pt; }
+  .sk-ustikur > div, .sk-haedaspjold > div { break-inside: avoid; }
+  .sk-hetja, .sk-kicker, .sk-hetja-h b i, .sk-haedaspjold > div, .sk-haedaspjold em, .sk-haedaspjold > div > i, .sk-haedaspjold u, .sk-ustikur i, .sk-ustikur u, .sk-ustikur s, .sk-v2 td.sk-stikud i { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
+
+/* =====================================================================================================================
+   Gagnvirkt hæðakort, framvindurit, efnisyfirlit, „Efni og kerfi“, „Verkferli“ og kynningarhamur (12.11.2026).
+   .sk-gagnv = stjórntæki sem sjást líka í kynningarham (síur, aðdráttur); önnur .sk-skjar-atriði eru aðeins fyrir ritstjórn.
+   ===================================================================================================================== */
+.sk-blad { overflow: clip; }   /* clip í stað hidden: efnisyfirlitið getur þá límst efst (sticky) */
+.sk-v2 section[id], .sk-haedaspjold[id] { scroll-margin-top: 112px; }
+.sk-yfirlit { position: sticky; top: 50px; z-index: 4; display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 32px; background: rgba(255, 255, 255, .96); border-bottom: 1px solid var(--bh-lina); backdrop-filter: blur(6px); }
+.sk-yfirlit a { padding: 5px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 600; color: #2e4064; text-decoration: none; }
+.sk-yfirlit a:hover, .sk-yfirlit a:focus-visible { background: var(--bh-flotur); color: var(--bh-navy3); }
+
+/* --- hæðakort: deildaflögg sem hnappar, aðdráttur, valinn punktur, skráningarspjald --- */
+.sk-hk-flogg button { position: absolute; top: 0; bottom: 0; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 0; border: 1.5px solid; border-radius: 10px; font: inherit; line-height: 1.2; text-align: center; font-variant-numeric: tabular-nums; cursor: zoom-in; transition: box-shadow .12s; }
+.sk-hk-flogg button:hover, .sk-hk-flogg button:focus-visible { box-shadow: 0 0 0 3px rgba(11, 45, 95, .16); outline: 0; }
+.sk-hk-flogg button.on { box-shadow: 0 0 0 3px rgba(255, 103, 2, .45); cursor: zoom-out; }
+.sk-hk-rammi { position: relative; }
+/* Klípa síðunnar er lokuð á allri hæðinni (flögg, teikning, tafla): tveir fingur stækka teikninguna, ekki síðuna. Skrun í báðar áttir helst. */
+.sk-hk-haed { touch-action: pan-x pan-y; }
+.sk-hk-mynd { touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: pointer; }
+.sk-hk-mynd.ad { touch-action: none; cursor: grab; }
+.sk-hk-mynd.ad:active { cursor: grabbing; }
+.sk-hk-lag { position: absolute; left: 0; top: 0; width: 100%; transform-origin: 0 0; }   /* ekkert will-change: þá teiknar vafrinn teikninguna upp á nýtt í fullri upplausn við aðdrátt */
+.sk-hk-mynd.ad .sk-hk-hluti { background: transparent !important; }   /* við aðdrátt víkur stöðuliturinn fyrir teikningunni; ramminn stendur eftir */
+.sk-hk-mynd.ad img { opacity: 1; }
+.sk-hk-lag img { pointer-events: none; }
+.sk-hk-hluti { border-width: calc(1.5px / var(--z, 1)); border-radius: calc(4px / var(--z, 1)); }
+.sk-hk-hluti span { transform: scale(calc(1 / var(--z, 1))); transform-origin: 0 0; }
+.sk-hk-valinn { position: absolute; width: 26px; height: 26px; margin: -13px 0 0 -13px; box-sizing: border-box; border: 3px solid var(--bh-or); border-radius: 50%; box-shadow: 0 0 0 2px #fff, 0 0 0 4px rgba(2, 25, 60, .4); transform: scale(calc(1 / var(--z, 1))); pointer-events: none; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.sk-hk-takkar { position: absolute; left: 10px; bottom: 10px; display: flex; gap: 4px; cursor: default; }
+.sk-hk-takkar button { width: 34px; height: 34px; padding: 0; border: 1px solid var(--bh-lina2); border-radius: 9px; background: #fff; color: #101e43; font: inherit; font-size: 18px; font-weight: 600; line-height: 1; cursor: pointer; box-shadow: 0 2px 8px rgba(2, 25, 60, .14); }
+.sk-hk-takkar button:hover:not(:disabled) { border-color: var(--bh-navy3); }
+.sk-hk-takkar button:disabled { opacity: .45; cursor: default; }
+.sk-hk-kort { position: absolute; right: 10px; top: 10px; width: 284px; max-width: calc(100% - 20px); box-sizing: border-box; padding: 12px 14px 10px; border-radius: 12px; background: #fff; box-shadow: 0 2px 6px rgba(2, 25, 60, .12), 0 12px 32px rgba(2, 25, 60, .22); font-size: 12.5px; z-index: 2; }
+.sk-hk-kort > button { position: absolute; right: 6px; top: 6px; width: 28px; height: 28px; border: 0; border-radius: 8px; background: none; color: #5a6882; font-size: 20px; line-height: 1; cursor: pointer; }
+.sk-hk-kort > button:hover { background: var(--bh-flotur); color: #101e43; }
+.sk-hk-kort-h { display: flex; align-items: center; gap: 8px; margin: 0 28px 8px 0; }
+.sk-hk-kort-h b { font-size: 14.5px; font-variant-numeric: tabular-nums; }
+.sk-hk-kort-h em { font-style: normal; font-size: 11.5px; font-weight: 600; padding: 2px 9px; border-radius: 999px; }
+.sk-hk-kort-h em.ok { background: #ddfada; color: #166534; }
+.sk-hk-kort-h em.op { background: #fee2de; color: #b91c1c; }
+.sk-hk-kort dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 3px 12px; margin: 0; }
+.sk-hk-kort dt { color: #5a6882; }
+.sk-hk-kort dd { margin: 0; font-weight: 500; color: #101e43; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.sk-hk-an { margin: 6px 0 4px; padding: 8px 12px; border: 1px solid #f8b98c; border-radius: 10px; background: #ffeee0; font-size: 12.5px; color: #2e4064; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.sk-hk-hint { margin: 6px 0 0; font-size: 12px; color: #5a6882; }
+
+/* --- síur: leit eftir skráningarnúmeri --- */
+.sk-sia input[type="text"] { width: 96px; font: inherit; font-size: 12.5px; padding: 4px 8px; border: 1px solid var(--bh-lina2); border-radius: 8px; background: #fff; color: #101e43; }
+.sk-sia-rod em { font-style: normal; font-size: 12.5px; font-weight: 600; color: #2e4064; }
+
+/* --- framvindurit --- */
+.sk-fv { margin: 14px 0 20px; padding: 14px 16px 8px; border: 1px solid var(--bh-lina); border-radius: 12px; background: #fff; break-inside: avoid; }
+.sk-fv-haus { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 16px; margin-bottom: 4px; }
+.sk-fv-haus h3 { margin: 0; font-size: 15px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.sk-fv-haus h3 span { font-size: 12.5px; font-weight: 400; color: #5a6882; font-variant-numeric: tabular-nums; }
+.sk-fv-skyring { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: #2e4064; }
+.sk-fv-skyring span { display: inline-flex; align-items: center; gap: 6px; }
+.sk-fv-skyring i, .sk-fv-tip i { flex: none; display: inline-block; width: 10px; height: 10px; border-radius: 3px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.sk-fv-rit { position: relative; }
+.sk-fv-rit svg { display: block; font-family: inherit; font-variant-numeric: tabular-nums; }
+.sk-fv-rit svg rect:focus-visible { outline: 2px solid #1d4ed8; outline-offset: -2px; }
+.sk-fv-tip { position: absolute; top: 0; width: 180px; box-sizing: border-box; padding: 8px 10px; border: 1px solid var(--bh-lina2); border-radius: 10px; background: #fff; box-shadow: 0 8px 24px rgba(2, 25, 60, .16); font-size: 12px; pointer-events: none; z-index: 2; }
+.sk-fv-tip b { display: block; margin-bottom: 4px; font-size: 12.5px; }
+.sk-fv-tip div { display: flex; align-items: center; gap: 6px; line-height: 1.6; }
+.sk-fv-tip div span { flex: 1 1 auto; color: #5a6882; }
+.sk-fv-tip div em { font-style: normal; font-weight: 600; font-variant-numeric: tabular-nums; }
+.sk-fv-tip div.s { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--bh-lina); }
+.sk-fv-tafla { margin: 2px 0 6px; font-size: 12.5px; }
+.sk-fv-tafla summary { cursor: pointer; color: #2e4064; font-weight: 600; }
+.sk-fv-tafla table { margin-top: 6px; }
+
+/* --- Efni og kerfi --- */
+.sk-efni-rist { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; }
+.sk-efni-rist article { display: flex; gap: 14px; padding: 14px; border-radius: 14px; background: var(--bh-flotur); break-inside: avoid; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.sk-efni-mynd { flex: none; display: block; width: 112px; height: 112px; border-radius: 10px; background: #fff; overflow: hidden; border: 1px solid var(--bh-lina); }
+.sk-efni-mynd img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.sk-efni-rist article > div { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.sk-efni-rist h3 { margin: 0; font-size: 15px; line-height: 1.25; }
+.sk-efni-rist article b { font-size: 12.5px; font-weight: 600; color: var(--bh-navy3); }
+.sk-efni-rist p { margin: 3px 0; font-size: 12.5px; line-height: 1.45; color: #2e4064; }
+.sk-efni-rist dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1px 10px; margin: 0; font-size: 12px; }
+.sk-efni-rist dt { color: #5a6882; }
+.sk-efni-rist dd { margin: 0; color: #101e43; }
+.sk-efni-skjol { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.sk-efni-skjol a { padding: 3px 10px; border: 1px solid var(--bh-lina2); border-radius: 999px; background: #fff; font-size: 12px; font-weight: 600; color: var(--bh-navy3); text-decoration: none; }
+.sk-efni-skjol a:hover { border-color: var(--bh-navy3); }
+.sk-efnid .sk-smatt { margin-top: 10px; }
+
+/* --- Verkferli --- */
+.sk-vf-drog { margin: 0 0 12px; padding: 9px 14px; border: 1px solid #f8b98c; border-radius: 10px; background: #ffeee0; font-size: 12.5px; color: #2e4064; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.sk-vf-skref { list-style: none; margin: 0 0 22px; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 28px; }
+.sk-vf-skref li { display: flex; gap: 12px; break-inside: avoid; }
+.sk-vf-skref li > span { flex: none; display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 50%; background: var(--bh-navy3); color: #fff; font-size: 14px; font-weight: 700; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.sk-vf-skref li > div { flex: 1 1 auto; min-width: 0; }
+.sk-vf-skref h3 { margin: 4px 0 4px; font-size: 14.5px; }
+.sk-vf-skref p { margin: 0; font-size: 12.5px; line-height: 1.5; color: #2e4064; }
+.sk-vf-skref .sk-texti { font-size: 12.5px; }
+
+/* --- kynningarhamur (?kynning=1): engin ritstjórn, aðeins síur og kort --- */
+.aj:has(.sk-les) .aj-top { display: none; }
+.sk-les .sk-stika, .sk-les .sk-hlid, .sk-les .sk-tala input, .sk-les .sk-ath input, .sk-les .sk-texti { display: none !important; }
+.sk-les .sk-skjar:not(.sk-gagnv) { display: none !important; }
+.sk-les .sk-prent { display: inline !important; }
+.sk-les p.sk-prent { display: block !important; }
+.sk-les b.sk-prent { font-weight: inherit; }
+.sk-les .sk-rammi { grid-template-columns: minmax(0, 1fr); }
+.sk-les .sk-titill { pointer-events: none; }
+.sk-les .sk-inngangur:has(p:empty), .sk-les .sk-efni > section:has(> p.sk-malsgr:empty) { display: none; }   /* tómur inngangur og tóm lokaorð taka ekki pláss */
+.sk-les .sk-hk > p.sk-prent { display: none !important; }   /* síulýsingin er aðeins fyrir prentun */
+.sk-lesstika { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 14px; height: 50px; margin: 0 -24px 20px; padding: 0 24px; background: var(--bh-navy2); color: #fff; }
+.sk-lesstika b { font-size: 15px; font-weight: 700; white-space: nowrap; }
+.sk-lesstika span { flex: 1 1 auto; font-size: 12.5px; color: #c9d3e3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sk-lesstika button { flex: none; white-space: nowrap; height: 34px; padding: 0 14px; border: 1px solid rgba(255, 255, 255, .22); border-radius: 10px; background: transparent; color: #fff; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+
+@media (max-width: 1100px) {
+  .sk-yfirlit { padding: 8px 16px; }
+  .sk-lesstika { margin: 0 -12px 12px; padding: 0 12px; }
+  .sk-vf-skref { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 860px) {
+  .sk-hk-flogg small { display: none; }
+  .sk-hk-flogg b { font-size: 11px; }
+  .sk-hk-haed h3 { flex-wrap: wrap; gap: 2px 10px; }
+  .sk-hk-hluti span { left: 1px; top: 1px; padding: 0 3px; }
+  .sk-hk-hluti b { font-size: 9.5px; }
+  .sk-hk-takkar { left: 6px; bottom: 6px; }
+  .sk-hk-takkar button { width: 28px; height: 28px; font-size: 15px; border-radius: 7px; }
+  .sk-hk-kort { position: static; width: auto; max-width: none; margin-top: 8px; box-shadow: 0 1px 2px rgba(2, 25, 60, .08), 0 4px 14px rgba(2, 25, 60, .12); }
+  .sk-efni-rist { grid-template-columns: minmax(0, 1fr); }
+  .sk-efni-mynd { width: 84px; height: 84px; }
+  .sk-yfirlit { flex-wrap: nowrap; overflow-x: auto; }
+  .sk-yfirlit a { white-space: nowrap; }
+}
+@media print {
+  .sk-lesstika, .sk-yfirlit { display: none !important; }
+  .sk-blad { overflow: visible; }
+  .sk-hk-kort { position: static; width: auto; max-width: none; margin-top: 6pt; box-shadow: none; border: 1px solid #d8dee9; }
+  .sk-hk-flogg button { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-shadow: none !important; }
+  .sk-fv-tafla:not([open]) { display: none; }
+  .sk-efni-rist { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8pt; }
+  .sk-efni-skjol a { border: 0; padding: 0 8pt 0 0; text-decoration: underline; }
+}
+
+/* --- stór sýn (stækkunargler): hæðin yfir allan skjáinn, síur alltaf sýnilegar vinstra megin --- */
+.sk-hk-opna { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border: 1px solid var(--bh-lina2); border-radius: 999px; background: #fff; color: var(--bh-navy3); font: inherit; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.sk-hk-opna:hover, .sk-hk-opna:focus-visible { border-color: var(--bh-navy3); background: var(--bh-flotur); }
+.sk-hk-opna svg { width: 14px; height: 14px; }
+.sk-hk-flogg button svg { position: absolute; right: 6px; bottom: 5px; width: 13px; height: 13px; opacity: .75; }
+.sk-skodari { position: fixed; inset: 0; z-index: 60; display: grid; grid-template-columns: 300px minmax(0, 1fr); background: #e9f0fa; }
+.sk-sko-hlid { display: flex; flex-direction: column; gap: 14px; min-height: 0; overflow-y: auto; padding: 16px; background: #fff; border-right: 1px solid var(--bh-lina); }
+.sk-sko-hlid h3 { margin: 0; font-size: 16px; }
+.sk-v2 .sk-sko-hlid .sk-sia { margin: 0; padding: 0; border: 0; background: none; gap: 12px; }
+.sk-sko-hlid .sk-sia-rod > span { flex-basis: 100%; }
+.sk-sko-hlid .sk-sia-rod > i { display: none; }
+.sk-sko-hlid .sk-sia button.sk-sia-hreinsa { margin-left: 0; }
+.sk-sko-tolur { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.sk-sko-tolur div { padding: 8px 12px; border-radius: 12px; background: var(--bh-flotur); }
+.sk-sko-tolur span { display: block; font-size: 11.5px; color: #5a6882; }
+.sk-sko-tolur b { font-size: 19px; font-variant-numeric: tabular-nums; }
+.sk-sko-tolur div.p { background: var(--bh-navy3); }
+.sk-sko-tolur div.p span, .sk-sko-tolur div.p b { color: #fff; }
+.sk-sko-adal { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; padding: 12px 16px 12px; }
+.sk-sko-stika { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.sk-sko-flipar { display: flex; gap: 6px; }
+.sk-sko-flipar button { height: 36px; padding: 0 16px; border: 1px solid var(--bh-lina2); border-radius: 999px; background: #fff; color: #2e4064; font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.sk-sko-flipar button.on { border-color: var(--bh-navy3); background: var(--bh-navy3); color: #fff; }
+.sk-sko-stika > span { flex: 1 1 200px; font-size: 13px; font-weight: 600; color: #2e4064; font-variant-numeric: tabular-nums; }
+.sk-sko-loka { height: 36px; padding: 0 18px; border: 0; border-radius: 10px; background: linear-gradient(#ff8a1f, #ec5300); color: #fff; font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; }
+.sk-hk-haed.stor { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; margin: 0; }
+.sk-hk-haed.stor .sk-hk-rammi { flex: 1 1 auto; min-height: 0; }
+.sk-hk-haed.stor .sk-hk-mynd { height: 100%; cursor: grab; touch-action: none; }
+.sk-hk-haed.stor .sk-hk-hint { margin: 4px 0 0; }
+@media (max-width: 860px) {
+  .sk-skodari { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 40%) minmax(0, 1fr); }
+  .sk-sko-hlid { border-right: 0; border-bottom: 1px solid var(--bh-lina); padding: 10px 12px; gap: 8px; }
+  .sk-sko-adal { padding: 8px 10px; }
+  .sk-hk-opna { margin-left: 0; }
+}
+@media print { .sk-skodari { display: none !important; } }
+
+/* --- ljósmyndir skráningar: smámyndir á spjaldinu og stór mynd --- */
+.sk-hk-myndir { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.sk-hk-myndir button { width: 60px; height: 80px; padding: 0; border: 1px solid var(--bh-lina2); border-radius: 8px; overflow: hidden; background: var(--bh-flotur); cursor: zoom-in; }
+.sk-hk-myndir button:hover, .sk-hk-myndir button:focus-visible { border-color: var(--bh-or); box-shadow: 0 0 0 2px rgba(255, 103, 2, .3); outline: 0; }
+.sk-hk-myndir img { position: static; display: block; width: 100%; height: 100%; object-fit: cover; opacity: 1; }
+.sk-ljos { position: fixed; inset: 0; z-index: 80; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 16px; background: rgba(1, 15, 36, .9); cursor: zoom-out; }
+.sk-ljos img { max-width: 100%; max-height: calc(100% - 64px); border-radius: 10px; box-shadow: 0 20px 60px rgba(0, 0, 0, .5); cursor: default; }
+.sk-ljos-stika { display: flex; align-items: center; gap: 10px; color: #fff; font-size: 13.5px; font-weight: 600; cursor: default; }
+.sk-ljos-stika button { min-width: 40px; height: 40px; padding: 0 12px; border: 1px solid rgba(255, 255, 255, .3); border-radius: 10px; background: rgba(255, 255, 255, .08); color: #fff; font: inherit; font-size: 20px; cursor: pointer; }
+.sk-ljos-stika button.l { font-size: 13.5px; font-weight: 600; background: linear-gradient(#ff8a1f, #ec5300); border: 0; }
+@media print { .sk-ljos { display: none !important; } .sk-hk-myndir button { width: 90px; height: 120px; } }
+
+.sk-sia-rod em.sk-sia-ath { font-size: 11.5px; font-weight: 500; color: #5a6882; border-bottom: 1px dotted #9aa7bd; cursor: help; }
+.sk-hk-kort dd small { font-weight: 400; color: #5a6882; }
+
+/* lagnateikning valins kerfis ofan á hæðinni: grunnteikningin dofnar svo lagnirnar verði áberandi */
+.sk-hk-mynd.medlag .sk-hk-lag > img:not(.sk-hk-lagmynd) { opacity: .42; }
+.sk-hk-mynd .sk-hk-lagmynd { opacity: 1; pointer-events: none; filter: saturate(1.5) contrast(1.15) drop-shadow(0 0 calc(1.2px / var(--z, 1)) rgba(2, 25, 60, .55)); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.sk-hk-mynd.medlag .sk-hk-hluti { background: transparent !important; }
+
+/* Stútar viðbótarverksins á 4. hæð: sérmerktir tíglar (eftir að þétta / þéttir en óskráðir / stútur ekki kominn) og samantekt undir kortinu */
+.sk-hk-skyring i.es, .sk-hk-skyring i.et, .sk-hk-skyring i.ev, .sk-hk-skyring i.eo { border-radius: 0; transform: rotate(45deg); width: 11px; height: 11px; border: 2px solid #0b1f47; margin-right: 3px; }
+.sk-hk-skyring i.es { background: #dc2626; } .sk-hk-skyring i.et { background: #f97316; } .sk-hk-skyring i.ev { background: #fff; border-color: #dc2626; } .sk-hk-skyring i.eo { background: #94a3b8; }
+.sk-hk-stutar { margin: 6px 0 2px; line-height: 1.7; } .sk-hk-stutar span { white-space: nowrap; } .sk-hk-stutar b { color: var(--bh-navy, #101e43); font-weight: 600; }
+.sk-hk-haed.stor .sk-hk-stutar { margin: 6px 12px 0; }
+.sk-hk-kort-h em.bid { background: #fef3c7; color: #92400e; } .sk-hk-kort-h em.gr { background: #e2e8f0; color: #334155; }
+
+/* Starfsmenn og þjálfun · Gæði og eftirlit (19.11.2026, beiðni verkeftirlits, liðir 4 og 5) */
+.sk-starfs { max-width: 760px; margin-top: 10px; }
+.sk-starfs th, .sk-starfs td { text-align: right; }
+.sk-starfs th:first-child, .sk-starfs td:first-child { text-align: left; }
+.sk-gaedi { margin: 10px 0 0; padding-left: 20px; line-height: 1.6; max-width: 100ch; }
+#k-starfsmenn .sk-malsgr, #k-gaedi .sk-malsgr { max-width: 100ch; margin: 8px 0; }
+@media print { #k-starfsmenn, #k-gaedi { break-inside: avoid-page; } }
+/* Titillinn skarst af í prentun og á mjóum skjá („staða verk“): dálkurinn tók aðeins breidd innihaldsins þegar hetjan er í dálkauppsetningu. */
+@media print { .sk-hetja-v { align-self: stretch; width: 100%; } }
+@media (max-width: 1100px) { .sk-hetja-v { align-self: stretch; width: 100%; } }
+
+/* Stutt skýrsla (sjálfgefið, 19.11.2026): aðeins tölur og það sem þarf til að lesa þær. „Ítarlegar skýringar og forsendur“ í stillingum sýnir allt. */
+.sk-stutt .sk-forsendur li:nth-child(n+3), .sk-stutt .sk-smatt:not(.sk-halda):not(.sk-skjar), .sk-stutt .sk-hk-stutar, .sk-stutt .sk-itar { display: none !important; }
+.sk-itar { font-style: normal; }
+.sk-les .sk-vf-drog { display: none !important; }
+.sk-alag { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13.5px; }
+.sk-alag span { flex: 1 1 auto; }
+.sk-alag input { width: 64px; padding: 5px 6px; border: 1px solid var(--bh-lina2, #b9bec4); border-radius: 8px; font: inherit; text-align: right; }
+.sk-alag i { font-style: normal; color: var(--aj-dim); }
+
+/* Verkferli með tilvísunum (19.11.2026): línuskil í skrefatexta (lausnir eftir tegund lagnar) og tilvísanalisti undir skrefunum. */
+.sk-vf-skref p { white-space: pre-line; }
+.sk-vf-tilv { margin-top: 14px; padding: 12px 16px; border: 1px solid var(--bh-lina, #e2e8f0); border-radius: 12px; background: #f6f8fb; break-inside: avoid; }
+.sk-vf-tilv h3 { margin: 0 0 6px; font-size: 14px; }
+.sk-vf-tilv ul { margin: 0; padding-left: 18px; font-size: 12.5px; line-height: 1.6; }
+.sk-vf-tilv a { color: #0b3a75; }
+
+/* =====================================================================================================================
+   Fundarblað á sniði verkfundar ÞG (Fundarblad.tsx, ?fundarblad=1). Brotpunktar 980 og 640 eins og aðrir hlutar skýrslunnar;
+   prentun er A4 á breidd (nafngefin síða „fb“) svo hver svæðisblokk haldist heil.
+   ===================================================================================================================== */
+.aj:has(.fb) { background: #e9f0fa; }
+.fb { --fb-navy: #02193c; --fb-or: #ff6702; --fb-lina: #d8dee9; --fb-dauft: #5b6b84; page: fb; max-width: 1180px; margin: 0 auto; padding: 14px 16px 56px; font-family: var(--font-poppins), system-ui, sans-serif; font-size: 13px; line-height: 1.45; color: #0f1f3a; }
+.fb h1, .fb h2, .fb h3, .fb h4 { margin: 0; font-weight: 600; }
+.fb-stika { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; background: #fff; border: 1px solid var(--fb-lina); border-radius: 10px; padding: 10px 12px; margin-bottom: 16px; font-size: 12.5px; }
+.fb-stika label { display: inline-flex; gap: 6px; align-items: center; color: var(--fb-dauft); }
+.fb-stika button { min-height: 36px; padding: 0 14px; border: 1px solid var(--fb-lina); border-radius: 8px; background: #fff; font: inherit; font-weight: 600; color: var(--fb-navy); cursor: pointer; }
+.fb-stika button:hover:not(:disabled) { background: #eef3fb; }
+.fb-stika button:disabled { opacity: .5; cursor: default; }
+.fb-stika em { color: #b91c1c; font-style: normal; font-weight: 600; }
+.fb input, .fb textarea { font: inherit; color: inherit; border: 1px solid var(--fb-lina); border-radius: 6px; background: #fff; padding: 5px 8px; min-height: 32px; box-sizing: border-box; }
+.fb textarea { width: 100%; resize: vertical; }
+.fb :focus-visible { outline: 2px solid var(--fb-or); outline-offset: 2px; }
+.fb-prent { display: none; }
+.fb-haus { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 4px 16px; border-bottom: 2px solid var(--fb-navy); padding-bottom: 8px; }
+.fb-haus h1 { font-size: 20px; }
+.fb-haus span { color: var(--fb-dauft); font-size: 12px; }
+.fb-titill { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin: 16px 0 8px; border-left: 4px solid var(--fb-navy); padding-left: 12px; }
+.fb-titill h2 { font-size: 24px; }
+.fb-titill small { color: var(--fb-dauft); font-size: 12px; }
+.fb-stor { text-align: right; }
+.fb-stor b { display: block; font-size: 40px; line-height: 1; font-weight: 700; }
+.fb-strik { position: relative; height: 12px; background: #dfe6f1; border-radius: 6px; margin: 4px 0 16px; }
+.fb-strik i { display: block; height: 100%; border-radius: 6px; }
+.fb-strik u { position: absolute; top: -4px; width: 3px; height: 20px; background: var(--fb-navy); text-decoration: none; }
+.fb-kortin { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.fb-kort { background: #fff; border: 1px solid var(--fb-lina); border-radius: 10px; padding: 10px 12px 12px; break-inside: avoid; }
+.fb-kort h3 { font-size: 14px; margin-bottom: 4px; }
+.fb-rist-r { display: grid; grid-template-columns: 54px minmax(0, 1fr) minmax(0, 1fr) minmax(0, .45fr) minmax(0, 1fr) minmax(0, 1fr); gap: 4px; margin-top: 4px; align-items: stretch; }
+.fb-rist-h { text-align: center; font-size: 11px; font-weight: 600; color: var(--fb-dauft); }
+.fb-rist-l { font-size: 11px; font-weight: 600; color: var(--fb-dauft); align-self: center; }
+.fb-reitur { display: flex; align-items: center; justify-content: center; min-height: 42px; border-radius: 6px; font-weight: 700; font-size: 14px; color: #14233f; font-variant-numeric: tabular-nums; }
+.fb-tomt { border: 1.5px dashed #b6bcc6; border-radius: 6px; background: repeating-linear-gradient(135deg, #f1f3f5, #f1f3f5 5px, #e6e9ed 5px, #e6e9ed 10px); }
+.fb-skyring { display: flex; align-items: center; gap: 10px; margin: 8px 0 2px; font-size: 11.5px; color: var(--fb-dauft); }
+.fb-kvardi { flex: none; width: 96px; height: 10px; border-radius: 5px; background: linear-gradient(90deg, hsl(0 58% 68%), hsl(58 58% 68%), hsl(115 58% 68%)); }
+.fb .fb-h2 { font-size: 16px; margin: 22px 0 8px; padding-bottom: 6px; border-bottom: 1px solid var(--fb-lina); }
+.fb-sv { background: #fff; border: 1px solid var(--fb-lina); border-radius: 10px; margin: 0 0 12px; break-inside: avoid; overflow: hidden; }
+.fb-sv-haus { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; padding: 8px 12px; background: #eef3fb; border-bottom: 1px solid var(--fb-lina); font-size: 12.5px; }
+.fb-id { font-size: 15px; color: var(--fb-navy); }
+.fb-p { display: inline-block; min-width: 46px; text-align: center; padding: 1px 8px; border-radius: 6px; font-size: 14px; }
+.fb-fr.ne { color: #b91c1c; }
+.fb-fr { font-weight: 700; }
+.fb-pr { font-style: normal; margin-left: 2px; }
+.fb-mism { font-style: normal; color: var(--fb-dauft); font-size: 11.5px; }
+.fb-thg { margin-left: auto; color: var(--fb-dauft); }
+.fb-sv-lik { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 14px; padding: 10px 12px 12px; }
+.fb-t { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.fb-t th { text-align: left; font-size: 11px; color: var(--fb-dauft); font-weight: 600; padding: 4px 8px; border-bottom: 1px solid var(--fb-lina); }
+.fb-t td { padding: 5px 8px; border-bottom: 1px solid #e8edf5; vertical-align: top; }
+.fb-t .n { text-align: right; font-variant-numeric: tabular-nums; }
+.fb-t td small { display: block; color: var(--fb-dauft); font-weight: 400; font-size: 10.5px; }
+.fb-hv td { font-weight: 600; }
+.fb-nrs { display: none; }
+.fb-ath { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-content: start; }
+.fb-ath h4 { font-size: 11px; color: var(--fb-dauft); font-weight: 600; margin-bottom: 4px; }
+.fb-ath p { margin: 0; white-space: pre-wrap; }
+.fb-vidv { background: #fff4e0; border: 1px solid #e0b060; border-radius: 8px; color: #4a3200; padding: 9px 12px; margin: -4px 0 14px; font-size: 12.5px; }
+.fb-nedan { margin: 16px 0 0; font-size: 11px; color: var(--fb-dauft); max-width: 980px; }
+@media (max-width: 980px) {
+  .fb-sv-lik { grid-template-columns: minmax(0, 1fr); }
+  .fb-thg { margin-left: 0; }
+}
+@media (max-width: 640px) {
+  .fb { padding: 10px 10px 46px; }
+  .fb-kortin, .fb-ath { grid-template-columns: minmax(0, 1fr); }
+  .fb-titill { flex-direction: column; align-items: flex-start; }
+  .fb-stor { text-align: left; }
+  .fb-stor b { font-size: 34px; }
+  .fb-rist-r { grid-template-columns: 44px minmax(0, 1fr) minmax(0, 1fr) minmax(0, .35fr) minmax(0, 1fr) minmax(0, 1fr); gap: 3px; }
+  .fb-reitur { font-size: 12.5px; min-height: 38px; }
+  .fb-t { table-layout: fixed; font-size: 12px; }
+  .fb-t th, .fb-t td { padding: 4px 3px; overflow-wrap: break-word; }
+  .fb-t th:first-child, .fb-t td:first-child { display: none; }
+  .fb-t th:nth-child(2) { width: 32%; }
+  .fb-t th.n { width: 17%; }
+  .fb-t td:nth-child(2) { font-size: 11.5px; }
+  .fb-t td small { font-size: 9.5px; }
+  .fb-nrs { display: inline; font-weight: 600; color: var(--fb-dauft); }
+  .fb-sv-lik { padding: 8px 8px 10px; }
+}
+@page fb { size: A4 landscape; margin: 9mm 10mm; }
+@media print {
+  .fb { max-width: none; padding: 0; font-size: 9.5pt; }
+  .fb-skjar, .fb-in { display: none !important; }
+  .fb-prent { display: inline !important; }
+  p.fb-prent { display: block !important; }
+  .fb-sv-lik { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 10pt; }
+  .fb-ath { grid-template-columns: 1fr 1fr; }
+  .fb-kortin { grid-template-columns: 1fr 1fr; }
+  .fb *, .fb { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

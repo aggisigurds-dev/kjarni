@@ -12,6 +12,7 @@ import {
   nyttTexti,
   stadsettirLyklar,
   TaekjaSjodur,
+  takaFraFyrirTegund,
   tegundTakns,
   uthlutaTaekjum,
 } from "./sjalftenging";
@@ -370,4 +371,32 @@ test("Falið tæki lestursins sleppir bráðabirgðatækinu — það fer til t�
   assert.deepEqual(u.slepptBradabirgda, [duftSlt.id]);
   assert.equal(u.sjalftengd.find((x) => x.objId === "a-duft1")?.unitId, 502);
   assert.equal(u.haedir[0].markers!.filter((m) => m.unitId === 502).length, 1);
+});
+
+test("Tillaga Arnolds (n:…:gt…) verður aldrei sjálfkrafa að skráðu tæki við vistun; Nýtt-tákn tengjast áfram", () => {
+  const til = { x: 400, y: 400, unitId: "n:lettvatn:gt77", nytt: true, tegund: "Léttvatn", stada: "bid" } as UttektMerki;
+  const h = haedir();
+  h[0].markers!.push(til);
+  const m1 = mynd("m1", "h1");
+  m1.uttekt!.merki = ["8214", "8215", "s:rafmagn:aaa", "n:lettvatn:gt77"];
+  const b: BoardObject[] = [
+    m1,
+    takn("teikn:lettvatn", 50, 50, { uttektUnitId: 8214 }),
+    takn("teikn:lettvatn", 100, 50, { uttektUnitId: 8215 }),
+    takn("teikn:rafmagn", 150, 50, { uttektUnitId: "s:rafmagn:aaa", uttektKind: "sign", uttektSign: "rafmagn" }),
+    takn("teikn:lettvatn", 200, 200, { uttektUnitId: "n:lettvatn:gt77" }),
+  ];
+  const vista = (o: BoardObject[]) => utbuaVistun(o, h, "k", (s) => `s:${s}:t`, 56, { taeki: TAEKI, nyttLykill: lyklar() });
+  const u = vista(b);
+  assert.deepEqual(u.sjalftengd, [], "8216 er laust léttvatnstæki en tillagan má ekki taka það");
+  const m = u.haedir[0].markers!.find((x) => x.unitId === "n:lettvatn:gt77");
+  assert.ok(m && m.nytt === true && m.stada === "bid" && m.tegund === "Léttvatn", "tillagan stendur óbreytt á teikningunni");
+  // tákn sem Agnar setur sjálfur fær lausa tækið þótt tillaga standi framar á borðinu
+  assert.deepEqual(vista([...b, takn("teikn:lettvatn", 300, 300)]).sjalftengd.map((x) => x.unitId), [8216]);
+});
+
+test("Tillaga Arnolds tekur ekki frá laust tæki fyrir lestrinum (sama niðurstaða og vistunin)", () => {
+  const sjodur = () => new TaekjaSjodur(TAEKI, new Set(["8214", "8215", "8217"]));
+  assert.equal(takaFraFyrirTegund([takn("teikn:lettvatn", 0, 0, { uttektUnitId: "n:lettvatn:gt1" })], sjodur()), 0);
+  assert.equal(takaFraFyrirTegund([takn("teikn:lettvatn", 0, 0, { uttektUnitId: "n:lettvatn:m1abc" }), takn("teikn:lettvatn", 0, 0)], sjodur()), 1, "aðeins 8216 er laust");
 });

@@ -4,9 +4,10 @@ import { useEffect, useRef, useState } from "react";
 import { StationChrome } from "../../StationChrome";
 import { artcraftHubHref, artcraftToolsHref } from "../apps";
 import "../artcraft.css";
+import SafetyMark from "../SafetyMark";
 import { uploadForReplicate } from "../uploadToStorage";
 import FramePicker from "../video/FramePicker";
-import { extractFrameAt, loadVideoMeta, stitchSegments } from "../video/frames";
+import { extractFrameAt, formatMediaBytes, loadVideoMeta, stitchSegments } from "../video/frames";
 import { defaultContinueTime, formatSeconds } from "../video/timeline";
 import StagingPicker from "../StagingPicker";
 import { useStagedSource } from "../useStagedSource";
@@ -30,30 +31,51 @@ import {
   type KlingSettings,
 } from "./kling";
 import {
+  DEFAULT_KLING4_SETTINGS,
+  generateKling4Video,
+  KLING4_MAX_SEK,
+  KLING4_MIN_SEK,
+  KLING4_SETTINGS_KEY,
+  kling4Kostnadur,
+  normalizeKling4Settings,
+  readStoredKling4Settings,
+  type Kling4Settings,
+} from "./kling4";
+import {
   DEFAULT_WAN_SETTINGS,
   generateWanVideo,
   normalizeWanSettings,
   readStoredWanSettings,
   resumeWanVideo,
+  WAN_A14B_MAX_FRAMES,
   WAN_ASPECT_RATIOS,
+  WAN_ENGINES,
+  WAN_MAX_FRAMES,
   WAN_RESOLUTIONS,
   WAN_SETTINGS_KEY,
+  type WanEngine,
   type WanSettings,
 } from "./wan";
 
 const WAN_PROMPT_SLOTS_KEY = "kjarni_private_skyjahreyfimynd_wan_prompt_slots";
 const KLING_PROMPT_SLOTS_KEY = "kjarni_private_skyjahreyfimynd_kling_prompt_slots";
+const KLING4_PROMPT_SLOTS_KEY = "kjarni_private_skyjahreyfimynd_kling4_prompt_slots";
 
 const SAVED_KEY = "skyjahreyfimynd";
 
-type VideoModel = "wan" | "kling";
+type VideoModel = "wan" | "kling" | "kling4";
 
 const VIDEO_MODELS: Array<{ id: VideoModel; label: string; hint: string }> = [
-  { id: "wan", label: "Wan 2.2", hint: "Opin, ódýrt (~$0.05), hratt (~30s). Fín fyrir dagleg tilraunir." },
+  { id: "wan", label: "Wan 2.2", hint: "A14B gæði sjálfgefið (fullt líkan). Hraðlíkanið er valfrjálst — Pruna i2v-fast gefur ~1 MB á 10 sek." },
   {
     id: "kling",
     label: "Kling 2.1",
     hint: "Premium cinematic gæði (~$0.28, 1–3 mín). Fyrir lykilsenur í Facebook-auglýsingum. Enginn disable_safety_checker togglinn — Kuaishou-filter er server-side.",
+  },
+  {
+    id: "kling4",
+    label: "Kling 4.0",
+    hint: "Þriðja vélin: nýjasta Kling-líkanið, byggð á Kling 2.1-vélinni. Flash er ódýrari gerðin (720p með hljóði); 4.0 er betri og fer í 1080p. Greitt á sekúndu, svo kostnaðurinn stendur við stillingarnar.",
   },
 ];
 
@@ -61,7 +83,8 @@ const MODEL_KEY = "kjarni_private_skyjahreyfimynd_model";
 
 function readStoredModel(): VideoModel {
   if (typeof window === "undefined") return "wan";
-  return window.localStorage.getItem(MODEL_KEY) === "kling" ? "kling" : "wan";
+  const stored = window.localStorage.getItem(MODEL_KEY);
+  return stored === "kling" || stored === "kling4" ? stored : "wan";
 }
 
 const PHOTO_ACCEPT = "image/jpeg,image/png,image/webp";
@@ -84,15 +107,16 @@ type Clip = {
   outT?: number;
 };
 
-/** Fyrsti rammi framhalds er ramminn sem það var búið til úr — honum er
- *  sleppt svo hann komi ekki tvisvar við samskeytin (1 rammi á 16–24 fps). */
-const SEAM_SKIP = 0.07;
-
 export default function SkyjahreyfimyndClient() {
   const [ready, setReady] = useState(false);
   const [model, setModel] = useState<VideoModel>("wan");
   const [settings, setSettings] = useState<WanSettings>(DEFAULT_WAN_SETTINGS);
   const [kling, setKling] = useState<KlingSettings>(DEFAULT_KLING_SETTINGS);
+  const [kling4, setKling4] = useState<Kling4Settings>(DEFAULT_KLING4_SETTINGS);
+  const [kling4Slots, setKling4Slots] = useState<PromptSlotData>({
+    slots: [DEFAULT_KLING4_SETTINGS.prompt, "", "", "", ""],
+    active: 0,
+  });
   const [wanSlots, setWanSlots] = useState<PromptSlotData>({
     slots: [DEFAULT_WAN_SETTINGS.prompt, "", "", "", ""],
     active: 0,
@@ -129,6 +153,10 @@ export default function SkyjahreyfimyndClient() {
   const sourceUrlRef = useRef<string>("");
   const sourceDataUrlRef = useRef<string>("");
   const inputRef = useRef<HTMLInputElement>(null);
+
+  function stitchFps(): number {
+    return model === "kling" ? 24 : settings.interpolateOutput ? 30 : settings.framesPerSecond;
+  }
   const [drag, setDrag] = useState(false);
 
   useEffect(() => {
@@ -148,6 +176,9 @@ export default function SkyjahreyfimyndClient() {
     setKling(storedKling);
     setWanSlots(readStoredPromptSlots(WAN_PROMPT_SLOTS_KEY, storedWan.prompt, 5));
     setKlingSlots(readStoredPromptSlots(KLING_PROMPT_SLOTS_KEY, storedKling.prompt, 5));
+    const storedKling4 = readStoredKling4Settings();
+    setKling4(storedKling4);
+    setKling4Slots(readStoredPromptSlots(KLING4_PROMPT_SLOTS_KEY, storedKling4.prompt, 5));
     setModel(readStoredModel());
     setReady(true);
     void (async () => {
@@ -173,7 +204,7 @@ export default function SkyjahreyfimyndClient() {
         setError("");
         setProgress({ status: "ræsing úr vistun", elapsed: 0 });
         try {
-          const resumeFn = pending.mode === "kling" ? resumeKling : resumeWanVideo;
+          const resumeFn = pending.mode === "kling" || pending.mode === "kling4" ? resumeKling : resumeWanVideo;
           const blob = await resumeFn(pending.predictionId, pending.submittedAt, {
             onStatus: (p) =>
               setProgress({
@@ -250,6 +281,19 @@ export default function SkyjahreyfimyndClient() {
     });
   }
 
+  function updateKling4(next: Partial<Kling4Settings>) {
+    setKling4((s) => {
+      const merged = normalizeKling4Settings({ ...s, ...next });
+      window.localStorage.setItem(KLING4_SETTINGS_KEY, JSON.stringify(merged));
+      return merged;
+    });
+  }
+
+  function updateKling4Slots(next: PromptSlotData) {
+    setKling4Slots(next);
+    window.localStorage.setItem(KLING4_PROMPT_SLOTS_KEY, JSON.stringify(next));
+  }
+
   function updateWanSlots(next: PromptSlotData) {
     setWanSlots(next);
     window.localStorage.setItem(WAN_PROMPT_SLOTS_KEY, JSON.stringify(next));
@@ -307,6 +351,8 @@ export default function SkyjahreyfimyndClient() {
       const { blob, mimeType } = await stitchSegments(
         current.map((c) => ({ blob: c.blob, inT: c.inT ?? 0, outT: c.outT ?? Number.POSITIVE_INFINITY })),
         (f) => setStitchStatus({ current: Math.round(f * 100), total: 100 }),
+        0.3,
+        stitchFps(),
       );
       const url = URL.createObjectURL(blob);
       setMergedClip({ url, blob, mimeType, sourceCount: current.length });
@@ -329,7 +375,7 @@ export default function SkyjahreyfimyndClient() {
         setProgress({ status: "sæki ramma…", elapsed: 0 });
         const at = options?.at ?? defaultContinueTime((await loadVideoMeta(extendFrom.blob)).duration);
         pendingAtRef.current = at;
-        const lastFrame = await extractFrameAt(extendFrom.blob, at);
+        const lastFrame = await extractFrameAt(extendFrom.blob, at, "image/png");
         sourceDataUrl = await uploadForReplicate(lastFrame, "reference-images");
         sourceName = `framhald-${clipsRef.current.length}`;
       } catch (err) {
@@ -350,7 +396,11 @@ export default function SkyjahreyfimyndClient() {
     setError("");
     setProgress({ status: "starting", elapsed: 0 });
     const activePrompt =
-      model === "kling" ? klingSlots.slots[klingSlots.active] : wanSlots.slots[wanSlots.active];
+      model === "kling4"
+        ? kling4Slots.slots[kling4Slots.active]
+        : model === "kling"
+          ? klingSlots.slots[klingSlots.active]
+          : wanSlots.slots[wanSlots.active];
     if (!activePrompt.trim()) {
       setBusy(false);
       setProgress(null);
@@ -390,7 +440,12 @@ export default function SkyjahreyfimyndClient() {
     };
     try {
       const blob =
-        model === "kling"
+        model === "kling4"
+          ? await generateKling4Video({ ...kling4, prompt: activePrompt }, sourceDataUrl, {
+              onStatus: statusCallback,
+              onPredictionId,
+            })
+          : model === "kling"
           ? await generateKlingVideo(klingWithPrompt, sourceDataUrl, {
               onStatus: statusCallback,
               onPredictionId,
@@ -446,7 +501,7 @@ export default function SkyjahreyfimyndClient() {
     pendingAtRef.current = null;
     const nextClips =
       at != null && clips.length > 0
-        ? [...clips.slice(0, -1), { ...clips[clips.length - 1], outT: at }, { ...pending, inT: SEAM_SKIP }]
+        ? [...clips.slice(0, -1), { ...clips[clips.length - 1], outT: at }, { ...pending, inT: 1 / stitchFps() }]
         : [...clips, pending];
     setClips(nextClips);
     setPendingClip(null);
@@ -524,12 +579,14 @@ export default function SkyjahreyfimyndClient() {
             <a href={artcraftToolsHref()}>Tól</a>
             {" · Skýjahreyfimynd"}
           </p>
-          <h1>Skýjahreyfimynd</h1>
+          <div className="ac-title-row">
+            <h1>Skýjahreyfimynd</h1>
+            <SafetyMark kind="toggle" />
+          </div>
           <p className="ac-lead">
-            Mynd → myndband í skýinu (Replicate). Veldu Wan 2.2 fyrir hratt og ódýrt, eða Kling 2.1
-            fyrir cinematic gæði. Þegar fyrsti bútur er tilbúinn geturðu framlengt hann — vélin tekur
-            síðasta ramma og býr til næsta bút í beinu framhaldi. Eftir hverja framlengingu velurðu
-            hvort hún sé nothæf eða hvort reyna aftur.
+            Mynd → myndband í skýinu (Replicate). Sjálfgefið er fullt Wan 2.2 A14B — hraðlíkanið
+            þjappar 720p niður í ~1 MB. Kling 2.1 er cinematic og Kling 4.0 er nýjasta Kling-líkanið. Þegar fyrsti bútur er tilbúinn
+            geturðu framlengt hann.
           </p>
 
           <section className="ac-panel">
@@ -625,7 +682,70 @@ export default function SkyjahreyfimyndClient() {
 
           <section className="ac-panel">
             <h2>Prompt</h2>
-            {model === "kling" ? (
+            {model === "kling4" ? (
+              <>
+                <PromptSlots
+                  label="Hvað gerist í myndbandinu? (5 slots — tappaðu á textann til að breyta, + til að velja virkt)"
+                  data={kling4Slots}
+                  onChange={updateKling4Slots}
+                  rows={3}
+                  placeholder="Hver gerir hvað, hvar, og hvernig hreyfist myndavélin…"
+                  count={5}
+                />
+                <div className="ac-settings">
+                  <label>
+                    Gerð
+                    <select
+                      value={kling4.gerd}
+                      onChange={(e) => updateKling4({ gerd: e.target.value as Kling4Settings["gerd"] })}
+                    >
+                      <option value="flash">Flash (720p, $0.094/sek)</option>
+                      <option value="full">4.0 (betri, $0.157–0.235/sek)</option>
+                    </select>
+                    <small className="ac-rec">mælt: Flash í tilraunir; 4.0 þegar lýsingin er orðin rétt</small>
+                  </label>
+                  <label>
+                    Upplausn
+                    <select
+                      value={kling4.gerd === "flash" ? "720p" : kling4.upplausn}
+                      disabled={kling4.gerd === "flash"}
+                      onChange={(e) => updateKling4({ upplausn: e.target.value as Kling4Settings["upplausn"] })}
+                    >
+                      <option value="720p">720p</option>
+                      <option value="1080p">1080p</option>
+                    </select>
+                    <small className="ac-rec">
+                      {kling4.gerd === "flash" ? "Flash skilar alltaf 720p" : "mælt: 720p; 1080p kostar helmingi meira"}
+                    </small>
+                  </label>
+                  <label>
+                    Lengd ({kling4.duration}s)
+                    <input
+                      type="range"
+                      min={KLING4_MIN_SEK}
+                      max={KLING4_MAX_SEK[kling4.gerd]}
+                      step={1}
+                      value={kling4.duration}
+                      onChange={(e) => updateKling4({ duration: Number(e.target.value) })}
+                    />
+                    <small className="ac-rec">mælt: 5s; allt að {KLING4_MAX_SEK[kling4.gerd]}s, hver sekúnda kostar</small>
+                  </label>
+                </div>
+                <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                  <input
+                    type="checkbox"
+                    checked={kling4.haldaAndliti}
+                    onChange={(e) => updateKling4({ haldaAndliti: e.target.checked })}
+                  />
+                  Halda andlitum óbreyttum (bætir setningu um það við lýsinguna)
+                </label>
+                <p className="ac-hint">
+                  Þetta myndband kostar um <strong>${kling4Kostnadur(kling4).toFixed(2)}</strong> ({kling4.duration} sek).
+                  Hlutfallið fylgir upphafsmyndinni. Kling 4.0 tekur ekki neikvæða lýsingu, og sía Kuaishou
+                  keyrir hjá þeim eins og í Kling 2.1.
+                </p>
+              </>
+            ) : model === "kling" ? (
               <>
                 <PromptSlots
                   label="Hvað gerist í myndbandinu? (5 slots — tappaðu á textann til að breyta, + til að velja virkt)"
@@ -702,6 +822,7 @@ export default function SkyjahreyfimyndClient() {
               placeholder="cinematic motion, subtle camera push-in…"
               count={5}
             />
+            {settings.wanEngine === "fast" && (
             <label>
               Neikvæð lýsing (má sleppa)
               <textarea
@@ -710,31 +831,75 @@ export default function SkyjahreyfimyndClient() {
                 rows={2}
               />
             </label>
+            )}
 
             <div className="ac-settings">
+              <label>
+                Gæði
+                <select
+                  value={settings.wanEngine}
+                  onChange={(e) => {
+                    const wanEngine = e.target.value as WanEngine;
+                    updateSettings({
+                      wanEngine,
+                      sampleShift: wanEngine === "a14b" ? 5 : 12,
+                    });
+                  }}
+                >
+                  {WAN_ENGINES.map((engine) => (
+                    <option key={engine} value={engine}>
+                      {engine === "a14b" ? "A14B gæði (mælt)" : "Hraðlíkan (Pruna, ~1 MB)"}
+                    </option>
+                  ))}
+                </select>
+                <small className="ac-rec">
+                  {settings.wanEngine === "a14b"
+                    ? "Fullt Wan 2.2 A14B — raunveruleg 720p, hægara. Hraðlíkanið þjappar niður í ~1 MB."
+                    : "wan-2.2-i2v-fast. 720p kemur oft sem ~1 MB á 10 sek."}
+                </small>
+              </label>
+              {settings.wanEngine === "a14b" && (
+                <label>
+                  Sample steps ({settings.sampleSteps})
+                  <input
+                    type="range"
+                    min={1}
+                    max={50}
+                    value={settings.sampleSteps}
+                    onChange={(e) => updateSettings({ sampleSteps: Number(e.target.value) })}
+                  />
+                  <small className="ac-rec">mælt: 40. Færri = hraðar og slakari; 50 er hægt en skýrara.</small>
+                </label>
+              )}
               <label>
                 Fjöldi ramma ({settings.numFrames} ≈ {(settings.numFrames / settings.framesPerSecond).toFixed(1)}s)
                 <input
                   type="range"
                   min={81}
-                  max={121}
-                  step={4}
+                  max={settings.wanEngine === "a14b" ? WAN_A14B_MAX_FRAMES : WAN_MAX_FRAMES}
+                  step={settings.wanEngine === "a14b" ? 1 : 4}
                   value={settings.numFrames}
                   onChange={(e) => updateSettings({ numFrames: Number(e.target.value) })}
                 />
-                <small className="ac-rec">mælt: 81 (~5s á 16fps — ódýrast); 121 er hámark Wan (~7,5s á 16fps)</small>
+                <small className="ac-rec">
+                  {settings.wanEngine === "a14b"
+                    ? "mælt: 81 (~5s á 16fps); A14B hámark 100 ramma (~10s á 10 fps)"
+                    : "mælt: 81 (~5s á 16fps); 121 er hámark hraðlíkans"}
+                </small>
               </label>
               <label>
                 FPS ({settings.framesPerSecond})
                 <input
                   type="range"
                   min={5}
-                  max={30}
+                  max={settings.wanEngine === "a14b" ? 24 : 30}
                   value={settings.framesPerSecond}
                   onChange={(e) => updateSettings({ framesPerSecond: Number(e.target.value) })}
                 />
-                <small className="ac-rec">mælt: 16 (Wan native); lægra = lengra klip (121 rammi á 12 fps ≈ 10 sek)</small>
+                <small className="ac-rec">mælt: 16 (Wan native); lægra = lengra klip</small>
               </label>
+              {settings.wanEngine === "fast" && (
+                <>
               <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
                 <input
                   type="checkbox"
@@ -744,6 +909,20 @@ export default function SkyjahreyfimyndClient() {
                 Mýkra (brúa upp í 30 fps)
                 <small className="ac-rec" style={{ marginLeft: 8 }}>gott með lágu fps — lengra klip án hökts</small>
               </label>
+              <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <input
+                  type="checkbox"
+                  checked={settings.goFast}
+                  onChange={(e) => updateSettings({ goFast: e.target.checked })}
+                />
+                Hraðari (þjappar meira)
+                <small className="ac-rec" style={{ marginLeft: 8 }}>
+                  480p + þetta gaf oft ~600 kB á 5 sek. Hver bútur (líka framhald) er sú skrá. Soðning
+                  fylgir nú stærð bútanna — ekki föstu 8 Mbps sem blés 10 sek upp í ~10 MB.
+                </small>
+              </label>
+                </>
+              )}
               <label>
                 Upplausn
                 <select
@@ -756,8 +935,13 @@ export default function SkyjahreyfimyndClient() {
                     </option>
                   ))}
                 </select>
-                <small className="ac-rec">mælt: 720p (nýr default; ~4× fleiri pixlar og 2× kostnaður en 480p — betri gæði en pastúni-stærðir)</small>
+                <small className="ac-rec">
+                  {settings.wanEngine === "a14b"
+                    ? "720p er sjálfgefið á A14B. 480p er ódýrara en mýkra."
+                    : "720p er sjálfgefið. 480p með „Hraðari“ þjappast niður í ~600 kB á 5 sek (móða)."}
+                </small>
               </label>
+              {settings.wanEngine === "fast" && (
               <label>
                 Hlutfall
                 <select
@@ -772,6 +956,7 @@ export default function SkyjahreyfimyndClient() {
                 </select>
                 <small className="ac-rec">mælt: 16:9 (lárétt — video); 9:16 fyrir Reels/TikTok; 1:1 fyrir Instagram</small>
               </label>
+              )}
               <label>
                 Seed ({settings.seed === -1 ? "slembið" : settings.seed})
                 <input
@@ -783,6 +968,8 @@ export default function SkyjahreyfimyndClient() {
               </label>
             </div>
 
+            {settings.wanEngine === "fast" && (
+              <>
             <label style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <input
                 type="checkbox"
@@ -790,12 +977,19 @@ export default function SkyjahreyfimyndClient() {
                 onChange={(e) => updateSettings({ disableSafetyChecker: e.target.checked })}
               />
               Slökkva á öryggissíu (disable_safety_checker)
+              {settings.disableSafetyChecker ? (
+                <SafetyMark kind="unrestricted" />
+              ) : (
+                <SafetyMark kind="toggle" />
+              )}
               <small className="ac-rec" style={{ marginLeft: 8 }}>mælt: ON (Kjarni-reglur: aðeins CSAM blokkað)</small>
             </label>
             <p className="ac-hint">
               Skjalfest Replicate-breyta hjá wan-video/wan-2.2-i2v-fast — sjálfgefið á. Þú berð ábyrgð á
               notkuninni þegar slökkt er á síunni.
             </p>
+              </>
+            )}
               </>
             )}
 
@@ -860,7 +1054,7 @@ export default function SkyjahreyfimyndClient() {
                           downloadBlob(clip.url, `skyjahreyfimynd-${baseName}-${String(i + 1).padStart(2, "0")}.mp4`)
                         }
                       >
-                        Sækja bút {i + 1}
+                        Sækja bút {i + 1} ({formatMediaBytes(clip.blob.size)})
                       </button>
                     </div>
                   </div>
@@ -897,7 +1091,7 @@ export default function SkyjahreyfimyndClient() {
                           duration={lastDuration}
                           value={extendAt}
                           onChange={setExtendAt}
-                          fps={model === "kling" ? 24 : settings.framesPerSecond}
+                          fps={model === "wan" ? settings.framesPerSecond : 24}
                         />
                       </div>
                     )}
@@ -924,7 +1118,8 @@ export default function SkyjahreyfimyndClient() {
                 >
                   <p style={{ marginTop: 0, color: "#e5e7eb", fontSize: 13 }}>
                     <strong style={{ color: "#ffffff", fontSize: 15 }}>
-                      Nýr bútur tilbúinn ({clips.length + 1}. í röð)
+                      Nýr bútur tilbúinn ({clips.length + 1}. í röð
+                      {pendingClip.blob.size ? ` · ${formatMediaBytes(pendingClip.blob.size)}` : ""})
                     </strong>
                     {pendingClip.prompt
                       ? ` · „${pendingClip.prompt.slice(0, 100)}${pendingClip.prompt.length > 100 ? "…" : ""}"`
@@ -980,8 +1175,9 @@ export default function SkyjahreyfimyndClient() {
                       </strong>
                       <p style={{ margin: 0, color: "#e5e7eb", fontSize: 13 }}>
                         Spilar alla {clips.length} bútana í röð inn á canvas og tekur upp í eitt
-                        myndband. Tekur raun-tíma (um það bil samanlagðan lengd bútanna). Útkoman er
-                        MP4 í Chrome/Safari, annars WebM.
+                        myndband. Tekur raun-tíma. Bitaflæðið fylgir bútunum svo tveir 5 sek ~600 kB
+                        bútar verði um 1–2 MB, ekki 10 MB. Útkoman er MP4 í Chrome/Safari, annars WebM.
+                        Til að halda upprunalegu Wan-skránni: sækja hvern bút sér.
                       </p>
                     </div>
                     <button
@@ -1002,7 +1198,8 @@ export default function SkyjahreyfimyndClient() {
                   {mergedClip && !stitching && (
                     <div style={{ marginTop: 12 }}>
                       <p style={{ margin: "0 0 8px", color: "#e5e7eb", fontSize: 13 }}>
-                        Soðið úr {mergedClip.sourceCount} bútum · {mergedClip.mimeType}
+                        Soðið úr {mergedClip.sourceCount} bútum · {mergedClip.mimeType} ·{" "}
+                        {formatMediaBytes(mergedClip.blob.size)}
                       </p>
                       <video
                         src={mergedClip.url}

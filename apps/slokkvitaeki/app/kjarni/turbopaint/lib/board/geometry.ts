@@ -189,7 +189,7 @@ export function simplifyPoints(points: number[], minDist = 2.4) {
  *      Endapunkturinn er færður áfram svo línan slitni ekki.
  *   3. Samlínu-sameining — þrír punktar á nánast beinni línu verða að tveimur.
  * Útkoman á venjulegum vegg er einn beinn hluti: tveir punktar.               */
-function rdp(pts: number[], eps: number): number[] {
+export function rdp(pts: number[], eps: number): number[] {
   const n = pts.length / 2;
   if (n < 3) return pts;
   const x0 = pts[0], y0 = pts[1];

@@ -15,9 +15,21 @@ export type FramePickerProps = {
   fps?: number;
   /** Hæð forsýnar í punktum. */
   height?: number;
+  /** Texti undir sleðanum. Sjálfgefið er framhalds-textinn. */
+  caption?: string;
+  ariaLabel?: string;
 };
 
-export default function FramePicker({ blob, duration, value, onChange, fps = 16, height = 200 }: FramePickerProps) {
+export default function FramePicker({
+  blob,
+  duration,
+  value,
+  onChange,
+  fps = 16,
+  height = 200,
+  caption,
+  ariaLabel,
+}: FramePickerProps) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [url, setUrl] = useState("");
   const seekingRef = useRef(false);
@@ -82,7 +94,7 @@ export default function FramePicker({ blob, duration, value, onChange, fps = 16,
         step={step}
         value={value}
         onChange={(e) => set(Number(e.target.value))}
-        aria-label="Rammi til að halda áfram frá"
+        aria-label={ariaLabel || "Rammi til að halda áfram frá"}
         style={{ width: "100%" }}
       />
       <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "center" }}>
@@ -99,8 +111,10 @@ export default function FramePicker({ blob, duration, value, onChange, fps = 16,
           1 s fyrir enda
         </button>
         <span style={{ fontSize: 13, opacity: 0.8 }}>
-          Halda áfram frá {formatSeconds(value)} s af {formatSeconds(duration)} s
-          {duration - value > 0.05 ? ` — síðustu ${formatSeconds(duration - value)} s detta út` : ""}
+          {caption ??
+            `Halda áfram frá ${formatSeconds(value)} s af ${formatSeconds(duration)} s${
+              duration - value > 0.05 ? ` — síðustu ${formatSeconds(duration - value)} s detta út` : ""
+            }`}
         </span>
       </div>
     </div>

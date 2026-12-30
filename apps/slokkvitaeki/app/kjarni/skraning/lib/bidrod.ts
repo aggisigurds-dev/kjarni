@@ -2,6 +2,8 @@
  * Punkturinn + myndirnar (blob) fara í IndexedDB; sendast þegar netið kemur aftur (online-atburður,
  * síðuopnun eða „Senda núna"). Aðeins NÝIR punktar — breytingar á eldri punktum krefjast nets. */
 
+import type { Framvinda } from "./vinna-gogn";
+
 export type BidPunktur = {
   id: string;                 // staðbundið auðkenni
   verk_id: number;
@@ -15,6 +17,7 @@ export type BidPunktur = {
   myndir: { blob: Blob; name: string; lastModified: number }[];
   stofnad: string;            // ISO
   villa?: string;             // síðasta villa við sendingu
+  framvinda?: Framvinda;      // hve langt vistunin komst: punktur sem er kominn inn er kláraður, ekki stofnaður aftur
 };
 
 const DB = "skr_bidrod", STORE = "punktar";

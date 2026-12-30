@@ -12,6 +12,7 @@ import VerkhringirHint from "../VerkhringirHint";
 import { uploadForReplicate } from "../uploadToStorage";
 import { clearResult, formatSavedTime, loadResult, saveResult } from "../savedResults";
 import { useStagedSource } from "../useStagedSource";
+import { FaceProtectCheck, useFaceProtect } from "../AndlitsvornRofi";
 import {
   DEFAULT_ENDURLJOS_SETTINGS,
   ENDURLJOS_OUTPUT_FORMATS,
@@ -53,6 +54,7 @@ export default function EndurljosClient() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [source, setSource] = useState<{ url: string; name: string; width: number; height: number } | null>(null);
+  const faceProtect = useFaceProtect("endurljos", false);
   const [results, setResults] = useState<string[]>([]);
   const [resultBlobs, setResultBlobs] = useState<Blob[]>([]);
   const [savedMeta, setSavedMeta] = useState<{ timestamp: number; prompt?: string } | null>(null);
@@ -145,7 +147,8 @@ export default function EndurljosClient() {
     setBusy(true);
     setError("");
     try {
-      const blobs = await relightImage(settings, sourceDataUrlRef.current, activePrompt);
+      const relit = await relightImage(settings, sourceDataUrlRef.current, activePrompt);
+      const blobs = await faceProtect.apply(source.url, relit);
       const urls = blobs.map((b) => URL.createObjectURL(b));
       resultUrlsRef.current.forEach((u) => URL.revokeObjectURL(u));
       resultUrlsRef.current = urls;
@@ -275,7 +278,7 @@ export default function EndurljosClient() {
               placeholder="t.d. soft studio key light, warm rim, deep shadows, cinematic"
             />
             <div className="ac-settings">
-              <label title="Ur hvada att nyja ljosid kemur. Engin stefna letur modelid sjalft velja.">
+              <label title="Úr hvaða átt nýja ljósið kemur. Engin stefna lætur módelið sjálft velja.">
                 Stefna
                 <select
                   value={settings.lightSource}
@@ -410,7 +413,7 @@ export default function EndurljosClient() {
             </label>
             <label
               style={{ display: "flex", alignItems: "center", gap: 8 }}
-              title="A: Halda upprunalegum bakgrunni (notar ic-light-background module, endurlysir ad eins subject-id). AF: Byr til nyjan bakgrunn eftir prompt (venjulegt ic-light)."
+              title="Á: Halda upprunalegum bakgrunni (notar ic-light-background module, endurlýsir aðeins subject-ið). AF: Býr til nýjan bakgrunn eftir prompt (venjulegt ic-light)."
             >
               <input
                 type="checkbox"
@@ -421,7 +424,7 @@ export default function EndurljosClient() {
             </label>
             <label
               style={{ display: "flex", alignItems: "center", gap: 8 }}
-              title="A: Keyrir face-swap eftir Endurljós — setur upprunalega andlitid aftur a relit myndina. Pixel-perfect andlit. Tvofaldar kostnad og tima. AF: ekkert face-swap."
+              title="Á: Keyrir face-swap eftir Endurljós — setur upprunalega andlitið aftur á relit myndina. Pixel-perfect andlit. Tvöfaldar kostnað og tíma. AF: ekkert face-swap."
             >
               <input
                 type="checkbox"
@@ -432,7 +435,7 @@ export default function EndurljosClient() {
             </label>
             <label
               style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}
-              title="A: Keyrir topazlabs/image-upscale 2x i lokin — notandi fær fullgæða mynd án Upplyftingar. +~45s per output."
+              title="Á: Keyrir topazlabs/image-upscale 2x í lokin — notandi fær fullgæða mynd án Upplyftingar. +~45 s á hverja mynd."
             >
               <input
                 type="checkbox"
@@ -454,6 +457,7 @@ export default function EndurljosClient() {
               Slökkva á safety checker (ef módelið styður það)
             </label>
 
+            <FaceProtectCheck control={faceProtect} hint="Sjálfgefið af: nýja lýsingin nær þá ekki til andlitsins. Kveiktu ef líkanið breytir andlitsdráttum." />
             {error && <p className="ac-error">{error}</p>}
             <div className="ac-row">
               <button type="button" className="ac-btn" onClick={() => void run()} disabled={busy || !source}>

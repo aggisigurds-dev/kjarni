@@ -1,3 +1,4 @@
+import { rectAreaPx } from "./room-polygon";
 import type { BoardObject, RectObject } from "./types";
 
 export type RoomEntry = {
@@ -108,7 +109,7 @@ export function roomAreaPx(objects: BoardObject[], ids: string[]): number {
   let area = 0;
   for (const obj of objects) {
     if (obj.type !== "rect" || !idSet.has(obj.id)) continue;
-    area += Math.abs(obj.width * obj.height);
+    area += rectAreaPx(obj);
   }
   return area;
 }
@@ -118,7 +119,7 @@ export function primaryRoomBoxId(objects: BoardObject[], ids: string[]): string 
   let best: RectObject | null = null;
   for (const obj of objects) {
     if (obj.type !== "rect" || !idSet.has(obj.id)) continue;
-    if (!best || Math.abs(obj.width * obj.height) > Math.abs(best.width * best.height)) {
+    if (!best || rectAreaPx(obj) > rectAreaPx(best)) {
       best = obj;
     }
   }

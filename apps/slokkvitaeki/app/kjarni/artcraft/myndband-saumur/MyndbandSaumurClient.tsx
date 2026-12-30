@@ -7,6 +7,8 @@ import SendTo from "../SendTo";
 import VerkhringirHint from "../VerkhringirHint";
 import StagingPicker from "../StagingPicker";
 import { useStagedSource } from "../useStagedSource";
+import { chooseStitchFps, recorderBitrate } from "../video/bitrate";
+import { estimateVideoFps, loadVideoMeta } from "../video/frames";
 import "../artcraft.css";
 
 /** Myndbanda-saumur — in-browser video stitcher.
@@ -28,13 +30,13 @@ import "../artcraft.css";
  */
 
 const VIDEO_ACCEPT = "video/mp4,video/webm,video/quicktime";
-const MAX_PER_CLIP = 20 * 1024 * 1024;
+const MAX_PER_CLIP = 50 * 1024 * 1024;
 const MAX_CLIPS = 8;
 
 const TRANSITIONS = [
-  { id: "cut", label: "Harðar klippur (engin yfirgangur)", frames: 0 },
-  { id: "fade-short", label: "Stutt cross-fade (~0.3s)", frames: 10 },
-  { id: "fade-long", label: "Lang cross-fade (~0.7s)", frames: 20 },
+  { id: "cut", label: "Harðar klippur (engin yfirfærsla)", seconds: 0 },
+  { id: "fade-short", label: "Stutt cross-fade (~0.3s)", seconds: 0.3 },
+  { id: "fade-long", label: "Lang cross-fade (~0.7s)", seconds: 0.7 },
 ] as const;
 type TransitionId = (typeof TRANSITIONS)[number]["id"];
 
@@ -45,6 +47,7 @@ type Clip = {
   width: number;
   height: number;
   duration: number;
+  fps: number;
 };
 
 function formatBytes(n: number): string {
@@ -53,29 +56,24 @@ function formatBytes(n: number): string {
   return `${(n / (1024 * 1024)).toFixed(1)}MB`;
 }
 
-function loadClipMeta(file: File): Promise<Clip> {
-  return new Promise((resolve, reject) => {
-    const url = URL.createObjectURL(file);
-    const video = document.createElement("video");
-    video.src = url;
-    video.muted = true;
-    video.preload = "metadata";
-    video.playsInline = true;
-    video.onloadedmetadata = () => {
-      resolve({
-        id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        file,
-        url,
-        width: video.videoWidth,
-        height: video.videoHeight,
-        duration: video.duration,
-      });
+async function loadClipMeta(file: File): Promise<Clip> {
+  const url = URL.createObjectURL(file);
+  try {
+    const meta = await loadVideoMeta(file);
+    const fps = await estimateVideoFps(file);
+    return {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+      file,
+      url,
+      width: meta.width,
+      height: meta.height,
+      duration: meta.duration,
+      fps,
     };
-    video.onerror = () => {
-      URL.revokeObjectURL(url);
-      reject(new Error("Gat ekki opnað video (óstudd kóðun?)"));
-    };
-  });
+  } catch (err) {
+    URL.revokeObjectURL(url);
+    throw err instanceof Error ? err : new Error("Gat ekki opnað video (óstudd kóðun?)");
+  }
 }
 
 function pickOutputMime(): string {
@@ -107,11 +105,15 @@ async function stitchClips(
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Canvas 2D ekki stuttur");
 
-  // FPS: 30 til öryggis, flestar klippur eru 16-30fps.
-  const fps = 30;
+  const sourceBytes = clips.reduce((s, c) => s + c.file.size, 0);
+  const durationSec = clips.reduce((s, c) => s + (Number.isFinite(c.duration) ? c.duration : 0), 0) || 1;
+  const fps = chooseStitchFps(clips.map((c) => c.fps));
   const stream = canvas.captureStream(fps);
   const mimeType = pickOutputMime();
-  const recorder = new MediaRecorder(stream, { mimeType });
+  const recorder = new MediaRecorder(stream, {
+    mimeType,
+    videoBitsPerSecond: recorderBitrate(outW, outH, { durationSec, sourceBytes }),
+  });
   const chunks: Blob[] = [];
   recorder.ondataavailable = (e) => {
     if (e.data && e.data.size > 0) chunks.push(e.data);
@@ -120,8 +122,7 @@ async function stitchClips(
 
   // Teiknum í canvas eftir röð: fyrir hverja klippu, play video, draw ramma
   // á framesnið miðað við videoTime.
-  const transitionFrames = TRANSITIONS.find((t) => t.id === transition)?.frames ?? 0;
-  const transitionDuration = transitionFrames / fps; // sekúndur
+  const transitionDuration = TRANSITIONS.find((t) => t.id === transition)?.seconds ?? 0;
 
   function drawCovered(video: HTMLVideoElement, alpha = 1) {
     const vw = video.videoWidth;
@@ -159,7 +160,10 @@ async function stitchClips(
       video.onerror = () => reject(new Error(`Gat ekki opnað ${clip.file.name}`));
     });
 
-    const clipDuration = Math.max(0.1, video.duration);
+    const clipDuration = Math.max(
+      0.1,
+      Number.isFinite(video.duration) && video.duration > 0 ? video.duration : clip.duration || 5,
+    );
     const transitionStartTime = next && transitionDuration > 0 ? clipDuration - transitionDuration : clipDuration + 1;
 
     let nextVideo: HTMLVideoElement | null = null;
@@ -179,10 +183,8 @@ async function stitchClips(
     if (nextVideo) nextVideo.currentTime = 0;
 
     await new Promise<void>((resolve) => {
-      const start = performance.now();
       const tick = () => {
-        const now = (performance.now() - start) / 1000;
-        const t = Math.min(clipDuration, now);
+        const t = video.ended ? clipDuration : Math.min(clipDuration, video.currentTime);
 
         if (t < transitionStartTime || !nextVideo) {
           // venjuleg teikning
@@ -202,7 +204,7 @@ async function stitchClips(
         const overallPct = ((totalProgress + localPct / clips.length) * 100) | 0;
         onProgress(overallPct, `Klippa ${i + 1}/${clips.length}`);
 
-        if (t >= clipDuration) {
+        if (t >= clipDuration - 0.02 || video.ended) {
           resolve();
           return;
         }
@@ -224,7 +226,7 @@ async function stitchClips(
     recorder.onstop = () => resolve();
   });
 
-  return new Blob(chunks, { type: mimeType });
+  return new Blob(chunks, { type: mimeType.split(";")[0] });
 }
 
 export default function MyndbandSaumurClient() {
@@ -343,7 +345,7 @@ export default function MyndbandSaumurClient() {
 
   const totalDuration = clips.reduce((sum, c) => sum + c.duration, 0);
   const transitionMeta = TRANSITIONS.find((t) => t.id === transition);
-  const transitionSeconds = transitionMeta ? transitionMeta.frames / 30 : 0;
+  const transitionSeconds = transitionMeta?.seconds ?? 0;
   const estimatedDuration = Math.max(0, totalDuration - transitionSeconds * Math.max(0, clips.length - 1));
 
   return (

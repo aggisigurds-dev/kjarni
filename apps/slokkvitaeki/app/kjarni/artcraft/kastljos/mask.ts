@@ -2,6 +2,7 @@
  * pixel math lives in gradient.ts (pure, tested without a DOM); this file
  * is the part that needs a browser. */
 
+import { EXPORT_JPEG_QUALITY } from "../nativePixels";
 import { applySpotlight, type PixelBuffer, type SpotlightSettings } from "./gradient";
 
 async function imageDataFrom(source: Blob | string): Promise<{ bitmap: ImageBitmap; pixels: PixelBuffer }> {
@@ -55,5 +56,5 @@ export async function renderSpotlight(
   const out = ctx.createImageData(result.width, result.height);
   out.data.set(result.data);
   ctx.putImageData(out, 0, 0);
-  return canvas.convertToBlob({ type: "image/jpeg", quality: 0.95 });
+  return canvas.convertToBlob({ type: "image/jpeg", quality: EXPORT_JPEG_QUALITY });
 }

@@ -21,6 +21,8 @@ import { paraVeggi, type Strik } from "./pdf-veggir";
  * veggur í brunahólfum, hurðaleit né veggjagrímu.
  * stigi = 3D þrepastigi í stigahúsi (frá neðri enda að efri enda). */
 export type VeggTegund = "veggur" | "gler" | "hurd" | "ei60" | "ei30" | "svalir" | "stigi";
+export type VeggAfbrigdi = "lagur" | "gluggi";
+
 export const VEGG_TEGUNDIR: VeggTegund[] = ["veggur", "gler", "hurd", "ei60", "ei30", "svalir", "stigi"];
 
 /** Hæð svalaveggjar í metrum (Teikning 383 SVALIR_M). */
@@ -37,7 +39,13 @@ export function eldflokkurTegundar(t: VeggTegund | undefined | null): 0 | 30 | 6
  * (383) les `eld` sem eldflokk veggjarins (rauður í 2D og 3D, brunahólf) en eldri útgáfa hans sér venjulegan vegg, svo
  * ekkert hverfur meðan útgáfurnar tvær lifa hlið við hlið. Inni í TurboPaint er tegundin ei60 / ei30 (sjá vistunarSnid /
  * tegundUrVistun). */
-export type FrumVeggur = { p: number[]; t: number; tegund?: VeggTegund; eld?: 30 | 60 };
+export type FrumVeggur = { p: number[]; t: number; tegund?: VeggTegund; eld?: 30 | 60; afbrigdi?: VeggAfbrigdi; litur?: string };
+
+export function veggAfbrigdiUrVistun(afbrigdi: unknown, tegund: VeggTegund): VeggAfbrigdi | undefined {
+  if (afbrigdi === "lagur" && tegund === "svalir") return afbrigdi;
+  if (afbrigdi === "gluggi" && tegund === "gler") return afbrigdi;
+  return undefined;
+}
 
 /** TurboPaint-tegund → vistað snið veggjaLinur (tegund + eld). */
 export function vistunarSnid(t: VeggTegund | undefined | null): { tegund: "veggur" | "gler" | "hurd" | "svalir" | "stigi"; eld?: 30 | 60 } {
@@ -488,11 +496,14 @@ export function lesaVeggjaLinur(x: unknown): FrumVeggur[] {
   const ut: FrumVeggur[] = [];
   for (const v of x) {
     if (!v || typeof v !== "object") continue;
-    const o = v as { p?: unknown; t?: unknown; tegund?: unknown; eld?: unknown };
+    const o = v as { p?: unknown; t?: unknown; tegund?: unknown; eld?: unknown; afbrigdi?: unknown; litur?: unknown };
     if (!Array.isArray(o.p) || o.p.length < 4 || !o.p.every((n) => Number.isFinite(n))) continue;
     const vg: FrumVeggur = { p: (o.p as number[]).slice(0, o.p.length - (o.p.length % 2)), t: Number(o.t) > 0 ? Number(o.t) : 1 };
     // eldveggur (`eld: 60/30` á vegg) → ei60 / ei30
     if (erVeggTegund(o.tegund) || o.eld != null) vg.tegund = tegundUrVistun(o.tegund, o.eld);
+    const afbrigdi = veggAfbrigdiUrVistun(o.afbrigdi, vg.tegund ?? "veggur");
+    if (afbrigdi) vg.afbrigdi = afbrigdi;
+    if (typeof o.litur === "string" && /^#[\da-f]{6}$/i.test(o.litur)) vg.litur = o.litur;
     ut.push(vg);
   }
   return ut;

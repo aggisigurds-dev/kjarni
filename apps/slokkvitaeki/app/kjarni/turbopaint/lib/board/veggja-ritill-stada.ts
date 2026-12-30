@@ -6,7 +6,7 @@ import { create } from "zustand";
 import { LAYER_TEIKNING, LAYER_VEGGIR } from "./layers";
 import { erSimi } from "./simi";
 import { useBoardStore } from "./store";
-import type { VeggTegund } from "./teikning-veggir";
+import type { VeggAfbrigdi, VeggTegund } from "./teikning-veggir";
 import { erVeggur } from "./veggja-leidretting";
 
 export type RitilTol = "velja" | "teikna" | "rettur" | "kljufa" | "lengja" | "eyda-kassi" | "samthykkja-kassi" | "hafna-kassi";
@@ -74,6 +74,7 @@ function lesa(): Vistad {
 }
 
 interface RitilStada extends Vistad {
+  afbrigdi?: VeggAfbrigdi;
   virkur: boolean;
   tol: RitilTol;
   hjalp: boolean;
@@ -196,7 +197,7 @@ export const useVeggjaRitill = create<RitilStada>((set, get) => ({
       const t = useBoardStore.getState().layers.find((l) => l.id === LAYER_TEIKNING);
       if (t?.locked) useBoardStore.getState().toggleLayerLocked(LAYER_TEIKNING);
     }
-    set({ virkur: false, tol: "velja", hjalp: false, laestiTeikningu: false });
+    set({ virkur: false, tol: "velja", hjalp: false, laestiTeikningu: false, afbrigdi: undefined });
   },
   setTol: (tol) => set({ tol }),
   setThykkt: (cm) => {
@@ -205,7 +206,7 @@ export const useVeggjaRitill = create<RitilStada>((set, get) => ({
     vista(get());
   },
   setTegund: (tegund) => {
-    set({ tegund });
+    set({ tegund, afbrigdi: undefined });
     vista(get());
   },
   setHornalas: (hornalas) => {

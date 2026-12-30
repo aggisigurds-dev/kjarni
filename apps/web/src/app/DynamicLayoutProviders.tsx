@@ -4,11 +4,14 @@ import React, { Suspense } from 'react';
 import { Toaster as SonnerToaster } from 'sonner';
 import { ThemeProvider, useTheme } from 'next-themes';
 import { AppProgressBar as ProgressBar } from 'next-nprogress-bar';
+import { useIsMobile } from '@/hooks/use-mobile';
 
 function CustomerToaster() {
   const theme = useTheme();
   const currentTheme = theme.theme === 'light' ? 'light' : 'dark';
-  return <SonnerToaster richColors theme={currentTheme} />;
+  // On a phone the bottom edge holds the 3dwork move dock and sheets — toasts go on top instead.
+  const isMobile = useIsMobile();
+  return <SonnerToaster richColors theme={currentTheme} position={isMobile ? 'top-center' : 'bottom-right'} />;
 }
 
 export function DynamicLayoutProviders({

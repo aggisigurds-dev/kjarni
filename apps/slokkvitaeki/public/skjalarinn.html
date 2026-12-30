@@ -1477,7 +1477,7 @@ function refreshLibrary(){
 $('#btnExportCsv').onclick=()=>{
   const docs=processedDocs(); if(!docs.length){toast('Ekkert til að flytja út.');return;}
   const rolesCols=['fyrirtaeki','kennitala','reikningsnr','dagsetning','netto','vsk','upphaed'];
-  const head=['Skra','Nytt nafn','Tegund','Flokkur',...rolesCols];
+  const head=['Skrá','Nýtt nafn','Tegund','Flokkur',...rolesCols];
   const rows=[head];
   docs.forEach(d=>{
     const t=state.docTypes.find(x=>x.id===d.typeId);

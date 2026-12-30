@@ -54,14 +54,24 @@ export async function placeOnWhite(cutout: Blob): Promise<Blob> {
   }
 }
 
+const CUTOUT_MODEL = "isnet_fp16";
+
+export async function segmentImageForeground(source: Blob): Promise<Blob> {
+  const { segmentForeground } = await import("@imgly/background-removal");
+  return segmentForeground(source, {
+    model: CUTOUT_MODEL,
+    output: { format: "image/png" },
+  });
+}
+
 export async function cutProductBackground(
   source: Blob | string,
   onProgress?: (info: CutProgress) => void,
 ): Promise<Blob> {
   const { removeBackground } = await import("@imgly/background-removal");
   return removeBackground(source, {
-    model: "isnet_quint8",
-    output: { format: "image/png", quality: 0.92 },
+    model: CUTOUT_MODEL,
+    output: { format: "image/png" },
     progress: (key, current, total) => {
       onProgress?.({ key, current, total });
     },

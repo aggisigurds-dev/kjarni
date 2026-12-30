@@ -260,7 +260,7 @@ export default function UtvikkaClient() {
           <section className="ac-panel">
             <h2>Útvíkkun</h2>
             <div className="ac-settings">
-              <label title="Hvada hlidar a ad utvikka. Allar hlidar byr til ramma utan um myndina. Vinstri + haegri breytir portrait i landscape.">
+              <label title="Hvaða hliðar á að útvíkka. Allar hliðar býr til ramma utan um myndina. Vinstri + hægri breytir portrait í landscape.">
                 Hliðar
                 <select
                   value={settings.direction}
