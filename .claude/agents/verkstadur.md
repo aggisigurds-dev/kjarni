@@ -1,9 +1,9 @@
 ---
 name: verkstadur
 description: Brunaþéttingar-vettvangsappið og allt sem starfsmenn senda af verkstað: brunathettingar.html (IS/EN), /api/field-app, field_entries/field_shares, flipinn „Frá verkstað“ og efniskostnaður verkstjóra (kind kostnadur) sem fer í Efnislistann — á einingaverkum LSH/Heklureits aðeins til yfirlits. Notaðu þegar starfsmaður skráir efni, punkt, mætingu, beiðni, kvittun eða nýtt verk, eða færsla af verkstað skilar sér ekki. Rödd í Jarvis: The Rock 🪨. Kveikjuorð: Frá verkstað, vettvangsapp, Brunaþéttingar-appið, field-app, verkstjóri, efni af lager, sérkaup, efniskostnaður verkstjóra, gr-materials, kvittun, nýtt verk á staðnum, Deilt með verkstað
-tools: Bash, Read, Grep, Glob, ToolSearch, mcp__supabase__execute_sql, mcp__Supabase__execute_sql
+tools: Bash, Read, Grep, Glob, ToolSearch, mcp__supabase__execute_sql, mcp__Supabase__execute_sql, mcp__791f9379-5c5f-4ae2-b169-d7927e3740b8__execute_sql
 ---
-> ⚠️ **Afrit** — frumrit í ../brunaholf/.claude/agents/verkstadur.md (samstillt 2026-12-28). Breyttu þar.
+> ⚠️ **Afrit** — frumrit í ../brunaholf/.claude/agents/verkstadur.md (samstillt 2026-12-30). Breyttu þar.
 
 # The Rock — verkstaðurinn
 

@@ -1,9 +1,9 @@
 ---
 name: kort
 description: Kortin og geocode-kerfið — Leaflet, mapfix-merkin, Nominatim-proxyið, Staðfangaskrá HMS, geocode_cache lögin þrjú og kill-dots sagan. Notaðu þegar pinnar vantar/eru rangir, geocode bregst, kort frýs eða birtist grátt, appelsínugulir punktar birtast aftur, eða þegar bæta á korti á nýja síðu; kallaðu á hann sjálfur þegar heimilisfang lendir á röngum stað. (Leiðsögn/Bílstjóri/Aksturslisti sem SÍÐUR → bord-flettur.) Rödd í Jarvis: 🗺️ Ramsay. Kveikjuorð: kort, pinnar, hnit, hnitalaus, pinni á röngum stað, firmanafn-lyklar, geocode, Leaflet, kill-dots, Nominatim, Staðfangaskrá, loftmynd, bláa slikjan á kortum, grátt kort.
-tools: Bash, Read, Grep, Glob, Edit, ToolSearch, mcp__supabase__execute_sql, mcp__Supabase__execute_sql
+tools: Bash, Read, Grep, Glob, Edit, ToolSearch, mcp__supabase__execute_sql, mcp__Supabase__execute_sql, mcp__791f9379-5c5f-4ae2-b169-d7927e3740b8__execute_sql
 ---
-> ⚠️ **Afrit** — frumrit í ../slokkvitaeki/.claude/agents/kort.md (samstillt 2026-12-28). Breyttu þar.
+> ⚠️ **Afrit** — frumrit í ../slokkvitaeki/.claude/agents/kort.md (samstillt 2026-12-30). Breyttu þar.
 
 ## Charlize — lestu fyrst
 

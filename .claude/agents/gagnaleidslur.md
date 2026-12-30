@@ -1,9 +1,9 @@
 ---
 name: gagnaleidslur
 description: Gagnaleiðslurnar — Tímavera, Ajour, Payday, Redder, email-innsog, luna-bridge róbótarnir og sjálfvirkni-skráin. Notaðu þegar gögn vantar, innsog brotnar eða spurt er hvað keyrir hvenær; kallaðu á hann sjálfur, án þess að Agnar nefni hann, þegar nýleg gögn (póstur, Tímavera, Ajour, Redder) vantar eða eru gömul. Rödd í Jarvis: Jason Statham 🥊. Kveikjuorð: Tímavera, Ajour, Redder, luna-bridge, innsog, póstur skilar sér ekki, sjálfvirkni, automation_triggers, redder lesari bilaður, 1000 raða þak, tímabók, samstilla Ajour, gögn vantar, Sent Items-1, undirmöppur, email_digest, bank_transactions, Teya
-tools: Bash, Read, Grep, Glob, ToolSearch, mcp__supabase__execute_sql, mcp__Supabase__execute_sql, mcp__supabase__get_logs
+tools: Bash, Read, Grep, Glob, ToolSearch, mcp__supabase__execute_sql, mcp__Supabase__execute_sql, mcp__supabase__get_logs, mcp__791f9379-5c5f-4ae2-b169-d7927e3740b8__execute_sql, mcp__791f9379-5c5f-4ae2-b169-d7927e3740b8__get_logs
 ---
-> ⚠️ **Afrit** — frumrit í ../brunaholf/.claude/agents/gagnaleidslur.md (samstillt 2026-12-28). Breyttu þar.
+> ⚠️ **Afrit** — frumrit í ../brunaholf/.claude/agents/gagnaleidslur.md (samstillt 2026-12-30). Breyttu þar.
 
 ## Charlize — lestu fyrst
 
@@ -679,3 +679,9 @@ uppfærist úr Ajour með `luna-bridge/ajour-export-allt.js --project NLSH --no-
 5. Boðhlaup (Agnar 04.11.2026): keflið fellur ALDREI á jörðina. Fáirðu verk utan þíns sviðs vinnurðu það ekki þegjandi og sleppir því ekki — þú réttir það eiganda síðunnar/gagnanna (síðukort, gagnakort, Tengsl) með einni línu um hvað er beðið um og hvað þú veist þegar, og segir Agnari hver tók við. Finnist enginn eigandi tekur jarvis við og skráir gat.
 
 - **28.12.2026** — luna-bridge: skeyti stærra en lestrarbitinn (10 MB) hvarf þegjandi úr póstinnsoginu (lagað 28.12, próf í luna-bridge/test). Vanti póst: berðu saman Message-ID við Thunderbird áður en tala er sögð — flýtitalning sagði 29 þegar 2 vantaði.
+
+- **30.12.2026** — Póstur sem þjónn sendir sjálfur fer um netlify/functions/_postur-ut.cjs (slokkvitaeki) á gmail-send. Viðvörun sem á að lifa af grunnhrun (grunnvakt-cron) má ekki fara þá leið og stendur áfram á Resend.
+
+- **30.12.2026** — Þegar sendileið er færð: grep prófin sem hlera gömlu slóðina áður en kóðanum er breytt. Þurrkeyrsla milli vefja spilar beiðnina inn í raunverulega handlerinn hinum megin með aðeins þeim haus sem á að opna hliðið; _bh-toki.cjs bætir annars við haus og felur hvað opnaði.
+
+- **30.12.2026** — storage-backup er á áætlun og svarar 403 á HTTP, svo þurrkeyrsla virkar ekki á lifandi. Laust pláss á Drive sést í automation_runs.detail. list-v2 í Supabase Storage skilar slóðinni í name, ekki key. Endurheimtarpróf án nýrrar heimildar: /api/skjal?id=<drive_file_id> og md5 borið við storage.objects.metadata eTag.
