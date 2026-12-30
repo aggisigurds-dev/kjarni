@@ -36,10 +36,13 @@ G.indexedDB = {
 const bidandi = new Map<number, { fn: () => void; ms: number }>();
 let nr = 1;
 const hlustarar: Record<string, (() => void)[]> = {};
+const ls = new Map<string, string>();
+const localStorage_ = { getItem: (k: string) => ls.get(k) ?? null, setItem: (k: string, v: string) => void ls.set(k, v), removeItem: (k: string) => void ls.delete(k) };
 const hlusta = (t: string, f: () => void) => void (hlustarar[t] ??= []).push(f);
 G.window = {
   setTimeout: (fn: () => void, ms: number) => (bidandi.set(nr, { fn, ms }), nr++),
   clearTimeout: (id: number) => void bidandi.delete(id),
+  localStorage: localStorage_,
   addEventListener: hlusta,
   removeEventListener() {},
 };
@@ -156,4 +159,22 @@ test("eigin vistanir í röð teljast ekki árekstur", async () => {
     await keyra();
   }
   assert.equal(nofn("R1"), "g,a,b,c");
+});
+
+test("neyðarafrit: nái IndexedDB ekki að skrifa við lokun kemur breytingin úr afritinu við næstu ræsingu", async () => {
+  const { p, st, baeta } = await opna("N1");
+  const gamalt = structuredClone(idbGogn.get("tp-board-v1:N1"));
+  baeta(hlutur("nytt"));
+  hlustarar.pagehide.forEach((f) => f());
+  await bida(80);
+  idbGogn.set("tp-board-v1:N1", gamalt); // vafrinn dó áður en IndexedDB kláraði
+  iSky("N1", [hlutur("g")], T1);
+  await p.switchBoard((idbGogn.set("tp-board-v1:ANNAD", bord("ANNAD", [], T1)), iSky("ANNAD", [], T1), "ANNAD"));
+  idbGogn.set("tp-board-v1:N1", gamalt);
+  const idx = idbGogn.get("tp-index-v1") as { currentId: string };
+  idbGogn.set("tp-index-v1", { ...idx, currentId: "N1" });
+  await p.loadBoard();
+  assert.equal(st.getState().objects.map((o) => o.id).join(","), "g,nytt");
+  await keyra();
+  assert.equal(nofn("N1"), "g,nytt");
 });

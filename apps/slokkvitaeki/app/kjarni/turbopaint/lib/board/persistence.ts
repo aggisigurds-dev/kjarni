@@ -787,17 +787,53 @@ export async function pullIfNewer() {
   }
 }
 
+// NEYÐARAFRIT: IndexedDB er ósamstillt og nær ekki alltaf að skrifa áður en lokaður flipi deyr. localStorage skrifar samstundis;
+// afritið er lesið við næstu ræsingu á tækinu og gildir aðeins sé það nýrra en eintakið í IndexedDB.
+const NEYD_KEY = "tp-neyd-v1";
+function skrifaNeyd(id: string, doc: BoardDocument) {
+  try {
+    window.localStorage.setItem(NEYD_KEY, JSON.stringify({ id, doc }));
+  } catch {
+    // fullt eða lokað — venjulega vistunin stendur
+  }
+}
+function eydaNeyd(id?: string) {
+  try {
+    const t = window.localStorage.getItem(NEYD_KEY);
+    if (t && (!id || (JSON.parse(t) as { id: string }).id === id)) window.localStorage.removeItem(NEYD_KEY);
+  } catch {
+    /* ekkert */
+  }
+}
+async function endurheimtaNeyd() {
+  try {
+    const t = window.localStorage.getItem(NEYD_KEY);
+    if (!t) return;
+    const { id, doc } = JSON.parse(t) as { id: string; doc: BoardDocument };
+    const local = await get<BoardDocument>(boardKey(id));
+    if (!local || erNyrra(doc.updatedAt, local.updatedAt)) {
+      await set(boardKey(id), doc);
+      await rememberBoard({ id, name: doc.name, updatedAt: doc.updatedAt ?? "" }, false);
+      await merkjaOytt(id, true);
+    }
+    eydaNeyd();
+  } catch {
+    /* skemmt afrit — hunsa */
+  }
+}
+
 /** Flipinn er að hverfa (lokað, skipt um app á síma): vista það sem beið tímamæla strax, í tækið og í skýið. */
 function vistaStrax() {
   const id = currentBoardId;
   if (!id || erSkodun() || erObirt()) return;
   window.clearTimeout(saveTimer);
   const breytt = contentSnapshot() !== lastContentJson;
-  if (breytt) void persistBoard();
+  if (breytt) void persistBoard(); // stimplar breytinguna strax, skrifar svo í tækið
+  if (dirtySincePush) skrifaNeyd(id, docFromState());
   if (!dirtySincePush || pushInFlight || currentBoardId === bidurSkys || eyttISkyi?.id === id) return;
   const doc = docFromState();
   const grunnur = grunnar.get(id);
-  const myndir = bordAssetIds(doc).every((x) => uploadedAssets?.has(x));
+  const myndir = bordAssetIds(doc).every((x) => uploadedAssets?.has(x) || !getAssetBlob(x)); // ósótt frumskrá er þegar í skýinu
   // Beiðni sem lifir af lokun flipans, skilyrt á útgáfuna sem við þekkjum: hún getur ekki skrifað yfir vinnu annars tækis.
   // Vafrinn leyfir aðeins 64 KB; stærri borð (og nýjar myndir) fara upp við næstu ræsingu á tækinu (takaUppOytt).
   const beidni = grunnur && myndir ? uppfaeraRodVidLokun(id, grunnur.kl, { name: doc.name, doc, updated_at: doc.updatedAt }) : null;
@@ -967,6 +1003,7 @@ export async function veljaBordVidRaesingu(id: string): Promise<boolean> {
 export async function loadBoard() {
   // Skoðun opnar ekkert borð — síðasta borðið (og borðalistinn) er látið ósnert.
   if (erSkodun()) return;
+  await endurheimtaNeyd();
   installSyncListeners();
   const index = await readIndex();
 
@@ -1227,6 +1264,7 @@ async function fjarlaegjaOgOpnaNaesta(id: string) {
   const nr = opnunNr;
   await del(boardKey(id));
   await gleymaGrunni(id);
+  eydaNeyd(id);
   const { boards } = await breytaIndex((index) => ({
     currentId: index.currentId === id ? null : index.currentId,
     boards: index.boards.filter((b) => b.id !== id),
