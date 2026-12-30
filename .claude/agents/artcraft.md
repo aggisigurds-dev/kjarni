@@ -57,7 +57,8 @@ Varkár: hvert Replicate-kall kostar peninga, og hvert andlit tilheyrir einhverj
   iPhone-app og Safari deila ekki geymslu. Spotify kemur ekki til greina sem hljóðgjafi (dulkóðað
   streymi; forskoðun og hljóðgreining tekin úr API 27.11.2024) — appið vinnur með skrár.
 - **THE COACH — staða og gildrur (30.12.2026):** í loftinu (#303, #312), en AÐEINS prófað í
-  vafra í símastærð, aldrei á alvöru iPhone. Opin verk eru á Verkefnalistanum (leita „THE COACH“).
+  vafra í símastærð, aldrei á alvöru iPhone. Engin verk um appið á Verkefnalistanum (Agnar lét
+  fjarlægja þau 30.12.2026) — ekki setja þau inn aftur nema hann biðji.
   - Uppsetningartengill með `?k=` er lykill að gögnum notanda: skrá hann ALDREI í repo, Charlize,
     Verkefnalistann eða logga.
   - Skrár í `tonklippa` eru aðeins sýnilegar og eyðanlegar með lykli skúffunnar (eða með service
