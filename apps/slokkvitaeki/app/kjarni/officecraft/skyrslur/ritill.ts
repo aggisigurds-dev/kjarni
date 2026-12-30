@@ -121,7 +121,11 @@ export function breyttar(lines: Line[], edits: Record<string, string>): Edit[] {
   return out;
 }
 
-/** pdf-lib WinAnsi. Icelandic letters sit inside Latin-1; anything else becomes a question mark. */
+/** Tákn utan Latin-1 sem WinAnsi (Helvetica í pdf-lib) á samt til: gæsalappir, bandstrik, evrumerki o.fl. */
+const WINANSI_AUKA = "€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ";
+const EKKI_I_LETRI = new RegExp(`[^\\u0020-\\u007e\\u00a0-\\u00ff${WINANSI_AUKA}]`, "g");
+
+/** pdf-lib WinAnsi. Icelandic letters sit inside Latin-1; anything the font lacks becomes a question mark. */
 export function fyrirLetur(text: string): string {
-  return text.replace(/\r?\n/g, " ").replace(/[^\u0000-\u00ff]/g, "?");
+  return text.replace(/\r?\n|\t/g, " ").replace(EKKI_I_LETRI, "?");
 }

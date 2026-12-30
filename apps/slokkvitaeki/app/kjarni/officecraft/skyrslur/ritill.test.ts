@@ -6,6 +6,7 @@ import { skrifaBreytingar } from "./rita.ts";
 import {
   breyttar,
   erTaekjalina,
+  fyrirLetur,
   lesaFjolda,
   lesaHeiti,
   lesaIlagi,
@@ -76,4 +77,21 @@ test("a changed line replaces the old glyphs and keeps the rest of the page", as
   const text = chunks.map((c) => { try { return inflateSync(c).toString("latin1"); } catch { return ""; } }).join("\n");
   assert.match(text, /466A6F6C64693A2039/);
   assert.match(text, /4C6F676F/);
+});
+
+test("gæsalappir, bandstrik, evrumerki og úrfellingarpunktar haldast — Helvetica (WinAnsi) á þau til", async () => {
+  const texti = "„Í lagi“ – já — ‘a’ ‚b‘ “c” • 5 € … ™ þæö ŠšŽžŒœŸƒˆ˜†‡‰‹›";
+  assert.equal(fyrirLetur(texti), texti);
+  const font = await (await PDFDocument.create()).embedFont(StandardFonts.Helvetica);
+  assert.ok(font.widthOfTextAtSize(fyrirLetur(texti), 10) > 0);
+});
+
+test("hvert einasta tákn sem fyrirLetur sleppir í gegn er til í letrinu", async () => {
+  const font = await (await PDFDocument.create()).embedFont(StandardFonts.Helvetica);
+  for (let i = 0; i <= 0xffff; i++) {
+    const t = fyrirLetur(String.fromCharCode(i));
+    if (t !== "?") assert.doesNotThrow(() => font.encodeText(t), `U+${i.toString(16)}`);
+  }
+  assert.equal(fyrirLetur("a\tb\r\nc\nd"), "a b c d");
+  assert.equal(fyrirLetur("漢"), "?");
 });
