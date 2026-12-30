@@ -7,8 +7,9 @@ const nextConfig = {
       // 3dwork and Marks live on kjarni-3dwork.vercel.app (apps/web).
       // The reverse (/kjarni → this host) is in apps/web/next.config.ts.
       { source: "/3dwork", destination: "https://kjarni-3dwork.vercel.app/3dwork", permanent: false },
-      // Teikniborðið er kyrrstæð síða í public/teikna (eigið <body>, ekki inni í layouti appsins).
-      { source: "/teikna", destination: "/teikna/index.html", permanent: false },
+      // Cool Drawings er kyrrstæð síða í public/cool-drawings (eigið <body>, ekki inni í layouti appsins).
+      { source: "/cool-drawings", destination: "/cool-drawings/index.html", permanent: false },
+      { source: "/teikna", destination: "/cool-drawings/index.html", permanent: false },
       { source: "/marks", destination: "https://kjarni-3dwork.vercel.app/marks", permanent: false },
     ];
   },

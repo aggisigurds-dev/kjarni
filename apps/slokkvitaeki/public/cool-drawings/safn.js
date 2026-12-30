@@ -6,7 +6,7 @@
   function db() {
     if (opinn) return opinn;
     opinn = new Promise(function (ok, villa) {
-      var r = indexedDB.open("kjarni-teikna", 1);
+      var r = indexedDB.open("cool-drawings", 1);
       r.onupgradeneeded = function () { r.result.createObjectStore("myndir", { keyPath: "id" }); };
       r.onsuccess = function () { ok(r.result); };
       r.onerror = function () { villa(r.error); };

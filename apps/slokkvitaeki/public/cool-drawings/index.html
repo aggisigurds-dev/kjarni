@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0b1030">
+<title>Cool Drawings</title>
+<link rel="manifest" href="/cool-drawings/manifest.webmanifest">
+<link rel="icon" href="/cool-drawings/icon-192.png">
+<style>
+  @font-face{font-family:CoolTitle;src:url(klecks-65db2d3/PassionOne-Bold.9e08b0dc.woff2) format("woff2");font-display:swap}
+  *{box-sizing:border-box}
+  html{background:#0b1030}
+  body{margin:0;min-height:100vh;font-family:system-ui,sans-serif;color:#fff;padding:20px 16px 40px;
+    background:radial-gradient(900px 500px at 15% 0,#3b1d8f 0,transparent 70%),radial-gradient(800px 500px at 95% 30%,#0e5a8a 0,transparent 70%),#0b1030}
+  body::before{content:"";position:fixed;inset:0;pointer-events:none;opacity:.7;
+    background-image:radial-gradient(2px 2px at 20px 30px,#fff,transparent),radial-gradient(1px 1px at 90px 120px,#fff,transparent),radial-gradient(2px 2px at 160px 60px,#ffe66d,transparent),radial-gradient(1px 1px at 200px 180px,#9ff,transparent);
+    background-size:230px 210px}
+  header,section,#note{position:relative;max-width:1100px;margin-left:auto;margin-right:auto}
+  header{text-align:center;margin-bottom:24px}
+  h1{margin:0 0 18px;font:700 clamp(52px,11vw,110px)/.95 CoolTitle,Impact,system-ui;letter-spacing:2px;text-transform:uppercase;transform:rotate(-2deg);
+    color:#ffe14d;-webkit-text-stroke:3px #ff3d81;text-shadow:5px 6px 0 #7a1fff}
+  .row{display:flex;flex-wrap:wrap;gap:16px;justify-content:center}
+  .big{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:76px;padding:12px 30px;border:3px solid #fff;border-radius:22px;
+    font:700 30px CoolTitle,system-ui;letter-spacing:1px;color:#0b1030;background:#22d3ee;box-shadow:0 7px 0 #000a;cursor:pointer;text-decoration:none;flex:0 1 320px}
+  .big.green{background:#a3e635}
+  .big:active{transform:translateY(5px);box-shadow:0 2px 0 #000a}
+  h2{margin:0 0 14px;font:700 34px CoolTitle,system-ui;letter-spacing:1px;color:#22d3ee;text-shadow:3px 3px 0 #000}
+  section{margin-bottom:34px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:18px}
+  .card{background:#fff;color:#0b1030;border:5px solid #ff3d81;border-radius:22px;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 8px 0 #000a;transition:transform .15s}
+  .card:nth-child(3n+2){border-color:#22d3ee}
+  .card:nth-child(3n){border-color:#a3e635}
+  .card:active{transform:scale(.97)}
+  @media (hover:hover){.card:hover{transform:rotate(-1.5deg) scale(1.03)}}
+  @media (prefers-reduced-motion:reduce){.card{transition:none}.card:hover{transform:none}}
+  .card .open{display:block;aspect-ratio:4/3;background:#fff;text-decoration:none;color:inherit}
+  .card img{width:100%;height:100%;object-fit:contain;display:block}
+  .card .foot{display:flex;gap:6px;padding:8px;border-top:3px dashed #ddd;align-items:center}
+  .card button{flex:1;min-height:46px;border:2px solid #0b1030;border-radius:12px;background:#ffe14d;color:#0b1030;font:700 16px system-ui,sans-serif;cursor:pointer}
+  .card .label{flex:1;text-align:center;font:700 24px CoolTitle,system-ui;min-height:36px}
+  .empty{grid-column:1/-1;margin:0;font-size:19px;font-weight:700;color:#cfd6ff}
+  .small{font-size:14px;color:#aab4ee;text-align:center}
+  #note{margin-bottom:18px;text-align:center;font:800 19px system-ui;color:#ffe14d}
+  #note:empty{display:none}
+</style>
+</head>
+<body>
+<header>
+  <h1>Cool Drawings</h1>
+  <div class="row">
+    <a class="big" href="mala.html">🚀 Blank page</a>
+    <label class="big green">🖼️ Add a picture<input id="file" type="file" accept="image/*" hidden></label>
+  </div>
+</header>
+<p id="note" role="status"></p>
+<section>
+  <h2>⭐ My drawings</h2>
+  <div class="grid" id="mine"></div>
+</section>
+<section>
+  <h2>⚡ Color me</h2>
+  <div class="grid" id="pages">
+    <div class="card"><a class="open" href="mala.html?start=rocket"><img src="pages/rocket.svg" alt="Rocket coloring page"></a><div class="foot"><span class="label">Rocket</span></div></div>
+    <div class="card"><a class="open" href="mala.html?start=robot"><img src="pages/robot.svg" alt="Robot coloring page"></a><div class="foot"><span class="label">Robot</span></div></div>
+    <div class="card"><a class="open" href="mala.html?start=truck"><img src="pages/truck.svg" alt="Monster truck coloring page"></a><div class="foot"><span class="label">Monster truck</span></div></div>
+  </div>
+</section>
+<p class="small">Pictures are kept on this device. Tap Download to keep a copy.</p>
+<script src="safn.js"></script>
+<script>
+(function () {
+  "use strict";
+  var note = document.getElementById("note");
+  function say(t) { note.textContent = t; }
+  var starters = Array.prototype.slice.call(document.querySelectorAll("#pages .card"));
+
+  function card(r) {
+    var d = document.createElement("div"); d.className = "card";
+    var a = document.createElement("a"); a.className = "open";
+    a.href = "mala.html?" + (r.tegund === "sida" ? "sida=" : "mynd=") + r.id;
+    var img = document.createElement("img"); img.src = r.smamynd; img.alt = r.nafn || "Picture"; a.appendChild(img);
+    var foot = document.createElement("div"); foot.className = "foot";
+    var get = document.createElement("button"); get.type = "button"; get.textContent = "⬇️ Download";
+    get.onclick = async function () {
+      try {
+        var m = await Safn.saekja(r.id);
+        var l = document.createElement("a"); l.href = m.png; l.download = (r.nafn || "drawing").replace(/\.[^.]+$/, "") + ".png";
+        document.body.appendChild(l); l.click(); l.remove();
+      } catch (e) { say("Could not download the picture."); }
+    };
+    var bin = document.createElement("button"); bin.type = "button"; bin.textContent = "🗑️ Delete";
+    bin.onclick = async function () {
+      if (!confirm("Delete this picture? You cannot get it back.")) return;
+      try { await Safn.eyda(r.id); await draw(); } catch (e) { say("Could not delete it."); }
+    };
+    foot.append(get, bin); d.append(a, foot);
+    return d;
+  }
+
+  async function draw() {
+    try {
+      var rows = await Safn.listi();
+      var mine = rows.filter(function (r) { return r.tegund === "mynd"; }).map(card);
+      if (!mine.length) { var p = document.createElement("p"); p.className = "empty"; p.textContent = "Nothing here yet. Tap Blank page and make something awesome!"; mine = [p]; }
+      document.getElementById("mine").replaceChildren.apply(document.getElementById("mine"), mine);
+      var pages = document.getElementById("pages");
+      pages.replaceChildren.apply(pages, rows.filter(function (r) { return r.tegund === "sida"; }).map(card).concat(starters));
+    } catch (e) { say("Could not open the gallery. Reload the page."); }
+  }
+
+  document.getElementById("file").addEventListener("change", async function (e) {
+    var f = e.target.files[0]; e.target.value = "";
+    if (!f) return;
+    say("Adding your picture…");
+    var url = URL.createObjectURL(f);
+    try {
+      var c = await Safn.strigi(url, 1600);
+      var png = c.toDataURL("image/png");
+      if (png.length > 8000000) png = c.toDataURL("image/jpeg", 0.9);
+      var thumb = (await Safn.strigi(png, 360)).toDataURL("image/jpeg", 0.75);
+      await Safn.vista({ tegund: "sida", nafn: f.name, smamynd: thumb, png: png });
+      say("Your picture is in Color me.");
+      await draw();
+    } catch (err) { say("That picture did not work. Try a JPG or PNG."); }
+    finally { URL.revokeObjectURL(url); }
+  });
+
+  draw();
+  addEventListener("pageshow", function (e) { if (e.persisted) draw(); });
+})();
+</script>
+</body>
+</html>

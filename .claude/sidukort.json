@@ -1393,20 +1393,20 @@
    "stada": "stubbur"
   },
   {
-   "id": "slokkvitaeki:/teikna",
-   "titill": "Teikniborðið — hvítt blað, litamyndir og myndasafn (Klecks)",
+   "id": "slokkvitaeki:/cool-drawings",
+   "titill": "Cool Drawings — hvítt blað, litamyndir og myndasafn (Klecks)",
    "tegund": "sida",
-   "leid": "/teikna",
+   "leid": "/cool-drawings",
    "skilgreind": [
-    "apps/slokkvitaeki/public/teikna/index.html",
-    "apps/slokkvitaeki/public/teikna/mala.html",
-    "apps/slokkvitaeki/public/teikna/safn.js"
+    "apps/slokkvitaeki/public/cool-drawings/index.html",
+    "apps/slokkvitaeki/public/cool-drawings/mala.html",
+    "apps/slokkvitaeki/public/cool-drawings/safn.js"
    ],
    "yfir": null,
    "eigandi": "kjarni-vefur",
    "undiragentar": [],
    "kveikjuord": [
-    "teikniborðið",
+    "Cool Drawings",
     "mála",
     "lita",
     "litamynd",

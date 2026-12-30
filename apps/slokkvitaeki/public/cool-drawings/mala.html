@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="color-scheme" content="dark light">
+<meta name="robots" content="noindex">
+<title>Cool Drawings</title>
+<link rel="manifest" href="/cool-drawings/manifest.webmanifest">
+<link rel="icon" href="/cool-drawings/icon-192.png">
+<style>
+  /* Floating at the bottom centre: always visible on a tablet and clear of the toolbar. */
+  .cd-bar{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:5;display:flex;gap:10px;align-items:center;max-width:96vw;touch-action:manipulation}
+  .cd-bar a,.cd-bar button{display:inline-flex;align-items:center;justify-content:center;min-height:54px;padding:6px 22px;border:3px solid #0b1030;border-radius:18px;
+    background:#22d3ee;color:#0b1030 !important;font:800 18px system-ui,sans-serif;text-decoration:none !important;cursor:pointer;white-space:nowrap;box-shadow:0 5px 0 #0b1030}
+  .cd-bar button{background:#a3e635}
+  .cd-bar a:active,.cd-bar button:active{transform:translateY(4px);box-shadow:0 1px 0 #0b1030}
+  .cd-bar a::after,.cd-bar a::before{content:none !important}
+  .cd-bar span{padding:8px 12px;border-radius:12px;background:#0b1030;color:#fff;font:700 15px system-ui,sans-serif}
+  .cd-bar span:empty{display:none}
+  .cd-star{position:fixed;left:50%;top:50%;z-index:9;font-size:34px;pointer-events:none;animation:cd-fly 1.1s ease-out forwards}
+  @keyframes cd-fly{to{transform:translate(var(--x),var(--y)) rotate(360deg) scale(1.6);opacity:0}}
+  @media (prefers-reduced-motion:reduce){.cd-star{display:none}}
+</style>
+</head>
+<body>
+<script src="klecks-65db2d3/embed.js"></script>
+<script src="safn.js"></script>
+<script>
+(function () {
+  "use strict";
+  var q = new URLSearchParams(location.search);
+  var mine = q.get("mynd"), page = q.get("sida"), starter = q.get("start");
+  var id = mine || null, name = "drawing", klecks;
+  var STARTERS = { rocket: "Rocket", robot: "Robot", truck: "Monster truck" };
+
+  var bar = document.createElement("div"); bar.className = "cd-bar";
+  var back = document.createElement("a"); back.href = "index.html"; back.textContent = "🚀 Home";
+  var save = document.createElement("button"); save.type = "button"; save.textContent = "⭐ Save";
+  var note = document.createElement("span"); note.setAttribute("role", "status");
+  bar.append(back, save, note);
+
+  function celebrate() {
+    ["⭐", "🚀", "⚡", "🌟", "💥", "⭐", "🌟", "⚡"].forEach(function (s, i) {
+      var e = document.createElement("i"); e.className = "cd-star"; e.textContent = s;
+      var a = i / 8 * Math.PI * 2;
+      e.style.setProperty("--x", Math.cos(a) * 260 + "px"); e.style.setProperty("--y", Math.sin(a) * 260 + "px");
+      document.body.appendChild(e); setTimeout(function () { e.remove(); }, 1200);
+    });
+  }
+
+  async function store() {
+    note.textContent = "Saving…";
+    save.disabled = true;
+    try {
+      var png = await Safn.gagnaslod(await klecks.getPNG());
+      var psd = await Safn.gagnaslod(await klecks.getPSD());
+      var thumb = (await Safn.strigi(png, 360)).toDataURL("image/jpeg", 0.75);
+      id = await Safn.vista({ id: id, tegund: "mynd", nafn: name, smamynd: thumb, png: png, psd: psd });
+      history.replaceState(null, "", "mala.html?mynd=" + id);
+      note.textContent = "Awesome! Saved.";
+      celebrate();
+      setTimeout(function () { note.textContent = ""; }, 3000);
+      return true;
+    } catch (e) {
+      console.error(e);
+      note.textContent = "❌ Could not save. Try again.";
+      return false;
+    } finally { save.disabled = false; }
+  }
+  save.onclick = store;
+
+  function layer(title, image, blend) { return { name: title, isVisible: true, opacity: 1, mixModeStr: blend || "source-over", image: image }; }
+  function empty(w, h) { var c = document.createElement("canvas"); c.width = w; c.height = h; return c; }
+  // Colours sit on a "multiply" layer above the line art, so the black lines always show through.
+  function coloring(c) { return { width: c.width, height: c.height, layers: [layer("Lines", c), layer("Colors", empty(c.width, c.height), "multiply")] }; }
+
+  async function project() {
+    if (mine) {
+      var m = await Safn.saekja(mine);
+      if (!m) throw new Error("drawing not found");
+      name = m.nafn || name;
+      if (m.psd) return await klecks.readPSD(await (await fetch(m.psd)).arrayBuffer());
+      var f = await Safn.strigi(m.png, 1600);
+      return { width: f.width, height: f.height, layers: [layer("Picture", f), layer("Colors", empty(f.width, f.height))] };
+    }
+    if (page) {
+      var s = await Safn.saekja(page);
+      if (!s) throw new Error("coloring page not found");
+      name = s.nafn || name;
+      return coloring(await Safn.strigi(s.png, 1600));
+    }
+    if (STARTERS[starter]) {
+      name = STARTERS[starter];
+      return coloring(await Safn.strigi("pages/" + starter + ".svg", 1600));
+    }
+    var wide = innerWidth >= innerHeight;
+    var w = wide ? 1600 : 1200, h = wide ? 1200 : 1600;
+    return { width: w, height: h, layers: [layer("Paper", { fill: "#fff" }), layer("Drawing", empty(w, h))] };
+  }
+
+  document.body.appendChild(bar);
+  klecks = new window.Klecks({
+    onSubmit: function (ok, fail) { store().then(function (saved) { (saved ? ok : fail)(); }); },
+  });
+  project().then(function (p) {
+    klecks.openProject(p);
+    // Klecks may still be loading here, so wait for its toolbar before touching it.
+    var tries = 0, wait = setInterval(function () {
+      var submit = document.querySelector(".toolspace-row-button__submit");
+      if (!submit) { if (++tries > 300) clearInterval(wait); return; }
+      clearInterval(wait);
+      submit.textContent = "⭐ Save"; // a 10 year old looks for "Save", not "Submit"
+      // Show the whole picture from the start: "Home" is Klecks's fit-to-screen key.
+      setTimeout(function () {
+        ["keydown", "keyup"].forEach(function (t) { document.body.dispatchEvent(new KeyboardEvent(t, { key: "Home", code: "Home", bubbles: true })); });
+      }, 200);
+    }, 100);
+  }).catch(function (e) {
+    console.error(e);
+    klecks.initError("Could not open the picture. Go back and try again.");
+  });
+})();
+</script>
+</body>
+</html>
