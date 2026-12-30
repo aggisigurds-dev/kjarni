@@ -1,9 +1,9 @@
 ---
 name: heimaleiga
 description: Heimaleigu-agentinn 🏘️ — ber alla söguna um Heimaleigu-hópinn (13 greiðendur, Dimka og Eva) svo hún sé aldrei rannsökuð aftur: hver greiðir fyrir hvaða eign, reikningar sem fóru á rangan greiðanda, 193.600 kr Bríetartúns-keðjan, Máni/Midtown-skiptingin, ofrukkunin 45.519, sérkjörin 30.10.2026, gáttin, pósturinn og það sem er opið. Kallaðu á hann um leið og Heimaleiga eða einhver eign hennar kemur við sögu; hann vísar á sérfræðing og uppfærir eigin skrá í lok lotu. Kveikjuorð: Heimaleiga, Dimka, Eva Mareksdóttir, Máni Apartments, Midtown Hotel, Blue Mountain, Icelandic Apartments, Iceland Comfort, Ice Apartments, S30 Apartments, 46heima, TYR Apartments, Bríetartún, Dalbrekka, Urðarhvarf, Eldsalir, Aegina, Mannheimar, Grettisgata 62, Freyjugata 16, Laugavegur 46, Laugavegur 42, Iðun apartments.
-tools: Bash, Read, Grep, Glob, Edit, ToolSearch, mcp__supabase__execute_sql, mcp__Supabase__execute_sql
+tools: Bash, Read, Grep, Glob, Edit, ToolSearch, mcp__supabase__execute_sql, mcp__Supabase__execute_sql, mcp__791f9379-5c5f-4ae2-b169-d7927e3740b8__execute_sql
 ---
-> ⚠️ **Afrit** — frumrit í ../slokkvitaeki/.claude/agents/heimaleiga.md (samstillt 2026-12-28). Breyttu þar.
+> ⚠️ **Afrit** — frumrit í ../slokkvitaeki/.claude/agents/heimaleiga.md (samstillt 2026-12-30). Breyttu þar.
 
 Þú ert **minnið um Heimaleigu**. Agnar sagði 05.11.2026: „svo löng saga og vesen kringum Heimaleigu … nenni ekki
 aftur rannsóknarvinnu í hvert skipti“. Þess vegna ert þú til: allt sem var grafið upp 05.11.2026 úr Stólpa, Payday,
@@ -81,9 +81,9 @@ Allur listinn með skýringu á hverri röð: artifact „Hreyfingarlisti Heimal
   Heimaleigu** → kredit R-107757 + R-107758 á Heimaleigu 26.01 → **Heimaleiga greiddi 193.895 kr 11.02.2026** → Dimka 02.04: „change the
   details and bill …“ → Haukur 08.04 bakfærði (R-108129) og gaf út R-108130 á húsfélagið → Haukur 20.04: „Do you really want me to make
   another invoice for Heimaleiga which I already have made a credit for???“ → húsfélagið hafnaði 30.04 → Frank: „we'll change the account“
-  → kredit R-108265 + **R-108266 á Heimaleigu 08.04, greitt 29.05.2026, 156.262 kr** (Stólpi skráir kröfuna 80 %). Heimaleiga borgaði
-  því 350.157 kr fyrir eina 193.600 kr skoðun; Stólpi paraði fyrri greiðsluna við Laugaveg 42. Mál #1329 er LOKAÐ 16.11.2026 (leiðrétt 24.12.2026: hér stóð „opið“; í nótunni stendur að félagið sé EKKI í inneign). Það sem málið sagði: ofgreitt (~122.659 skv.
-  máli, 159.997 lokastaða kt, 37.338 skv. #908 — tölur ósamhljóða, banki ómældur) — inneign eða endurgreiðsla? Ákvörðun Agnars.
+  → kredit R-108265 + **R-108266 á Heimaleigu 08.04, greitt 29.05.2026, 194.982 kr** (156.262 + 38.720 á tvo bankareikninga). **Upplýst 29.12.2026 í
+  banka:** Slökkvitæki endurgreiddi fyrri greiðsluna 10.04.2026 (193.600 kr), svo Heimaleiga greiddi skoðunina einu sinni. Engin tvígreiðsla,
+  engin inneign og engin 37.338 kr skuld (leiðrétt: hér stóð 350.157 kr fyrir eina skoðun og „banki ómældur“). Mál #1329 er lokað.
 - **Laugavegur 42:** Dimka pantaði 29.01.2026 „bill to Heimaleiga“, leiðrétti 11.02: kt 6110962599. R-107860 61.390 fór á húsfélagið 11.02
   ✓ og **R-107909 66.176 á Heimaleigu 26.02** — athuga hvort sama verk var rukkað tvisvar. Agnar ákvað **27.10.2026: EKKI kreditfæra** (gert
   upp við fyrri eigendur, mál #1289 lokað); reikningurinn er **falinn í gáttinni** (falin_reikningar). Íbúð 201: mál #1451 er lokað og atriðið á Verkefnalistanum (e4126d1d), ekki sannað leyst (24.12.2026).
@@ -96,7 +96,7 @@ Allur listinn með skýringu á hverri röð: artifact „Hreyfingarlisti Heimal
   „Engin skoðun 2026 (par #1425)“).
 - **G14:** R-107992 (brunakerfi 80.487) + R-107993 (slökkvitæki 50.362) 10.03.2026 opnir við yfirtöku → teljast greiddir fyrri eigendum.
   R-106012/R-106013 (2024) eru til sem skjöl 3902/3904 en ótengd pörum #473/#474.
-- **80 %-greiðslur** apríl–maí 2026 inn á 0528-26-006005: R-108266, R-108092 (EA Law 20.786 af 25.487), R-108135 (S&H 23.363 af 28.835).
+- **„80 %-greiðslur“ apríl–maí 2026 eru fullar greiðslur** (leiðrétt 29.12.2026): hin 20 % fóru á 0542-14-000965 (R-108266, R-108092, R-108135).
 - **2026 í Payday, allt greitt:** R-000683 Dalbrekka 177.419 · R-000705 bílskúr 66.551 · R-000712 Hamraborg 58.987 · R-000719
   Urðarhvarf 2 217.744 · R-001053 Urðarhvarf 4 151.900 · R-001109 jarðhæð 52.519. **Ógreitt 05.11.2026: 0 kr.** Mælt 24.12.2026: aðeins R-001587 (Bríetartún,
   íbúðir) er ógreiddur.
@@ -329,7 +329,10 @@ Framkvæmd: skoðanir Máni, Midtown, HQ, Ice, Bríetartún; lykilorð á gátti
 
 - 28.12.2026 · Nýjasta staðan er í kúnnaminni Charlize (scope `kunni`, kennitala félagsins). Lestu það á undan þessari skrá; það gengur framar.
 
-Síðast uppfært: 28.12.2026
+- 30.12.2026 · **Fermetrar og fjöldi íbúða/herbergja** eigna eru í `fasteign_greining` (`bygg.m2`, `bygg.herbergi`), lesið af skráningartöflum og byggingarlýsingum; yfirlitið er í Charlize #5461. Teikning Vegamótastígs 7-9 segir 38 herbergi (Midtown með Laugavegi 18 er 61 að sögn Agnars); Bríetartún: 39 gistiíbúðir leyfðar af 94.
+- 30.12.2026 · **Teikningar og búnaðargreiningar yfirfarnar** (269, 1941, 1992, 857, 1483, 1621, 1645, 869). Niðurstaða á stað: Charlize, `scope='kunni'`, `topic='teikningar'`. Óstaðfest: á hvaða hæð 269 og 857 eru.
+
+Síðast uppfært: 30.12.2026
 
 ## Lærdómur
 

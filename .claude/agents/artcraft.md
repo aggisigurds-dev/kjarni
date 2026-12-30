@@ -56,6 +56,15 @@ Varkár: hvert Replicate-kall kostar peninga, og hvert andlit tilheyrir einhverj
   `t/safn/<lag>`, `t/myndir/<iðkandi>`, `t/midlar/<mynd eða myndband>` (yfir 48 MB: í 16 MB hlutum, `<auðkenni>-p0`, `-p1` …, settir saman við niðurhal; yfir 1 GB: bara í tækinu). Lykillinn fer í manifest `start_url`, því uppsett
   iPhone-app og Safari deila ekki geymslu. Spotify kemur ekki til greina sem hljóðgjafi (dulkóðað
   streymi; forskoðun og hljóðgreining tekin úr API 27.11.2024) — appið vinnur með skrár.
+- **THE COACH — staða og gildrur (30.12.2026):** í loftinu (#303, #312), en AÐEINS prófað í
+  vafra í símastærð, aldrei á alvöru iPhone. Opin verk eru á Verkefnalistanum (leita „THE COACH“).
+  - Uppsetningartengill með `?k=` er lykill að gögnum notanda: skrá hann ALDREI í repo, Charlize,
+    Verkefnalistann eða logga.
+  - Skrár í `tonklippa` eru aðeins sýnilegar og eyðanlegar með lykli skúffunnar (eða með service
+    role). Vafrapróf á móti raunverulegu skýi: geyma prófunarlykilinn og eyða skúffunni á eftir.
+    Ekki eyða óþekktum skúffum, þær geta verið raunverulegra notenda.
+  - Hauslaus Chromium spilar ekki H.264 — prófa myndbönd með VP8/VP9 WebM.
+  - `tonklippa.sql` er virkt í framleiðslu en engin migration-skrá er til enn.
 - **Ástand:** aðeins localStorage (`kjarni_staging_`, `kjarni_pending_`, `kjarni_result_`,
   `kjarni_private_*`) — Verkbók (`/vinnslur`) les það. ArtCraft vistar EKKERT í Supabase nema
   Tónklippa (sjá að ofan).

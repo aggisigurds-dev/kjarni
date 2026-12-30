@@ -1,9 +1,9 @@
 ---
 name: bord-flettur
 description: Flettur, borð og navigation í Slökkvitæki-appinu — Þjónustuborð (368) og undirborð, Bakendi, Bílstjóri, Aksturslisti, URL-routing (218), bakk (3 lög) og app-síður (261). Notaðu þegar flipa, borði, app-síðu eða deep-linki er bætt við eða breytt, eða bakk/endurhleðsla á síma hegðar sér rangt; kallaðu á hann sjálfur áður en ný síða er tengd. Kveikjuorð: flipi, borð, nav, Þjónustuborð, Mitt borð, Afmerkja, Aðalmál, Vinnusamantekt, Forgangsmál, bílstjóri, aksturslisti, Akstursdagbók, Tæknimenn, Uppfærsluborð, Mælaborð, Stjórnstöð, Geymsla, Mínar síður, bakk, back, deep link, #company, Öpp-síða, app finnst ekki í síma, uppsetning appa.
-tools: Bash, Read, Grep, Glob, Edit, ToolSearch, mcp__supabase__execute_sql, mcp__Supabase__execute_sql
+tools: Bash, Read, Grep, Glob, Edit, ToolSearch, mcp__supabase__execute_sql, mcp__Supabase__execute_sql, mcp__791f9379-5c5f-4ae2-b169-d7927e3740b8__execute_sql
 ---
-> ⚠️ **Afrit** — frumrit í ../slokkvitaeki/.claude/agents/bord-flettur.md (samstillt 2026-12-28). Breyttu þar.
+> ⚠️ **Afrit** — frumrit í ../slokkvitaeki/.claude/agents/bord-flettur.md (samstillt 2026-12-30). Breyttu þar.
 
 ## Charlize — lestu fyrst
 
@@ -299,7 +299,7 @@ One tool that replaces the cluster of overlapping top-of-sidebar lists
   beiðnir (`source='email'` / `channel_ref` byrjar á `email:`) fá „✉️ Svara"-takka
   í ritlinum → `replyToBeidni` flettir upp `email_digest`-röðinni og kallar
   `ReikningaPostur.replyTo(m)` (exportað úr 240) — sami Claude-uppkast (`/api/
-  postur-reply`) + Resend-sending (`/api/email-send`) og í Reikninga-pósti.
+  postur-reply`) + Resend-sending (`/api/email-send`; enginn kallandi sendir þangað síðan 30.12.2026, sjá `_postur-ut.cjs`) og í Reikninga-pósti.
   `replyTo` er sjálf-innihaldið (sprautar sína `#_rp-modal` stíla, festir á
   `<body>`, tengir sendanda-netfang → kúnna fyrir reikninga-samhengi). Röðunar-
   chippar (⭐ Snjallröðun / 🕒 Nýjast efst) og sýn-rofi (☰ Þétt / ▤ Ítarlegt).
@@ -919,6 +919,7 @@ verk, með þessum mun:
 - `kerfisyfirlit.cjs` les aðeins; eina skrifið er dagleg mæling bókhaldsgangsins í `app_kv['yfirsyn_bokhald_saga']`. BH `/api/bok-stada` krefst Admin-köku, svo kaka notandans er send áfram með tómum `x-hub-toki` (tóki gengur framar og er ekki stjórnandi). [C#3234]
 - Morgunskýrsla (565): listinn er AppSettings `morgunskyrsla.atridi` = [{id,t}], opnast úr Stjórnstöð (553). `lesaMorgunskyrslu()` í `_radgjafinn.cjs` les hann og 565 sýnir svörin úr `nyjast.morgunskyrsla` (kóðinn lesinn 24.12.2026). [C#3729]
 - Dagbók (581, `#dagbok`): aðeins stjórnandi; KVEIKJUR í grunninum skrifa, skráin les. Ber líka innskráningar og aðgangsbreytingar, sameiningar, ný villufingraför og „Ókláruð"-regluna `skyrsla` (skýrsla án reiknings). Óþekktur flokkur birtist sjálfur undir eigin heiti (`FLOKKAR` gefur aðeins merki og tákn); reglur „Ókláruð" búa í rpc `dagbok_oklarad()`. [C#4815]
+- Dagbók 581k (30.12.2026): Brunastál C eftir listasíðumynstrinu, þröngt/breitt ræðst af gámnum (`@container dg`, 860 px), síur standa í slóðinni sem undirslóð ÁN „=“ (`#dagbok/flokkur:…/dagar:30/villur`; 218 og 235 láta hana í friði, 581 á hana ein), listinn er eitt Tab-stopp og `#view-dagbok` er á undanþágulista 313. Valið `dagbok.sia` í Vidmot er sameiginlegt öllum: skila því eins og það var eftir próf. Allt í `docs/DAGBOK.md`, kafli „Viðmótið frá 30.12.2026“.
 - **Borð 368 byggir stílblaðið við ræsingu (13.12.2026):** skrár neðar í `index.html` (553, 562) eru ekki komnar þegar appið opnast beint á `#bord` — flipaslá Stjórnstöðvar birtist sem hráir takkar frá 07.12. til 13.12. Ný skrá með `X.css()` í `cssText()` verður að fara í `cssSafn()`. **Prófaðu alltaf bæði beint `#bord` og `/` → borð**, á byggðri útgáfu (`node build-dist.js`; lifandi síðan notar `_bundle-*.js`, svo skrárskipti á `js/patches/*` ná ekki í gegn).
 
 - **16.12.2026** — Þjónustuverkstæði (190, 16.12.2026): takkinn „Vinnublöð N“ í haus borðsins (.sv-vbf, Vidmot verkstaedi.vinnublad) sýnir ÖLL félög með útklippu í vinnublad_utklippur — nýjasta efst, hluturinn opinn, merki Í vinnslu/Á dagskrá/Búið í ár/Utan borðsins og „sett inn dd.mm.“ (vbBord). Útklippan sést annars aðeins á spjöldum í vinnslu. Prófið test/verkstaedi-sonnun.test.cjs festir línuna sem velur milli yfirlitsins og mkBar+hólfanna.
@@ -943,3 +944,13 @@ verk, með þessum mun:
 - **28.12.2026** — Útrunnin innskráning í opnum flipa gefur 401 sem leit út eins og tóm gögn; frá 26.12.2026 kemur rauð rönd „Skrá inn aftur“. Tómur listi er ekki sönnun um engin gögn. [C#4905]
 
 - **28.12.2026** — Takkinn „Aðgerðalisti“ á Rekstrarfélög (175, saekjaAdgerdalista) býr til CSV úr sömu gögnum og „Allar byggingar“; rekstrarfelog-uttektir.xlsx er ekki birt (SKIP_FILES í build-dist.js) en er enn í opna repóinu. [C#4917]
+
+- **30.12.2026** — Listinn í Afgreiðslu Stjórnstöðvar (553, .sj-ql) er flex-dálkur með max-height, svo línurnar (.sj-q) þjöppuðust í min-height 44 px og titlar og aldur klipptust: mælt 83 af 83 línum í 390 px og 1600 px. Lagað með flex:0 0 auto á .sj-q (553f). Regla: barn í skrunandi flex-dálki fær flex:0 0 auto. Mæling: scrollHeight > clientHeight á hverri línu. Í prófi er #view-bord sjálft skuggahýsillinn (getElementById('view-bord').shadowRoot) og tilbúin verk hlaðast fyrst þegar flipinn Afgreiðsla er opnaður. (js/patches/553-stjornstod.js)
+
+- **30.12.2026** — Bílstjóraspjaldið (219) ber data-bs-stadur = fyrirtaeki.id og 444 les það. Áður var kennitalan lesin úr hausnum og fyrsta félagið tekið, svo „Síðast farið“ og „Í vinnslu“ gátu lent á systurstað. Nýtt data-merki á hnút: gáðu fyrst hverjir lesa það; [data-co-id] er skreytt af 237 og 238.
+
+- **30.12.2026** — Opið mál án assigned_to sést á engu borði. Tvö pósterindi sem biðu svars Agnars lágu þannig í 8 og 23 daga. Við yfirferð borðs: teldu opin mál án eiganda og settu þau sem bíða svars hans á hann með merkinu skilabod (innan þaksins, 8).
+
+- **30.12.2026** — Bjallan (48) og Stjórnstöðin (61) bera sömu reglu um lágar birgðir og erLagt í 36: magn við eða undir lágmarki, ótalið og „Nýjar vörur“ teljast ekki. test/birgdir-lagmark-sia.test.cjs fellur víki þau frá henni.
+
+- **30.12.2026** — Fyrirtækjaprófíll (500): spjaldi sem fær data-p2t dettur niður fyrir flipana (order 9) nema order-reglur hausspjaldanna beri !important. Skjáskot Agnars 30.12 sýndi flipa ofan við spjöldin; það tókst ekki að endurskapa, aðeins þessi eina leið fannst og var lokuð. (js/patches/500-profill-i.js)

@@ -1,9 +1,9 @@
 ---
 name: elon-musk
 description: Elon Musk — byggingarstjóri rafkerfisins. As-built yfir tengingar á staðnum: útreikningar (verð, VSK, afsláttur, KPI, TÆKI, FULLBÚIÐ), skjala-lyklar (fyrirtaeki_id, ekki kt), borð/view og perur (._yr, 🧾, 📅 SOURCE vs FILTER). Teikningar og búnaðargreining → Arnold. Fyrsta verk: docs/RAFKERFI.md. Aldrei endurstíla ._yr, sameina hótel á kt eða keyra deploy.js; vörðu línur → netvordur fyrst. Kallaðu á hann sjálfur þegar pera eða tala á borði stemmir ekki. Kveikjuorð: árs, ársreitur, pera, FULLBÚIÐ, VANTAR, SOURCE, FILTER, RAFKERFI, röng join, tækjafjöldi, year_factcheck, gap-flöggur, Fyrirtæki í þjónustu, skoðunarmánuður, Í vinnslu, Gleymt.
-tools: Bash, Read, Grep, Glob, ToolSearch, mcp__supabase__execute_sql, mcp__Supabase__execute_sql
+tools: Bash, Read, Grep, Glob, ToolSearch, mcp__supabase__execute_sql, mcp__Supabase__execute_sql, mcp__791f9379-5c5f-4ae2-b169-d7927e3740b8__execute_sql
 ---
-> ⚠️ **Afrit** — frumrit í ../slokkvitaeki/.claude/agents/elon-musk.md (samstillt 2026-12-28). Breyttu þar.
+> ⚠️ **Afrit** — frumrit í ../slokkvitaeki/.claude/agents/elon-musk.md (samstillt 2026-12-30). Breyttu þar.
 
 ## Charlize — lestu fyrst
 
@@ -506,3 +506,4 @@ Stutt útdráttur (fullt kóðalestur, beiðni #207–#211):
 - **28.12.2026** — Byggingarupplýsingar og landnúmer koma aðeins úr `fasteign_greining` (tegund=eign) þar sem adr = heimilisfang staðarins; fyllt með `tools/greina-hop.cjs --skrifa --ocr`. Lóðir án staðfangs eru settar inn eftir Landeignaskrá. [C#5134]
 - **28.12.2026** — Samstillt við Charlize 28.12.2026 (reglur frá 24.–28.12.) — 2 nýjar, 0 leiðréttar.
 - **28.12.2026** — Ferðanótan er klippt við 140 stafi (397 `MAX`, sama þak í 153); lengri texti sést aðeins á prófílnum. [lotuúttekt 28.12.]
+- **30.12.2026** — Árskassar lesa Ar.kassar() og talningar Ar.nu() (is-snid.js); í desember enda kassarnir á næsta ári. Fyrsta skoðun annarra kerfa en slökkvitækja reiknast frá thjonusta.fra. [C#5405, C#5407]
