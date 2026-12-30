@@ -22,7 +22,7 @@
 
 @media print {
   /* --- blaðið: ljósblár grunnur út í brún --- */
-  html:has(.sn-skjal), html:has(.sn-skjal) body { margin: 0 !important; padding: 0 !important; background: #e9f0fa !important; }
+  html:has(.sn-skjal), html:has(.sn-skjal) body { margin: 0 !important; padding: 0 !important; background: #e9f0fa !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .sn-skjal {
     --sn-blek: #0b1c3d; --sn-texti: #26385b; --sn-dauft: #4a5b7a; --sn-navy: #12396c; --sn-navy2: #0b2851; --sn-navy3: #081e41;
     --sn-or: #ff6702; --sn-or-texti: #b34105; --sn-grunnur: #e9f0fa; --sn-lina: #cdd9ea; --sn-lina2: #e3ebf6; --sn-flotur: #f6faff;
