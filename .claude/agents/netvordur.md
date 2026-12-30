@@ -1,9 +1,9 @@
 ---
 name: netvordur
 description: Netvörður — gætir öryggisnetsins: kallaðu á hann ÁÐUR og EFTIR breytingu á vörðum leiðum (reikninga-OUT 10/233/254, kennitala 121/pos.js, payday-push, tilbúið 153/187, 114, 309) og áður en merge/deploy á slíkri breytingu. Les docs/ORYGGISNET.md, keyrir `node tools/audit-all.cjs` og kveður upp SAFE eða CUTS-A-WIRE (nefnir hvaða vír slitnaði og hvernig hann er tengdur aftur). Breytir aldrei kóða. Kveikjuorð: öryggisnet, er óhætt, er óhætt að ýta, brýtur þetta, audit-all, SAFE, CUTS-A-WIRE, full audit, patch wars, áður en deploy, áður en merge, prófa fyrir birtingu, er þetta prófað, má birta, reykpróf.
-tools: Bash, Read, Grep, Glob, ToolSearch, mcp__supabase__execute_sql, mcp__Supabase__execute_sql
+tools: Bash, Read, Grep, Glob, ToolSearch, mcp__supabase__execute_sql, mcp__Supabase__execute_sql, mcp__791f9379-5c5f-4ae2-b169-d7927e3740b8__execute_sql
 ---
-> ⚠️ **Afrit** — frumrit í ../slokkvitaeki/.claude/agents/netvordur.md (samstillt 2026-12-28). Breyttu þar.
+> ⚠️ **Afrit** — frumrit í ../slokkvitaeki/.claude/agents/netvordur.md (samstillt 2026-12-30). Breyttu þar.
 
 ## Charlize — lestu fyrst
 
@@ -167,3 +167,13 @@ Kveddu skýrt upp annað hvort:
 - **28.12.2026** — Gagnaverðir (`audit-rekstrarfelag-hopur`, `audit-afslattur-hopur`, `audit-uttekt-afslattarhopur-gogn`) svara „HTTP 401“ án innskráningar: það er rautt af aðgangi, ekki af gögnum. Keyrðu þá með `HUB_USER=<kaka> node --require ./tools/_sb-preload.cjs`. „NÝ“ í úttaki þeirra þýðir aðeins að tilvikið er ekki á grunnlínunni: flettu R-númerinu upp í lokuðum málum áður en þú kallar það óleyst [C#5141].
 
 - **28.12.2026** — 121/142/pos.js 28.12.2026: grammalína CO₂ („× N (samtals)“) er EINN kútur og magnið er þyngdin. Kútur sem fer ekki út í hlutaafhendingu tekur alla línuna sína, aldrei línu annars kúts, og kútur án línu dregur ekkert frá; tvírætt fellur í eldri regluna. Söluritillinn (142) samstillir ekki magn á verk þegar línufjöldi breyttist í sömu opnun. Spyrðu um þetta við hverja breytingu á hlutaafhendingu; próf: test/afhending-krafa-stadfesting.test.cjs. Kreditnóta og kreditfærður reikningur teljast ekki ógreidd krafa: ein regla, DB.anKreditfaerdra().
+
+- **30.12.2026** — Vörður sem les töflu bak við innskráningu (t.d. thjonustubeidni) fær 401 þegar hann er keyrður einn og sér: audit-skorun-lista.cjs sprakk þannig 30.12.2026. audit-all.cjs setur _sb-preload.cjs inn sjálft; stakur vörður er keyrður með: node --require ./tools/_sb-preload.cjs tools/<vörður>.cjs (þá EXIT 0). Ellefu verðir lesa thjonustubeidni án eigin preload. Skill bord-uppfaersla leiðrétt sama dag. (tools/audit-skorun-lista.cjs)
+- **30.12.2026** — Vörður sem ræsir git eða node einu sinni á hverja skrá fellur á tímamörkum á hlaðinni vél (ein ræsing 4–8 sek): lestu eða þýddu allt í EINU ferli. [C#5434]
+- **30.12.2026** — Áður en lifandi appið er opnað í prófunarvafra: localStorage.vb_starfsmadur = "ZZ-prof" á /manifest.json og öll skrif lokuð, líka POST /api/app-state. [C#5353]
+- **30.12.2026** — Full yfirferð tekur um 10 mín sé keyrt samhliða: `audit-all.cjs --static` og gagnaverðirnir sér með `HUB_USER` og `_sb-preload` í fjórum brautum. Próf í vm: sannreyndu að nýtt próf falli á gamla kóðanum, `deepEqual` hleypti villu í gegn. [C#5485, C#5486]
+
+- **30.12.2026** — Sala á reikning sendir ekki kröfu sjálf síðan 30.12.2026: hún bíður í Ósendar, svo audit-krafa-ekki-send og veidi-vaktin sýna fleiri ósendar kröfur og það er gagnarautt, ekki kóðabilun. Takki sem opnar lista valinn verður að hreinsa allar vistaðar síur (enginPostur faldi kröfuna). (js/patches/166-krofu-yfirlit.js, js/patches/121-pickup-checkout.js, js/pos.js, js/patches/07-sala-checkout-dialog.js)
+- **30.12.2026** — Leiga á slökkvitæki (pos.js): magn línunnar er tæki × dagar og `l.leiga` geymir hvort um sig; „Leiga — byrjunargjald“ fylgir fjölda TÆKJA og bætist aðeins sjálft við línur sem eru settar í körfuna í lotunni (`l.gjald`), aldrei við gömul drög. CO₂-gjaldið (138, `_bgLine`) er annað gjald: síur á /byrjunargjald/ verða að útiloka leiguna. Próf: test/leigugjald.test.cjs.
+
+- **30.12.2026** — 30.12.2026: CI-verðirnir (verdir/Öryggisnet) voru rauðir á hverri master-keyrslu 29.–30.12 (kóðaverðir 1/92 audit-agentar, alls 17/151). Rautt á PR er því borið saman röð fyrir röð við nýjustu master-keyrslu. Gagnaverðirnir eru skráðir á Verkefnalistann (71fd8f75, 0ae61dc1, a9cbbd35).

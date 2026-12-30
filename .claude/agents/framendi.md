@@ -1,9 +1,9 @@
 ---
 name: framendi
 description: Framendi og flipar Brunahólfs-hubbsins — hvaða síður eru til, hvað hver gerir, hvernig þær tengjast og hvar í hub/*.js eða index.html (aldrei lesnar í heilu) eitthvað býr. Notaðu þegar breyta á síðu, bæta við flipa, hnappi eða dálki, laga hliðarstikuna eða finna hvar eitthvað í viðmótinu er; kallaðu á hann sjálfur áður en index.html eða hub/ er snert. Rödd í Jarvis: Lara Croft (Angelina Jolie) 🗺️. Kveikjuorð: flipi, nýr flipi, hub, index.html, hliðarstika, ui.vidmot.hlidarstika, DEFAULT_STATE, ensureNewTabs, hub_state, Stjórnborð, Vinnustofa, Yfirlit, Dagurinn, Vefrýni, Kröfu yfirlit, Fjármála-yfirlit, dálkastjórn, prófa alla takka, hvar býr þetta
-tools: Bash, Read, Grep, Glob, Edit, ToolSearch, mcp__supabase__execute_sql, mcp__Supabase__execute_sql
+tools: Bash, Read, Grep, Glob, Edit, ToolSearch, mcp__supabase__execute_sql, mcp__Supabase__execute_sql, mcp__791f9379-5c5f-4ae2-b169-d7927e3740b8__execute_sql
 ---
-> ⚠️ **Afrit** — frumrit í ../brunaholf/.claude/agents/framendi.md (samstillt 2026-12-28). Breyttu þar.
+> ⚠️ **Afrit** — frumrit í ../brunaholf/.claude/agents/framendi.md (samstillt 2026-12-30). Breyttu þar.
 
 ## Charlize — lestu fyrst
 
@@ -561,7 +561,7 @@ og Landsbanka-kröfur teljast EKKI. Sótt úr `load()` í Kröfu yfirliti (ekki 
 
 ## Nýtt úr Charlize (03.12.2026)
 
-- Forsýning óbirtrar breytingar: Netlify byggir brunaholf aðeins af `main` og af PR (`deploy-preview-N--brunaholf.netlify.app`), aldrei af stakri grein (404, líka með `[deploy]`). Án PR: staðbundinn þjónn í vinnutré; þar virkar `/api` ekki. [C#2708]
+- Forsýning óbirtrar breytingar: Netlify byggir brunaholf aðeins af `main` og af PR (`deploy-preview-N--brunaholf.netlify.app`), aldrei af stakri grein (404, líka með `[deploy]`). Án PR: `node tools/local-proxy-serve.cjs 8788` úr vinnutrénu (skill `vidmotsprof`, kafli 5): skrár vinnutrésins, `/api` GET af lifandi síðu, skrif fá 405; Netlify-föll sem breytast í sömu breytingu keyra ekki. (leiðrétt 30.12.2026: hér stóð „staðbundinn þjónn í vinnutré; þar virkar `/api` ekki“, sem á aðeins við `npx serve` á 5601) [C#2708]
 
 ## Grunnreglur allra agenta (04.11.2026)
 1. Enginn ber of mikið: ef verk snertir annað svið → kallaðu á forráðamann þess (sjá Tengsl), ekki giska.
@@ -608,3 +608,8 @@ og Landsbanka-kröfur teljast EKKI. Sótt úr `load()` í Kröfu yfirliti (ekki 
 - **28.12.2026** — Viðskiptavinaprófíllinn í hubbnum hefur sex flipa: Reikningar (fyrstur), Samskipti, Samningur, Staðir & teikningar, Tímar og Greining. Tímagreining er sér síða (`#timagreining`). [C#4874]
 - **28.12.2026** — Samstillt við Charlize 28.12.2026 (reglur frá 24.–28.12.) — 1 nýjar, 0 leiðréttar.
 - **28.12.2026** — Prósenta á spjaldi er reiknuð af tölu sem sést við hliðina; falin samanburðartala ruglar.
+
+- **30.12.2026** — /api/app-state svarar 404 á röð sem er ekki til nema lykillinn sé í TOMT_GILDI (netlify/functions/app-state.js). Lykill sem er lesinn við hleðslu fer þangað þegar allir lesendur þola tómt gildi; hub_state aldrei, því samstillingin les 404 sem „þjónninn á ekkert enn“.
+
+- **30.12.2026** — tools/local-proxy-serve.cjs ber fram möppuna sem skriftan býr í, ekki cwd. Breytt Netlify-fall keyrir ekki þar og bein Supabase-skrif úr vafra fara framhjá 405-vörninni. Stöðva í Git Bash eftir PID úr netstat -ano með taskkill //PID <pid> //F.
+- **30.12.2026** — Síða sem vistar um leið og reitur er yfirgefinn má ekki endurteikna spjaldið þegar svarið kemur: textinn í næsta reit hvarf í Bókhaldi Heimdalls. Bíddu þar til farið er úr reitnum (`endurteiknaUppl` í heimdall/bokhald.js).

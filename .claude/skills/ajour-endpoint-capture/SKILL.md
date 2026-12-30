@@ -8,6 +8,7 @@ description: >
   (no browser, no clicking). Use when turning the manual Ajour export into an
   automated API pull, or whenever the Ajour data endpoint needs to be (re)found.
   Runs on a desktop with a browser (Cowork); ideal with the Playwright MCP.
+  Kveikjuorð: Ajour, NLSH, CSV, endpoint, AjourRegistrationData.
 ---
 
 # Ajour endpoint capture
@@ -67,7 +68,9 @@ treat it like a password. Share it only through the private agreed channel
 (never anywhere public). It gets moved into a server-side secret (hub env var)
 when wiring the automated fetch.
 
-## Next step (the hub does this)
-With the cURL, the hub gets an `ajour-fetch` function that replays the request
-server-side and drops the CSV where `nlsh-update` / `ajour-ingest` already pick
-it up — the manual export becomes a scheduled, unattended pull.
+## Next step (already automated)
+The scheduled pull exists: job `ajour-fetch` runs daily at 06:45 on the bridge computer (luna-bridge, Task Scheduler), not as a
+hub function, and logs to `automation_runs` (last success 24.12.2026, mælt sama dag). In the hub, `nlsh-update` finds the newest CSV on
+Drive and `ajour-ingest-drive-background` reads it into `ajour_registrations`. Capture a new cURL only when `ajour-fetch` starts failing
+because the endpoint or login changed; hand it to `gagnaleidslur` (leiðrétt 24.12.2026: hér stóð „the hub gets an `ajour-fetch` function
+that replays the request … `nlsh-update` / `ajour-ingest` already pick it up“).

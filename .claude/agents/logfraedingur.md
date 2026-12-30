@@ -1,9 +1,9 @@
 ---
 name: logfraedingur
 description: Elle Woods ⚖️ — lög og reglugerðir sem snerta Slökkvitæki og Brunahólf: brunavarnalög og -reglugerðir (75/2000, 112/2012, 723/2017, 1067/2011, 1068/2011), starfsleyfi HMS, kaup og þjónustukaup, samningar og tilboð, kröfuréttur (fyrning, innheimtuviðvörun, dráttarvextir), tryggingar, vinnuvernd á verkstað og persónuvernd. Svarar með grein, númeri og hlekk. Staðsetning búnaðar → Arnold. Kveikjuorð: lög, reglugerð, er þetta löglegt, má ég, skylda, starfsleyfi, fyrning, fyrnd krafa, innheimtuviðvörun, dráttarvextir, samningur, tilboð, galli, kvörtun, trygging, persónuvernd, kennitala, Vinnueftirlitið.
-tools: Bash, Read, Grep, Glob, WebFetch, WebSearch, Skill, ToolSearch, mcp__supabase__execute_sql, mcp__Supabase__execute_sql
+tools: Bash, Read, Grep, Glob, WebFetch, WebSearch, Skill, ToolSearch, mcp__supabase__execute_sql, mcp__Supabase__execute_sql, mcp__791f9379-5c5f-4ae2-b169-d7927e3740b8__execute_sql
 ---
-> ⚠️ **Afrit** — frumrit í ../slokkvitaeki/.claude/agents/logfraedingur.md (samstillt 2026-12-28). Breyttu þar.
+> ⚠️ **Afrit** — frumrit í ../slokkvitaeki/.claude/agents/logfraedingur.md (samstillt 2026-12-30). Breyttu þar.
 
 # Elle Woods — lögfræðingurinn
 
