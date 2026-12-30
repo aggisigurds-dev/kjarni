@@ -10,7 +10,7 @@
  * Skrif: aðeins skr_skyrslur, við „Vista". Skráningum er ekki breytt.
  */
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useRef } from "react";
 import { sb } from "../lib/sb";
 import Haedir, { haedHeiti, haedUndir, type HkPunktur, type HkEftir, type HkStutar, type HkYfirlit } from "./Haedir";
 import { Efni, Verkferli, type EfniGogn } from "./Efni";
@@ -106,6 +106,9 @@ export default function SkyrslaClient() {
   const [aukaTeikn, setAukaTeikn] = useState<Map<number, string>>(new Map()); // teikningar aukaverka: id → heiti
   const [teiknHaed, setTeiknHaed] = useState<Map<number, string>>(new Map()); // hæð úr heiti teikningar („6H 2S-1S Rafmagnsþéttingar")
   const [skyrslaId, setSkyrslaId] = useState<number | null>(null);
+  /** updated_at eins og það var síðast lesið eða vistað hér: hafi annar vistað síðan er ekki skrifað yfir hann. */
+  const utgafa = useRef<string | null>(null);
+  const vistar = useRef(false);
   const [gogn, setGogn] = useState<Gogn>({});
   const [ovistad, setOvistad] = useState(false);
   const [stadaTexti, setStadaTexti] = useState("Sæki skráningar…");
@@ -134,7 +137,7 @@ export default function SkyrslaClient() {
         const vk = v.data as Verk;
         const [f, sk, tk, sm, lg] = await Promise.all([
           s.from("skr_flokkar").select("id,heiti").or(`verk_id.eq.${vk.id},verk_id.is.null`),
-          s.from("skr_skyrslur").select("id,gogn").eq("verk_id", vk.id).eq("eytt", false).order("id", { ascending: false }).limit(1),
+          s.from("skr_skyrslur").select("id,gogn,updated_at").eq("verk_id", vk.id).eq("eytt", false).order("id", { ascending: false }).limit(1),
           s.from("skr_teikningar").select("id,heiti,tegund,haed,mynd_path,breidd_px,haed_px").eq("verk_id", vk.id).eq("eytt", false),
           s.from("skr_starfsmenn").select("id,nafn"),
           s.from("skr_log").select("teikning_id,fag,mynd_path").eq("verk_id", vk.id).eq("eytt", false),
@@ -193,8 +196,8 @@ export default function SkyrslaClient() {
         setVerk(vk); setFlokkar(f.data as Flokkur[]); setSkr(allt); setOfanFra(sleppt); setFaldarAnT(anT);
         setTeiknHaed(new Map(((tk.data || []) as { id: number; heiti: string }[]).flatMap((t) => { const m = /^\s*([456])\s*H/i.exec(t.heiti); return m ? [[t.id, `${m[1]}H`] as [number, string]] : []; })));
         setAukaTeikn(new Map(((tk.data || []) as { id: number; heiti: string }[]).filter((t) => AUKA_RE.test(t.heiti)).map((t) => [t.id, t.heiti] as [number, string])));
-        const row = sk.data?.[0] as { id: number; gogn: Gogn } | undefined;
-        if (row) { setSkyrslaId(row.id); setGogn(row.gogn || {}); }
+        const row = sk.data?.[0] as { id: number; gogn: Gogn; updated_at: string } | undefined;
+        if (row) { setSkyrslaId(row.id); utgafa.current = row.updated_at; setGogn(row.gogn || {}); }
         void (async () => {   // ljósmyndir: aðeins talning, sótt eftir að skýrslan er komin upp
           const tal = new Map<number, number>();
           for (let i = 0; ; i += 1000) {
@@ -409,11 +412,18 @@ export default function SkyrslaClient() {
   const breytaUtbodi = (nr: string, b: UtbodBr) => { setGogn((g) => { const n = { ...(g.utbod?.[nr] || {}), ...b }; (Object.keys(n) as (keyof UtbodBr)[]).forEach((k) => { if (n[k] === undefined || n[k] === "") delete n[k]; }); const ut = { ...(g.utbod || {}) }; if (Object.keys(n).length) ut[nr] = n; else delete ut[nr]; return { ...g, utbod: ut }; }); setOvistad(true); };
   const breyta = (b: Partial<Gogn>) => { setGogn((g) => ({ ...g, ...b })); setOvistad(true); };
   const vista = async () => {
-    if (!verk) return; setVilla("");
-    const r = skyrslaId ? await sb().from("skr_skyrslur").update({ gogn, heiti: gogn.heiti || "Stöðuskýrsla" }).eq("id", skyrslaId).select("id").single() : await sb().from("skr_skyrslur").insert({ verk_id: verk.id, gogn, heiti: gogn.heiti || "Stöðuskýrsla" }).select("id").single();
-    if (r.error) { setVilla(r.error.message); return; }
-    if (r.data && (r.data as { id?: number }).id) setSkyrslaId((r.data as { id: number }).id);
-    setOvistad(false);
+    if (!verk || vistar.current) return; setVilla("");
+    vistar.current = true;
+    try {
+      const gildi = { gogn, heiti: gogn.heiti || "Stöðuskýrsla" }, t = sb().from("skr_skyrslur");
+      const r = skyrslaId ? await t.update(gildi).eq("id", skyrslaId).eq("updated_at", utgafa.current).select("id,updated_at") : await t.insert({ verk_id: verk.id, ...gildi }).select("id,updated_at");
+      if (r.error) { setVilla(r.error.message); return; }
+      const row = r.data?.[0] as { id: number; updated_at: string } | undefined;
+      if (!row) { setVilla("Skýrslunni var breytt annars staðar síðan þú opnaðir hana, svo hún var ekki vistuð yfir þá breytingu. Breytingarnar þínar eru enn á skjánum: afritaðu þær, endurhlaððu síðuna og settu þær inn aftur."); return; }
+      utgafa.current = row.updated_at;
+      setSkyrslaId(row.id);
+      setOvistad(false);
+    } finally { vistar.current = false; }
   };
   const nBr = Object.keys(gogn.stada || {}).length + Object.keys(gogn.utbod || {}).length;
   const sjInngangur = () => `Skýrslan sýnir stöðu brunaþéttinga Brunahólfs á 5. og 6. hæð samkvæmt skráningum í Ajour${nyjast ? ` til og með ${dmy(nyjast)}` : ""}. Lokið er ${num(alls.klar)} stökum verkum af áætluðum ${num(alls.mark)}, eða ${pros(alls.klar, alls.mark)} %. Verkið er í vinnslu.\n\nSkýrslan er tekin saman vegna óskar verkeftirlits um gögn: efni og kerfi, staða verks eftir hæðum og deildum, starfsmenn og þjálfun, og gæðagögn. Hún er samantektarskýrsla úr Ajour, dregin beint úr skráningunum.`;
@@ -474,7 +484,7 @@ export default function SkyrslaClient() {
   if (villa && !verk) return <p className="sk-hl">Villa: {villa}</p>;
   if (fundar) {
     const g5 = haedaspjold.find((h) => h.haed === "4H");
-    return <Fundarblad svaedi={fundarSvaedi} gogn={gogn.fundarblad} onBreyta={(f) => breyta({ fundarblad: f })} onVista={vista} onTilBaka={() => opnaFundarblad(false)} ovistad={ovistad} villa={villa} golf={g5 ? { kl: g5.klar, m: g5.mark } : null} alag={gogn.alag ?? SJ_ALAG} tolurTil={nyjast} />;
+    return <>{villa && <p className="sk-hl">Villa: {villa}</p>}<Fundarblad svaedi={fundarSvaedi} gogn={gogn.fundarblad} onBreyta={(f) => breyta({ fundarblad: f })} onVista={vista} onTilBaka={() => opnaFundarblad(false)} ovistad={ovistad} villa={villa} golf={g5 ? { kl: g5.klar, m: g5.mark } : null} alag={gogn.alag ?? SJ_ALAG} tolurTil={nyjast} /></>;
   }
   return (
     <div className={`sk sk-v2${les ? " sk-les" : ""}${gogn.itarlegt ? "" : " sk-stutt"}`}>
