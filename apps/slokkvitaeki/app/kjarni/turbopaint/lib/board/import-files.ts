@@ -9,7 +9,8 @@ import type { OcrWord } from "./firewall-rating";
 import { newId } from "./ids";
 import { fileSizeWarning, planPdfRaster, PDF_SAFE_AREA } from "./import-limits";
 import { PDFJS_WORKER_SRC, classifyFile, pdfJsDocumentOptions } from "./pdfjs-setup";
-import { downsampleTiffData } from "./tiff-raster";
+import type { TifIfd } from "./skonnun-kjarni";
+import { minnkaTif, planTiffRaster, type TiffRaster } from "./tiff-raster";
 import type { ImageObject, ImportQuality } from "./types";
 import { IMPORT_MAX_PX } from "./types";
 import { anda } from "./anda";
@@ -33,6 +34,8 @@ type ProgressFn = (percent: number, message: string) => void;
 type IdFyrir = (sida: number, afbrigdi?: string) => Promise<string>;
 const slembiId: IdFyrir = async () => newId();
 const ANSKERPU = "anskerpu";
+/** Vandaða minnkunin (30.12.2026) gefur aðra mynd en sú gamla: nýtt auðkenni, annars stæði eldri myndin áfram í skýinu. */
+const TIF_MEDALTAL = "medaltal";
 
 function idFyrirSkra(skraHash: string | null, gaedi: ImportQuality): IdFyrir {
   if (!skraHash) return slembiId;
@@ -250,6 +253,26 @@ async function extractPdfWords(
   return words;
 }
 
+/** Afkóðar og minnkar TIF-síðu í vinnuþræði (A1-skönnun fraus viðmótið í 1,2 s á aðalþræði). null = þráður ekki í boði. */
+async function tifIThraedi(buffer: ArrayBuffer, sida: number, maxPx: number): Promise<TiffRaster | null> {
+  if (typeof Worker === "undefined") return null;
+  const { Verk } = await import("./skonnun");
+  let verk: InstanceType<typeof Verk> | null = null;
+  try {
+    verk = new Verk();
+    const buf = buffer.slice(0);
+    const t = await verk.senda({ cmd: "saekja", buf, sida }, [buf]);
+    const W = t.W as number, H = t.H as number;
+    const plan = planTiffRaster(W, H, maxPx);
+    const u = await verk.senda({ cmd: "teikna", o: 1, w: plan.width, h: plan.height, frum: { b: W, h: H }, vorpun: { kpx: 1, kpy: 1, fx: 0, fy: 0 } });
+    return { width: plan.width, height: plan.height, rgba: new Uint8ClampedArray(u.px as ArrayBuffer), warning: plan.warning };
+  } catch {
+    return null;
+  } finally {
+    verk?.loka();
+  }
+}
+
 async function importTiff(
   file: File,
   quality: ImportQuality,
@@ -283,22 +306,12 @@ async function importTiff(
     const ifd = pages[i];
     try {
       await yieldUi();
-      UTIF.decodeImage(buffer, ifd);
-      const data = ifd.data as Uint8Array | undefined;
-      const width = Number(ifd.width);
-      const height = Number(ifd.height);
-      if (!width || !height || !data?.length) throw new Error("Ógild stærð");
-      onProgress(
-        Math.round(((i + 0.55) / pages.length) * 100),
-        `Minnka TIF ${i + 1} af ${pages.length}…`
-      );
-      await yieldUi();
-      let sampled;
-      try {
-        sampled = downsampleTiffData(data, width, height, maxPx);
-      } catch {
-        const rgba = UTIF.toRGBA8(ifd);
-        sampled = downsampleTiffData(rgba, width, height, maxPx);
+      let sampled = await tifIThraedi(buffer, ifds.indexOf(ifd), maxPx);
+      if (!sampled) {
+        UTIF.decodeImage(buffer, ifd);
+        if (!ifd.width || !ifd.height || !(ifd.data as Uint8Array | undefined)?.length) throw new Error("Ógild stærð");
+        await yieldUi();
+        sampled = minnkaTif(ifd as unknown as TifIfd, maxPx, () => UTIF.toRGBA8(ifd) as unknown as Uint8Array);
       }
       if (sampled.warning) warnings.push(sampled.warning);
       const imageData = new ImageData(sampled.width, sampled.height);
@@ -312,7 +325,7 @@ async function importTiff(
       const sk = skerpaEftirStillingu(canvas, lesaBirtuskerpu());
       if (sk.ath) warnings.push(sk.ath);
       const blob = await scanBlob(canvas);
-      const assetId = await idFyrir(ifds.indexOf(ifd), sk.skerpt ? undefined : ANSKERPU);
+      const assetId = await idFyrir(ifds.indexOf(ifd), sk.skerpt ? TIF_MEDALTAL : `${TIF_MEDALTAL}|${ANSKERPU}`);
       await putAsset(assetId, blob);
       const name =
         pages.length > 1 ? `${file.name} · síða ${i + 1}` : file.name.replace(/\.[^.]+$/, "");

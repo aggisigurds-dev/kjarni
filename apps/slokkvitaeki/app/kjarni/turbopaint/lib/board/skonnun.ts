@@ -76,7 +76,7 @@ export interface JpegVaraleid {
   nafn: string;
 }
 
-class Verk {
+export class Verk {
   private w: Worker;
   private n = 0;
   private bid = new Map<number, { res: (d: Svar) => void; rej: (e: Error) => void; framvinda?: (h: number) => void }>();

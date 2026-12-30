@@ -12,6 +12,7 @@ import { PDFJS_WORKER_SRC, pdfJsDocumentOptions } from "../../lib/board/pdfjs-se
 import { SHEET_CONTRAST_FILTER } from "../../lib/board/sheet-contrast";
 import { blekgrima, samaSvaedi, sidaPassar, skarptSvaedi, type SkarptSvaedi } from "../../lib/board/skarpt-pdf";
 import { useBoardStore } from "../../lib/board/store";
+import type { Verk } from "../../lib/board/skonnun";
 import type { ImageObject } from "../../lib/board/types";
 
 // Eitt skjal á frumskrá (operator-listinn geymist í pdf.js og næsta teikning er hraðari). Mest tvö í minni.
@@ -40,6 +41,60 @@ function hladaPdf(frumAssetId: string): Promise<PDFDocumentProxy | null> {
   return p;
 }
 
+// TIF-frumrit: afkóðað í vinnuþræði sem heldur því í minni (~1 bæti á díl). Eitt í einu; losað þegar teikningin fer af skjánum.
+type TifFrum = { verk: Verk; W: number; H: number };
+let tif: { id: string; sida: number; p: Promise<TifFrum | null> } | null = null;
+function losaTif(id?: string) {
+  if (!tif || (id && tif.id !== id)) return;
+  const { p } = tif;
+  tif = null;
+  void p.then((t) => t?.verk.loka());
+}
+function hladaTif(id: string, sida: number): Promise<TifFrum | null> {
+  if (tif?.id === id && tif.sida === sida) return tif.p;
+  losaTif();
+  const p = (async () => {
+    const [{ saekjaFrum }, { Verk }] = await Promise.all([import("../../lib/board/persistence"), import("../../lib/board/skonnun")]);
+    const blob = await saekjaFrum(id);
+    if (!blob) return null;
+    const verk = new Verk();
+    try {
+      const buf = await blob.arrayBuffer();
+      const s = await verk.senda({ cmd: "saekja", buf, sida }, [buf]);
+      return { verk, W: s.W as number, H: s.H as number };
+    } catch {
+      verk.loka();
+      return null;
+    }
+  })().catch(() => null);
+  tif = { id, sida, p };
+  return p;
+}
+
+/** Svæðið `sv` úr TIF-frumritinu á striga sv.cw × sv.ch. null ef frumritið er ekki skarpara en myndin á borðinu. */
+async function teiknaTif(obj: ImageObject, sv: SkarptSvaedi, rasterB: number, enn: () => boolean): Promise<HTMLCanvasElement | null> {
+  const t = await hladaTif(obj.frumAssetId!, obj.frumSida ?? 0);
+  if (!t || !enn() || t.W <= rasterB * 1.05 || !sidaPassar(obj, { b: t.W, h: t.H })) return null;
+  const kx = t.W / obj.width, ky = t.H / obj.height; // TIF-dílar á borðeiningu
+  const frum = { b: sv.w * kx, h: sv.h * ky };
+  const w = Math.max(1, Math.min(sv.cw, Math.round(frum.b))), h = Math.max(1, Math.min(sv.ch, Math.round(frum.h)));
+  const u = await t.verk.senda({ cmd: "teikna", halda: true, o: 1, w, h, frum, vorpun: { kpx: 1, kpy: 1, fx: -sv.x * kx, fy: -sv.y * ky } });
+  const a = document.createElement("canvas");
+  a.width = w;
+  a.height = h;
+  a.getContext("2d")?.putImageData(new ImageData(new Uint8ClampedArray(u.px as ArrayBuffer), w, h), 0, 0);
+  if (w === sv.cw && h === sv.ch) return a;
+  const c = document.createElement("canvas");
+  c.width = sv.cw;
+  c.height = sv.ch;
+  const cx = c.getContext("2d");
+  if (!cx) return null;
+  cx.imageSmoothingQuality = "high";
+  cx.drawImage(a, 0, 0, sv.cw, sv.ch);
+  a.width = 0;
+  return c;
+}
+
 type Lag = { canvas: HTMLCanvasElement; sv: SkarptSvaedi; raster: HTMLImageElement };
 
 export function SkarptPdfLag({ obj, raster }: { obj: ImageObject; raster: HTMLImageElement | undefined }) {
@@ -52,8 +107,11 @@ export function SkarptPdfLag({ obj, raster }: { obj: ImageObject; raster: HTMLIm
   const verk = useRef<RenderTask | null>(null);
   const erPdf = !!obj.frumAssetId && /\.pdf$/i.test(obj.frumNafn || "");
 
+  const erTif = !!obj.frumAssetId && /\.tiff?$/i.test(obj.frumNafn || "");
+  const virkt = erPdf || erTif;
+
   useEffect(() => {
-    if (!erPdf || !raster || !obj.frumAssetId) return;
+    if (!virkt || !raster || !obj.frumAssetId) return;
     const nr = ++kynslod.current;
     const t = window.setTimeout(async () => {
       const stage = nodeRef.current?.getStage() ?? null;
@@ -66,6 +124,13 @@ export function SkarptPdfLag({ obj, raster }: { obj: ImageObject; raster: HTMLIm
       }
       // sama svæði af SÖMU mynd er þegar teiknað (breytt mynd — t.d. Hreinsa svæði — fær nýja grímu)
       if (lagRef.current?.raster === raster && samaSvaedi(lagRef.current.sv, sv)) return;
+      const enn = () => nr === kynslod.current;
+      let pdfC: HTMLCanvasElement;
+      if (erTif) {
+        const c = await teiknaTif(obj, sv, raster.naturalWidth || raster.width, enn).catch(() => null);
+        if (!c || !enn()) return;
+        pdfC = c;
+      } else {
       const doc = await hladaPdf(obj.frumAssetId!);
       if (!doc || nr !== kynslod.current) return;
       const sida = await doc.getPage((obj.frumSida ?? 0) + 1);
@@ -74,7 +139,7 @@ export function SkarptPdfLag({ obj, raster }: { obj: ImageObject; raster: HTMLIm
       // borðeiningar á pt (myndin getur hafa verið stækkuð á borðinu — hlutföllin ráða)
       const kPt = obj.width / vp1.width;
       const S = sv.k * kPt; // dílar skarpa strigans á pt
-      const pdfC = document.createElement("canvas");
+      pdfC = document.createElement("canvas");
       pdfC.width = sv.cw;
       pdfC.height = sv.ch;
       const px = pdfC.getContext("2d");
@@ -89,6 +154,7 @@ export function SkarptPdfLag({ obj, raster }: { obj: ImageObject; raster: HTMLIm
         await rt.promise;
       } catch {
         return; // hætt við (ný staða) eða teikning mistókst — myndin stendur
+      }
       }
       if (nr !== kynslod.current) return;
       // Blekgríma úr myndinni sjálfri á sama svæði (í upplausn myndarinnar)
@@ -123,7 +189,7 @@ export function SkarptPdfLag({ obj, raster }: { obj: ImageObject; raster: HTMLIm
       setLag({ canvas: ut, sv, raster });
     }, 220);
     return () => window.clearTimeout(t);
-  }, [erPdf, raster, obj, camera]);
+  }, [virkt, erTif, raster, obj, camera]);
 
   // Ný mynd (Hreinsa svæði, strokleður, Eyða línu …): gamla lagið hverfur STRAX — gríma þess er úrelt og sýndi annars
   // það sem var strokað út þar til nýja lagið er teiknað.
@@ -133,7 +199,9 @@ export function SkarptPdfLag({ obj, raster }: { obj: ImageObject; raster: HTMLIm
 
   useEffect(() => () => verk.current?.cancel(), []);
 
-  if (!erPdf) return null;
+  useEffect(() => (erTif && obj.frumAssetId ? () => losaTif(obj.frumAssetId) : undefined), [erTif, obj.frumAssetId]);
+
+  if (!virkt) return null;
   return (
     <KonvaImage perfectDrawEnabled={false}
       ref={nodeRef}

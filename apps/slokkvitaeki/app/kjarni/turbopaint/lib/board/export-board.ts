@@ -5,6 +5,37 @@ import { boardBounds } from "./geometry";
 import type { BoardDocument, BoardObject } from "./types";
 
 const MAX_EXPORT_EDGE = 14000;
+/** Þak á flatarmál þegar upplausnin er hækkuð sjálfkrafa: 80 MP í tölvu, 40 MP á síma (320 / 160 MB RGBA). */
+const FULL_GAEDI_FLOTUR = 80_000_000;
+const FULL_GAEDI_FLOTUR_SIMI = 40_000_000;
+
+/** Hlutfallið sem þarf svo myndirnar á borðinu fari út í EIGIN upplausn. Útflutningurinn margfaldaði áður skjáinn eins og
+ * hann stóð, svo A1-teikning í yfirsýn (22 % aðdráttur) fór út í hálfri upplausn eða minna. Smámyndir (tákn, ljósmyndir
+ * undir 5 % flatarins) ráða engu. Aldrei lægra en `ratio`; þökin eiga aðeins við hækkunina. */
+export function fulltHlutfall(
+  myndir: { dilar: number; breidd: number; flotur: number }[],
+  ut: { width: number; height: number },
+  ratio: number,
+  thak: number
+): number {
+  let r = ratio;
+  for (const m of myndir) if (m.breidd > 0 && m.flotur >= ut.width * ut.height * 0.05) r = Math.max(r, m.dilar / m.breidd);
+  const mest = Math.min(MAX_EXPORT_EDGE / Math.max(ut.width, ut.height), Math.sqrt(thak / (ut.width * ut.height)));
+  return Math.max(ratio, Math.min(r, mest));
+}
+
+/** Myndirnar eins og þær standa á skjánum núna: dílar í skránni og stærð í skjádílum. */
+function myndirASvidi(stage: Konva.Stage) {
+  return stage.find("Image").flatMap((n) => {
+    const node = n as Konva.Image;
+    const im = node.image() as HTMLImageElement | HTMLCanvasElement | undefined;
+    if (!im || !node.isVisible()) return [];
+    const s = node.getAbsoluteScale();
+    const breidd = Math.abs(node.width() * s.x), haed = Math.abs(node.height() * s.y);
+    const skurdur = node.cropWidth();
+    return [{ dilar: skurdur || (im as HTMLImageElement).naturalWidth || im.width, breidd, flotur: breidd * haed }];
+  });
+}
 
 export type ExportTarget = "viewport" | "board" | "selection";
 export type ExportScale = 1 | 2 | 3 | 4;
@@ -20,6 +51,13 @@ function hideUi(stage: Konva.Stage) {
   return () => hidden.forEach((node) => node.visible(true));
 }
 
+/** Beint í Blob (ekki base64-slóð, sem þrefaldar minnið og fellur á stórum teikningum). */
+async function iBlob(stage: Konva.Stage, stillingar: { x?: number; y?: number; width?: number; height?: number; pixelRatio: number }): Promise<Blob> {
+  const blob = (await stage.toBlob({ ...stillingar, mimeType: "image/png" })) as Blob | null;
+  if (!blob) throw new Error("Vafrinn réð ekki við svona stóra mynd — veldu lægri upplausn");
+  return blob;
+}
+
 export async function exportPngBlob(
   stage: Konva.Stage,
   objects: BoardObject[],
@@ -29,29 +67,26 @@ export async function exportPngBlob(
   const restore = hideUi(stage);
   try {
     const pixelRatio = scale;
+    const thak = window.matchMedia?.("(pointer: coarse)").matches ? FULL_GAEDI_FLOTUR_SIMI : FULL_GAEDI_FLOTUR;
     if (target === "viewport") {
-      const url = stage.toDataURL({ pixelRatio, mimeType: "image/png" });
-      const res = await fetch(url);
-      return res.blob();
+      const ut = { width: stage.width(), height: stage.height() };
+      return iBlob(stage, { pixelRatio: fulltHlutfall(myndirASvidi(stage), ut, pixelRatio, thak) });
     }
     const bounds = boardBounds(objects);
     const width = bounds.width * stage.scaleX();
     const height = bounds.height * stage.scaleY();
-    let ratio = pixelRatio;
+    let ratio = fulltHlutfall(myndirASvidi(stage), { width, height }, pixelRatio, thak);
     const longest = Math.max(width, height) * ratio;
     if (longest > MAX_EXPORT_EDGE) {
       ratio = MAX_EXPORT_EDGE / Math.max(width, height);
     }
-    const url = stage.toDataURL({
+    return iBlob(stage, {
       x: bounds.x * stage.scaleX() + stage.x(),
       y: bounds.y * stage.scaleY() + stage.y(),
       width,
       height,
       pixelRatio: ratio,
-      mimeType: "image/png",
     });
-    const res = await fetch(url);
-    return res.blob();
   } finally {
     restore();
   }

@@ -7,7 +7,7 @@ import * as UTIF from "utif";
 import { birtStaerd, lesari, lesariBirt, synishornTif, teiknaIRamma, type Lesari, type TifIfd } from "./skonnun-kjarni";
 
 type Skilabod =
-  | { id: number; cmd: "saekja"; buf: ArrayBuffer }
+  | { id: number; cmd: "saekja"; buf: ArrayBuffer; /** Síða skrárinnar (0-grunnur); sleppt = stærsta myndin. */ sida?: number }
   | { id: number; cmd: "syni"; n: number; c: { o: number }[] }
   | { id: number; cmd: "skera"; o: number; x: number; y: number; w: number; h: number }
   | {
@@ -21,6 +21,8 @@ type Skilabod =
       /** Birtuskilasía blaðsins (sheet-contrast.ts). Sé hún gefin og OffscreenCanvas til er myndin síuð og þjöppuð í JPEG HÉR
        * og skilað sem `blob` — annars fara dílarnir (`px`) á aðalþráðinn eins og áður. */
       sia?: string;
+      /** Geyma frumritið áfram í þræðinum (skarpt lag við aðdrátt teiknar aftur og aftur úr því). */
+      halda?: boolean;
     };
 
 const svid = self as unknown as {
@@ -41,7 +43,8 @@ svid.onmessage = (e) => {
   try {
     if (q.cmd === "saekja") {
       M = null;
-      const ifds = (UTIF.decode(q.buf) as unknown as (TifIfd & { t256?: number[]; t257?: number[] })[])
+      const allar = UTIF.decode(q.buf) as unknown as (TifIfd & { t256?: number[]; t257?: number[] })[];
+      const ifds = (q.sida == null ? allar : allar.slice(q.sida, q.sida + 1))
         .filter((f) => f.t256 && f.t257)
         .sort((a, c) => c.t256![0] * c.t257![0] - a.t256![0] * a.t257![0]);
       if (!ifds.length) throw new Error("Engin mynd í TIF-skránni");
@@ -78,7 +81,7 @@ svid.onmessage = (e) => {
       const px = teiknaIRamma(b.les, b.dW, b.dH, { w: q.w, h: q.h }, q.frum, q.vorpun, (hl) =>
         svid.postMessage({ id: q.id, framvinda: hl })
       );
-      M = null; // frumritið þarf ekki meir — losar ~35–70 MB
+      if (!q.halda) M = null; // frumritið þarf ekki meir — losar ~35–70 MB
       const skilaPx = () => svid.postMessage({ id: q.id, w: q.w, h: q.h, px: px.buffer }, [px.buffer]);
       // Lokaskrefið hér (mælt 10.11.2026 á Breiðhöfða 13: 258/1041/538 ms verk á aðalþræði við putImageData + síu + JPEG).
       if (q.sia && typeof OffscreenCanvas !== "undefined") {
