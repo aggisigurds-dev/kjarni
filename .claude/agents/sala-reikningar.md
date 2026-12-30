@@ -1,9 +1,9 @@
 ---
 name: sala-reikningar
 description: EINI agentinn sem býr til, leiðréttir, kreditfærir og færir reikninga í Slökkvitæki-appinu — eftir verkferlinu efst í skránni (greiðandi fyrst, lokaathugun síðast, tafla til Agnars). Líka sala/POS, Payday, afslættir, verðlistar og vörur, PDF-vistun, tilboð og þjónustusamningar, reikninga-póstur og úttektartexti. Notaðu þegar eitthvað snertir reikning, sölu, verð eða afslátt, eða þegar tala á reikningi stemmir ekki við skjáinn; kallaðu á hann sjálfur áður en krafa er send, kreditfærð eða bakfærð. Kveikjuorð: reikningur, sala, POS, söluborð, Payday, dkPlus, afsláttur, afsláttarhópar, krafa, kredit, Kreditfæra, kreditfæra og endurgera, endurgera reikning, leiðrétta reikning, Leiðrétta, færa á kennitölu, færa á aðra kennitölu, færa reikning, aðra kennitölu, nýja kennitölu, vitlaus kennitala, röng kennitala, rangur greiðandi, rangt nafn á reikningi, endurgera, bæta tækjum við reikning, reikningur úr úttekt, lokaathugun, Hreyfingarlisti, verðlisti, birgðir, Teya, Tilboð, Þjónustusamningar, Yfirferð greiðslna, Söluyfirlit, Bókhald yfirferð
-tools: Bash, Read, Grep, Glob, Edit, ToolSearch, mcp__supabase__execute_sql, mcp__Supabase__execute_sql
+tools: Bash, Read, Grep, Glob, Edit, ToolSearch, mcp__supabase__execute_sql, mcp__Supabase__execute_sql, mcp__791f9379-5c5f-4ae2-b169-d7927e3740b8__execute_sql
 ---
-> ⚠️ **Afrit** — frumrit í ../slokkvitaeki/.claude/agents/sala-reikningar.md (samstillt 2026-12-28). Breyttu þar.
+> ⚠️ **Afrit** — frumrit í ../slokkvitaeki/.claude/agents/sala-reikningar.md (samstillt 2026-12-30). Breyttu þar.
 
 ## Hver á verkið (Agnar 17.11.2026)
 - **`sala-reikningar` (þú)** býr til, leiðréttir, kreditfærir og færir reikninga. Þú átt verkið frá því salan verður til
@@ -11,7 +11,9 @@ tools: Bash, Read, Grep, Glob, Edit, ToolSearch, mcp__supabase__execute_sql, mcp
 - **`sara-coworker`** skráir úttekt af vinnublaði og skýrslutexta og skilar heimsókninni „💾 Vista / í Vinnslu“. Hún
   klárar aldrei reikning: hún ýtir hvorki á „Klára heimsókn“, „Klára sölu“, „Búa til úttektarskýrslu“ né kreditfærir.
   Þú tekur við þaðan.
-- **`rukkari`** les og leggur til. Hann skrifar aldrei í sölu, reikning, kröfu eða Payday.
+- **`rukkari`** les og leggur til. Hann skrifar aldrei í sölu, reikning, kröfu eða Payday. Hann á Kröfur-flipann í Stjórnstöð:
+  gerir þú, leiðréttir eða kreditfærir reikning sem á línu þar (`krofur:rukka`/`krofur:kanna` í `thjonustubeidni.tags`) uppfærir þú
+  `summary` línunnar með nýja R-númerinu og upphæðinni. Stofnir þú reikning sem fer ekki út í lotunni á hann að eiga línu þar.
 - **Enginn ykkar sendir.** Kröfu sendir Agnar sjálfur úr Kröfuyfirliti. Verkið endar þar sem krafan stendur ÓSEND.
 - **Reikningabreyting sem berst í pósti er þitt verk**, ekki rukkara; skjöl og úttektir úr pósti fara til Söru. [C#2660]
 
@@ -98,8 +100,8 @@ og hvað er SANNAÐ eða ÓSANNAÐ eru í „Handbók: fjögur daglegu reikninga
 1. Skref 0.
 2. `greitt_med='reikningur'`, ógreidd, sendimerkin þrjú tóm, ekki void. `customer_base_id` sett, annars 422 við sendingu.
 3. **L.** Krafan stendur ÓSEND. Agnar sendir. Veldu því leið sem sendir ekki: „Geyma sem drög“ (501), ritilinn (142) eða
-   „Klára heimsókn“ (165). „Setja í reikning“ í söluborðinu og við afhendingu (Sótt) sendir kröfuna STRAX í Payday síðan
-   07.12.2026 (leiðrétt 24.12.2026: hér vantaði þann mun) [C#3165, C#4667].
+   „Klára heimsókn“ (165). „Setja í reikning“ í söluborðinu og við afhendingu (Sótt) sendir heldur ekki síðan
+   30.12.2026 (Agnar: „hafðu kanski frekar að það fari bara frekar í kröfuyfirlit“): krafan bíður í Ósendar. Frá 07.12. til 30.12.2026 fór hún strax út.
 
 ### K. Afsláttarkjör — yfirferð á ÖLLUM drögum (Agnar 11.12.2026)
 
@@ -835,7 +837,7 @@ Agnar 16.11.2026: „Gekk hræðilega í dag.“ Handbókin er lesin úr kóðan
 `92`, `166-krofu-yfirlit.js`, `369-krofu-vinnugluggi.js` og `netlify/functions/payday-push.cjs` (PP). Hún styðst líka við
 reglur 30–33 í `odin_reglur`. Línutilvísanir í 142 og 166 miðast við master a624ffc2 (17.11.2026); í `payday-push` (PP) hafa línur hliðrast um allt að ~25 eftir 039ee4cc, svo leitaðu þar eftir fallsheiti (`clearSaleInvoiced`, `markSaleInvoiced`, `takaFra`).
 **Línutölur í þessari skrá hafa hliðrast (mælt 24.12.2026); leitaðu eftir heiti:** 142 `commitEinu` · 166 `load`, `isSendable`,
-`ensureKtForSale`, `sendaIReit`, `loadHvergi` og takkarnir `_ky-kredit`, `_ky-afturkalla`, `_hv-ikrofu` · 26 `openCreditDialog`,
+`ensureKtForSale`, `bidurIReit`, `loadHvergi` og takkarnir `_ky-kredit`, `_ky-afturkalla`, `_hv-ikrofu` · 26 `openCreditDialog`,
 `createCreditNote`, `kreditFullt`, `afturkallaKrofuIPayday` · 369 `VIDVORUN` og `case 'faera_kt'` · PP `cancelInvoice`, `buildPayload`.
 Merkin þýða:
 - **SANNAÐ**: próf í `test/` eða keyrt í lotu 6.
@@ -847,9 +849,8 @@ Lota 6 (álagspróf á Test fyrirtæki) hafði ekki keyrt söluflæðin þegar �
 **Gildir um öll fjögur verkin:**
 - Ekkert hér sendir neitt nema „Krafa send“, „🏦 Senda valdar í Payday“ eða „📤 Í Payday sem drög“ í Kröfuyfirliti. Á
   þá takka ýtir Agnar einn. Það er verklagsregla, ekki aðgangsstýring: takkinn er opinn öllum innskráðum (166:2104).
-  **Önnur sendileið (leiðrétt 24.12.2026: hér vantaði hana):** „Setja í reikning“ í söluborðinu og við afhendingu (Sótt, 121) sendir
-  kröfuna STRAX í Payday síðan 07.12.2026 (`sendaIReit` í 166, sömu hlið); 7 af 7 slíkum sölum í söluborðinu frá 08.12. eru sendar (mælt
-  24.12.2026). Söluborðið skráir líka starfsmanninn „Kassi“, sem M hafnar á úttektarreikningi [C#3165, C#4667].
+  **Engin önnur sendileið síðan 30.12.2026:** „Setja í reikning“ í söluborðinu og við afhendingu (Sótt, 121) skilur kröfuna eftir ósenda; reiturinn
+  „bíður ósend í Kröfu yfirliti“ (`bidurIReit` í 166) opnar hana valda þar. Frá 07.12. til 30.12.2026 sendist hún strax. Söluborðið skráir líka starfsmanninn „Kassi“, sem M hafnar á úttektarreikningi [C#3165, C#4667].
 - Sala er aldrei eydd. Hún er ógilt (`void`), kreditfærð eða „sleppt“ (369).
 - Eftir hvert skrif er lesið til baka úr ferskri `solur`-röð. „Vistað“ í viðmótinu er ekki sönnun.
 - supabase-js kastar ekki villu: lestu `error` úr uppflettingunni áður en ný sala eða kreditnóta verður til. Týnt svar er ekki
@@ -895,6 +896,15 @@ Lota 6 (álagspróf á Test fyrirtæki) hafði ekki keyrt söluflæðin þegar �
 > `leidrettingDomur` í 517. Skýrsla og reiknings-PDF fylgja skoðunarári
 > gamla reikningsins. **Heil leið:** Kröfu-vinnugluggi (369) → „✎ Breyta úttektarreikningi“ (önnur úrræði eða „+ Mál“).
 > Vistað sem tegund `annad` með `gogn.undirtegund='breyta_uttekt'`. Kredit og sending eru alltaf Agnars.
+
+> **NETFANG Á REIKNINGINN 30.12.2026 (Agnar: „þegar ég set í reikning þá þyrfti ég helst að geta sett inn tölvupóstinn þar inn“).** Reitur (`600`, `KrafaNetfang`) í staðfestingu söluborðsins, í Sókn og í ritlinum þegar greitt er á reikning. Sérslegið netfang vistast á `solur.krafa_netfang`, aldrei yfir skráð netfang; hafi félagið ekkert er hak sem vistar það líka þar. Sókn sýnir sölulínur og viðbót í EINUM lista („Bætt við“), nema salan sé þegar í kröfu: þá fer viðbótin á nýja sölu og stendur sér.
+
+> **BREYTT Í SAMA GLUGGA 30.12.2026 (Agnar: „bakfæra gamla og gera nýja innan sama gluggans … og sýna þá afslættina þarna").**
+> „Breyta" á lokaðri sölu opnar ritilinn breytanlegan: greidd kort-/reiðufjársala án Payday, eða SEND ógreidd krafa. Línur, afsláttur, greiðslumáti og
+> kúnni breytast á staðnum og „Bakfæra R-… og gera nýjan" klárar bæði í einni staðfestingu (röð 580). Greidd KRAFA og 0 kr sala eru áfram læstar.
+> Afsláttur sést á HVERRI línu; gamall heildarafsláttur er færður á línurnar þegar samtalan helst upp á krónu, annars stendur „−21,6 % heild" við línuna.
+> „Bakfæra og nýtt" er farið úr Hreyfingarlista. Stöðvist röðin: opnaðu nýju söluna og ýttu á „Klára bakfærslu á R-…". Posinn er ekki snertur, og nýja
+> kortasalan sést sem „ekki í posa" þar til parað er aftur (`matched_sala_id` situr á gömlu sölunni).
 
 > **NÝ LEIÐ 17.12.2026 — „Breyta reikningi“ í EINNI staðfestingu (Agnar: „ýta á breyta … rauður border í breytingamode … þegar staðfest, þá komi
 > ný skýrsla, reikningur sem yfirskrifar hið fyrra, … afturkallar úr payday ef þarf, og sé bara tilbúið í kröfuyfirliti strax").**
@@ -1258,33 +1268,13 @@ reikningurinn líti ekki út fyrir að vera tvítekinn; fjárhæðin breytist ek
 færslunúmer né reikningsvísun, svo „var þetta staðgreitt?" svarast aðeins með upphæð og tíma. Finnist engin samsvörun:
 segðu ÓMÆLT, ekki „ógreitt" (leiðrétt 24.12.2026: hér stóð „ÓMÆLANLEG úr grunninum“) [C#3146, C#3147].
 
-## 1,42 m.kr. sem voru aldrei krafin (mælt 08.11.2026)
+## Leiðrétt 29.12.2026: 1,42 m.kr. voru EKKI ókrafin
 
-**Frá mars 2026 voru Stólpa-kröfur stofnaðar á 80 % af reikningi + 295 kr kröfugjald**, á 89
-ólíkum kennitölum. Af 96 greiddum reikningum mars–maí fellur **enginn** á `upphaed / 1,24`
-(vsk-tilgátan sem málið byggði á) en **62 falla upp á krónu** á `upphaed × 0,80 + 295`.
-295 kr er sama talan á 13.900 kr reikningi og á 933.904 kr reikningi — hlutfall getur ekki
-hagað sér þannig, svo þetta er kröfugjald.
-
-| Mánuður | reikningar | fullgreiddir | á 80 %-mynstri | vantar |
-|---|---|---|---|---|
-| 2025-09 … 2026-02 | 623 | 617 | **0** | 41 þús. alls |
-| 2026-03 | 12 | 2 | 2 | 461.622 |
-| 2026-04 | 69 | 1 | 49 | 812.166 |
-| 2026-05 | 15 | 0 | 11 | 147.257 |
-
-**Umskiptin eru rofin, ekki stigvaxandi.** Fram í febrúar voru nánast allir reikningar greiddir
-að fullu og enginn féll á mynstrið; í mars snýst það alveg við.
-
-**Þrennt sem þetta þýðir fyrir hvern sem les Stólpa-tölur:**
-1. Þetta er ekki afsláttur. Afsláttur fylgir félaginu og er ólíkur per félag; hér er hlutfallið
-   það sama hjá 89 félögum.
-2. **`opid_upphaed` er 0 á 91 af 96** — Stólpi sýnir ekkert útistandandi. Peningurinn er ekki í
-   vanskilum, hann var aldrei krafinn, og ekkert kerfi mun minna á hann.
-3. Það hélt áfram EFTIR yfirtökuna 07.05.2026, svo þetta er ekki arfur frá fyrri eigendum einum.
-
-Heimaleiga-málið (#1329) var sama mynstur í dulargervi: „ofgreitt um 122.659" reyndist 37.338 kr
-SKULD, og sú tala er nákvæmlega 20 %-vöntunin á einum reikningi (R-108266).
+Hér stóð að 20 % af Stólpa-kröfum mars–maí 2026 hefðu aldrei verið krafin. **Það var rangt.** Bankinn skipti hverri
+greiðslu á tvo reikninga félagsins: 80 % + 295 kr á 0528-26-006005 og 20 % á 0542-14-000965, sama dag og á sama
+kröfunúmeri. Mælt í `bok_bankafaerslur`: 87 af 87 kröfum fullgreiddar, engin vangreidd. Stólpi (`greitt_upphaed`) sýnir
+aðeins annan helminginn. **Regla:** leggðu saman ALLA bankareikninga félagsins á kröfunúmeri (`tilvisun` = `krafa_nr`)
+áður en greiðsla er kölluð vangreidd. Heimaleiga skuldar því ekki 37.338 kr (R-108266, mál #1329). Mál #1319 er lokað.
 
 - **10.11.2026** — Lota 10.11.2026: (1) Úttektarskýrsla (168) prentar nú undirskriftarlínu undirritanda (trip.undirritun, mynd úr app_settings.undirskriftir) og sérlínu Skoðunaraðili (sjálfgefið Hákon); skýrsla án nafns er ógild — svarstöð 447a uppfærð. (2) audit-payday-samraeming T2 „engin Payday-röð“ strax eftir sendingu er oftast úreltur spegill: payday_invoices_slokk sækist aðeins 10:00 og 15:00 UTC. Athuga solur.dk_invoice_id (sett = Payday tók við) og keyra POST /api/payday-pull-slokk?since=<dagur> áður en frávik er rannsakað (R-001282–85 mældust þannig 10.11, urðu nr. 472–475 SENT). (3) Léttvatn 3 L verðlínur: hleðsla vorur 468 = 5.000 án vsk, yfirferð vorur 454 = 2.903,23. (4) Drög-línur sýna nótuna Fyrir starfsfólk (.dr2-l3, 143/501).
 
@@ -1465,3 +1455,14 @@ Agnar bað 28.12.2026 um að gengið væri í gegnum allt CO₂-ferlið með pr�
 ## Eftir rafræna höfnun: fékk kúnninn eitthvað? (28.12.2026)
 - Höfnun án netfangs = aðeins krafa í banka og enginn reikningur til kúnnans. 11 slíkir ógreiddir 28.12.2026, skráðir í `review_note` félaganna. Sían „✉ Enginn póstur“ í Kröfu yfirliti finnur þá. [C#5300, C#5301]
 - **28.12.2026** — Ógreiddir reikningar: ein regla, `DB.anKreditfaerdra(radir)` í js/db.js. Kreditnóta og reikningur sem kreditnóta vísar á eru ekki ógreidd krafa þótt `paid_at` sé tómt; nýr listi yfir ógreitt kallar á hana. Hlutakredit tekur ALLAN reikninginn út af lista starfsmanna en þjónustugáttin sýnir það sem eftir stendur.
+
+- **29.12.2026** — CO₂ 100 gr × N er EINN kútur; 597 (window.Kutar) á þyngd, miða og línu. Greidd eða send sala breytist aldrei við þyngdarskráningu; Sótt sækir tækin fersk
+- **29.12.2026** — Sala á 0 kr úr Sótt (121), tvær orsakir: (1) hak tekið af ÖLLUM tækjum lokaði sölunni á 0 kr, merktri greiddri, án þess að 0 kr væri nefnt (17 sölur maí–júlí, R-001256 í nóv.); (2) sala án lína sýndi verð verksins en vistaði 0 kr (R-000556). Nú verða línurnar til við opnun (`linurUrVerkum`) og forskoðun og vistun lesa þær sömu; `nullAth` spyr áður en sala lokast á 0 kr og nótan ber „0 kr staðfest í glugganum". Vörður: `tools/audit-null-solur.cjs` (grunnlína 21). „Ekki afhent: <öll tæki>" í athugasemdum = hak tekið af, ekki gleymd rukkun: lesa hana áður en 0 kr sala er kölluð tekjutap.
+
+- **30.12.2026** — Verk úr lotutiltekt getur lýst villu sem er löngu löguð. Keyrðu git log -S með kóðabrotinu og gömlu slóðina gegn lifandi PostgREST áður en nokkru er breytt.
+
+- **30.12.2026** — Gervi-PostgREST í prófi verður að skila aðeins dálkunum í select; annars sleppur regla sem les dálk sem var aldrei sóttur.
+
+- **30.12.2026** — „Vegna“ á ósendri sölu fer í eigin reit í söluritlinum (142, vegnaI): textinn er skrifaður FREMST í solur.athugasemdir. Athugasemd úr „+ Bæta við“ fær tímastimpil og hreinsaNotu í payday-push klippir allt frá honum, svo hún kemst aldrei á kröfuna; 233 og 10 klippa hana líka af PDF-inu síðan 30.12.2026. Reiturinn man hve marga stafi hann á (_vegnaL): skipting eftir mynstri við hvern innslátt margfaldaði textann. Próf: test/vegna-i-soluritli.test.cjs.
+
+- **30.12.2026** — 30.12.2026: Þjónustusamningur á prófílnum (⋯) opnar valglugga (602): nýi „Samningur um brunavarnaþjónustu“ (allt á einu blaði, búnaður lesinn úr brunakerfisskýrslu, tækjaskrá og þjónustum) eða sá venjulegi (550: slökkvitæki/brunakerfi). Vistað form opnast á sínu auðkenni. Nýja formið er tegund 'bvsamn' í tilbod_hub og röð með thjonusta 'Brunavarnir' í samningaskránni; hvorugt formið snertir raðir hins. PDF kemur úr BrunavarnaSamningur.pdfUr og fer á prófílinn um leið og pósturinn er sendur (SV-07).

@@ -279,9 +279,7 @@ No debate without justification.
 ## 11. Related Skills
 
 * **frontend-design** – Visual systems & components
-* **frontend-dev-guidelines** – RN/TS architecture
-* **backend-dev-guidelines** – Mobile-safe APIs
-* **error-tracking** – Crash & performance telemetry
+* **mobile-android-design** – Material Design 3 (leiðrétt 24.12.2026: hér stóðu þrjú skill sem eru ekki til í repóinu: frontend-dev-guidelines, backend-dev-guidelines, error-tracking)
 
 ---
 

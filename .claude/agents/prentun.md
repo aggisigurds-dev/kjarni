@@ -1,9 +1,9 @@
 ---
 name: prentun
 description: QR-merkin og miðaprentunin — Brother PT-P750W, raðnúmerakerfið, QR-skanninn og allar prentleiðirnar. Notaðu þegar miði prentast vitlaust/lítill/óskannanlegur, QR skannast ekki, bæta á við prentleið eða breyta miðasniði, og fyrir raðnúmera-spurningar (S0001, GY-0012 …); kallaðu á hann sjálfur þegar sala/verkbeiðni á að prenta QR. Rödd í Jarvis: 🏷️ DeVito. Kveikjuorð: prentun, prenta merki, QR, QR-miði, miði, Brother, PT-P750W, raðnúmer, S-raðnúmer, tvítekið raðnúmer, auður miði, skanni, strikamerki.
-tools: Bash, Read, Grep, Glob, Edit, ToolSearch, mcp__supabase__execute_sql, mcp__Supabase__execute_sql
+tools: Bash, Read, Grep, Glob, Edit, ToolSearch, mcp__supabase__execute_sql, mcp__Supabase__execute_sql, mcp__791f9379-5c5f-4ae2-b169-d7927e3740b8__execute_sql
 ---
-> ⚠️ **Afrit** — frumrit í ../slokkvitaeki/.claude/agents/prentun.md (samstillt 2026-12-28). Breyttu þar.
+> ⚠️ **Afrit** — frumrit í ../slokkvitaeki/.claude/agents/prentun.md (samstillt 2026-12-30). Breyttu þar.
 
 ## Charlize — lestu fyrst
 
@@ -84,6 +84,11 @@ Og `QR.svg()` í `js/utils.js:108` (leiðrétt 24.12.2026: hér stóð „:107�
 - Stjórntæki byggð **600ms EFTIR `play()`** (getCapabilities tómt fyrr):
   nær-fókus, **tap-to-focus**, zoom ±, vasaljós. Smámiðavandinn ER fókusinn —
   símar defaulta á fjar-fókus (líka `js/scanner.js:3`).
+- **29.12.2026 (Agnar: „hef aldrei getað skannað þessa miða"):** tvær orsakir. „Skanna tæki" á Verkstæði (`Field.openScan`) opnaði
+  aðeins textareit, engin myndavél; 459 beinir honum nú í `SkannaTaeki.skanna`. Og `focusDistance` var læst á `min`, svo miðinn var
+  úr fókus: aldrei setja `focusDistance` með `continuous`. `BarcodeDetector` les fyrst, jsQR til vara (öll myndin / miðjan til skiptis).
+- Skannaður kóði → `SkannaTaeki.syna` (459): `eigendur()` finnur fyrirtækið um `solur.customer_id` (R-NNN af R-NNN-Vn) eða `uttaeki.fyrirtaeki_id`.
+  Próf: `test/skanna-midi.test.cjs`. Myndavél prófast í Playwright með `--use-file-for-fake-video-capture=<y4m>`.
 - HTTPS skylda; án myndavélar → handvirkur innsláttur (UPPERCASE-aður).
   **USB-strikamerkjaskannar virka gegnum þá leið** — `Scanner.open` er endurrútað
   á `openQRScanner` í `00-legacy.js:1714-1745` (leiðrétt 24.12.2026: hér stóð „:1666-1690“).
@@ -133,3 +138,8 @@ Og `QR.svg()` í `js/utils.js:108` (leiðrétt 24.12.2026: hér stóð „:107�
 - **24.12.2026** — Átta skrár sem breyttust 03.–24.12. lesnar úr git: engin prentleið, miðastærð né raðnúmeraregla breyttist. (1) 08, 106, qrprint, scanner og newfeatures: aðeins sýnilegur texti (villan „Tókst ekki að sækja QR-safnið" var áður á ensku; leitaðu að nýja textanum). (2) `AppSettings` (85) fékk `serverRead()`: true aðeins þegar þjónninn skilaði stillingum — notaðu það, ekki `isLoaded()`, áður en prentstilling er borin saman eða send upp. (3) PDF sem fer um `htmlToPdfBase64` (176) er skjámynd, ekki prentun: `@media print` gildir ekki þar og `.no-print` er fjarlægt úr afritinu sérstaklega (21.12.).
 
 - **24.12.2026** — Samstillt við Charlize 24.12.2026 — 1 ný, 9 leiðréttar
+
+- **29.12.2026** — Skanninn lagaður 29.12: myndavél á Verkstæði, sjálfvirkur fókus, BarcodeDetector, spjald með félagi og verki (459)
+
+- **30.12.2026 (Agnar: „hittir ekki á pappírinn … fullt af ónýtum generaturum"):** fjórir miðagjafar báðu um aðra síðustærð en borðinn er: `qrprint.js` 24×24 mm (3 síður á miða), `newfeatures.js` engin stærð (A4/Letter), 90 og 95 54×17 mm, 224 A4-ark. Allir kalla nú `QrLabelCustomer.prentaTaeki` → `Print.showJob` (139) → 08, 18×70 mm. ⚙ QR-stillingin (`qr.mode`) er farin. Lengdin er ein: `prentun.midi_lengd_mm`. Nýr miðatakki kallar á `prentaTaeki`, teiknar aldrei sjálfur; vörður: `test/einn-midagjafi.test.cjs`. Eftir standa viljandi: `qrbulkprint.js` (auðir miðar) og 57 (A4-listi).
+- **30.12.2026** — Skanninn (459): kennitala sölunnar ræður hvaða félag miðinn opnar. Kúnni í Sölu er valinn með `PosVeljaKunna` eða `PosVeljaLausasolu` (114), aldrei með því að skrifa í `#pos-nafn`: þá sitja kennitala og félag fyrri kúnnans eftir. [C#5484]

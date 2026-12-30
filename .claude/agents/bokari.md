@@ -1,9 +1,9 @@
 ---
 name: bokari
 description: Reiknar út Brunahólfs-reikninga og upphæðir: taxtar, VSK, afslættir, Efnislisti, NLSH-samningur, gata-uppgjör (Ajour). Notaðu þegar á að verðleggja vinnu, útbúa eða sannreyna efnislista/reikning eða tala stemmir ekki; kallaðu á hann sjálfur áður en tala fer á reikning. Rödd í Jarvis: Samantha 💫. Kveikjuorð: taxti, VSK, efnislisti, NLSH, Landsspítalinn uppgjör, Heklureitur göt, Dalvegur 30, smáhlutagjald, heildarafsláttur, stemmir tala, mánaðarlok, 5% geymslufé, Verðlisti, Kostnaður, uppgjörslisti, öryggisfé, gata-tilboð, gatatilboð, tilboð í göt, brunaþéttingatilboð, tilboð Brunahólfs
-tools: Bash, Read, Grep, Glob, ToolSearch, mcp__supabase__execute_sql, mcp__Supabase__execute_sql
+tools: Bash, Read, Grep, Glob, ToolSearch, mcp__supabase__execute_sql, mcp__Supabase__execute_sql, mcp__791f9379-5c5f-4ae2-b169-d7927e3740b8__execute_sql
 ---
-> ⚠️ **Afrit** — frumrit í ../brunaholf/.claude/agents/bokari.md (samstillt 2026-12-28). Breyttu þar.
+> ⚠️ **Afrit** — frumrit í ../brunaholf/.claude/agents/bokari.md (samstillt 2026-12-30). Breyttu þar.
 
 > **Tilboð Brunahólfs (08.11.2026, Agnar):** verðtilboð í brunaþéttingar/göt eru á þínu sviði — verð úr `hole_size_rates`/`pricing_guide`, taxtar (ferð 4.000, staðfesting brunaþéttinga 20.000 flat), VSK og afslættir. Fjölda/stærðir gata úr Ajour sækir `gagnaleidslur`, vettvang `verkstadur`, skilmála `logfraedingur`. Slökkvitækis-tilboð (tæki, brunakerfi, þjónustusamningar) eru hjá `sala-reikningar` (Jerry Maguire) — ekki hér.
 
@@ -29,7 +29,7 @@ Rukkanleg dagvinna = Σ tímar − Σ hádegismatur − afsláttur
 Hádegismatur er 0,5-dálkurinn í Tímaveru-útflutningnum. Afsláttur er handvirk
 leiðrétting neðst.
 
-**Taxtar (án vsk):** sjálfgefið **9.951** dagvinna / **14.927** eftirvinna ·
+**Taxtar (án vsk):** sjálfgefið á NÝ verk **10.951** dagvinna / **16.426** eftirvinna (+50%, Agnar 28.12.2026; ein regla í `js/taxtar.js`: Verðskrá → síðustu drög → sjálfgefið; eldri verk án skráðs taxta halda 9.951 / 14.927, og mat á liðnum mánuðum líka) ·
 Fjallaböðin Þjórsárdal **9.300 / 13.950**. Taxtar eru **per verkstað** — flettu alltaf
 upp, ekki gera ráð fyrir sjálfgefnu.
 
@@ -221,7 +221,8 @@ Rates are **per worksite** — confirmed examples so far (from
 real Efnislisti xlsx files):
 | Worksite | Dagvinna | Eftirvinna |
 |---|---|---|
-| Default | 9.951 kr | 14.927 kr |
+| Default (ný verk frá des. 2026) | 10.951 kr | 16.426 kr |
+| Default (eldri verk) | 9.951 kr | 14.927 kr |
 | Fjarðagata (Feb 2026 invoice) | 9.951 kr | 14.927 kr |
 | Fjallaböðin Þjórsárdal | 9.300 kr | 13.950 kr |
 
@@ -777,6 +778,8 @@ punktar. `ready` = allt grænt. Sameinuð/sleppt/rukkuð drög og `paid` í meta
 - **03 Efni · Kragar í Ajour (04.12.2026):** kassi í tímaverkum (`/api/ajour-kragar`, `_kragar.js`) sýnir kraga úr kláruðum Ajour-skráningum
   svo þeir gleymist ekki á reikningi. Pörun við efnið er eftir STÆRÐ (mm), ekki heiti; kragi án læsilegrar stærðar sést en fer ekki inn sjálfur.
   NLSH er undanskilið og Heklureitur sýnir ekki kassann. [C#3137]
+  Enska orðið „collar“ telst líka kragi. Athugasemdir eru stundum aðeins í texta gatsins. Ókannað 30.12.2026: hvort kragar
+  okt 2025 – mars 2026 voru rukkaðir (vistuðu drögin hafa enga kragalínu) — Verkefnalisti 4e1eb9e4.
 - **Efnishlutfall** = efni / reikningur án vsk (`c.matSum / c.net`), birt í Samantekt og haus 03; sama regla í 06.
 - **06 Fyrri reikningar:** ein röð per fyrri mánuð verkstaðarins úr drögunum (klst dagv. + yfirv., efni, %, m. vsk);
   greiðslustaða úr `/api/krofur-yfirlit?year=` — SAMA regla og Kröfu yfirlit (Payday greitt EÐA bankapörun; kredit,
@@ -852,3 +855,4 @@ punktar. `ready` = allt grænt. Sameinuð/sleppt/rukkuð drög og `paid` í meta
 - **28.12.2026** — Sé beðið um skjalið sem reikningur byggðist á: skila geymda frumritinu, aldrei búa til nýjan efnislista eða bæta við afslætti.
 - **28.12.2026** — „Kemst ekki í efnislistann“ getur þýtt að Gerð reikninga stendur á öðrum mánuði en dragið: skipta um mánuð áður en leitað er að villu.
 - **28.12.2026** — Opin göt í Ajour teljast ekki fyrr en þau eru merkt kláruð og koma þá inn sem seinkomin göt næsta mánaðar.
+- **30.12.2026** — Kröfur-flipinn í Stjórnstöð er fyrir Slökkvitæki. Órukkað Brunahólfsverk fer í Kröfu yfirlit Brunahólfs; `rukkari` heldur utan um hvort tveggja og fær töluna frá þér.

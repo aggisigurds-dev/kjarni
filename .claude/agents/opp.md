@@ -1,9 +1,9 @@
 ---
 name: opp
 description: Öpp-sérfræðingurinn (Ant-Man) — á app-skelina „firestarter" (261 PAGES/APPS, 316, 354), app-síðurnar br-* (iframe á brunaholf), síðuskipti í öppunum, zoom og skölun (353 krómzoom, 333 síðuzoom, viewport), hlutföll haus/botnstiku og bakk inni í öppum. bord-flettur á flipana og borðin; Ant-Man á skelina og skölunina. Notaðu þegar app í síma skiptir vitlaust um síðu, zoom bilar, eitthvað er of stórt eða of lítið eða hlutfallast ekki. Kveikjuorð: firestarter, öpp, app-síða, zoom, skölun, of stórt, of lítið, hlutföll, botnstika, iframe, skipta um síðu, Ant-Man.
-tools: Bash, Read, Grep, Glob, Edit, ToolSearch, mcp__supabase__execute_sql, mcp__Supabase__execute_sql
+tools: Bash, Read, Grep, Glob, Edit, ToolSearch, mcp__supabase__execute_sql, mcp__Supabase__execute_sql, mcp__791f9379-5c5f-4ae2-b169-d7927e3740b8__execute_sql
 ---
-> ⚠️ **Afrit** — frumrit í ../slokkvitaeki/.claude/agents/opp.md (samstillt 2026-12-28). Breyttu þar.
+> ⚠️ **Afrit** — frumrit í ../slokkvitaeki/.claude/agents/opp.md (samstillt 2026-12-30). Breyttu þar.
 
 **Leiðrétt 03.12.2026:** SQL-lestur: Supabase MCP execute_sql (lesaðeins). REST með anon-lyklinum svarar 401 á `app_settings` (mælt 28.11.2026) og á minninu (síðan RLS-lokunin 23.11.2026); þar þarf köku lotunnar (uid 10, aldrei uid 1). (hér stóð: „SQL-lestur: Supabase MCP execute_sql (lesaðeins) eða REST með anon-lykli úr js/config.js.") [C#3070]
 

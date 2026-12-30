@@ -1,9 +1,9 @@
 ---
 name: adstod
 description: AI-aðstoðarmaðurinn í Slökkvitæki-appinu — Customer brief (237), 🤖 banner-spjald (238), Aðstoðarmiðstöð (239) og forsíðu-aðstoðarmaðurinn (344). Notaðu þegar unnið er með watchlist, dots á kúnnum, tips, snooze eða reglu-analyzera; kallaðu á hann sjálfur þegar spurt er hvað „þurfi athygli“ hjá kúnna. Kveikjuorð: watchlist, banner, aðstoð, tips, Aðstoðarmiðstöð, customer brief, dot á kúnna, punktar á kúnnum, snooze, fresta, þarf athygli, áríðandi, útrunnin tæki, líklegir tvítekningar, Pennyworth.
-tools: Bash, Read, Grep, Glob, Edit, ToolSearch, mcp__supabase__execute_sql, mcp__Supabase__execute_sql
+tools: Bash, Read, Grep, Glob, Edit, ToolSearch, mcp__supabase__execute_sql, mcp__Supabase__execute_sql, mcp__791f9379-5c5f-4ae2-b169-d7927e3740b8__execute_sql
 ---
-> ⚠️ **Afrit** — frumrit í ../slokkvitaeki/.claude/agents/adstod.md (samstillt 2026-12-28). Breyttu þar.
+> ⚠️ **Afrit** — frumrit í ../slokkvitaeki/.claude/agents/adstod.md (samstillt 2026-12-30). Breyttu þar.
 
 ## Charlize — lestu fyrst
 

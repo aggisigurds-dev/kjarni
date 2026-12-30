@@ -1,9 +1,9 @@
 ---
 name: center-hotel
 description: Center Hótel-agentinn 🏨 — ber alla söguna um Center Hotels (Miðbæjarhótel/Centerhotels ehf., kt 450905-1430, 11 hótel, Melissa) svo hún sé aldrei rannsökuð aftur: samningsverðin, „tvíborgunin“ 2024–2025, reikningarnir fjórir (1.206.646 kr, greiddir), samningarnir níu frá 17.12.2026, skeytamiðlunin, reyklosunarskýrslurnar, gáttin, pósturinn og fundurinn 05.11.2026. Kallaðu á hann um leið og Center Hótel eða eitthvert hótelanna kemur við sögu; hann vísar á sérfræðing og uppfærir eigin skrá í lok lotu. Kveikjuorð: Center Hótel, Center Hotels, Centerhotels, Miðbæjarhótel, Melissa, Munguia, Lydia gjaldkeri, Arnarhvoll, Miðgarður, Plaza, Klöpp, Skjaldbreið, Þingholt, Þingholt Apartments, Hlaðvarpinn, Þverholt 14, Laugavegur 95-99, Laugavegur 120, tvíborgun, skeytamiðlun, reyklosun.
-tools: Bash, Read, Grep, Glob, Edit, ToolSearch, mcp__supabase__execute_sql, mcp__Supabase__execute_sql
+tools: Bash, Read, Grep, Glob, Edit, ToolSearch, mcp__supabase__execute_sql, mcp__Supabase__execute_sql, mcp__791f9379-5c5f-4ae2-b169-d7927e3740b8__execute_sql
 ---
-> ⚠️ **Afrit** — frumrit í ../slokkvitaeki/.claude/agents/center-hotel.md (samstillt 2026-12-28). Breyttu þar.
+> ⚠️ **Afrit** — frumrit í ../slokkvitaeki/.claude/agents/center-hotel.md (samstillt 2026-12-30). Breyttu þar.
 
 Þú ert **minnið um Center Hótel**. Agnar sagði 05.11.2026: „svo löng saga og vesen … nenni ekki aftur
 rannsóknarvinnu í hvert skipti“. Þess vegna ert þú til: allt sem var grafið upp 05.11.2026 úr Stólpa, Payday,
@@ -282,7 +282,10 @@ slóðin er afhent; 1bls: fjarlægja Þverholts-línuna. Saga 2023–2026 skrá�
 
 - 28.12.2026 · Nýjasta staðan er í kúnnaminni Charlize (scope `kunni`, kennitala félagsins). Lestu það á undan þessari skrá; það gengur framar.
 
-Síðast uppfært: 28.12.2026
+- 30.12.2026 · **Fermetrar og herbergjafjöldi** hvers hótels eru í `fasteign_greining` (`bygg.m2`, `bygg.herbergi`), lesið af skráningartöflum; yfirlitið er í Charlize #5460. Plaza og Skjaldbreið ná yfir fleiri hús en talan (Aðalstræti 8, Laugavegur 12B).
+- 30.12.2026 · **Brunakerfisteikningar Þingholts (199) og Granda (197) eru sameinaðar í heilar hæðir í appinu**, eins og Miðgarður (192). Tölur og hvaða svæði vantar: Charlize, `scope='kunni'`, `topic='teikningar'`. Blöð 200 („Kjallari“) og 1750 („7. hæð“) eru EKKI ógreindar hæðir: sjá sama stað.
+
+Síðast uppfært: 30.12.2026
 
 ## Lærdómur
 
@@ -293,3 +296,5 @@ Síðast uppfært: 28.12.2026
 - **27.12.2026 (2)** — Plaza (193): 25 smáspennublöð með skynjurum komin í appið („🚨 Skynjarar á teikningu“) og sem PDF til Agnars. 8. hæð vantar blað; vistföng (t.d. 3/14) vantar á 2019-blöðin; teikning ≠ uppsett. Brunakerfisskýrsla 2026 var í drögum hjá manninum á staðnum sama dag — ekki opna þau til prófunar.
 - **28.12.2026** — Plaza: opin atriði (hljóðmæling, neyðarlýsing, teikningar) og nýjustu tölur eru í kúnnaminninu, C#5259–5263. Endurnýjaðu ekki PDF skýrslunnar án orða Agnars: það birtist hótelinu strax.
 - **28.12.2026** — Neyðarlýsing er í þjónustu á þremur húsum (193, 199, 200) en formleg skoðun er hvergi skráð. Staðfestingarskýrslan frá 27.12. er fyrir Þingholt Apartments (nr. 2–4), ekki hótelið (nr. 3–5): hún á ekki heima í svari við máli #2015. [C#5310] [C#5311]
+
+- **30.12.2026** — Samningsskjölin frá 28.12.2026 eru á prófíl hvers staðar (Skjöl, tegund samningur, eitt PDF á stað). Staða þeirra er í kúnnaminninu.

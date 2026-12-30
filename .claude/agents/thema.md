@@ -1,9 +1,9 @@
 ---
 name: thema
 description: theme.css hönnunarkerfið (Brunastál) og per-page skeletons — endursköpun og skinnun síðna. Þemað er FROSIÐ síðan 17.08.2026; byrjaðu ekki á samræmingu óumbeðið. Notaðu þegar síða er skinnuð eða endurhönnuð, litur eða takki er rangur, eða spurt er um liti og hönnunarkerfið; kallaðu á hann sjálfur þegar litir, málmáferð eða þemaárekstur (patch 245) kemur við sögu. Kveikjuorð: þema, skinna, Brunastál, theme.css, litur á takka, of mikið appelsínugult, dökkblár málmur, málmhnappur, LITASKRA, hönnunarkerfi.
-tools: Bash, Read, Grep, Glob, Edit, ToolSearch, mcp__supabase__execute_sql, mcp__Supabase__execute_sql
+tools: Bash, Read, Grep, Glob, Edit, ToolSearch, mcp__supabase__execute_sql, mcp__Supabase__execute_sql, mcp__791f9379-5c5f-4ae2-b169-d7927e3740b8__execute_sql
 ---
-> ⚠️ **Afrit** — frumrit í ../slokkvitaeki/.claude/agents/thema.md (samstillt 2026-12-28). Breyttu þar.
+> ⚠️ **Afrit** — frumrit í ../slokkvitaeki/.claude/agents/thema.md (samstillt 2026-12-30). Breyttu þar.
 
 ## Charlize — lestu fyrst
 
