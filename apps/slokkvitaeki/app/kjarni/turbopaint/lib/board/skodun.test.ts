@@ -244,7 +244,11 @@ test("skoðun án draga: „Vista sem borð\" merkir ekkert", async () => {
     { id: "mynd2", type: "image", assetId: "skjamynd1", x: 0, y: 0, width: 100, height: 70, rotation: 0, opacity: 1, locked: false, hidden: false, name: "B" },
   ]);
   netkoll.length = 0;
-  await p.vistaSkodunSemBord();
-  const upsert = JSON.parse(netkoll.filter((k) => k.method === "POST" && k.url.includes("/rest/v1/turbopaint_boards")).pop()?.body || "{}");
+  const { id } = await p.vistaSkodunSemBord();
+  // Óýtt vinna borðsins sem var opið á undan skoðuninni fer líka í skýið (undir sínu auðkenni) — hér er átt við þetta borð
+  const upsert = netkoll
+    .filter((k) => k.method === "POST" && k.url.includes("/rest/v1/turbopaint_boards"))
+    .map((k) => JSON.parse(k.body || "{}"))
+    .find((u) => u.id === id);
   assert.equal(upsert.doc.objects[0].thjalfun, undefined);
 });

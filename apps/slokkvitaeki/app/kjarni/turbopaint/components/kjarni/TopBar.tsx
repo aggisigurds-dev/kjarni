@@ -35,9 +35,9 @@ import {
   listBoards,
   listBoardsLocal,
   resetBoard,
-  switchBoard,
   type BoardListEntry,
 } from "../../lib/board/persistence";
+import { opnaBordMedSkilabodum } from "../../lib/opnaBord";
 import { skodunBreytt, useSkodun } from "../../lib/board/skodun";
 import { BIRTUSKERPA_KOSTIR, setjaBirtuskerpu, useBirtuskerpa } from "../../lib/board/birtuskerpa";
 import { useBoardStore } from "../../lib/board/store";
@@ -252,7 +252,7 @@ export function TopBar({
                 // Hnappurinn „Sækja fyrir offline" er SYSTKINI Item-sins (absolute), ekki barn — svo smellur á hann loki
                 // ekki valmyndinni (base-ui lokar við val á Item) og notandinn sjái snúninginn → ✓.
                 <div key={b.id} className="relative">
-                  <DropdownMenuItem className="pr-9" onClick={() => maHendaSkodun() && void switchBoard(b.id)}>
+                  <DropdownMenuItem className="pr-9" onClick={() => maHendaSkodun() && void opnaBordMedSkilabodum(b.id)}>
                     <span className="min-w-0 flex-1 truncate">
                       {b.id === getCurrentBoardId() ? "● " : ""}
                       {b.name || "Ónefnt borð"}

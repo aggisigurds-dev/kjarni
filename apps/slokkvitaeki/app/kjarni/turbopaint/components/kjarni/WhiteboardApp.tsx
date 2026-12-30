@@ -63,10 +63,10 @@ import {
   opnaSkodun,
   persistBoard,
   schedulePersist,
-  switchBoard,
   lesaBordDoc,
   vistaSkodunSemBord,
 } from "../../lib/board/persistence";
+import { opnaBordMedSkilabodum } from "../../lib/opnaBord";
 import { appGluggi, saekjaSkjalUrAppi } from "../../lib/board/app-bru";
 import { eiginHlutirBords } from "../../lib/board/eigin-hlutir";
 import { TilBakaIApp } from "./TilBakaIApp";
@@ -397,7 +397,8 @@ export function WhiteboardApp() {
   const opnaVerkefni = useCallback(
     async (id: string) => {
       await bidaHydrunar();
-      if (id !== getCurrentBoardId()) await switchBoard(id);
+      // Náist borðið ekki er forsíðan áfram opin með skilaboðum — fyrra borð er óbreytt undir henni
+      if (id !== getCurrentBoardId() && !(await opnaBordMedSkilabodum(id))) return;
       setHeimaOpin(false);
     },
     [bidaHydrunar]
