@@ -61,8 +61,8 @@ export function Reitur({ heiti, id: fast, children }: { heiti: string; id?: stri
 
 export function Kafli({ titill, hnappur, children, id }: { titill: string; hnappur?: ReactNode; children: ReactNode; id?: string }) {
   return (
-    <section className={s.kort} id={id}>
-      <header className={s.kortHaus}>
+    <section className={`${s.kort} sn-kort`} id={id}>
+      <header className={`${s.kortHaus} sn-kh`}>
         <h2>{titill}</h2>
         {hnappur}
       </header>

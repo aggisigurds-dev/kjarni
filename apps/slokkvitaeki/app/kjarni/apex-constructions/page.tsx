@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Cinzel, Source_Serif_4 } from "next/font/google";
 import ApexcClient from "./ApexcClient";
+import { snLetur } from "@/app/lib/skjalasnid/letur";
+import "@/app/lib/skjalasnid/skjalasnid.css";
 
 const titill = Source_Serif_4({ subsets: ["latin", "latin-ext"], weight: ["600"], variable: "--apexc-titill", display: "swap" });
 const merki = Cinzel({ subsets: ["latin"], weight: ["700"], variable: "--apexc-merki", display: "swap" });
@@ -17,7 +19,7 @@ const TAKA_LYKIL = `try{var m=location.hash.match(/[#&]k=([A-Za-z0-9_-]{32,128})
 
 export default function ApexConstructionsPage() {
   return (
-    <div className={`${titill.variable} ${merki.variable}`}>
+    <div className={`${titill.variable} ${merki.variable} ${snLetur.variable}`}>
       <script dangerouslySetInnerHTML={{ __html: TAKA_LYKIL }} />
       <ApexcClient />
     </div>

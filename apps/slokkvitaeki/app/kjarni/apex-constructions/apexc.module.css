@@ -143,6 +143,17 @@ button.tolu:hover{background:#edf5ff}
 @media(prefers-reduced-motion:reduce){.sida *{transition:none!important}}
 @media print{
  .hlid,.botn,.efst .takki,.ekkiPrenta{display:none!important}.adal{margin:0;padding:0}.innihald{max-width:none;padding:0}.sida{background:#fff;font-size:12px}.kort{box-shadow:none;border-radius:0;break-inside:auto}.vara,.skipting,.lidur{min-height:0;padding:5px 8px;break-inside:avoid}.vara>svg{display:none}
+ /* Efnislistinn prentast í Skjalasniði (app/lib/skjalasnid): hausinn kemur þaðan, svo haus síðunnar, fléttan og takkar tækisins víkja.
+    Röðin á blaðinu: heiti efnis vinstra megin, magn og pakkningar hægra megin */
+ .sida:has(:global(.sn-skjal)){background:none}
+ .sida:has(:global(.sn-skjal)) .efst,.sida:has(:global(.sn-skjal)) .fletta,.sida:has(:global(.sn-skjal)) .simafotur{display:none!important}
+ .sida:has(:global(.sn-skjal)) .innihald,:global(.sn-skjal) .stafli{display:block}
+ :global(.sn-skjal) .vara{display:block;padding:5px 16px;font-size:12px}
+ :global(.sn-skjal) .flokkur+.vara{border-top:0}
+ :global(.sn-skjal) .vara>span:first-child{display:flex;justify-content:space-between;align-items:baseline;gap:18px}
+ :global(.sn-skjal) .vara>span:first-child>br{display:none}
+ :global(.sn-skjal) .vara>span:first-child>.sterkt{min-width:0;font-weight:600;color:#0b1c3d}
+ :global(.sn-skjal) .vara>span:first-child>.mjukt{flex:none;max-width:60%;text-align:right;color:#26385b}
  /* Blað fer oft til birgja: verð og nöfn annarra birgja prentast aldrei, sama hvernig prentað er */
  .verdid,.bodin,.sambandslaust{display:none!important}
 }

@@ -100,7 +100,8 @@ td.sk-stikud i { position: relative; display: block; height: 8px; margin-left: 0
 @media print {
   .aj-top, .sk-stika, .sk-tala input, .sk-ath input, .sk-texti, .sk-haus input[type="date"] { display: none !important; }
   .sk-skjar { display: none !important; }
-  html, body, .aj { background: #fff !important; }
+  html, body { background: #fff !important; }
+  .aj { background: none !important; }   /* grunnlitur blaðsins kemur úr Skjalasniðinu (app/lib/skjalasnid) */
   .sk-prent { display: inline !important; }
   p.sk-prent { display: block !important; }
   b.sk-prent { font-weight: inherit; }
@@ -114,7 +115,6 @@ td.sk-stikud i { position: relative; display: block; height: 8px; margin-left: 0
   .sk-hk-tolur b { font-size: 14pt; }
   .sk-utbod { break-inside: auto; }
   td.sk-stikud i, td.sk-stikud::before, .sk-sum td, .sk-kafli td, .sk-tafla th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  @page { margin: 14mm 12mm; }
 }
 
 /* =====================================================================================================================
@@ -233,7 +233,6 @@ td.sk-stikud i { position: relative; display: block; height: 8px; margin-left: 0
 }
 
 @media print {
-  .aj:has(.sk-v2) { background: #fff !important; }
   .sk-v2 { padding: 0; }
   .sk-rammi { display: block; }
   .sk-blad { box-shadow: none; border-radius: 0; overflow: visible; }
@@ -462,6 +461,116 @@ td.sk-stikud i { position: relative; display: block; height: 8px; margin-left: 0
 @media print { #k-starfsmenn, #k-gaedi { break-inside: avoid-page; } }
 /* Titillinn skarst af í prentun og á mjóum skjá („staða verk“): dálkurinn tók aðeins breidd innihaldsins þegar hetjan er í dálkauppsetningu. */
 @media print { .sk-hetja-v { align-self: stretch; width: 100%; } }
+
+/* =====================================================================================================================
+   Prentun í Skjalasniði (app/lib/skjalasnid, 30.12.2026): blaðið (A4), hausinn með merki Brunahólfs, kortin, töfluhausarnir og
+   röndin neðst koma úr sniðinu. Hér er aðeins það sem er sérstakt fyrir stöðuskýrsluna. Allt er innan @media print og bundið
+   við .sn-skjal: skjámyndin er ósnert. Engin tala er reiknuð hér; þetta er aðeins útlit.
+   ===================================================================================================================== */
+@media print {
+  .sk-v2 .sk-blad { background: none; }
+  .sk-v2 .sn-skjal .sk-hetja { display: none; }   /* sömu gildi standa í haus sniðsins á hverri síðu */
+  .sk-v2 .sn-skjal .sk-efni { padding: 0; }
+
+  /* efst: inngangur vinstra megin og hæðaspjöldin hægra megin; vanti annað hvort standa þau hvort undir öðru */
+  .sk-v2 .sn-skjal .sk-efst > * { margin: 0 0 10px; }
+  .sk-v2 .sn-skjal .sk-efst:has(> .sk-inngangur > p.sk-malsgr:not(:empty)):has(> .sk-haedaspjold) { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; margin: 0 0 10px; break-inside: avoid; }
+  .sk-v2 .sn-skjal .sk-efst:has(> .sk-inngangur > p.sk-malsgr:not(:empty)):has(> .sk-haedaspjold) > * { margin: 0; }
+  .sk-v2 .sn-skjal .sk-efst:has(> .sk-inngangur > p.sk-malsgr:not(:empty)) > .sk-haedaspjold { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sk-les .sn-skjal .sk-inngangur.sn-kort:has(p:empty) { display: block; }   /* línan „verk · Brunahólf ehf“ prentast þótt inngangurinn sé tómur */
+  .sk-v2 .sn-skjal .sk-inngangur p.sk-malsgr { margin: 9px 16px 10px; font-size: 12px; line-height: 1.5; color: var(--sn-texti); }
+  .sk-v2 .sn-skjal .sk-inngangur p.sk-malsgr:empty { display: none !important; }
+
+  /* hæðaspjöld: lítil kort */
+  .sk-v2 .sn-skjal .sk-haedaspjold { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; align-content: start; }
+  .sk-v2 .sn-skjal .sk-haedaspjold > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; align-content: start; gap: 3px 8px; padding: 7px 12px 9px; border: 1px solid var(--sn-lina); border-top: 4px solid var(--sn-or); border-radius: 8px; background: #fff; box-shadow: 0 1px 3px rgba(8, 30, 65, .07); break-inside: avoid; }
+  .sk-v2 .sn-skjal .sk-haedaspjold > div.sk-vidbot { border-right-style: dashed; border-bottom-style: dashed; border-left-style: dashed; }
+  .sk-v2 .sn-skjal .sk-haedaspjold > div > div { display: contents; }
+  .sk-v2 .sn-skjal .sk-haedaspjold span { grid-column: 1 / -1; font-size: 12.5px; line-height: 1.25; font-weight: 600; color: var(--sn-blek); }
+  .sk-v2 .sn-skjal .sk-haedaspjold b { grid-column: 1; font-size: 20px; line-height: 1.1; color: var(--sn-blek); }
+  .sk-v2 .sn-skjal .sk-haedaspjold em { grid-column: 2; grid-row: 2; padding: 1px 8px; border: 1px solid rgba(8, 30, 65, .14); border-radius: 5px; font-size: 10px; font-weight: 600; }
+  .sk-v2 .sn-skjal .sk-haedaspjold > div > i { grid-column: 1 / -1; height: 6px; background: var(--sn-lina2); }
+  .sk-v2 .sn-skjal .sk-haedaspjold u { background: var(--sn-navy); }
+  .sk-v2 .sn-skjal .sk-haedaspjold u.ok { background: #16a34a; }
+  .sk-v2 .sn-skjal .sk-haedaspjold small { grid-column: 1 / -1; font-size: 10.5px; line-height: 1.35; color: var(--sn-dauft); }
+
+  /* kort kaflanna: fyrirsögnin er haus kortsins, töflur og millifyrirsagnir ná þvert yfir, texti fær bil frá brún */
+  .sk-v2 .sn-skjal h2.sn-kh { margin: 0; font-size: 15.5px; }
+  .sk-v2 .sn-skjal .sk-efni > section.sn-kort { overflow: clip; }
+  .sk-v2 .sn-skjal .sk-haed { overflow: visible; break-inside: auto; }   /* hæðartaflan er oftast lengri en síða: hún brotnar milli lína í stað þess að skilja eftir autt pláss */
+  .sk-v2 .sn-skjal .sk-haed td:not(.sk-deild) { break-inside: avoid; }   /* lína klofnar ekki milli síðna; deildarreiturinn (rowspan) má ná yfir síðuskil */
+  .sk-v2 .sn-skjal section.sk-lok:has(> p.sk-malsgr:empty) { display: none; }   /* tóm lokaorð: ekkert autt kort */
+  .sk-v2 .sn-skjal .sk-forsendur ul { margin: 8px 16px 9px; padding-left: 15px; }
+  .sk-v2 .sn-skjal .sk-forsendur li { margin: 2px 0; font-size: 11.5px; line-height: 1.45; color: var(--sn-texti); }
+  .sk-v2 .sn-skjal .sk-forsendur li::marker, .sk-v2 .sn-skjal .sk-gaedi li::marker { color: var(--sn-or); }
+  .sk-v2 .sn-skjal .sk-smatt { max-width: none; margin: 6px 16px 7px; font-size: 10.5px; line-height: 1.45; color: var(--sn-dauft); }
+  .sk-v2 .sn-skjal section.sn-kort > .sk-malsgr, .sk-v2 .sn-skjal #k-starfsmenn .sk-malsgr, .sk-v2 .sn-skjal #k-gaedi .sk-malsgr { max-width: none; margin: 8px 16px; font-size: 12px; line-height: 1.5; color: var(--sn-texti); }
+  .sk-v2 .sn-skjal .sk-gaedi { max-width: none; margin: 6px 16px 10px; padding-left: 15px; font-size: 11.5px; line-height: 1.5; color: var(--sn-texti); }
+  .sk-v2 .sn-skjal .sk-ustikur { margin: 9px 16px 10px; }
+  .sk-v2 .sn-skjal .sk-efnid, .sk-v2 .sn-skjal .sk-vf { padding: 10px 16px; }
+  .sk-v2 .sn-skjal .sk-efnid .sk-smatt, .sk-v2 .sn-skjal .sk-vf .sk-smatt { margin-left: 0; margin-right: 0; }
+  .sk-v2 .sn-skjal .sk-vf-skref { margin-bottom: 12px; gap: 10px 24px; }
+
+  /* töflur: fyrsti og síðasti dálkur í línu við texta kortsins; athugasemdir mega brotna í stað þess að flæða út fyrir blaðið */
+  .sk-v2 .sn-skjal table.sn-tafla { max-width: none; margin: 0; }
+  .sk-v2 .sn-skjal table.sn-tafla th:first-child, .sk-v2 .sn-skjal table.sn-tafla td:first-child { padding-left: 16px; }
+  .sk-v2 .sn-skjal table.sn-tafla th:last-child, .sk-v2 .sn-skjal table.sn-tafla td:last-child { padding-right: 16px; }
+  .sk-v2 .sn-skjal table.sn-tafla th { white-space: normal; vertical-align: bottom; }   /* „Skráð klárað“ og „Eftir (áætlað)“ brotna í tvær línur svo taflan rúmist á kortinu */
+  .sk-v2 .sn-skjal table.sn-tafla td.sk-ath { min-width: 0; overflow-wrap: break-word; font-size: 10.5px; line-height: 1.35; }
+  /* níu dálka taflan „Staða eftir hæð og deild“: þrengri reitir og styttri stika svo athugasemdin rúmist á kortinu */
+  .sk-v2 .sn-skjal .sk-haed table.sn-tafla th { padding-left: 6px; padding-right: 6px; font-size: 9.5px; letter-spacing: .04em; }
+  .sk-v2 .sn-skjal .sk-haed table.sn-tafla td { padding-left: 6px; padding-right: 6px; }
+  .sk-v2 .sn-skjal .sk-haed table.sn-tafla .sk-stikud { width: 64px; }
+  .sk-v2 .sn-skjal .sk-haed table.sn-tafla td.sk-stikud::before { left: 6px; }
+  .sk-v2 .sn-skjal .sk-haed table.sn-tafla th:first-child, .sk-v2 .sn-skjal .sk-haed table.sn-tafla td:first-child { padding-left: 16px; }
+  .sk-v2 .sn-skjal .sk-haed table.sn-tafla th:last-child, .sk-v2 .sn-skjal .sk-haed table.sn-tafla td:last-child { padding-right: 16px; }
+  .sk-v2 .sn-skjal .sk-haed table.sn-tafla tr.sk-undir td.sk-v { padding-left: 18px; }
+  .sk-v2 .sn-skjal table.sn-tafla td.sk-deild { vertical-align: top; background: var(--sn-flotur); border-right: 1px solid var(--sn-lina2); color: var(--sn-blek); }
+  .sk-v2 .sn-skjal table.sn-tafla td.sk-deild small { font-size: 10px; font-weight: 400; color: var(--sn-dauft); }
+  .sk-v2 .sn-skjal table.sn-tafla small { font-size: 10px; color: var(--sn-dauft); }
+  .sk-v2 .sn-skjal tr.sk-kafli td { padding-top: 7px; background: var(--sn-flotur); color: var(--sn-blek); }
+  .sk-v2 .sn-skjal tr.sk-undir td { font-size: 10.5px; color: var(--sn-dauft); }
+  .sk-v2 .sn-skjal td.sk-stikud::before { left: 9px; right: 0; background: var(--sn-lina2); }
+  .sk-v2 .sn-skjal td.sk-stikud i { background: var(--sn-navy); }
+  .sk-v2 .sn-skjal td.sk-stikud i.lagt { background: var(--sn-or); }
+  .sk-v2 .sn-skjal tr.sk-undir td.sk-stikud i { background: #8fa0bb; }
+  .sk-v2 .sn-skjal td.sk-stikud:last-child::before { right: 16px; }
+  .sk-v2 .sn-skjal .sk-fv-tafla { margin: 4px 0 6px; }
+  /* útboðstaflan (11 dálkar): þrengri reitir og heiti verkþáttar brotnar, svo „Mismunur“ og „Athugasemd“ skerist ekki af */
+  .sk-v2 .sn-skjal table.sk-utbod { font-size: 10.5px; }
+  .sk-v2 .sn-skjal table.sk-utbod th { padding-left: 5px; padding-right: 5px; font-size: 9.5px; letter-spacing: .04em; }
+  .sk-v2 .sn-skjal table.sk-utbod td { padding-left: 5px; padding-right: 5px; white-space: normal; }
+  .sk-v2 .sn-skjal table.sk-utbod td.sk-v { min-width: 110px; }
+  .sk-v2 .sn-skjal table.sk-utbod td small { white-space: nowrap; }
+  .sk-v2 .sn-skjal table.sk-utbod th:first-child, .sk-v2 .sn-skjal table.sk-utbod td:first-child { padding-left: 16px; }
+  .sk-v2 .sn-skjal table.sk-utbod th:last-child, .sk-v2 .sn-skjal table.sk-utbod td:last-child { padding-right: 16px; }
+
+  /* Staðan á hæðunum: tölurnar í einni röð, ritið og hver hæð undir dökkblárri millifyrirsögn */
+  .sk-v2 .sn-skjal .sk-hk-tolur { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; margin: 0; padding: 7px 16px 8px; }
+  .sk-v2 .sn-skjal .sk-hk-tolur div, .sk-v2 .sn-skjal .sk-hk-tolur .sk-hk-pros { padding: 0 12px; border: 0; border-left: 1px solid var(--sn-lina); border-radius: 0; background: none; }
+  .sk-v2 .sn-skjal .sk-hk-tolur div:first-child { padding-left: 0; border-left: 0; }
+  .sk-v2 .sn-skjal .sk-hk-tolur span, .sk-v2 .sn-skjal .sk-hk-tolur .sk-hk-pros span { font-size: 11px; color: var(--sn-dauft); }
+  .sk-v2 .sn-skjal .sk-hk-tolur b, .sk-v2 .sn-skjal .sk-hk-tolur .sk-hk-pros b { font-size: 15px; line-height: 1.25; color: var(--sn-blek); }
+  .sk-v2 .sn-skjal .sk-fv { margin: 0; padding: 0 0 4px; border: 0; border-radius: 0; background: none; }
+  .sk-v2 .sn-skjal .sk-fv-haus { display: block; margin: 0; }
+  .sk-v2 .sn-skjal .sk-fv-skyring { padding: 6px 16px 0; font-size: 11px; color: var(--sn-texti); }
+  .sk-v2 .sn-skjal .sk-fv-rit, .sk-v2 .sn-skjal .sk-fv > details { margin: 0 16px; }
+  /* ritið er mælt á skjánum (ResizeObserver keyrir ekki fyrir prentun): í prentun skalast það að kortinu í stað þess að skerast af
+     hægra megin (breiður skjár) eða standa hálft í kortinu (sími); hæðarþakið heldur letrinu hóflegu þegar prentað er úr síma */
+  .sk-v2 .sn-skjal .sk-fv-rit svg { width: 100%; height: auto; max-height: 280px; }
+  .sk-v2 .sn-skjal .sk-fv > details table.sn-tafla th:first-child, .sk-v2 .sn-skjal .sk-fv > details table.sn-tafla td:first-child { padding-left: 9px; }
+  .sk-v2 .sn-skjal .sk-hk-flogg { margin: 8px 16px 4px; }
+  .sk-v2 .sn-skjal .sk-hk-rammi { margin: 0 16px; }
+  .sk-v2 .sn-skjal .sk-hk-skyring { margin: 5px 16px; font-size: 10.5px; color: var(--sn-dauft); }
+  .sk-v2 .sn-skjal .sk-hk-an, .sk-v2 .sn-skjal .sk-hk-hint { margin-left: 16px; margin-right: 16px; }
+  .sk-v2 .sn-skjal .sk-hk-tafla { margin-top: 6px; }
+  /* hæðataflan: reitirnir mega brotna milli prósentu og talna svo dálkurinn „Eftir (áætlað)“ skerist ekki af */
+  .sk-v2 .sn-skjal .sk-hk-tafla th:first-child, .sk-v2 .sn-skjal .sk-hk-tafla td:first-child { width: auto; }
+  .sk-v2 .sn-skjal .sk-hk-tafla td { white-space: normal; padding-left: 6px; padding-right: 6px; }
+  .sk-v2 .sn-skjal .sk-hk-tafla th { padding-left: 6px; padding-right: 6px; }
+  .sk-v2 .sn-skjal .sk-hk-tafla td b { font-size: 11.5px; white-space: nowrap; }
+  .sk-v2 .sn-skjal .sk-hk-tafla td small { white-space: nowrap; }
+}
 @media (max-width: 1100px) { .sk-hetja-v { align-self: stretch; width: 100%; } }
 
 /* Stutt skýrsla (sjálfgefið, 19.11.2026): aðeins tölur og það sem þarf til að lesa þær. „Ítarlegar skýringar og forsendur“ í stillingum sýnir allt. */
@@ -482,10 +591,10 @@ td.sk-stikud i { position: relative; display: block; height: 8px; margin-left: 0
 
 /* =====================================================================================================================
    Fundarblað á sniði verkfundar ÞG (Fundarblad.tsx, ?fundarblad=1). Brotpunktar 980 og 640 eins og aðrir hlutar skýrslunnar;
-   prentun er A4 á breidd (nafngefin síða „fb“) svo hver svæðisblokk haldist heil.
+   prentun er A4 á breidd í Skjalasniði (app/lib/skjalasnid) og hver svæðisblokk helst heil.
    ===================================================================================================================== */
 .aj:has(.fb) { background: #e9f0fa; }
-.fb { --fb-navy: #02193c; --fb-or: #ff6702; --fb-lina: #d8dee9; --fb-dauft: #5b6b84; page: fb; max-width: 1180px; margin: 0 auto; padding: 14px 16px 56px; font-family: var(--font-poppins), system-ui, sans-serif; font-size: 13px; line-height: 1.45; color: #0f1f3a; }
+.fb { --fb-navy: #02193c; --fb-or: #ff6702; --fb-lina: #d8dee9; --fb-dauft: #5b6b84; max-width: 1180px; margin: 0 auto; padding: 14px 16px 56px; font-family: var(--font-poppins), system-ui, sans-serif; font-size: 13px; line-height: 1.45; color: #0f1f3a; }
 .fb h1, .fb h2, .fb h3, .fb h4 { margin: 0; font-weight: 600; }
 .fb-stika { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; background: #fff; border: 1px solid var(--fb-lina); border-radius: 10px; padding: 10px 12px; margin-bottom: 16px; font-size: 12.5px; }
 .fb-stika label { display: inline-flex; gap: 6px; align-items: center; color: var(--fb-dauft); }
@@ -563,7 +672,6 @@ td.sk-stikud i { position: relative; display: block; height: 8px; margin-left: 0
   .fb-nrs { display: inline; font-weight: 600; color: var(--fb-dauft); }
   .fb-sv-lik { padding: 8px 8px 10px; }
 }
-@page fb { size: A4 landscape; margin: 9mm 10mm; }
 @media print {
   .fb { max-width: none; padding: 0; font-size: 9.5pt; }
   .fb-skjar, .fb-in { display: none !important; }
@@ -573,4 +681,36 @@ td.sk-stikud i { position: relative; display: block; height: 8px; margin-left: 0
   .fb-ath { grid-template-columns: 1fr 1fr; }
   .fb-kortin { grid-template-columns: 1fr 1fr; }
   .fb *, .fb { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+  /* Skjalasnið: blaðið (A4 á breidd), hausinn, kortin og töfluhausarnir koma úr sniðinu. Hér er aðeins röðun fundarblaðsins:
+     kort 1 = heildin (stóra talan vinstra megin, hæðakortin hægra megin), kort 2 = svæðin. */
+  .fb .fb-haus { display: none; }   /* sömu orð standa í haus sniðsins á hverri síðu */
+  .fb .sn-hopur.fb-yfir { display: grid; grid-template-columns: 215px minmax(0, 1fr); grid-template-areas: "haus haus" "stor kortin" "strik kortin" ". kortin" "skyring skyring"; gap: 0 14px; padding-bottom: 8px; break-inside: avoid; }
+  .fb .fb-yfir > .fb-titill { display: contents; }
+  .fb .fb-yfir .sn-kh { grid-area: haus; margin-bottom: 9px; }
+  .fb .fb-yfir .sn-kh small { font-size: 11px; color: var(--sn-dauft); }
+  .fb .fb-yfir .fb-stor { grid-area: stor; padding: 4px 0 0 16px; text-align: left; }
+  .fb .fb-yfir .fb-stor b { font-size: 38px; }
+  .fb .fb-yfir .fb-stor small { font-size: 11px; color: var(--sn-dauft); }
+  .fb .fb-yfir .fb-strik { grid-area: strik; margin: 10px 0 0 16px; }
+  .fb .fb-yfir .fb-kortin { grid-area: kortin; gap: 12px; padding-right: 16px; }
+  .fb .fb-yfir .fb-skyring { grid-area: skyring; margin: 8px 16px 0; font-size: 10.5px; color: var(--sn-dauft); }
+  .fb .fb-kort { padding: 0 0 7px; border-color: var(--sn-lina); border-radius: 7px; overflow: clip; }
+  .fb .fb-kort .sn-h3 { margin: 0; padding: 4px 12px; font-size: 12.5px; }
+  .fb .fb-kort .fb-rist { padding: 0 10px; }
+  .fb .fb-rist-r { gap: 3px; margin-top: 3px; }
+  .fb .fb-reitur { min-height: 23px; font-size: 12px; border-radius: 5px; }
+  .fb .fb-tomt { border-radius: 5px; }
+  .fb .sn-kort > .fb-h2 { margin: 0; padding: 6px 16px; border-bottom: 1px solid var(--sn-lina2); font-size: 15.5px; font-weight: 700; }
+  .fb .fb-svaedin > .fb-sv { margin: 8px 12px; border-color: var(--sn-lina); border-radius: 7px; }
+  .fb .fb-sv-haus { gap: 4px 16px; padding: 5px 12px; background: var(--sn-flotur); border-bottom-color: var(--sn-lina2); font-size: 11px; }
+  .fb .fb-id { padding: 1px 10px; border-bottom: 2px solid var(--sn-or); border-radius: 5px; background: var(--sn-haus-litur); font-size: 12px; color: #fff; }
+  .fb .fb-p { font-size: 12px; }
+  .fb .fb-sv-lik { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 0; padding: 0; }
+  .fb .fb-t { font-size: 11.5px; }
+  .fb .fb-t th:first-child, .fb .fb-t td:first-child { padding-left: 12px; white-space: nowrap; }
+  .fb .fb-t td small { font-size: 10px; white-space: nowrap; }   /* „86/104 · 10 opin“ í einni línu: hver svæðisblokk verður lægri */
+  .fb .fb-ath { gap: 10px; padding: 6px 12px 8px; border-left: 1px solid var(--sn-lina2); font-size: 11.5px; }
+  .fb .fb-ath h4 { font-size: 10.5px; }
+  .fb .fb-nedan { max-width: none; margin: 0 2px; font-size: 10px; color: var(--sn-dauft); }
 }

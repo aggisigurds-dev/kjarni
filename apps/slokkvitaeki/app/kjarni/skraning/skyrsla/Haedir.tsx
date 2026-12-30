@@ -146,12 +146,12 @@ function Framvinda({ punktar, haedir, fra, til, onVelja }: { punktar: HkPunktur[
   return (
     <div className="sk-fv">
       <div className="sk-fv-haus">
-        <h3>Framvinda eftir mánuðum <span>kláraðar skráningar · {num(gogn[gogn.length - 1].upps)} alls{anDags ? <i className="sk-itar"> · {num(anDags)} án dagsetningar eru ekki í ritinu</i> : ""}</span></h3>
+        <h3 className="sn-h3">Framvinda eftir mánuðum <span>kláraðar skráningar · {num(gogn[gogn.length - 1].upps)} alls{anDags ? <i className="sk-itar"> · {num(anDags)} án dagsetningar eru ekki í ritinu</i> : ""}</span></h3>
         <div className="sk-fv-skyring">{haedir.map((h) => <span key={h}><i style={{ background: LITUR_H[h] }} />{haedHeiti(h)}</span>)}</div>
       </div>
       <div className="sk-fv-rit" ref={ref} onPointerLeave={() => setYfir(null)}>
         {br > 0 && (
-          <svg width={br} height={H} role="img" aria-label="Kláraðar skráningar á mánuði, staflað eftir hæð">
+          <svg width={br} height={H} viewBox={`0 0 ${br} ${H}`} role="img" aria-label="Kláraðar skráningar á mánuði, staflað eftir hæð">
             {[0, max / 2, max].map((v) => <g key={v}><line x1={V} x2={br - HG} y1={yAf(v)} y2={yAf(v)} stroke={v === 0 ? "#9aa7bd" : "#e7ecf3"} strokeWidth="1" /><text x={V - 6} y={yAf(v) + 4} textAnchor="end" fontSize="11" fill="#5a6882">{num(v)}</text></g>)}
             {gogn.map((d, i) => {
               const x = V + i * skref + (skref - bw) / 2; let y0 = yAf(0);
@@ -180,7 +180,7 @@ function Framvinda({ punktar, haedir, fra, til, onVelja }: { punktar: HkPunktur[
       <p className="sk-smatt sk-skjar sk-gagnv">Smelltu á mánuð til að sjá stöðuna á kortunum eins og hún var í lok hans{til && !fra ? <> · nú sýnt: <b>til og með {manHeiti(til)}</b></> : null}.</p>
       <details className="sk-fv-tafla">
         <summary>Sýna tölurnar í töflu</summary>
-        <table className="sk-tafla">
+        <table className="sk-tafla sn-tafla">
           <thead><tr><th>Mánuður</th>{haedir.map((h) => <th key={h}>{haedHeiti(h)}</th>)}<th>Alls</th><th>Uppsafnað</th></tr></thead>
           <tbody>{gogn.map((d) => <tr key={d.k}><td className="sk-v">{manHeiti(d.k)}</td>{haedir.map((h) => <td key={h}>{d.r[h] ? num(d.r[h]) : ""}</td>)}<td><b>{num(d.alls)}</b></td><td>{num(d.upps)}</td></tr>)}</tbody>
         </table>
@@ -279,7 +279,7 @@ function Haedarkort({ haed, y, punktar, eftir, stada, deildir, stutar, reiturD, 
   const eDeild = (d: string) => eftir.filter((e) => e.deild === d).reduce((a, e) => a + e.n, 0);
   return (
     <div className={`sk-hk-haed${stor ? " stor" : ""}`}>
-      {!stor && <h3>{haedHeiti(haed)} <span>{haus}</span>{onOpna && <button type="button" className="sk-hk-opna sk-skjar sk-gagnv" onClick={() => onOpna(null)} title="Opna hæðina í stórri sýn með síum til hliðar"><Gler />Stór sýn</button>}</h3>}
+      {!stor && <h3 className="sn-h3">{haedHeiti(haed)} <span>{haus}</span>{onOpna && <button type="button" className="sk-hk-opna sk-skjar sk-gagnv" onClick={() => onOpna(null)} title="Opna hæðina í stórri sýn með síum til hliðar"><Gler />Stór sýn</button>}</h3>}
       <div className="sk-hk-flogg">
         {deildir.map((d) => { const r = reiturD(haed, d), p = r.m != null ? pros(r.kl, r.m) : null, c = litur(p); return <button key={d} type="button" className={fDeild === d ? "on" : ""} title={!stor ? `Opna deild ${d} í stórri sýn` : fDeild === d ? "Sýna alla hæðina" : `Stækka deild ${d}`} onClick={() => aDeild(d)} style={{ left: `${GEO[d][0]}%`, width: `${GEO[d][1]}%`, borderColor: c[1], color: c[2], background: c[0] }}><b>Deild {d}{p != null ? ` · ${p} %` : ""}</b><small>{texti(r)}</small>{!stor && onOpna && <Gler />}</button>; })}
       </div>
@@ -347,7 +347,7 @@ function Haedarkort({ haed, y, punktar, eftir, stada, deildir, stutar, reiturD, 
       </div>
       {stutar && stutar.alls > 0 && <p className="sk-hk-skyring sk-hk-stutar"><b>Viðbótarverk, stútar af 5. hæð niður í inntaksrými ({num(stutar.alls)}):</b> {num(stutar.klarad + stutar.opid)} eiga skráningu ({num(stutar.klarad)} kláraðar, {num(stutar.opid)} opnar) · {num(stutar.eftir + stutar.thett + stutar.annad + stutar.ometid)} án skráningar: <span><i className="es" />{num(stutar.eftir)} eftir að þétta</span> <span><i className="et" />{num(stutar.thett)} þéttir í úttekt 11.11.2026, skráningu vantar</span> <span><i className="ev" />{num(stutar.annad)} þar sem stútur er ekki kominn</span> <span><i className="eo" />{num(stutar.ometid)} ómetnir í úttekt.</span> <span className="sk-skjar sk-gagnv">Smelltu á tígul til að sjá stútinn.</span></p>}
       {stor ? <p className="sk-hk-hint">Skrunaðu eða klíptu með tveimur fingrum til að stækka og minnka · dragðu til að færa · smelltu á punkt til að sjá skráninguna · smelltu á deild til að fara að henni</p> : <p className="sk-hk-hint sk-skjar sk-gagnv">Smelltu á punkt til að sjá skráninguna · klíptu með tveimur fingrum, tvísmelltu eða notaðu + til að stækka · dragðu til að færa · stækkunarglerið opnar hæðina eða deildina í stórri sýn</p>}
-      {!stor && <table className="sk-tafla sk-hk-tafla">
+      {!stor && <table className="sk-tafla sn-tafla sk-hk-tafla">
         <thead><tr><th>Deild</th>{HLUTAR.map(([s, nafn]) => <th key={s}>{nafn}</th>)}<th>Deildin</th><th>Opið</th><th>Eftir (áætlað)</th></tr></thead>
         <tbody>
           {deildir.map((d) => { const rd = reiturD(haed, d), pd = rd.m != null ? pros(rd.kl, rd.m) : null; return (

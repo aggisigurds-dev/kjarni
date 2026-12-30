@@ -21,10 +21,28 @@
 .pr-nr { display: inline-block; min-width: 34px; text-align: center; color: #fff; font-weight: 700; border-radius: 3px; padding: 1px 6px; }
 .pr-nr.g { background: #5fc33b; } .pr-nr.y { background: #f5b942; color: #1e1e1e; }
 .pr-myndir img { width: 64px; height: 64px; object-fit: cover; margin: 0 3px 3px 0; border: 1px solid #ddd; }
+/* Prentun: blaðið (A3 á breidd), hausinn, kortin og töfluhausarnir koma úr Skjalasniðinu (app/lib/skjalasnid).
+   Hér er aðeins það sem er sérstakt fyrir hæðarskýrsluna: teikningin vinstra megin, tölurnar og flokkarnir í dálki hægra megin. */
 @media print {
-  @page { size: A3 landscape; margin: 10mm; }
   .noprint { display: none !important; }
-  .pr { padding: 0; max-width: none; }
-  .pr-teikning { break-inside: avoid; }
-  .pr-tafla tr { break-inside: avoid; }
+  .pr { padding: 0; max-width: none; background: none; }
+  .pr .sn-hopur.pr-efst { display: grid; grid-template-columns: minmax(0, 1fr) 290px; grid-template-rows: auto 1fr; grid-template-areas: "teikning tolur" "teikning flokkar"; gap: 10px; margin: 0 0 10px; }
+  .pr .pr-efst > .pr-haus { grid-area: tolur; display: block; margin: 0; padding: 0; border: 0; }
+  .pr .pr-efst > .pr-haus > div:not(.pr-tolur) { display: none; }   /* heiti og undirlína standa í haus sniðsins á hverri síðu */
+  .pr .pr-tolur { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; font-size: 11.5px; }
+  .pr .pr-tolur span { display: flex; flex-direction: column; align-items: center; padding: 6px 4px 7px; border: 1px solid var(--sn-lina); border-radius: 8px; background: #fff; color: var(--sn-dauft); }
+  .pr .pr-tolur b { margin: 0; font-size: 20px; line-height: 1.15; color: var(--sn-blek); }
+  .pr .pr-tolur .g { border-color: #a5d896; background: #eef9ea; }
+  .pr .pr-tolur .y { border-color: #f0d38b; background: #fff8e3; }
+  .pr .pr-efst > .sn-kort { margin: 0; }
+  .pr .pr-efst > .pr-teikning { grid-area: teikning; padding: 10px 12px 6px; break-inside: avoid; }
+  .pr .pr-teikning figcaption { padding: 5px 0 0; background: none; text-align: center; font-size: 11px; color: var(--sn-dauft); }
+  .pr .pr-efst > .pr-flokkar { grid-area: flokkar; }
+  .pr .pr-flokkar table { width: calc(100% - 32px); margin: 5px 16px 8px; border-collapse: collapse; }
+  .pr .pr-flokkar table td { padding: 4px 0; border-bottom: 1px solid var(--sn-lina2); color: var(--sn-texti); }
+  .pr .pr-flokkar table td.t { color: var(--sn-blek); }
+  .pr .pr-tafla tr { break-inside: avoid; }
+  .pr .pr-tafla th:first-child, .pr .pr-tafla td:first-child { padding-left: 16px; }
+  .pr .pr-tafla th:last-child, .pr .pr-tafla td:last-child { padding-right: 16px; }
+  .pr .pr-nr { min-width: 30px; border-radius: 999px; font-size: 10.5px; }
 }

@@ -1,0 +1,76 @@
+/* =====================================================================================================================
+   Skjalasnið: eitt prentútlit fyrir skjöl Kjarna (stöðuskýrsla, fundarblað, hæðarskýrsla, efnislisti).
+   Sama útlit og samningar og tilboð í hinum kerfunum: dökkblár haus með merki og dagsetningarpillu, appelsínugul lína,
+   yfirskrift og titill, hvít kort með appelsínugulri brún, dökkbláir töfluhausar og dökkblá rönd neðst.
+
+   Reglan: ALLT útlit er innan @media print. Á skjá sést ekkert af sniðinu: hausinn og röndin eru falin og umgjörðin
+   (sn-skjal, sn-efni, sn-hopur) hleypir efninu í gegn eins og hún væri ekki til. Prófið skjalasnid.test.ts ver þá reglu.
+
+   Síðan: blaðstærðin og spássían 0 koma frá íhlutnum (Skjalasnid.tsx). Hausinn er table-header-group: vafrinn endurtekur hann
+   efst á hverri síðu og tekur sjálfur frá plássið, hve hár sem titillinn verður. Röndin neðst er föst á hverri síðu og bilið
+   í table-footer-group heldur efninu frá henni.
+
+   Klasar sem skjölin setja á sitt efni (virka aðeins innan .sn-skjal):
+     sn-kort      hvítt kort með appelsínugulri brún                 sn-kh       haus korts (sn-numer bætir við númeri)
+     sn-h3        dökkblá millifyrirsögn þvert yfir kortið           sn-tafla    tafla með dökkbláum haus
+     sn-samtals   samtölulína í töflu                                sn-flokkur  appelsínugul flokkalína
+     sn-inni      efni korts með bili frá brún                       sn-prent    sést aðeins í prentun
+     sn-hopur     umgjörð sem er aðeins til í prentun (á skjá hleypir hún efninu í gegn)
+   ===================================================================================================================== */
+.sn-haus, .sn-botn, .sn-rond, .sn-prent { display: none; }
+.sn-skjal, .sn-efni, .sn-hopur { display: contents; }
+
+@media print {
+  /* --- blaðið: ljósblár grunnur út í brún --- */
+  html:has(.sn-skjal), html:has(.sn-skjal) body { margin: 0 !important; padding: 0 !important; background: #e9f0fa !important; }
+  .sn-skjal {
+    --sn-blek: #0b1c3d; --sn-texti: #26385b; --sn-dauft: #4a5b7a; --sn-navy: #12396c; --sn-navy2: #0b2851; --sn-navy3: #081e41;
+    --sn-or: #ff6702; --sn-or-texti: #b34105; --sn-grunnur: #e9f0fa; --sn-lina: #cdd9ea; --sn-lina2: #e3ebf6; --sn-flotur: #f6faff;
+    --sn-haus-litur: linear-gradient(180deg, #12396c, #0a244a);
+    display: table; table-layout: fixed; width: 100%; margin: 0; border-collapse: separate; border-spacing: 0; counter-reset: sn-kort;
+    font-family: var(--sn-letur), "Poppins", system-ui, sans-serif; font-size: 12px; line-height: 1.35; color: var(--sn-blek); text-align: left;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+
+  /* --- haus: endurtekinn efst á hverri síðu --- */
+  .sn-skjal > .sn-haus { display: table-header-group; break-inside: avoid; }
+  .sn-skjal > .sn-haus::after { content: ""; display: block; height: 12px; }   /* bilið niður að efninu, á hverri síðu */
+  .sn-band { display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; height: 70px; padding: 0 40px; color: #fff; background: linear-gradient(180deg, #12396c, #0b2851 55%, #081e41); border-bottom: 4px solid var(--sn-or); }
+  .sn-merki { display: block; width: auto; height: 44px; margin-left: -8px; }
+  .sn-pilla { padding: 4px 12px; border: 1px solid rgba(255, 138, 31, .65); border-radius: 6px; background: rgba(255, 103, 2, .16); color: #ffd9c0; font-size: 12px; font-weight: 600; letter-spacing: .06em; white-space: nowrap; }
+  .sn-titilrond { display: flex; justify-content: space-between; align-items: flex-end; gap: 28px; padding: 9px 40px; background: #fff; border-bottom: 1px solid var(--sn-lina); }
+  .sn-titill { min-width: 0; }
+  .sn-yfirskrift { font-size: 11.5px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--sn-or-texti); }
+  .sn-heiti { font-size: 27px; line-height: 1.15; font-weight: 700; letter-spacing: -.01em; color: var(--sn-blek); overflow-wrap: break-word; }
+  .sn-haegri { flex: none; max-width: 46%; text-align: right; font-size: 11.5px; line-height: 1.35; color: var(--sn-dauft); font-variant-numeric: tabular-nums; }
+  .sn-haegri b, .sn-haegri span { display: block; }
+  .sn-haegri b { font-size: 13px; font-weight: 600; color: var(--sn-blek); }
+  .sn-haegri b.sn-stort { font-size: 24px; line-height: 1.1; font-weight: 700; }
+  .sn-haegri b i { font-style: normal; }
+
+  /* --- efnið og röndin neðst --- */
+  .sn-skjal > .sn-efni { display: table-cell; padding: 0 40px; vertical-align: top; }
+  .sn-skjal > .sn-botn { display: table-footer-group; break-inside: avoid; }
+  .sn-skjal > .sn-botn > div { height: 22px; }
+  .sn-skjal > .sn-rond { display: block; position: fixed; left: 0; right: 0; bottom: 0; box-sizing: border-box; height: 15px; background: linear-gradient(180deg, #0b2851, #081e41); border-top: 3px solid var(--sn-or); }
+
+  .sn-skjal .sn-prent { display: block; }
+  .sn-skjal .sn-hopur { display: block; }
+
+  /* --- kort --- */
+  .sn-skjal .sn-kort { margin: 0 0 10px; padding: 0; background: #fff; border: 1px solid var(--sn-lina); border-top: 4px solid var(--sn-or); border-radius: 8px; box-shadow: 0 1px 3px rgba(8, 30, 65, .07); overflow: clip; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+  .sn-skjal .sn-kh { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 11px; margin: 0; padding: 6px 16px; border: 0; border-bottom: 1px solid var(--sn-lina2); background: var(--sn-flotur); font-family: inherit; font-size: 15.5px; line-height: 1.25; font-weight: 700; letter-spacing: 0; color: var(--sn-blek); break-inside: avoid; break-after: avoid; }
+  .sn-skjal .sn-kh h2 { margin: 0; font: inherit; letter-spacing: 0; color: inherit; }
+  .sn-skjal .sn-kh small { margin-left: auto; font-size: 11px; font-weight: 400; color: var(--sn-dauft); text-align: right; }
+  .sn-skjal .sn-numer::before { counter-increment: sn-kort; content: counter(sn-kort); flex: none; display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; min-width: 25px; height: 21px; padding: 0 6px; border-bottom: 2px solid var(--sn-or); border-radius: 5px; background: linear-gradient(180deg, #12396c, #092248); color: #fff; font-size: 11.5px; font-weight: 700; }
+  .sn-skjal .sn-inni { margin: 0; padding: 9px 16px 10px; }
+  .sn-skjal .sn-h3 { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 14px; margin: 0; padding: 6px 16px; background: var(--sn-haus-litur); font-family: inherit; font-size: 13.5px; line-height: 1.3; font-weight: 600; letter-spacing: 0; color: #fff; break-inside: avoid; break-after: avoid; }
+  .sn-skjal .sn-h3 span, .sn-skjal .sn-h3 small { font-size: 11px; font-weight: 400; color: #fff; }
+
+  /* --- töflur --- */
+  .sn-skjal table.sn-tafla { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+  .sn-skjal table.sn-tafla th { padding: 5px 9px; border: 0; background: var(--sn-haus-litur); font-size: 10.5px; line-height: 1.25; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #fff; }
+  .sn-skjal table.sn-tafla td { padding: 3.6px 9px; border: 0; border-bottom: 1px solid var(--sn-lina2); color: var(--sn-texti); }
+  .sn-skjal table.sn-tafla tr.sn-samtals td { border-top: 1.5px solid var(--sn-navy2); background: var(--sn-flotur); font-weight: 600; color: var(--sn-blek); }
+  .sn-skjal .sn-flokkur { margin: 0; padding: 9px 16px 5px; border: 0; border-bottom: 1px solid var(--sn-or); background: none; font-size: 11px; line-height: 1.3; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--sn-or-texti); break-inside: avoid; break-after: avoid; }
+}

@@ -9,6 +9,7 @@ import { useEffect, useMemo, useState } from "react";
 import { sb, publicUrl } from "../lib/sb";
 import { lesaSkurd } from "../lib/skurdur";
 import { soekjaSkraningar, soekjaMyndir, soekjaSvor } from "../lib/saekja";
+import Skjalasnid from "@/app/lib/skjalasnid/Skjalasnid";
 
 type Verk = { id: number; heiti: string; heimilisfang: string | null; verkkaupi: string | null };
 type Teikning = { id: number; verk_id: number; heiti: string; haed: string | null; mynd_path: string | null; breidd_px: number | null; haed_px: number | null; skurdur: unknown };
@@ -78,9 +79,13 @@ export default function PrentaClient() {
   const efni = (id: number) => (efniVid.get(id) || []).join(", ");
   const done = synd.filter((x) => x.stada === "done").length;
   const R = Math.max(10, Math.round(W / 140)); // pinnastærð í teikningarpixlum
+  const prentad = dmy(new Date().toISOString().slice(0, 10));
 
+  // Prentunin fer í Skjalasnið (app/lib/skjalasnid): haus sniðsins ber sömu orð og .pr-haus á skjánum, sem er falinn í prentun.
   return (
     <div className="pr">
+      <Skjalasnid snid="a3-langs" yfirskrift="Hæðarskýrsla" titill={<>{verk.heiti} — {teikning.haed || teikning.heiti}</>} pilla={prentad}
+        haegri={<><b>{[verk.heimilisfang, verk.verkkaupi ? `Verkkaupi: ${verk.verkkaupi}` : ""].filter(Boolean).join(" · ")}</b><span>Brunaþéttingar · prentað {prentad}</span></>}>
       <div className="pr-stika noprint">
         <a href={`/kjarni/skraning/vinna?verk=${verk.id}&teikning=${teikning.id}`}>‹ Vinnuútgáfa</a>
         <label>Staða <select value={stada} onChange={(e) => setStada(e.target.value)}><option value="">Allar</option><option value="created">Created</option><option value="done">Done</option></select></label>
@@ -88,10 +93,11 @@ export default function PrentaClient() {
         <button type="button" className="aj-primary" onClick={() => window.print()}>🖨 Prenta / vista PDF</button>
       </div>
 
+      <div className="sn-hopur pr-efst">
       <header className="pr-haus">
         <div>
           <h1>{verk.heiti} — {teikning.haed || teikning.heiti}</h1>
-          <p>{verk.heimilisfang || ""}{verk.verkkaupi ? ` · Verkkaupi: ${verk.verkkaupi}` : ""} · Brunaþéttingar · prentað {dmy(new Date().toISOString().slice(0, 10))}</p>
+          <p>{verk.heimilisfang || ""}{verk.verkkaupi ? ` · Verkkaupi: ${verk.verkkaupi}` : ""} · Brunaþéttingar · prentað {prentad}</p>
         </div>
         <div className="pr-tolur">
           <span><b>{synd.length}</b> skráningar</span>
@@ -100,7 +106,7 @@ export default function PrentaClient() {
         </div>
       </header>
 
-      <figure className="pr-teikning">
+      <figure className="pr-teikning sn-kort">
         <svg viewBox={`0 0 ${W} ${H}`} xmlns="http://www.w3.org/2000/svg">
           {teikning.mynd_path && <image href={publicUrl(teikning.mynd_path)} x={-CX} y={-CY} width={FW} height={FH} />}
           {synd.map((x) => (
@@ -113,14 +119,15 @@ export default function PrentaClient() {
         <figcaption>Gulur = Created · Grænn = Done · númer = raðnúmer skráningar</figcaption>
       </figure>
 
-      <section className="pr-flokkar">
-        <h2>Eftir flokki</h2>
+      <section className="pr-flokkar sn-kort">
+        <h2 className="sn-kh sn-numer">Eftir flokki</h2>
         <table><tbody>{eftirFlokki.map(([k, n]) => <tr key={k}><td>{k}</td><td className="t">{n}</td></tr>)}</tbody></table>
       </section>
+      </div>
 
-      <section>
-        <h2>Skráningar</h2>
-        <table className="pr-tafla">
+      <section className="sn-kort">
+        <h2 className="sn-kh sn-numer">Skráningar</h2>
+        <table className="pr-tafla sn-tafla">
           <thead><tr><th>#</th><th>Flokkur</th><th>Brunamótstaða / efni</th><th>Staða</th><th>Framkvæmt</th><th>Lokið</th><th>Starfsmaður</th><th>Athugasemd</th>{synaMyndir && <th>Myndir</th>}</tr></thead>
           <tbody>
             {synd.map((x) => (
@@ -137,6 +144,7 @@ export default function PrentaClient() {
           </tbody>
         </table>
       </section>
+      </Skjalasnid>
     </div>
   );
 }

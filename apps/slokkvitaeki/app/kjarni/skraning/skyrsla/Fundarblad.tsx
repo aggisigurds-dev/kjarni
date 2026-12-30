@@ -12,6 +12,7 @@
  */
 
 import { useMemo } from "react";
+import Skjalasnid from "@/app/lib/skjalasnid/Skjalasnid";
 
 /** Talning eins hluta: kl = klárað upp að áætlun, m = áætlað (stök verk), opid = skráð í Ajour en ekki klárað. */
 export type FbR = { kl: number; m: number; opid: number };
@@ -69,7 +70,7 @@ function Haedarkort({ haed, svaedi }: { haed: string; svaedi: FbSvaedi[] }) {
   const dalkar: (string | null)[] = ["S1", "S2", null, "S4", "S5"];
   return (
     <div className="fb-kort">
-      <h3>{haed.replace("H", ". hæð")}</h3>
+      <h3 className="sn-h3">{haed.replace("H", ". hæð")}</h3>
       <div className="fb-rist">
         <div className="fb-rist-r fb-rist-hr">
           <span />
@@ -121,8 +122,11 @@ export default function Fundarblad({ svaedi, gogn, onBreyta, onVista, onTilBaka,
   const eftirAaetlun = blokkir.filter((b) => { const a = sv(b.s.id).aaetl; return a != null && b.p != null && b.p < a; }).length;
   const aldur = tolurTil ? Math.floor((Date.now() - Date.parse(`${tolurTil}T12:00:00Z`)) / 86400000) : null;
 
+  // Prentunin fer í Skjalasnið (app/lib/skjalasnid): haus sniðsins ber sömu orð og .fb-haus á skjánum, sem er falinn í prentun.
+  // sn-hopur er umgjörð sem er aðeins til í prentun (kort); á skjá hleypir hún efninu óbreyttu í gegn.
   return (
     <div className="fb">
+      <Skjalasnid snid="a4-langs" yfirskrift="Fundarblað" titill={<>Framvinda verkþátta · {dmy(dags)}</>} pilla={dmy(dags)} haegri={<><b>NLSH · Meðferðarkjarni 5. og 6. hæð</b><span>Brunahólf ehf.</span></>}>
       <div className="fb-stika fb-skjar">
         <button type="button" onClick={onTilBaka}>← Stöðuskýrslan</button>
         <span>{ovistad ? "Óvistaðar breytingar" : "Vistað"}</span>
@@ -144,8 +148,9 @@ export default function Fundarblad({ svaedi, gogn, onBreyta, onVista, onTilBaka,
         <span>NLSH · Meðferðarkjarni 5. og 6. hæð · Brunahólf ehf.</span>
       </header>
 
+      <div className="sn-hopur sn-kort fb-yfir">
       <div className="fb-titill">
-        <div>
+        <div className="sn-kh">
           <h2>10.0 Brunaþéttingar</h2>
           <small>{blokkir.length} svæði · {linur.length} verkliðir · á eftir áætlun á {eftirAaetlun} af {blokkir.length} svæðum{tolurTil ? ` · staða skráninga til ${dmy(tolurTil)}` : ""}</small>
         </div>
@@ -168,7 +173,10 @@ export default function Fundarblad({ svaedi, gogn, onBreyta, onVista, onTilBaka,
         <span>0% – 100% · tölur á korti = raunframvinda hluta deildar (Norður / Miðja / Suður) · deildir frá vinstri: S1, S2, (miðja hússins), S4, S5</span>
       </div>
 
-      <h2 className="fb-h2">Staða og athugasemdir eftir svæðum</h2>
+      </div>
+
+      <div className="sn-hopur sn-kort fb-svaedin">
+      <h2 className="fb-h2 sn-kh">Staða og athugasemdir eftir svæðum</h2>
       {blokkir.map(({ s, alls, an, raf, p }) => {
         const v = sv(s.id), f = fravik(p, v.aaetl), pa = pros(an.kl, an.m), pr = pros(raf.kl, raf.m);
         return (
@@ -182,7 +190,7 @@ export default function Fundarblad({ svaedi, gogn, onBreyta, onVista, onTilBaka,
               {synaSamanburd && <span className="fb-thg">ÞG skráði <Reitur gildi={v.thg ?? undefined} placeholder="–" tegund="number" breidd={54} onChange={(x) => setSv(s.id, { thg: tala(x) })} />{v.thg != null && <i className="fb-pr">%</i>}{v.thg != null && p != null && <i className="fb-mism"> (okkar {p - v.thg > 0 ? "+" : p - v.thg < 0 ? "−" : ""}{Math.abs(p - v.thg)})</i>}</span>}
             </div>
             <div className="fb-sv-lik">
-              <table className="fb-t">
+              <table className="fb-t sn-tafla">
                 <thead><tr><th>Nr.</th><th>Verkliður</th>{HLUTAR.map((h) => <th key={h} className="n">{h}</th>)}<th className="n">Alls</th></tr></thead>
                 <tbody>
                   <tr className="fb-hv"><td /><td>Framvinda eftir svæðum</td>{alls.map((r, i) => <td key={i} className="n" style={{ background: litur(pros(r.kl, r.m)) }}><b>{pTexti(pros(r.kl, r.m))}</b></td>)}<td className="n" style={{ background: litur(p) }}><b>{pTexti(p)}</b></td></tr>
@@ -206,6 +214,7 @@ export default function Fundarblad({ svaedi, gogn, onBreyta, onVista, onTilBaka,
           </section>
         );
       })}
+      </div>
 
       <p className="fb-nedan">
         Raun = klárað af áætluðum stökum verkum í Ajour, sama talning og í stöðuskýrslunni; áætlunin ber {alag} % álag. Undir prósentunni stendur klárað/áætlað; „opin“ eru færslur sem eru skráðar í Ajour en ekki merktar kláraðar.
@@ -213,6 +222,7 @@ export default function Fundarblad({ svaedi, gogn, onBreyta, onVista, onTilBaka,
         Áætl. er framvinda skv. verkáætlun ÞG (v.3) á svæðinu. Gólf 5. hæðar (milliloft sem unnin eru neðan frá á 4. hæð{golf ? `, ${num(golf.kl)} af ${num(golf.m)} lokið` : ""}) er ekki með.
         {tolurTil ? ` Staða skráninga í Ajour til og með ${dmy(tolurTil)}.` : ""}
       </p>
+      </Skjalasnid>
     </div>
   );
 }

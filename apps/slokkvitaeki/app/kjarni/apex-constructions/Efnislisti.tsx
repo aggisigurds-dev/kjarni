@@ -6,6 +6,7 @@ import { Kafli } from "./hlutar";
 import type { EfnisThorf } from "./lib/reikna";
 import { dagur, kr, krEin, krUm, magnTexti, pakkaTexti } from "./lib/tolur";
 import { useApexc } from "./samhengi";
+import Skjalasnid from "@/app/lib/skjalasnid/Skjalasnid";
 import s from "./apexc.module.css";
 
 /** Efnisþörfin án verða og án birgja: það sem er sent til að biðja um tilboð. */
@@ -37,6 +38,7 @@ export default function Efnislisti() {
 
   if (!n.efni.length) return <p className={`${s.kort} ${s.tomt}`}>Enginn verkliður er með efni enn. Veldu útfærslu á liðunum í Verkliðum.</p>;
   return (
+    <Skjalasnid snid="a4" yfirskrift="Efnislisti" titill={verk.heiti}>
     <div className={s.stafli}>
       <section className={`${s.kort} ${s.kortEfni} ${s.ekkiPrenta}`}>
         <h3>Biðja um tilboð</h3>
@@ -52,7 +54,7 @@ export default function Efnislisti() {
           const l = n.efni.filter((e) => e.efni.flokkur === f), alls = l.reduce((a, e) => a + (e.alls ?? 0), 0);
           return (
             <div key={f}>
-              <div className={s.flokkur}>{f}<span className={s.verdid}>{alls ? krUm(alls) : ""}</span></div>
+              <div className={`${s.flokkur} sn-flokkur`}>{f}<span className={s.verdid}>{alls ? krUm(alls) : ""}</span></div>
               {l.map((e) => <Vara key={e.efni.id} e={e} opid={opid === e.efni.id} opna={() => setOpid(opid === e.efni.id ? null : e.efni.id)} />)}
             </div>
           );
@@ -66,6 +68,7 @@ export default function Efnislisti() {
         </div>
       ) : null}
     </div>
+    </Skjalasnid>
   );
 }
 

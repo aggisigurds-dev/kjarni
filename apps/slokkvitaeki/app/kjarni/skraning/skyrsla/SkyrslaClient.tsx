@@ -15,6 +15,7 @@ import { sb } from "../lib/sb";
 import Haedir, { haedHeiti, haedUndir, type HkPunktur, type HkEftir, type HkStutar, type HkYfirlit } from "./Haedir";
 import { Efni, Verkferli, type EfniGogn } from "./Efni";
 import Fundarblad, { type FbSvaedi, type FundarGogn } from "./Fundarblad";
+import Skjalasnid from "@/app/lib/skjalasnid/Skjalasnid";
 
 type Verk = { id: number; heiti: string };
 type Flokkur = { id: number; heiti: string };
@@ -529,6 +530,10 @@ export default function SkyrslaClient() {
         </div>
       </aside>
       <div className="sk-blad">
+      {/* Prentunin fer í Skjalasnið (app/lib/skjalasnid): haus sniðsins ber sömu gildi og .sk-hetja á skjánum, sem er falin í prentun.
+          Klasarnir sn-kort, sn-kh, sn-h3, sn-tafla og sn-samtals hér að neðan hafa aðeins áhrif í prentun. */}
+      <Skjalasnid snid="a4" yfirskrift={<>Stöðuskýrsla · {dagsTexti}</>} titill={gogn.heiti ?? "Brunaþéttingar — staða verks"} pilla={dmy(dags)}
+        haegri={<><b className="sn-stort">{pros(alls.klar, alls.mark)}<i> %</i></b><span>{num(alls.klar)} af áætluðum {num(alls.mark)} stökum verkum</span></>}>
       <header className="sk-hetja">
         <div className="sk-hetja-v">
           <div className="sk-kicker">Stöðuskýrsla · {dagsTexti}</div>
@@ -539,10 +544,14 @@ export default function SkyrslaClient() {
       </header>
       <nav className="sk-yfirlit sk-skjar sk-gagnv" aria-label="Efnisyfirlit">{AKKERI.filter((a) => synaKafla(a[2])).map(([id, nafn]) => <a key={id} href={`#${id}`}>{nafn}</a>)}</nav>
       <div className="sk-efni">
-      {synaKafla("texti") && <div className="sk-inngangur">
+      {/* Línan „verk · Brunahólf ehf“ stendur í hetjunni á skjánum; í prentun er hún haus inngangskortsins og prentast einu sinni.
+          sn-hopur er umgjörð sem er aðeins til í prentun (inngangur vinstra megin, hæðaspjöld hægra megin); á skjá hleypir hún efninu í gegn. */}
+      <div className="sn-hopur sk-efst">
+      {synaKafla("texti") ? <div className="sk-inngangur sn-kort">
+        <div className="sn-kh sn-prent">{verk?.heiti} · Brunahólf ehf</div>
         <textarea className="sk-texti" rows={3} placeholder="Inngangur / samantekt (valfrjálst) …" value={gogn.inngangur ?? sjInngangur()} onChange={(e) => breyta({ inngangur: e.target.value })} />
         <p className="sk-prent sk-malsgr">{gogn.inngangur ?? sjInngangur()}</p>
-      </div>}
+      </div> : <div className="sn-kort sn-prent"><div className="sn-kh">{verk?.heiti} · Brunahólf ehf</div></div>}
       {synaKafla("spjold") && <div className="sk-haedaspjold" id="k-yfirlit">
         {haedaspjold.map((h) => <div key={h.haed}>
           <div><span>{haedHeiti(h.haed)}</span><em className={h.p >= 95 ? "ok" : h.p >= 75 ? "vinna" : "eftir"}>{h.klar >= h.mark ? "Lokið" : h.p >= 95 ? "Á lokastigi" : "Í vinnslu"}</em></div>
@@ -557,9 +566,10 @@ export default function SkyrslaClient() {
           <small>{num(stutaspjald.heildKlar)} af {num(stutaspjald.heildAlls)} stökum verkum.<br />{gogn.itarlegt && stutaspjald.alls ? <>Stútar af 5. hæð niður í inntaksrými 4. hæðar: {num(stutaspjald.klar)} af {num(stutaspjald.alls)} þéttir · {num(stutaspjald.opid)} skráðir, ekki kláraðir · {num(stutaspjald.an)} án skráningar{stutaspjald.ekkiKominn ? ` (þar af ${num(stutaspjald.ekkiKominn)} stútar ekki komnir)` : ""}.<br /></> : null}{gogn.itarlegt && stutaspjald.nytt.alls ? <>Nýtt viðbótarverk: {num(stutaspjald.nytt.klar)} af {num(stutaspjald.nytt.alls)} gólfgötum þétt · {num(stutaspjald.nytt.opid)} skráð, ekki kláruð{stutaspjald.nytt.an ? ` · ${num(stutaspjald.nytt.an)} án skráningar` : ""}.<br /></> : null}Innifalið í gólfi 5. hæðar.</small>
         </div>}
       </div>}
+      </div>
 
-      {synaKafla("forsendur") && <div className="sk-forsendur">
-        <h2>{gogn.itarlegt ? "Forsendur og fyrirvarar" : "Um tölurnar"}</h2>
+      {synaKafla("forsendur") && <div className="sk-forsendur sn-kort">
+        <h2 className="sn-kh sn-numer">{gogn.itarlegt ? "Forsendur og fyrirvarar" : "Um tölurnar"}</h2>
         <ul>
           <li><b>Gögnin:</b> skráningar Brunahólfs í Ajour. Hver þétting er skráð með staðsetningu á teikningu, flokki, starfsmanni, dagsetningu og að jafnaði myndum.{nyjast ? ` Nýjasta kláraða skráning í þessari skýrslu er frá ${dmy(nyjast)}.` : ""}</li>
           <li><b>Einingar:</b> tölur eru stök verk, þ.e. þétting öðrum megin við vegg. Tvö stök verk eru ein lokun; í gólfi er eitt verk ein þétting.</li>
@@ -573,16 +583,16 @@ export default function SkyrslaClient() {
         </ul>
       </div>}
       {synaKafla("kort") && yfirlit.length > 0 && (
-        <section id="k-haedir">
-          <h2>Staðan á hæðunum <small>Hver punktur er ein skráning á sínum stað · deildir skiptar í Norðurhlið, Center og Suðurhlið</small></h2>
+        <section id="k-haedir" className="sn-kort">
+          <h2 className="sn-kh sn-numer">Staðan á hæðunum <small>Hver punktur er ein skráning á sínum stað · deildir skiptar í Norðurhlið, Center og Suðurhlið</small></h2>
           <Haedir synaFramvindu={synaKafla("framvinda")} yfirlit={yfirlit} punktar={hkPunktar} eftir={hkEftir} stutar={hkStutar} hopar={hkHopar} starfsmenn={starfsmenn} log={log} opidAnStadar={taln.utan - taln.utanDone + faldarAnT.n - faldarAnT.done} markDeild={markDeild} markHluta={markmidHluta} />
         </section>
       )}
 
       {synaKafla("flokkar") && (
-        <section id="k-flokkar">
-          <h2>Heild eftir flokkum <small>Allar hæðir og deildir · áætlað er summa deildanna</small></h2>
-          <table className="sk-tafla sk-flokkar">
+        <section id="k-flokkar" className="sn-kort">
+          <h2 className="sn-kh sn-numer">Heild eftir flokkum <small>Allar hæðir og deildir · áætlað er summa deildanna</small></h2>
+          <table className="sk-tafla sn-tafla sk-flokkar">
             <thead><tr><th>Flokkur</th><th>Klárað</th><th>Opið</th><th>Áætlað</th><th>%</th><th className="sk-stikud">Staða</th></tr></thead>
             <tbody>
               {flokkaheild.map((x) => {
@@ -594,21 +604,21 @@ export default function SkyrslaClient() {
                 return (
                 <tr key={x.k}><td className="sk-v"><b>{x.nafn}</b></td><td>{num(x.done)}{mLok != null ? ` · ${metrar(mLok)} m` : ""}</td><td>{x.open ? num(x.open) : ""}</td><td>{mLok != null && um ? `${num(um.magn)} m` : x.mark ? num(x.mark) : "—"}</td><td><b>{p == null ? "—" : `${p} %`}</b></td><td className="sk-stikud">{p == null ? null : <i style={{ width: `${p}%` }} className={p < 75 ? "lagt" : ""} />}</td></tr>
               ); })}
-              <tr className="sk-sum"><td className="sk-v">Heild með áætlun</td><td>{num(alls.klar)}</td><td></td><td>{num(alls.mark)}</td><td>{pros(alls.klar, alls.mark)} %</td><td className="sk-stikud"><i style={{ width: `${pros(alls.klar, alls.mark)}%` }} /></td></tr>
+              <tr className="sk-sum sn-samtals"><td className="sk-v">Heild með áætlun</td><td>{num(alls.klar)}</td><td></td><td>{num(alls.mark)}</td><td>{pros(alls.klar, alls.mark)} %</td><td className="sk-stikud"><i style={{ width: `${pros(alls.klar, alls.mark)}%` }} /></td></tr>
             </tbody>
           </table>
         </section>
       )}
 
-      <section id="k-tolur" className={synaKafla("tafla") ? "" : "sk-falinn"}>
-        <h2>Staða eftir hæð og deild</h2>
+      <section id="k-tolur" className={`sn-kort${synaKafla("tafla") ? "" : " sk-falinn"}`}>
+        <h2 className="sn-kh sn-numer">Staða eftir hæð og deild</h2>
         <p className="sk-smatt">Tölur eru stök verk eins og þau eru skráð. Heild: <b>{num(alls.klar)}</b> af <b>{num(alls.mark)}</b> = <b>{pros(alls.klar, alls.mark)} %</b>.<span className="sk-skjar"> Reitirnir Klárað og Áætlað eru breytanlegir; tómur reitur notar reiknaða gildið.</span></p>
         {radir.map((r) => {
           const hs = summa(r.deildir.flatMap((d) => d.hopar));
           return (
             <div key={r.haed} className="sk-haed">
-              <h3>{haedHeiti(r.haed)} <span>{haedUndir(r.haed) ? `${haedUndir(r.haed)} · ` : ""}{num(hs.klar)} af {num(hs.mark)} · {pros(hs.klar, hs.mark)} %</span></h3>
-              <table className="sk-tafla">
+              <h3 className="sn-h3">{haedHeiti(r.haed)} <span>{haedUndir(r.haed) ? `${haedUndir(r.haed)} · ` : ""}{num(hs.klar)} af {num(hs.mark)} · {pros(hs.klar, hs.mark)} %</span></h3>
+              <table className="sk-tafla sn-tafla">
                 <thead><tr><th>Deild</th><th>Flokkur</th><th>Skráð klárað</th><th>Opið</th><th>Klárað</th><th>Áætlað</th><th>%</th><th className="sk-stikud">Staða</th><th>Athugasemd</th></tr></thead>
                 <tbody>
                   {r.deildir.map((d) => {
@@ -632,7 +642,7 @@ export default function SkyrslaClient() {
                           </tr>
                         )) : []),
                       ]),
-                      <tr key={d.deild + "-s"} className="sk-sum"><td className="sk-v">{d.deild === "—" ? "Án deildar alls" : `Deild ${d.deild} alls`} · {haedHeiti(r.haed)}</td><td></td><td></td><td>{ds.mark ? num(ds.klar) : "—"}</td><td>{ds.mark ? num(ds.mark) : "—"}</td><td>{ds.mark ? `${pros(ds.klar, ds.mark)} %` : "—"}</td><td className="sk-stikud">{ds.mark ? <i style={{ width: `${pros(ds.klar, ds.mark)}%` }} /> : null}</td><td></td></tr>,
+                      <tr key={d.deild + "-s"} className="sk-sum sn-samtals"><td className="sk-v">{d.deild === "—" ? "Án deildar alls" : `Deild ${d.deild} alls`} · {haedHeiti(r.haed)}</td><td></td><td></td><td>{ds.mark ? num(ds.klar) : "—"}</td><td>{ds.mark ? num(ds.mark) : "—"}</td><td>{ds.mark ? `${pros(ds.klar, ds.mark)} %` : "—"}</td><td className="sk-stikud">{ds.mark ? <i style={{ width: `${pros(ds.klar, ds.mark)}%` }} /> : null}</td><td></td></tr>,
                     ] : null;
                   })}
                 </tbody>
@@ -644,35 +654,35 @@ export default function SkyrslaClient() {
       </section>
 
       {aukaRadir.length > 0 && synaKafla("aukaverk") && (
-        <section>
-          <h2>Aukaverk</h2>
+        <section className="sn-kort">
+          <h2 className="sn-kh sn-numer">Aukaverk</h2>
           <p className="sk-smatt">Skráningar á teikningunni „{[...aukaTeikn.values()].map((n) => n.replace(/\.(jpe?g|png|pdf)$/i, "")).join("“, „")}“ í Ajour: <b>{num(aukaAlls.done)}</b> kláraðar{aukaAlls.open ? <> og {num(aukaAlls.open)} opnar</> : null}. Þær eru ekki í stöðutöflunum að ofan{gogn.aukaverk_med ? ", en teljast með í samanburði við útboð" : " og teljast ekki með í samanburði við útboð"}.<span className="sk-skjar"> <label className="sk-val"><input type="checkbox" checked={!!gogn.aukaverk_med} onChange={(e) => breyta({ aukaverk_med: e.target.checked || undefined })} /> Telja aukaverk með í útboðssamanburði</label></span></p>
-          <table className="sk-tafla sk-auka">
+          <table className="sk-tafla sn-tafla sk-auka">
             <thead><tr><th>Hópur</th><th>Flokkur</th><th>Klárað</th><th>Opið</th></tr></thead>
             <tbody>
               {aukaRadir.map((r) => <tr key={r.heiti}><td className="sk-v">{r.hopur}</td><td className="sk-v">{r.heiti}</td><td>{num(r.done)}</td><td>{r.open ? num(r.open) : ""}</td></tr>)}
-              <tr className="sk-sum"><td className="sk-v">Aukaverk alls</td><td></td><td>{num(aukaAlls.done)}</td><td>{aukaAlls.open ? num(aukaAlls.open) : ""}</td></tr>
+              <tr className="sk-sum sn-samtals"><td className="sk-v">Aukaverk alls</td><td></td><td>{num(aukaAlls.done)}</td><td>{aukaAlls.open ? num(aukaAlls.open) : ""}</td></tr>
             </tbody>
           </table>
         </section>
       )}
 
       {taln.utan > 0 && synaKafla("anstadar") && (
-        <section id="k-anstadar">
-          <h2>Skráningar án teikningar <small>„Registrations without drawing“ í Ajour · færslur sem verður eytt</small></h2>
+        <section id="k-anstadar" className="sn-kort">
+          <h2 className="sn-kh sn-numer">Skráningar án teikningar <small>„Registrations without drawing“ í Ajour · færslur sem verður eytt</small></h2>
           <p className="sk-smatt"><b>{num(taln.utan)}</b> skráningar í Ajour eru ekki settar á teikningu: {num(taln.utan - taln.utanDone)} opnar og {num(taln.utanDone)} merktar kláraðar. Þetta eru vinnufærslur sem Brunahólf eyðir úr Ajour; þær eru ekki óunnið verk og teljast hvorki á kortunum né í tölum hæðanna.</p>
-          <table className="sk-tafla sk-auka">
+          <table className="sk-tafla sn-tafla sk-auka">
             <thead><tr><th>Flokkur</th><th>Klárað</th><th>Opið</th><th>Alls</th></tr></thead>
             <tbody>
               {utanRadir.map((r) => <tr key={r.heiti}><td className="sk-v">{r.heiti}</td><td>{r.done ? num(r.done) : ""}</td><td>{r.open ? num(r.open) : ""}</td><td>{num(r.done + r.open)}</td></tr>)}
-              <tr className="sk-sum"><td className="sk-v">Án teikningar alls</td><td>{num(taln.utanDone)}</td><td>{num(taln.utan - taln.utanDone)}</td><td>{num(taln.utan)}</td></tr>
+              <tr className="sk-sum sn-samtals"><td className="sk-v">Án teikningar alls</td><td>{num(taln.utanDone)}</td><td>{num(taln.utan - taln.utanDone)}</td><td>{num(taln.utan)}</td></tr>
             </tbody>
           </table>
         </section>
       )}
 
-      <section id="k-utbod" className={synaKafla("utbod") ? "" : "sk-falinn"}>
-        <h2>Samanburður við upprunalegt útboð <small>Lokið í einingum tilboðs · strikið er útboðsmagnið</small></h2>
+      <section id="k-utbod" className={`sn-kort${synaKafla("utbod") ? "" : " sk-falinn"}`}>
+        <h2 className="sn-kh sn-numer">Samanburður við upprunalegt útboð <small>Lokið í einingum tilboðs · strikið er útboðsmagnið</small></h2>
         <div className="sk-ustikur">
           {utbodStikur.map((u) => <div key={u.nr}>
             <span>{u.nr}</span>
@@ -681,7 +691,7 @@ export default function SkyrslaClient() {
           </div>)}
         </div>
         <p className="sk-smatt">Skráð stök verk eru kláraðar skráningar í öllu verkinu{aukaRadir.length && !gogn.aukaverk_med ? ", án aukaverka" : ""}. Lokið = stök verk ÷ „stök per ein." (tvö stök verk eru ein lokun; gólfgöt eitt).<span className="sk-skjar"> Gildandi magn, stök per ein., Lokið og athugasemd eru breytanleg.</span></p>
-        <table className="sk-tafla sk-utbod">
+        <table className="sk-tafla sn-tafla sk-utbod">
           <thead><tr><th>Nr.</th><th>Verkþáttur</th><th>Ein.</th><th>Útboð</th><th>Gildandi magn</th><th>Skráð stök verk</th><th>Stök per ein.</th><th>Lokið</th><th>% af magni</th><th>Mismunur</th><th>Athugasemd</th></tr></thead>
           <tbody>
             {utbod.map((u) => [
@@ -703,30 +713,30 @@ export default function SkyrslaClient() {
       </section>
 
       {synaKafla("efni") && (
-        <section id="k-efni">
-          <h2>Efni og kerfi <small>Brunaþéttiefnin sem notuð eru í verkinu</small></h2>
+        <section id="k-efni" className="sn-kort">
+          <h2 className="sn-kh sn-numer">Efni og kerfi <small>Brunaþéttiefnin sem notuð eru í verkinu</small></h2>
           <Efni />
         </section>
       )}
 
       {synaKafla("verkferli") && (
-        <section id="k-verkferli">
-          <h2>Verkferli <small>Frá skoðun gats að skráðri og staðfestri þéttingu</small></h2>
+        <section id="k-verkferli" className="sn-kort">
+          <h2 className="sn-kh sn-numer">Verkferli <small>Frá skoðun gats að skráðri og staðfestri þéttingu</small></h2>
           <Verkferli gogn={gogn} onChange={breyta} les={les} />
         </section>
       )}
 
       {synaKafla("starfsmenn") && (
-        <section id="k-starfsmenn">
-          <h2>Starfsmenn og þjálfun <small>Þeir sem hafa unnið við brunaþéttingarnar samkvæmt skráningum</small></h2>
+        <section id="k-starfsmenn" className="sn-kort">
+          <h2 className="sn-kh sn-numer">Starfsmenn og þjálfun <small>Þeir sem hafa unnið við brunaþéttingarnar samkvæmt skráningum</small></h2>
           {!gogn.starfsmenn_ok && <p className="sk-vf-drog sk-skjar"><b>Drög.</b> Textinn um þjálfun er tillaga sem á eftir að yfirfara.{!les && <span className="sk-skjar"> Leiðréttu hann og hakaðu við þegar hann er réttur. <label className="sk-val"><input type="checkbox" checked={false} onChange={() => breyta({ starfsmenn_ok: true })} /> Yfirfarið</label></span>}</p>}
           {!les && <textarea className="sk-texti" rows={3} value={gogn.thjalfun ?? SJ_THJALFUN} onChange={(e) => breyta({ thjalfun: e.target.value })} aria-label="Texti um námskeið og þjálfun" />}
           <p className={`sk-malsgr${les ? "" : " sk-prent"}`}>{gogn.thjalfun ?? SJ_THJALFUN}</p>
-          <table className="sk-tafla sk-starfs">
+          <table className="sk-tafla sn-tafla sk-starfs">
             <thead><tr><th>Starfsmaður</th><th>Kláruð stök verk</th><th>Fyrsta skráning</th><th>Síðasta skráning</th></tr></thead>
             <tbody>
               {starfsTafla.map((r) => <tr key={r.id}><td className="sk-v">{r.nafn}</td><td>{num(r.n)}</td><td>{manAr(r.fra)}</td><td>{manAr(r.til)}</td></tr>)}
-              <tr className="sk-sum"><td className="sk-v">Alls {starfsTafla.filter((r) => r.id).length} starfsmenn</td><td>{num(starfsTafla.reduce((a, r) => a + r.n, 0))}</td><td /><td /></tr>
+              <tr className="sk-sum sn-samtals"><td className="sk-v">Alls {starfsTafla.filter((r) => r.id).length} starfsmenn</td><td>{num(starfsTafla.reduce((a, r) => a + r.n, 0))}</td><td /><td /></tr>
               {/* Sundurliðun svo summan stemmi við forsíðuna: innan áætlunar = sama tala og þar (Anni #1686, nr. 2). */}
               <tr><td className="sk-v">þar af innan áætlunar</td><td>{num(alls.klar)}</td><td /><td /></tr>
               <tr><td className="sk-v">þar af utan áætlunar (raufar við kantaða stokka o.fl.)</td><td>{num(Math.max(0, starfsTafla.reduce((a, r) => a + r.n, 0) - alls.klar))}</td><td /><td /></tr>
@@ -738,8 +748,8 @@ export default function SkyrslaClient() {
       )}
 
       {synaKafla("gaedi") && (
-        <section id="k-gaedi">
-          <h2>Gæði og eftirlit <small>Hvernig hver þétting er skjalfest</small></h2>
+        <section id="k-gaedi" className="sn-kort">
+          <h2 className="sn-kh sn-numer">Gæði og eftirlit <small>Hvernig hver þétting er skjalfest</small></h2>
           {!gogn.gaedi_ok && <p className="sk-vf-drog sk-skjar"><b>Drög.</b> Textinn hér að neðan er tillaga sem á eftir að yfirfara.{!les && <span className="sk-skjar"> Leiðréttu hann og hakaðu við þegar hann er réttur. <label className="sk-val"><input type="checkbox" checked={false} onChange={() => breyta({ gaedi_ok: true })} /> Yfirfarið</label></span>}</p>}
           {!les && <textarea className="sk-texti" rows={4} value={gogn.gaedi ?? SJ_GAEDI} onChange={(e) => breyta({ gaedi: e.target.value })} aria-label="Texti um gæði og eftirlit" />}
           <p className={`sk-malsgr${les ? "" : " sk-prent"}`}>{gogn.gaedi ?? SJ_GAEDI}</p>
@@ -752,11 +762,12 @@ export default function SkyrslaClient() {
         </section>
       )}
 
-      <section className={synaKafla("texti") ? "" : "sk-falinn"}>
+      <section className={`sn-kort sk-lok${synaKafla("texti") ? "" : " sk-falinn"}`}>
         <textarea className="sk-texti" rows={3} placeholder="Lokaorð / næstu skref (valfrjálst) …" value={gogn.lok ?? SJ_LOK} onChange={(e) => breyta({ lok: e.target.value })} />
         <p className="sk-prent sk-malsgr">{gogn.lok ?? SJ_LOK}</p>
       </section>
       </div>
+      </Skjalasnid>
       </div>
       </div>
     </div>
