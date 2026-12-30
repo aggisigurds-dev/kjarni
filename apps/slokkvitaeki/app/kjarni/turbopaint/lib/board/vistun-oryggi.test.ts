@@ -59,6 +59,7 @@ async function keyra() {
 type Rod = { id: string; name: string; doc: BoardDocument; deleted: boolean; updated_at: string };
 const sky = new Map<string, Rod>();
 let postBregst = false;
+let aMilli: (() => void) | null = null;
 const beidnir: { m: string; keepalive: boolean }[] = [];
 globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = new URL(input instanceof Request ? input.url : String(input));
@@ -66,12 +67,20 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   if (!url.pathname.endsWith("/turbopaint_boards")) return new Response("[]", { headers: h });
   beidnir.push({ m, keepalive: !!init?.keepalive });
   const p = url.searchParams;
-  const val = [...sky.values()].filter((r) => {
+  const sia = () => [...sky.values()].filter((r) => {
     const id = p.get("id"), kl = p.get("updated_at"), eytt = p.get("deleted");
     return (!id || "eq." + r.id === id) && (!kl || Date.parse(kl.slice(3)) === Date.parse(r.updated_at)) && (!eytt || eytt === "eq." + r.deleted);
   });
+  let val = sia();
   if (m === "GET") return new Response(JSON.stringify(val), { headers: h });
   if (postBregst) throw new TypeError("Failed to fetch");
+  if (aMilli) {
+    // Annað tæki nær að vista eftir að röðin var lesin en áður en þessi skrif lenda
+    const f = aMilli;
+    aMilli = null;
+    f();
+    val = sia();
+  }
   const body = JSON.parse(String(init?.body)) as Rod;
   if (m === "POST") sky.set(body.id, body);
   else val.forEach((r) => Object.assign(r, body));
@@ -88,6 +97,7 @@ const seinna = (s = 0) => new Date(Date.now() + 60_000 + s).toISOString();
 
 beforeEach(() => {
   postBregst = false;
+  aMilli = null;
   beidnir.length = 0;
   skjal.visibilityState = "visible";
 });
@@ -149,6 +159,29 @@ test("tvö tæki og flipa lokað: beiðnin skrifar ekki yfir vinnu hins", async 
   assert.equal(nofn("S2"), "g,fra-hinu");
   await keyra(); // flipinn lifði (skipt um app): sameinað
   assert.equal(nofn("S2"), "g,fra-hinu,mitt");
+});
+
+test("tvö tæki á sömu sekúndu: vistað er milli lesturs og skrifa — hvorugt hverfur", async () => {
+  const { p, st, baeta, stada } = await opna("K1");
+  baeta(hlutur("mitt"));
+  aMilli = () => iSky("K1", [hlutur("g"), hlutur("fra-hinu")], seinna());
+  await p.persistBoard();
+  await keyra();
+  assert.equal(nofn("K1"), "g,fra-hinu,mitt");
+  assert.equal(st.getState().objects.map((o) => o.id).join(","), "g,fra-hinu,mitt");
+  assert.equal(stada(), "synced");
+});
+
+test("yfirgefið borð með óýtta vinnu: árekstur á sömu sekúndu sameinast í næstu tilraun", async () => {
+  const { p, baeta } = await opna("K2");
+  baeta(hlutur("mitt"));
+  iSky("ANNAD2", [], T1);
+  idbGogn.set("tp-board-v1:ANNAD2", bord("ANNAD2", [], T1));
+  aMilli = () => iSky("K2", [hlutur("g"), hlutur("fra-hinu")], seinna());
+  await p.switchBoard("ANNAD2");
+  await keyra();
+  await keyra();
+  assert.deepEqual(nofn("K2").split(",").sort(), ["fra-hinu", "g", "mitt"]);
 });
 
 test("eigin vistanir í röð teljast ekki árekstur", async () => {

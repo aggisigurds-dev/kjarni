@@ -119,11 +119,12 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   }
   if (method === "PATCH") {
     if (uppfaerslaBregst) throw new TypeError("Failed to fetch"); // án nets
-    for (const r of [...sky.values()].filter(passar)) {
+    const hittar = [...sky.values()].filter(passar);
+    for (const r of hittar) {
       skrif.push({ adgerd: "update", id: r.id, gogn: body as Record<string, unknown> });
       Object.assign(r, body);
     }
-    return new Response(null, { status: 204 });
+    return new Response(JSON.stringify(hittar), { status: 200, headers: json });
   }
   return new Response("[]", { status: 200, headers: json });
 }) as typeof fetch;
@@ -160,7 +161,8 @@ function iSkyinu(id: string, name: string, updatedAtZ: string, deleted: boolean)
   sky.set(id, { id, name, doc: skjal(id, name, updatedAtZ), deleted, updated_at: updatedAtZ.replace(".000Z", "+00:00") });
 }
 const vistadIStadbundid = () => (idbGogn.get("tp-index-v1") as { boards: { id: string }[] }).boards.map((b) => b.id).sort();
-const upsertA = (id: string) => skrif.filter((s) => s.adgerd === "upsert" && s.id === id);
+// Efni borðs skrifað í skýið: ný röð (insert) eða skilyrt uppfærsla (update með doc)
+const upsertA = (id: string) => skrif.filter((s) => s.id === id && (s.adgerd === "upsert" || !!s.gogn.doc));
 
 const T0 = "2026-11-10T10:00:00.000Z";
 const T1 = "2026-11-12T10:00:00.000Z";

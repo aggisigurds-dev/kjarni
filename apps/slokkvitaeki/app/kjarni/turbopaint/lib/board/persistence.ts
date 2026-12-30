@@ -551,20 +551,30 @@ async function pushAssets(doc: BoardDocument) {
   }
 }
 
-/** Skrifar skjal í skýið undir SÍNU auðkenni — les hvorki store né currentBoardId. */
-async function skrifaISky(sb: NonNullable<ReturnType<typeof getSupabase>>, id: string, doc: BoardDocument) {
-  const upsert = sb.from("turbopaint_boards").upsert({
-    id,
-    name: doc.name,
-    doc,
-    deleted: false,
-    updated_at: doc.updatedAt,
-  });
+/** Skrifar skjal í skýið undir SÍNU auðkenni — les hvorki store né currentBoardId.
+ * AÐEINS sé röðin enn sú sem var lesin (`rod`): annað tæki getur vistað á milli lesturs og skrifa, og þá hvarf vinna þess
+ * (mælt 30.12.2026, tvö tæki á sömu sekúndu). Skilar false hafi hún breyst — þá er lesið og sameinað aftur. */
+async function skrifaISky(sb: NonNullable<ReturnType<typeof getSupabase>>, id: string, doc: BoardDocument, rod: { updated_at: string | null } | null) {
+  const gogn = { name: doc.name, doc, deleted: false, updated_at: doc.updatedAt };
   const sig = timeoutSignal(15000);
-  const { error } = await (sig ? upsert.abortSignal(sig) : upsert);
-  if (error) throw error;
+  if (!rod) {
+    const q = sb.from("turbopaint_boards").insert({ id, ...gogn });
+    const { error } = await (sig ? q.abortSignal(sig) : q);
+    if (error?.code === "23505") return false; // röðin varð til á meðan
+    if (error) throw error;
+  } else {
+    const b = sb.from("turbopaint_boards").update(gogn).eq("id", id);
+    const q = (rod.updated_at ? b.eq("updated_at", rod.updated_at) : b.is("updated_at", null)).select("id");
+    const { data, error } = await (sig ? q.abortSignal(sig) : q);
+    if (error) throw error;
+    if (!data?.length) return false;
+  }
   setjaGrunn(id, doc, doc.updatedAt);
+  return true;
 }
+
+/** Hve oft er lesið og sameinað aftur þegar annað tæki vistar á milli; dugi það ekki bíður ýtingin næstu tilraunar. */
+const MAX_AREKSTRAR = 4;
 
 async function saekjaRod(sb: NonNullable<ReturnType<typeof getSupabase>>, id: string) {
   const q = sb.from("turbopaint_boards").select("doc, updated_at, deleted").eq("id", id);
@@ -608,7 +618,7 @@ async function rodISkyi(sb: NonNullable<ReturnType<typeof getSupabase>>, id: str
 }
 
 /** Opna borðið í skýið. Staða (dirtySincePush, samstillingarljósið) er aðeins snert sé borðið enn opið á eftir. */
-async function ytaOpnaBordinu(sb: NonNullable<ReturnType<typeof getSupabase>>, id: string) {
+async function ytaOpnaBordinu(sb: NonNullable<ReturnType<typeof getSupabase>>, id: string, tilraun = 1): Promise<boolean> {
   const seta = setaNr;
   const enn = () => setaNr === seta;
   const stada = (s: "saving" | "synced" | "idle" | "error") => enn() && useBoardStore.getState().setSyncState(s);
@@ -617,7 +627,7 @@ async function ytaOpnaBordinu(sb: NonNullable<ReturnType<typeof getSupabase>>, i
   stada("saving");
   try {
     await pushAssets(doc); // getur tekið tíma — raðarinnar er spurt á eftir, rétt áður en skrifað er
-    const rod = await rodISkyi(sb, id);
+    let rod: { deleted: boolean | null; updated_at: string | null } | null = await rodISkyi(sb, id);
     const grunnur = await lesaGrunn(id);
     if (!enn()) return false; // borðið var yfirgefið: kvedjaBord setti vinnuna í biðröðina
     // Upsert skrifar deleted=false — borð sem var eytt á öðru tæki lifnar aðeins við sé hér vinna NÝRRI en eydda röðin.
@@ -646,6 +656,7 @@ async function ytaOpnaBordinu(sb: NonNullable<ReturnType<typeof getSupabase>>, i
           await set(boardKey(id), doc);
           if (!enn()) return false;
         }
+        rod = ny; // röðin sem var sameinuð við — hún þarf að standa óbreytt þegar skrifað er
       } else if (varOvisst && erNyrra(rod.updated_at, doc.updatedAt)) {
         // Eldra eintak opnað án nets og enginn grunnur til að sameina við: sækja nýrri útgáfuna, ekki skrifa yfir hana
         if (lastUpdatedAt === kl) dirtySincePush = false;
@@ -654,7 +665,11 @@ async function ytaOpnaBordinu(sb: NonNullable<ReturnType<typeof getSupabase>>, i
       }
     }
     if (eyttISkyi?.id === id) eyttISkyi = null; // ný vinna eftir eyðinguna: borðið lifnar við MEÐ henni — engin vinna glatast
-    await skrifaISky(sb, id, doc);
+    if (!(await skrifaISky(sb, id, doc, rod))) {
+      if (!enn()) return false;
+      if (tilraun >= MAX_AREKSTRAR) throw new Error("borðið breytist í sífellu á öðru tæki");
+      return ytaOpnaBordinu(sb, id, tilraun + 1);
+    }
     // Breyttist borðið á meðan er það enn óýtt (tímamælir næstu ýtingar er þegar kominn af stað)
     if (enn() && lastUpdatedAt === kl) {
       dirtySincePush = false;
@@ -676,7 +691,7 @@ async function ytaFyrriBordum(sb: NonNullable<ReturnType<typeof getSupabase>>) {
     ytirId = id;
     try {
       await pushAssets(doc);
-      const rod = await rodISkyi(sb, id);
+      let rod: { deleted: boolean | null; updated_at: string | null } | null = await rodISkyi(sb, id);
       const grunnur = await lesaGrunn(id);
       if (bidYting.get(id) !== doc || eydd.has(id)) continue;
       let ut: BoardDocument | null = doc;
@@ -692,8 +707,14 @@ async function ytaFyrriBordum(sb: NonNullable<ReturnType<typeof getSupabase>>) {
           ut = sama ? null : { ...saman, updatedAt: nyrTimi(id) };
           await set(boardKey(id), ut ?? ny.doc);
         }
+        rod = ny;
       } else if (rod && !(rod.updated_at ? erNyrra(doc.updatedAt, rod.updated_at) : !rod.deleted)) ut = null;
-      if (ut) await skrifaISky(sb, id, ut);
+      if (ut && !(await skrifaISky(sb, id, ut, rod))) {
+        // Annað tæki vistaði á milli: skjalið bíður og er sameinað nýrri útgáfunni í næstu tilraun
+        if (bidYting.get(id) === doc) bidYting.set(id, ut);
+        mistokst = true;
+        continue;
+      }
       if (bidYting.get(id) === doc) {
         bidYting.delete(id);
         void merkjaOytt(id, false);
