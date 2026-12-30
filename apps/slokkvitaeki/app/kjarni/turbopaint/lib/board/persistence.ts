@@ -375,6 +375,7 @@ async function ensureAssetsLocal(doc: BoardDocument) {
       if (!res.ok) continue;
       // Óháð skoðun: skoðun getur enn verið opin á meðan borðið sem tekur við er sótt
       await vistaAssetStadbundid(id, await res.blob());
+      uploadedAssets?.add(id); // kom úr skýinu — þarf hvorki að spyrja um hana né senda hana aftur
     } catch {
       // offline — the plan renders when the asset next syncs
     }
@@ -873,6 +874,7 @@ function installSyncListeners() {
   });
   window.addEventListener("pagehide", vistaStrax);
   void takaUppOytt();
+  void loadUploadedSet().catch(() => {}); // vistaStrax þarf að vita samstundis hvaða myndir eru komnar upp
 }
 
 /** Opnar borð. Fyrra borð er opið — með sínu efni og sinni vistun — þar til efni nýja borðsins er KOMIÐ. Náist það ekki kastar

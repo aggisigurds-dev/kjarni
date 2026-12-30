@@ -8,6 +8,9 @@ const ut = { width: 580, height: 821 };
 test("teikning í yfirsýn fer út í eigin upplausn, ekki skjásins", () => {
   assert.equal(Math.round(ut.width * fulltHlutfall([A1], ut, 4, 80e6)), 5316);
 });
+test("2× gefur hálfa upplausn teikningarinnar — áfram hægt að fá minni skrá", () => {
+  assert.equal(Math.round(ut.width * fulltHlutfall([A1], ut, 2, 80e6)), 2658);
+});
 test("smámynd á borðinu blæs útflutninginn ekki út", () => {
   assert.equal(fulltHlutfall([{ dilar: 4000, breidd: 20, flotur: 400 }], ut, 4, 80e6), 4);
 });

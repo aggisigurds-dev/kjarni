@@ -11,7 +11,7 @@ const FULL_GAEDI_FLOTUR_SIMI = 40_000_000;
 
 /** Hlutfallið sem þarf svo myndirnar á borðinu fari út í EIGIN upplausn. Útflutningurinn margfaldaði áður skjáinn eins og
  * hann stóð, svo A1-teikning í yfirsýn (22 % aðdráttur) fór út í hálfri upplausn eða minna. Smámyndir (tákn, ljósmyndir
- * undir 5 % flatarins) ráða engu. Aldrei lægra en `ratio`; þökin eiga aðeins við hækkunina. */
+ * undir 5 % flatarins) ráða engu. 4× = full upplausn; 1–3× = sama hlutfall af henni, svo minni skrá fáist áfram. Aldrei lægra en `ratio`; þökin eiga aðeins við hækkunina. */
 export function fulltHlutfall(
   myndir: { dilar: number; breidd: number; flotur: number }[],
   ut: { width: number; height: number },
@@ -19,7 +19,7 @@ export function fulltHlutfall(
   thak: number
 ): number {
   let r = ratio;
-  for (const m of myndir) if (m.breidd > 0 && m.flotur >= ut.width * ut.height * 0.05) r = Math.max(r, m.dilar / m.breidd);
+  for (const m of myndir) if (m.breidd > 0 && m.flotur >= ut.width * ut.height * 0.05) r = Math.max(r, ((m.dilar / m.breidd) * ratio) / 4);
   const mest = Math.min(MAX_EXPORT_EDGE / Math.max(ut.width, ut.height), Math.sqrt(thak / (ut.width * ut.height)));
   return Math.max(ratio, Math.min(r, mest));
 }
