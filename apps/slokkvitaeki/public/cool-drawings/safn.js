@@ -1,5 +1,6 @@
 /* Myndasafnið: sameiginlegt fyrir safnsíðuna og teikniborðið.
-   Geymt í IndexedDB í ÞESSU tæki (eins og Skjalarinn). Ekkert fer á netið. Samstilling milli tækja er ekki komin. */
+   Geymt fyrst í IndexedDB í ÞESSU tæki; sky.js afritar svo á netið og sækir það sem önnur tæki bættu við.
+   Færsla: sky = id netafritsins, at = updated_at þess þegar síðast bar saman, dirty = óafritað. */
 (function () {
   "use strict";
   var opinn = null;
@@ -22,6 +23,17 @@
     });
   }
 
+  // Lesa og skrifa í sömu færslu. Skilar false þegar "fall" vill engu breyta.
+  async function breyta(id, fall) {
+    var skrifad = false;
+    await vidskipti("readwrite", function (s) {
+      var q = s.get(id);
+      q.onsuccess = function () { var n = fall(q.result || null); if (n) { s.put(n); skrifad = true; } };
+      return q;
+    });
+    return skrifad;
+  }
+
   // Biður vafrann að henda safninu ekki þegar pláss vantar.
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
 
@@ -32,14 +44,36 @@
     },
     saekja: async function (id) { return (await vidskipti("readonly", function (s) { return s.get(id); })) || null; },
     vista: async function (r) {
-      var rod = {
-        id: r.id || Date.now().toString(36) + Math.random().toString(36).slice(2, 8),
-        tegund: r.tegund, nafn: r.nafn || "", smamynd: r.smamynd, png: r.png, psd: r.psd || null, breytt: Date.now(),
-      };
-      await vidskipti("readwrite", function (s) { return s.put(rod); });
-      return rod.id;
+      var id = r.id || Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+      await breyta(id, function (old) {
+        return { id: id, tegund: r.tegund, nafn: r.nafn || "", smamynd: r.smamynd, png: r.png, psd: r.psd || null, breytt: Date.now(),
+          sky: (old && old.sky) || null, at: (old && old.at) || null, dirty: true };
+      });
+      return id;
     },
-    eyda: function (id) { return vidskipti("readwrite", function (s) { return s.delete(id); }); },
+    eyda: async function (id) {
+      var r = await window.Safn.saekja(id);
+      if (r && r.sky) window.Safn.eytt(window.Safn.eytt().concat(r.sky)); // the online copy goes too
+      await vidskipti("readwrite", function (s) { return s.delete(id); });
+    },
+    // Online copies still waiting to be deleted.
+    eytt: function (listi) {
+      if (listi) localStorage.setItem("cool-drawings-eytt", JSON.stringify(listi));
+      return JSON.parse(localStorage.getItem("cool-drawings-eytt") || "[]");
+    },
+    // Sync bookkeeping. With "breytt" given, the picture counts as copied only if it was not saved again meanwhile.
+    merkja: function (id, reitir, breytt) {
+      return breyta(id, function (old) {
+        if (!old) return null;
+        var n = Object.assign({}, old, reitir);
+        if (breytt !== undefined) n.dirty = old.breytt !== breytt;
+        return n;
+      });
+    },
+    // A picture from another device. Never replaces one with changes that are not copied yet.
+    setja: function (rod) {
+      return breyta(rod.id, function (old) { return old && old.dirty !== false ? null : rod; });
+    },
 
     /* Mynd → striga, lengsta hlið mest `hamark` px, á hvítum grunni (gegnsæjar PNG). */
     strigi: async function (src, hamark) {

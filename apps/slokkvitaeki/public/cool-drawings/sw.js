@@ -1,6 +1,6 @@
 // Cool Drawings works without internet: everything is copied to the tablet on the first visit.
 // Bump VERSION and keep FILES complete when a file in this folder is added, renamed or removed.
-const VERSION = "cool-drawings-v1";
+const VERSION = "cool-drawings-v2";
 const FILES = [
   "icon-192.png",
   "icon-512.png",
@@ -66,7 +66,8 @@ const FILES = [
   "pages/supercar.svg",
   "pages/thunder.svg",
   "pages/truck.svg",
-  "safn.js"
+  "safn.js",
+  "sky.js"
 ];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: "reload" })))).then(() => self.skipWaiting()));

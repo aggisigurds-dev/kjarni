@@ -43,7 +43,8 @@
   .empty{grid-column:1/-1;margin:0;font-size:19px;font-weight:700;color:#ffd9b0}
   .small{font-size:14px;color:#b8b8c8;text-align:center}
   #note{margin-bottom:18px;text-align:center;font:800 19px system-ui;color:#ffb000}
-  #note:empty{display:none}
+  #note:empty,#sky:empty{display:none}
+  #share{min-height:46px;margin-bottom:6px;padding:8px 18px;border:2px solid #ffb000;border-radius:4px;background:#1c1f29;color:#fff;font:700 16px system-ui,sans-serif;cursor:pointer}
 </style>
 </head>
 <body>
@@ -56,6 +57,7 @@
   </div>
 </header>
 <p id="offline" class="small" role="status">Getting ready to work without internet…</p>
+<p id="sky" class="small" role="status"></p>
 <p id="note" role="status"></p>
 <section>
   <h2>My drawings</h2>
@@ -72,8 +74,10 @@
     <div class="card"><a class="open" href="mala.html?start=skater"><img src="pages/skater.svg" alt="Skater coloring page"></a><div class="foot"><span class="label">Skater</span></div></div>
   </div>
 </section>
-<p class="small">Pictures are kept on this device. Tap Save to tablet to put a copy in your Downloads.</p>
+<p class="small">Pictures are saved on this device and copied online when there is internet. Tap Save to tablet to put a copy in your Downloads.</p>
+<p class="small"><button id="share" type="button">🔗 Show these drawings on another device</button><br>Anyone who has that link can see, change and delete the drawings.</p>
 <script src="safn.js"></script>
+<script src="sky.js"></script>
 <script>
 (function () {
   "use strict";
@@ -101,7 +105,7 @@
     var bin = document.createElement("button"); bin.type = "button"; bin.textContent = "🗑️ Delete";
     bin.onclick = async function () {
       if (!confirm("Delete this picture? You cannot get it back.")) return;
-      try { await Safn.eyda(r.id); await draw(); } catch (e) { say("Could not delete it."); }
+      try { await Safn.eyda(r.id); await draw(); sync(); } catch (e) { say("Could not delete it."); }
     };
     foot.append(get, bin); d.append(a, foot);
     return d;
@@ -131,6 +135,7 @@
       await Safn.vista({ tegund: "sida", nafn: f.name, smamynd: thumb, png: png });
       say("Your picture is in Color me.");
       await draw();
+      sync();
     } catch (err) { say("That picture did not work. Try a JPG or PNG."); }
     finally { URL.revokeObjectURL(url); }
   });
@@ -144,8 +149,32 @@
   addEventListener("appinstalled", function () { install.hidden = true; });
   install.onclick = function () { if (ask) { ask.prompt(); ask = null; install.hidden = true; } };
 
-  draw();
-  addEventListener("pageshow", function (e) { if (e.persisted) draw(); });
+  var sky = document.getElementById("sky");
+  async function sync() {
+    if (!navigator.onLine) { sky.textContent = "☁️ No internet: pictures will be copied online later."; return; }
+    sky.textContent = "☁️ Copying online…";
+    try {
+      var r = await Sky.samstilla();
+      sky.textContent = r.failed ? "☁️ Some pictures are not copied online yet. They are safe on this device." : "☁️ Online copy is up to date.";
+      if (r.changed) await draw();
+    } catch (e) {
+      console.error(e);
+      sky.textContent = "☁️ Online copy did not work. Your pictures are safe on this device.";
+    }
+  }
+  addEventListener("online", sync);
+
+  document.getElementById("share").onclick = async function () {
+    var url = Sky.hlekkur();
+    try {
+      if (navigator.share) await navigator.share({ title: "Cool Drawings", url: url });
+      else { await navigator.clipboard.writeText(url); say("Link copied. Open it on the other device."); }
+    } catch (e) { if (e.name !== "AbortError") prompt("Open this link on the other device:", url); }
+  };
+
+  Sky.tengja().catch(function (e) { console.error(e); }).then(function () { draw(); sync(); });
+  addEventListener("hashchange", function () { location.reload(); });
+  addEventListener("pageshow", function (e) { if (e.persisted) { draw(); sync(); } });
 })();
 </script>
 </body>
