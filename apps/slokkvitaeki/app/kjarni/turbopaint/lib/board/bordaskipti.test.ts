@@ -326,24 +326,21 @@ test("án nets: borð sem ER í tækinu opnast, og vinna fyrra borðsins fer upp
 
 test("biðýting fyrra borðs skrifar hvorki yfir nýrri útgáfu af öðru tæki né lífgar eytt borð", async () => {
   const { p, skira } = await ny();
-  await opna("A7", "A7 efni");
-  aTaekinu("B7", "B7 efni", T1);
-  iSkyinu("B7", "B7 efni", T1, false);
-  for (const eytt of [false, true]) {
-    if (p.getCurrentBoardId() !== "A7") await p.switchBoard("A7");
-    await keyraBidandi();
-    skira(`A7 hér ${eytt}`);
+  for (const [A, B, eytt] of [["A7", "B7", false], ["A7b", "B7b", true]] as const) {
+    await opna(A, `${A} efni`);
+    aTaekinu(B, `${B} efni`, T1);
+    iSkyinu(B, `${B} efni`, T1, false);
+    skira(`${A} hér`);
     postBregst = true;
-    await p.switchBoard("B7");
+    await p.switchBoard(B);
     await keyraBidandi();
     postBregst = false;
-    iSkyinu("A7", "A7 á hinu tækinu", "2099-01-01T00:00:00.000Z", eytt);
+    iSkyinu(A, `${A} á hinu tækinu`, "2099-01-01T00:00:00.000Z", eytt);
     skrif.length = 0;
-    skira(`B7 ${eytt}`);
+    skira(`${B} breytt`);
     await p.persistBoard();
     await keyraBidandi();
-    assert.deepEqual(upsertA("A7"), [], "biðýting yfirskrifaði nýrri röð");
-    iSkyinu("A7", "A7 efni", T0, false);
+    assert.deepEqual(upsertA(A), [], "biðýting yfirskrifaði nýrri röð");
   }
 });
 
