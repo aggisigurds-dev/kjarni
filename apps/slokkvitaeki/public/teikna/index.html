@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="is">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Teikniborðið</title>
+<link rel="manifest" href="/teikna/manifest.webmanifest">
+<link rel="icon" href="/teikna/icon-192.png">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,sans-serif;background:#fdf6e9;color:#22272e;padding:16px}
+  header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;max-width:1100px;margin:0 auto 16px}
+  h1{margin:0 auto 0 0;font-size:30px}
+  .takki{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:10px 20px;border:0;border-radius:14px;
+    background:#1f6feb;color:#fff;font:700 18px system-ui,sans-serif;cursor:pointer;text-decoration:none}
+  .takki.graenn{background:#1a7f37}
+  .takki.ljos{background:#fff;color:#22272e;border:2px solid #c9bfa8}
+  section{max-width:1100px;margin:0 auto 28px}
+  h2{font-size:22px;margin:0 0 10px}
+  .net{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:14px}
+  .spjald{background:#fff;border-radius:14px;box-shadow:0 2px 8px rgba(0,0,0,.12);overflow:hidden;display:flex;flex-direction:column}
+  .spjald .opna{display:block;aspect-ratio:4/3;background:#fff}
+  .spjald img{width:100%;height:100%;object-fit:contain;display:block}
+  .spjald .nedst{display:flex;gap:6px;padding:8px;border-top:1px solid #eee}
+  .spjald button{flex:1;min-height:44px;border:1px solid #d0d0d0;border-radius:10px;background:#f6f6f6;color:#22272e;font-size:15px;cursor:pointer}
+  .tomt{color:#5c5446;font-size:17px}
+  #stada{max-width:1100px;margin:0 auto 12px;font-weight:600}
+  #stada:empty{display:none}
+  #stada.villa{color:#b42318}
+</style>
+</head>
+<body>
+<header>
+  <h1>🎨 Teikniborðið</h1>
+  <a class="takki" href="mala.html">📄 Hvítt blað</a>
+  <label class="takki graenn">🖼️ Bæta við litamynd<input id="skra" type="file" accept="image/*" hidden></label>
+</header>
+<p id="stada" role="status"></p>
+<section><p class="tomt">Myndirnar geymast í þessu tæki. Ýttu á Sækja til að eiga afrit.</p></section>
+<section>
+  <h2>Myndirnar mínar</h2>
+  <div class="net" id="myndir"></div>
+</section>
+<section>
+  <h2>Litamyndir</h2>
+  <div class="net" id="sidur"></div>
+</section>
+<script src="safn.js"></script>
+<script>
+(function () {
+  "use strict";
+  var stada = document.getElementById("stada");
+  function segja(t, villa) { stada.textContent = t; stada.className = villa ? "villa" : ""; }
+
+  function spjald(r) {
+    var d = document.createElement("div"); d.className = "spjald";
+    var a = document.createElement("a"); a.className = "opna";
+    a.href = "mala.html?" + (r.tegund === "sida" ? "sida=" : "mynd=") + r.id;
+    var img = document.createElement("img"); img.src = r.smamynd; img.alt = r.nafn || "Mynd"; a.appendChild(img);
+    var n = document.createElement("div"); n.className = "nedst";
+    var n1 = document.createElement("button"); n1.type = "button"; n1.textContent = "⬇️ Sækja";
+    n1.onclick = async function () {
+      try {
+        var m = await Safn.saekja(r.id);
+        var l = document.createElement("a"); l.href = m.png; l.download = (r.nafn || "teikning").replace(/\.[^.]+$/, "") + ".png";
+        document.body.appendChild(l); l.click(); l.remove();
+      } catch (e) { segja("Náði ekki í myndina.", true); }
+    };
+    var n2 = document.createElement("button"); n2.type = "button"; n2.textContent = "🗑️ Henda";
+    n2.onclick = async function () {
+      if (!confirm("Henda þessari mynd? Það er ekki hægt að ná henni aftur.")) return;
+      try { await Safn.eyda(r.id); await teikna(); } catch (e) { segja("Tókst ekki að henda.", true); }
+    };
+    n.appendChild(n1); n.appendChild(n2); d.appendChild(a); d.appendChild(n);
+    return d;
+  }
+
+  function fylla(id, radir, tomt) {
+    var el = document.getElementById(id); el.replaceChildren();
+    if (!radir.length) { var p = document.createElement("p"); p.className = "tomt"; p.textContent = tomt; el.appendChild(p); return; }
+    radir.forEach(function (r) { el.appendChild(spjald(r)); });
+  }
+
+  async function teikna() {
+    try {
+      var radir = await Safn.listi();
+      fylla("myndir", radir.filter(function (r) { return r.tegund === "mynd"; }), "Engar myndir enn. Ýttu á Hvítt blað og byrjaðu.");
+      fylla("sidur", radir.filter(function (r) { return r.tegund === "sida"; }), "Settu inn mynd til að lita, t.d. svarthvíta litabókarmynd.");
+    } catch (e) { segja("Gat ekki opnað myndasafnið. Hladdu síðunni aftur.", true); }
+  }
+
+  document.getElementById("skra").addEventListener("change", async function (e) {
+    var f = e.target.files[0]; e.target.value = "";
+    if (!f) return;
+    segja("Set myndina inn…");
+    var slod = URL.createObjectURL(f);
+    try {
+      var c = await Safn.strigi(slod, 1600);
+      var png = c.toDataURL("image/png");
+      if (png.length > 8000000) png = c.toDataURL("image/jpeg", 0.9);
+      var litil = (await Safn.strigi(png, 360)).toDataURL("image/jpeg", 0.75);
+      await Safn.vista({ tegund: "sida", nafn: f.name, smamynd: litil, png: png });
+      segja("Myndin er komin í Litamyndir.");
+      await teikna();
+    } catch (err) { segja("Tókst ekki að setja myndina inn. Prófaðu aðra mynd (JPG eða PNG).", true); }
+    finally { URL.revokeObjectURL(slod); }
+  });
+
+  teikna();
+  // Komið til baka af teikniborðinu úr skyndiminni vafrans: sækja listann aftur.
+  addEventListener("pageshow", function (e) { if (e.persisted) teikna(); });
+})();
+</script>
+</body>
+</html>

@@ -1393,6 +1393,28 @@
    "stada": "stubbur"
   },
   {
+   "id": "slokkvitaeki:/teikna",
+   "titill": "Teikniborðið — hvítt blað, litamyndir og myndasafn (Klecks)",
+   "tegund": "sida",
+   "leid": "/teikna",
+   "skilgreind": [
+    "apps/slokkvitaeki/public/teikna/index.html",
+    "apps/slokkvitaeki/public/teikna/mala.html",
+    "apps/slokkvitaeki/public/teikna/safn.js"
+   ],
+   "yfir": null,
+   "eigandi": "kjarni-vefur",
+   "undiragentar": [],
+   "kveikjuord": [
+    "teikniborðið",
+    "mála",
+    "lita",
+    "litamynd",
+    "Klecks"
+   ],
+   "app": "slokkvitaeki"
+  },
+  {
    "id": "slokkvitaeki:/skjalarinn",
    "titill": "Skjalarinn — skjöl · pdf · lestur",
    "tegund": "sida",

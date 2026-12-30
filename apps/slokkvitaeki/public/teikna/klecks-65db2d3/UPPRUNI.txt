@@ -1,0 +1,3 @@
+Klecks (MIT, bitbof.com) - https://github.com/bitbof/klecks
+commit 65db2d35bba208813fc9117522844c476f435c34, obreytt
+npm ci && npm run icon:build && npm run lang:build && npm run build:embed ; dist/ an .map skraa

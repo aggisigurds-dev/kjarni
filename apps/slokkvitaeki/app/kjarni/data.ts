@@ -56,6 +56,7 @@ export const GALLERY: { group: string; sub: string; items: GItem[] }[] = [
       { icon: "🗂️", nafn: "OfficeCraft", desc: "Ritvinnsla, töflur, kynningar, PDF, CAD, viðmót, vektorar og hljóð", tag: "Tól", ready: true, href: "/kjarni/officecraft" },
       { icon: "📍", nafn: "Apex Ajour", desc: "Brunaþéttingar á verkstöðum — skráning, yfirsýn og skýrslur (í stað Ajour)", tag: "Tól", ready: true, href: "/kjarni/skraning" },
       { icon: "🪓", nafn: "Apex Constructions", desc: "Smíðaframkvæmdir: kostnaðaráætlun, efnislisti og verð hjá birgjum, reiknað úr teikningu", tag: "Tól", ready: true, href: "/kjarni/apex-constructions" },
+      { icon: "🖍️", nafn: "Teikniborðið", desc: "Hvítt blað og litamyndir: pennar, krít, strokleður, málningarfata, litasuga og myndasafn", tag: "Tól", ready: true, href: "/teikna" },
       { icon: "📱", nafn: "Sími → tölva", desc: "Claude + Desktop Commander, RustDesk-skjár", tag: "Tól", ready: true, href: "/kjarni/simi" },
       /* 10.12.2026 (Agnar: „mátt tengja þetta frekar inn á kjarna"): tvær síður Slökkvitækis sem enginn átti. */
       { icon: "🗄️", nafn: "Tækjasafn", desc: "Myndir af tækjum, skiltum og innréttingum fyrir teikningar", tag: "Tól", ready: true, href: "https://slokkvitaeki.netlify.app/img/safn/" },
