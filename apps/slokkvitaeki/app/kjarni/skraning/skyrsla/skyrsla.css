@@ -501,6 +501,8 @@ td.sk-stikud i { position: relative; display: block; height: 8px; margin-left: 0
   .sk-v2 .sn-skjal .sk-haed { overflow: visible; break-inside: auto; }   /* hæðartaflan er oftast lengri en síða: hún brotnar milli lína í stað þess að skilja eftir autt pláss */
   .sk-v2 .sn-skjal .sk-haed td:not(.sk-deild) { break-inside: avoid; }   /* lína klofnar ekki milli síðna; deildarreiturinn (rowspan) má ná yfir síðuskil */
   .sk-v2 .sn-skjal section.sk-lok:has(> p.sk-malsgr:empty) { display: none; }   /* tóm lokaorð: ekkert autt kort */
+  .sk-v2 .sn-skjal #k-starfsmenn { break-inside: auto; }   /* starfsmannataflan heldur áfram á næstu síðu (hausinn endurtekst) í stað þess að skilja eftir tvær nær tómar síður */
+  .sk-v2 .sn-skjal #k-starfsmenn tr { break-inside: avoid; }
   .sk-v2 .sn-skjal section.sk-lok { break-before: avoid; }   /* lokaorðin lenda ekki ein á síðustu síðu: þau taka með sér endann á kaflanum á undan */
   .sk-v2 .sn-skjal .sk-forsendur ul { margin: 8px 16px 9px; padding-left: 15px; }
   .sk-v2 .sn-skjal .sk-forsendur li { margin: 2px 0; font-size: 11.5px; line-height: 1.45; color: var(--sn-texti); }
@@ -518,6 +520,8 @@ td.sk-stikud i { position: relative; display: block; height: 8px; margin-left: 0
   .sk-v2 .sn-skjal table.sn-tafla th:first-child, .sk-v2 .sn-skjal table.sn-tafla td:first-child { padding-left: 16px; }
   .sk-v2 .sn-skjal table.sn-tafla th:last-child, .sk-v2 .sn-skjal table.sn-tafla td:last-child { padding-right: 16px; }
   .sk-v2 .sn-skjal table.sn-tafla th { white-space: normal; vertical-align: bottom; }   /* „Skráð klárað“ og „Eftir (áætlað)“ brotna í tvær línur svo taflan rúmist á kortinu */
+  /* hausar yfir hægristilltum tölum standa líka til hægri (almenna reglan setur annan og síðasta haus til vinstri) */
+  .sk-v2 .sn-skjal table.sk-starfs th:not(:first-child), .sk-v2 .sn-skjal table.sk-flokkar th:nth-child(2), .sk-v2 .sn-skjal table.sk-auka th:last-child, .sk-v2 .sn-skjal #k-anstadar th:not(:first-child) { text-align: right; }
   .sk-v2 .sn-skjal table.sn-tafla td.sk-ath { min-width: 0; overflow-wrap: break-word; font-size: 10.5px; line-height: 1.35; }
   /* níu dálka taflan „Staða eftir hæð og deild“: þrengri reitir og styttri stika svo athugasemdin rúmist á kortinu */
   .sk-v2 .sn-skjal .sk-haed table.sn-tafla th { padding-left: 6px; padding-right: 6px; font-size: 9.5px; letter-spacing: .04em; }
@@ -536,6 +540,7 @@ td.sk-stikud i { position: relative; display: block; height: 8px; margin-left: 0
   .sk-v2 .sn-skjal td.sk-stikud i { background: var(--sn-navy); }
   .sk-v2 .sn-skjal td.sk-stikud i.lagt { background: var(--sn-or); }
   .sk-v2 .sn-skjal tr.sk-undir td.sk-stikud i { background: #8fa0bb; }
+  .sk-v2 .sn-skjal table.sn-tafla td.sk-stikud:last-child { padding-right: 16px !important; }   /* 100 % stika endar þar sem brautin endar (0 !important í .sk-stikud náði út að kortsbrún) */
   .sk-v2 .sn-skjal td.sk-stikud:last-child::before { right: 16px; }
   .sk-v2 .sn-skjal .sk-fv-tafla { margin: 4px 0 6px; }
   /* útboðstaflan (11 dálkar): þrengri reitir og heiti verkþáttar brotnar, svo „Mismunur“ og „Athugasemd“ skerist ekki af */
