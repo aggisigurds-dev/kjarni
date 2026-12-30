@@ -23,6 +23,7 @@
   .big{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:76px;padding:12px 30px;border:0;
     font:italic 700 30px CoolTitle,system-ui;letter-spacing:1.5px;text-transform:uppercase;color:#fff;background:linear-gradient(180deg,#ff3b30,#b3001b);
     clip-path:polygon(18px 0,100% 0,calc(100% - 18px) 100%,0 100%);cursor:pointer;text-decoration:none;flex:0 1 340px}
+  .big[hidden]{display:none}
   .big.green{background:linear-gradient(180deg,#3a3f4d,#1c1f29)}
   .big:active{filter:brightness(1.25);transform:scale(.97)}
   h2{margin:0 0 14px;font:700 34px CoolTitle,system-ui;letter-spacing:1px;color:#ffb000;text-transform:uppercase;font-style:italic;border-bottom:3px solid #ff2e2e;padding-bottom:4px}
@@ -51,8 +52,10 @@
   <div class="row">
     <a class="big" href="mala.html">⚡ Blank page</a>
     <label class="big green">🖼️ Add a picture<input id="file" type="file" accept="image/*" hidden></label>
+    <button class="big green" id="install" type="button" hidden>📲 Install on tablet</button>
   </div>
 </header>
+<p id="offline" class="small" role="status">Getting ready to work without internet…</p>
 <p id="note" role="status"></p>
 <section>
   <h2>My drawings</h2>
@@ -69,7 +72,7 @@
     <div class="card"><a class="open" href="mala.html?start=skater"><img src="pages/skater.svg" alt="Skater coloring page"></a><div class="foot"><span class="label">Skater</span></div></div>
   </div>
 </section>
-<p class="small">Pictures are kept on this device. Tap Download to keep a copy.</p>
+<p class="small">Pictures are kept on this device. Tap Save to tablet to put a copy in your Downloads.</p>
 <script src="safn.js"></script>
 <script>
 (function () {
@@ -84,7 +87,7 @@
     a.href = "mala.html?" + (r.tegund === "sida" ? "sida=" : "mynd=") + r.id;
     var img = document.createElement("img"); img.src = r.smamynd; img.alt = r.nafn || "Picture"; a.appendChild(img);
     var foot = document.createElement("div"); foot.className = "foot";
-    var get = document.createElement("button"); get.type = "button"; get.textContent = "⬇️ Download";
+    var get = document.createElement("button"); get.type = "button"; get.textContent = "⬇️ Save to tablet";
     get.onclick = async function () {
       try {
         var m = await Safn.saekja(r.id);
@@ -93,7 +96,7 @@
         var l = document.createElement("a"); l.href = url; l.download = (r.nafn || "drawing").replace(/\.[^.]+$/, "") + ".png";
         document.body.appendChild(l); l.click(); l.remove();
         setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
-      } catch (e) { say("Could not download the picture."); }
+      } catch (e) { say("Could not save the picture to the tablet."); }
     };
     var bin = document.createElement("button"); bin.type = "button"; bin.textContent = "🗑️ Delete";
     bin.onclick = async function () {
@@ -131,6 +134,15 @@
     } catch (err) { say("That picture did not work. Try a JPG or PNG."); }
     finally { URL.revokeObjectURL(url); }
   });
+
+  var offline = document.getElementById("offline");
+  if (!("serviceWorker" in navigator)) offline.textContent = "This browser needs internet. Use Chrome to draw offline.";
+  else navigator.serviceWorker.ready.then(function () { offline.textContent = "✅ Ready: works without internet."; });
+
+  var install = document.getElementById("install"), ask = null;
+  addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); ask = e; install.hidden = false; });
+  addEventListener("appinstalled", function () { install.hidden = true; });
+  install.onclick = function () { if (ask) { ask.prompt(); ask = null; install.hidden = true; } };
 
   draw();
   addEventListener("pageshow", function (e) { if (e.persisted) draw(); });

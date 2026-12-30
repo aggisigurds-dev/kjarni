@@ -59,7 +59,7 @@
       id = await Safn.vista({ id: id, tegund: "mynd", nafn: name, smamynd: thumb, png: png, psd: psd });
       history.replaceState(null, "", "mala.html?mynd=" + id);
       clean = true;
-      note.textContent = "Awesome! Saved.";
+      note.textContent = "Awesome! Saved in My drawings.";
       celebrate();
       setTimeout(function () { note.textContent = ""; }, 3000);
       return true;

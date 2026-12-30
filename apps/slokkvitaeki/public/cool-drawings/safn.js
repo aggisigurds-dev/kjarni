@@ -66,3 +66,6 @@
     },
   };
 })();
+
+// Both pages load this file, so either link prepares the tablet for use without internet.
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(function (e) { console.error(e); });
