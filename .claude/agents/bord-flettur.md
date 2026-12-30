@@ -954,3 +954,5 @@ verk, með þessum mun:
 - **30.12.2026** — Bjallan (48) og Stjórnstöðin (61) bera sömu reglu um lágar birgðir og erLagt í 36: magn við eða undir lágmarki, ótalið og „Nýjar vörur“ teljast ekki. test/birgdir-lagmark-sia.test.cjs fellur víki þau frá henni.
 
 - **30.12.2026** — Fyrirtækjaprófíll (500): spjaldi sem fær data-p2t dettur niður fyrir flipana (order 9) nema order-reglur hausspjaldanna beri !important. Skjáskot Agnars 30.12 sýndi flipa ofan við spjöldin; það tókst ekki að endurskapa, aðeins þessi eina leið fannst og var lokuð. (js/patches/500-profill-i.js)
+
+- **30.12.2026** — Öpp-flís sem opnar brunaholf.netlify.app/?embed=1#<flipi> lendir þögult á sjálfgefna flipanum sé flipinn ekki kominn í loftið: sameina OG birta mark-flipann á undan flísinni (mælt 24.08.2026 með Skýrslu-stöðinni).

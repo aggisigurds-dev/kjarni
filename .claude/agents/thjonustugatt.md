@@ -145,3 +145,13 @@ Mælt 24.12.2026: öll níu málin sem hér eru nefnd með númeri eru lokuð, o
 - **28.12.2026** — Neyðarlýsingarskýrsla (591) birtist í gátt um leið og hún er vistuð með skoðunardegi, og endurgert PDF kláraðrar brunakerfisskýrslu sömuleiðis. Prófaðu aldrei á raunverulegum kúnna, notaðu Test fyrirtæki (1404). [C#5286]
 
 - **28.12.2026** — Upphæðir og dagsetningar í gáttinni eru sniðnar með eigin falli, ekki `toLocaleString('is-IS')` (gefur „29,047“ í vöfrum án íslensku). Reikningur sem er kreditaður að hluta telst á því sem eftir stendur (`eftirKredit` í gatt/yfirsyn.js).
+
+## Það sem gáttin fékk 27.11.2026 (mælt aftur 30.12.2026)
+
+- **Erindaflokkar:** tag `fl:<lykill>` → `ERINDI_FLOKKAR` í `netlify/functions/gatt.cjs`.
+- **Ný erindistegund fer á TVO staði:** gluggann (`#er-seg` í `gatt/index.html`) og eyðublaðið á forsíðu (`RAIL_TEG` í `gatt/portal.js`).
+- **Spjaldið Þjónustugátt** í korti rekstrarfélags (`js/patches/537-rekstrarfelag-gatt.js`): rofar, „Opna sem kúnni“, og hvaða skjöl og eignir sjást (`stillingar.falin_skjol` / `faldar_eignir`; `gatt.cjs` og `gatt-doc.cjs` virða þær).
+- **„Allar eignirnar“ = sýnilegar**, svo kúnninn setji þær sjálfur í þjónustu. Aldrei `er_i_thjonustu=true` að eigin frumkvæði. Frá 23.12 (b5af65f4) eru eignir utan þjónustu á bak við takkann „Utan þjónustu · N eignir“.
+- Opin gátt sýnir `summary`, `svar` og `lokid_lysing` erinda: innri athugasemdir fara í `notes`.
+
+- **30.12.2026** — Nýja brunaholf.is (repó brunaholf, /api/vefur-vorur) les vefverslunina af /api/vefverslun héðan: breytist lögun svarsins eða val á vörum þarf að prófa verslun nýja vefsins líka. Ný vara sést þar strax en án lýsingar þar til afritið gogn.js er endurnýjað og lesið yfir.

@@ -432,3 +432,5 @@ Reglur sem bitu:
 ## Lærdómur
 - **28.12.2026** — Opið eða lokað mál lesist úr `status` (nytt/lokad), ALDREI af „lokad“-streng í `tags`: margar raðir bera gömul svar:/unnid-tögg þótt status sé lokad. [C#4933]
 - **28.12.2026** — Samstillt við Charlize 28.12.2026 (reglur frá 24.–28.12.) — 1 nýjar, 0 leiðréttar.
+
+- **30.12.2026** — Lokað mál er ekki sönnun um unnið verk: borðhreinsun 26.11.2026 lokaði #1244 með samthykkt-klarad þótt nótan segði „Verkið bíður þín enn“. Samþykkt mál sem bíður handavinnu Agnars helst opið þar til verkið er mælt unnið. [C#5649]
