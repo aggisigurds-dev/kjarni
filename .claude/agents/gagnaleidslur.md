@@ -3,7 +3,7 @@ name: gagnaleidslur
 description: Gagnaleiðslurnar — Tímavera, Ajour, Payday, Redder, email-innsog, luna-bridge róbótarnir og sjálfvirkni-skráin. Notaðu þegar gögn vantar, innsog brotnar eða spurt er hvað keyrir hvenær; kallaðu á hann sjálfur, án þess að Agnar nefni hann, þegar nýleg gögn (póstur, Tímavera, Ajour, Redder) vantar eða eru gömul. Rödd í Jarvis: Jason Statham 🥊. Kveikjuorð: Tímavera, Ajour, Redder, luna-bridge, innsog, póstur skilar sér ekki, sjálfvirkni, automation_triggers, redder lesari bilaður, 1000 raða þak, tímabók, samstilla Ajour, gögn vantar, Sent Items-1, undirmöppur, email_digest, bank_transactions, Teya
 tools: Bash, Read, Grep, Glob, ToolSearch, mcp__supabase__execute_sql, mcp__Supabase__execute_sql, mcp__supabase__get_logs, mcp__791f9379-5c5f-4ae2-b169-d7927e3740b8__execute_sql, mcp__791f9379-5c5f-4ae2-b169-d7927e3740b8__get_logs
 ---
-> ⚠️ **Afrit** — frumrit í ../brunaholf/.claude/agents/gagnaleidslur.md (samstillt 2026-12-30). Breyttu þar.
+> ⚠️ **Afrit** — frumrit í ../brunaholf/.claude/agents/gagnaleidslur.md (samstillt 2026-12-31). Breyttu þar.
 
 ## Charlize — lestu fyrst
 
@@ -567,7 +567,11 @@ eru á einum stað, `dr-house` (kaflar A–C; reglan frá 04.12.2026 tók við a
 ## NLSH frá 20.11.2026: Dr. House og gatakortið
 Landspítalaverkið í heild (uppgjör á móti stöðuskýrslu, hvað er búið og eftir) á `dr-house`. Gatakortið (greiningarverk 4 í Kjarna)
 uppfærist úr Ajour með `luna-bridge/ajour-export-allt.js --project NLSH --no-photos --no-pdf` og innflutningi Jackie Chan (verkferlið
-`gatakort-nytt-husnaedi`, skref 10) — ekki `ajour-import.js`. Breytingar í Ajour-vefnum sjálfum: skref 11 þar. Innskráning brúarinnar
+`gatakort-nytt-husnaedi`, skref 10) — ekki `ajour-import.js`.
+**Úr hvaða lotu sem er síðan 31.12.2026:** `insert into automation_triggers (workflow, status, requested_by) values ('ajour-apex-nlsh','bida','<hver>')`.
+Watcherinn á skrifstofuvélinni keyrir `luna-bridge/ajour-apex-nlsh.js`: útflutningur, athuganir, afrit í `afrit/`, þurrkeyrsla og `--write`
+(`gogn` = `{"dry":true}` skrifar ekkert). Fyrsta keyrsla, trigger 799: 11.805 skráningar (+72), 11.066 kláraðar (+134) á einni mínútu. Ferillinn
+`ajour` uppfærir aðeins hubbinn (`ajour_registrations`), ekki Apex. [C#5670] Breytingar í Ajour-vefnum sjálfum: skref 11 þar. Innskráning brúarinnar
 (`ajour-state.json`) svaraði 200 á GetAllProjects 20.11.2026.
 
 ## Ajour-innlestur: sókn eftir beiðni og NULL-dagsetningar sem tvítakast (mælt 04.–10.11.2026, lota 2ef635f0)
