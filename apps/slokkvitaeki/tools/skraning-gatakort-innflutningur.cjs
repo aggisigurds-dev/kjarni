@@ -6,6 +6,7 @@
 //
 //   node tools/skraning-gatakort-innflutningur.cjs                 → DRY: telur, skrifar ekkert
 //   node tools/skraning-gatakort-innflutningur.cjs --write         → skrifar (upsert, endurkeyranlegt)
+//   … --an-mynda           sleppir ljósmyndunum (annars sóttar á eftir með skraning-myndir-ajour.cjs --write)
 //   … --yfirlit <mappa>   mappa með yfirlit-5h.jpg / yfirlit-6h.jpg (brunayfirlit skorið við CROP í S px/pt)
 //
 // Hver skráning fær ajour_gogn: { deild, svaedi, lagf, lagf_dags, a_stad, tvitak_af, upd, myndir[], teikning }.
@@ -187,4 +188,8 @@ const flokkTegund = (h) => (/^(Stál|Plast|Loft|Gólf|Gat)/i.test(h) ? 'gat' : /
     process.stdout.write(`\r  ${n}/${skr.length} skráningar`);
   }
   console.log('\nBúið. verk_id =', verk.id);
+  if (!flag('--an-mynda')) {
+    const m = require('./skraning-myndir-keyra.cjs').saekjaMyndir({ verk: verk.id, envf: ENVF });
+    console.log(`Myndir${m.ok ? '' : ' BRÁST (innflutningurinn stendur)'}: ${m.texti}`);
+  }
 })().catch((e) => { console.error('\nVILLA:', e.message); process.exit(1); });
