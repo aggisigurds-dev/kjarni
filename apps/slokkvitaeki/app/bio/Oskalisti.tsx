@@ -3,12 +3,12 @@
 // Flipinn „Óskalisti“: leita, haka við nokkra í einu og setja á listann. Listinn flokkar sig sjálfur eftir því
 // hvað er komið í Plex og vísar á hvar má horfa. Ekkert er sótt héðan.
 import { useEffect, useState } from "react";
-import { hvarMaHorfa, iPlex, leitaMynda, leitaThatta, samaOsk, type Osk, type PlexSvar, type Tillaga } from "./osk";
+import { hvarMaHorfa, iPlex, leitaMynda, leitaThatta, samaOsk, type Osk, type PlexSvar, type SafnNofn, type Tillaga } from "./osk";
 import s from "./bio.module.css";
 
 type Props = {
   oskir: Osk[]; valdar: Tillaga[]; vistar: boolean;
-  safn: { thattaNofn: string[]; myndaNofn?: [string, number | null][] } | null;
+  safn: SafnNofn | null;
   velja: (t: Tillaga) => void; fjarlaegja: (lyklar: string[]) => void;
 };
 const TEGUND = { mynd: "Mynd", thattur: "Þáttur" } as const;
@@ -27,7 +27,7 @@ export default function Oskalisti({ oskir, valdar, vistar, safn, velja, fjarlaeg
       const [m, th] = await Promise.allSettled([leitaMynda(q, stopp.signal), leitaThatta(q, stopp.signal)]);
       if (stopp.signal.aborted) return;
       setFundid([...(m.status === "fulfilled" ? m.value : []), ...(th.status === "fulfilled" ? th.value : [])]);
-      const nidri = [m.status === "rejected" && "myndaleitin", th.status === "rejected" && "þáttaleitin"].filter(Boolean);
+      const nidri = [m.status === "rejected" && "myndaleitina", th.status === "rejected" && "þáttaleitina"].filter(Boolean);
       if (nidri.length) setVilla(`Ekki náðist í ${nidri.join(" og ")}. Reyndu aftur eftir smástund.`);
     }, 350);
     return () => { clearTimeout(t); stopp.abort(); };
@@ -81,7 +81,7 @@ export default function Oskalisti({ oskir, valdar, vistar, safn, velja, fjarlaeg
 
       {oskir.length === 0 && !fundid && <p className={s.daufur}>Listinn er tómur. Leitaðu hér, eða hakaðu við í „Nýir þættir“ og „Nýjar myndir“.</p>}
       {vantar.length > 0 && (<><h2 className={s.oskHaus}>Fannst ekki í Plex <span className={s.daufur}>{vantar.length}</span></h2><ul className={s.oskListi}>{vantar.map(rod)}</ul></>)}
-      {vantar.some((x) => x.plex === "omaelt") && <p className={s.daufur}>Myndirnar verða bornar saman við Plex í næstu samstillingu.</p>}
+      {safn && !safn.myndaNofn && vantar.length > 0 && <p className={s.daufur}>Listinn verður borinn saman við Plex í næstu samstillingu.</p>}
       {komid.length > 0 && (
         <>
           <h2 className={s.oskHaus}>

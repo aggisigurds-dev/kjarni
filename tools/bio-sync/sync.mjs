@@ -323,6 +323,7 @@ async function main() {
   const gogn = {
     utgafa: 1, uppfaert: new Date().toISOString(), tok: Math.round((Date.now() - t0) / 1000),
     safn: { thaettir: thaettir.length, myndir: myndir.length, thattaNofn: [...new Set(thaettir.map((s) => s.title))].sort(),
+      thattaListi: thaettir.map((s) => [s.title, s.year ?? null]),
       myndaNofn: myndir.map((m) => [m.t, m.y ?? null]) },
     advaranir, fylgst, nyirThaettir, nyjarMyndir,
   };

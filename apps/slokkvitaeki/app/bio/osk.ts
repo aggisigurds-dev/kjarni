@@ -10,7 +10,9 @@ export type Osk = {
 };
 export type Tillaga = Omit<Osk, "baett">;
 export type PlexSvar = "ja" | "nei" | "omaelt";
-type SafnNofn = { thattaNofn: string[]; myndaNofn?: [string, number | null][] };
+/** [heiti, ár] úr Plex. Vantar í samantektir frá því fyrir 01.01.2027. */
+export type PlexListi = [string, number | null][];
+export type SafnNofn = { thattaNofn: string[]; thattaListi?: PlexListi; myndaNofn?: PlexListi };
 
 export const norm = (t: string) => t.toLowerCase().replace(/&/g, "and").replace(/\((19|20)\d\d\)/g, "")
   .normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "");
@@ -22,14 +24,14 @@ export const myndaLykill = (nafn: string, ar: number | null) => `m:${norm(nafn) 
 export const samaOsk = (a: Tillaga, b: Tillaga) => a.lykill === b.lykill
   || (a.tegund === b.tegund && norm(a.nafn) !== "" && norm(a.nafn) === norm(b.nafn) && (a.ar == null || b.ar == null || Math.abs(a.ar - b.ar) <= 1));
 
-/** Ber saman við Plex. Vanti myndalistann (eldri samstilling) er svarið „ómælt“, ekki „nei“. */
+/** Ber saman við Plex á heiti og ári (±1). Vanti árin (eldri samstilling) er svarið „ómælt“, hvorki já né nei. */
 export function iPlex(o: Tillaga, safn: SafnNofn | null | undefined): PlexSvar {
   if (!safn) return "omaelt";
   const n = norm(o.nafn);
   if (!n) return "omaelt";
-  if (o.tegund === "thattur") return safn.thattaNofn.some((x) => norm(x) === n) ? "ja" : "nei";
-  if (!Array.isArray(safn.myndaNofn)) return "omaelt";
-  return safn.myndaNofn.some(([t, ar]) => norm(t) === n && (o.ar == null || ar == null || Math.abs(ar - o.ar) <= 1)) ? "ja" : "nei";
+  const listi = o.tegund === "thattur" ? safn.thattaListi : safn.myndaNofn;
+  if (!Array.isArray(listi)) return o.tegund === "thattur" && !safn.thattaNofn.some((x) => norm(x) === n) ? "nei" : "omaelt";
+  return listi.some(([t, ar]) => norm(t) === n && (o.ar == null || ar == null || Math.abs(ar - o.ar) <= 1)) ? "ja" : "nei";
 }
 
 export const hvarMaHorfa = (nafn: string) => `https://www.justwatch.com/is/leita?q=${encodeURIComponent(nafn)}`;
@@ -38,8 +40,8 @@ type WikiSida = { index: number; title: string; description?: string; thumbnail?
 
 export function lesaWiki(j: { query?: { pages?: WikiSida[] } }): Tillaga[] {
   return (j.query?.pages ?? []).slice().sort((a, b) => a.index - b.index).map((p) => {
-    const ar = Number((p.title.match(/\(((?:19|20)\d\d) film\)$/) ?? (p.description ?? "").match(/\b((?:19|20)\d\d)\b/))?.[1]) || null;
-    const nafn = p.title.replace(/ \((?:(?:19|20)\d\d )?(?:[A-Z][a-z]+ )?film\)$/, "");
+    const ar = Number((p.title.match(/\(((?:19|20)\d\d)\b[^()]*film\)$/) ?? (p.description ?? "").match(/\b((?:19|20)\d\d)\b/))?.[1]) || null;
+    const nafn = p.title.replace(/ \((?:[^()]* )?film\)$/, "");
     return {
       lykill: p.pageprops?.wikibase_item ? `m:${p.pageprops.wikibase_item}` : myndaLykill(nafn, ar),
       tegund: "mynd" as const, nafn, ar, mynd: p.thumbnail?.source ?? null,

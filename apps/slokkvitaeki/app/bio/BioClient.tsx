@@ -3,10 +3,10 @@
 // Bíó — les samantektina sem tools/bio-sync sendir frá PC-tölvunni (bio_gogn, hluti 'safn')
 // og heldur utan um þættina sem bætt er við hér (hluti 'fylgjast'). Lykillinn kemur úr
 // tenglinum sem bio-sync skrifar (…/bio#k=…) og býr í localStorage; Supabase sér aðeins sha256 af honum.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SUPABASE_KEY, SUPABASE_URL } from "@/app/lib/supabase";
 import Oskalisti from "./Oskalisti";
-import { myndaLykill, norm, samaOsk, thattaLykill, type Osk, type Tillaga } from "./osk";
+import { myndaLykill, norm, samaOsk, thattaLykill, type Osk, type SafnNofn, type Tillaga } from "./osk";
 import s from "./bio.module.css";
 
 type Seria = { s: number; ep: string; n: number };
@@ -30,7 +30,7 @@ type NyMynd = {
 };
 type Safn = {
   utgafa: number; uppfaert: string; tok: number;
-  safn: { thaettir: number; myndir: number; thattaNofn: string[]; myndaNofn?: [string, number | null][] };
+  safn: { thaettir: number; myndir: number } & SafnNofn;
   advaranir: { safn: string; mappa: string; tillaga: string | null }[];
   fylgst: Thattur[]; nyirThaettir: NyrThattur[]; nyjarMyndir: NyMynd[];
 };
@@ -107,7 +107,9 @@ export default function BioClient() {
   const [safn, setSafn] = useState<Safn | null>(null);
   const [{ thaettir: fylgja, oskir }, setListar] = useState<Listar>({ thaettir: [], oskir: [] });
   const [valdar, setValdar] = useState<Tillaga[]>([]);
-  const [vistar, setVistar] = useState(false);
+  const [iVistun, setIVistun] = useState(0);
+  const vistar = iVistun > 0;
+  const bidrod = useRef<Promise<unknown>>(Promise.resolve());
   const [flipi, setFlipi] = useState<Flipi>("minir");
   const [villa, setVilla] = useState("");
   const [hledur, setHledur] = useState(false);
@@ -152,24 +154,29 @@ export default function BioClient() {
   useEffect(() => { if (lykill) void lesa(lykill); }, [lykill, lesa]);
 
   // Báðir listarnir búa í sömu röð. Röðin er lesin fersk á undan hverri vistun og breytingin gerð ofan á hana,
-  // svo sími og tölva með gamla stöðu á skjánum þurrki ekki út það sem hitt tækið bætti við.
-  const breyta = useCallback(async (f: (l: Listar) => Listar) => {
-    if (!lykill) return false;
-    setVistar(true);
-    try {
-      const skuffa = await sha256(lykill);
-      const rod = await sb<{ gogn: unknown }[]>(lykill, "GET", `bio_gogn?select=gogn&hluti=eq.fylgjast&skuffa=eq.${skuffa}`);
-      const nytt = f(lesaLista(rod[0]?.gogn));
-      await sb(lykill, "POST", "bio_gogn?on_conflict=skuffa,hluti", { skuffa, hluti: "fylgjast", gogn: nytt, uppfaert: new Date().toISOString() });
-      setListar(nytt);
-      setVilla("");
-      return true;
-    } catch (e) {
-      setVilla(`Vistaðist ekki. ${e instanceof Error ? e.message : ""}`);
-      return false;
-    } finally {
-      setVistar(false);
-    }
+  // svo sími og tölva með gamla stöðu á skjánum þurrki ekki út það sem hitt tækið bætti við. Vistanir fara í
+  // biðröð: tveir snöggir smellir mega ekki báðir lesa gömlu röðina, þá þurrkar sá seinni þann fyrri út.
+  const breyta = useCallback((f: (l: Listar) => Listar): Promise<boolean> => {
+    if (!lykill) return Promise.resolve(false);
+    setIVistun((n) => n + 1);
+    const verk = bidrod.current.then(async () => {
+      try {
+        const skuffa = await sha256(lykill);
+        const rod = await sb<{ gogn: unknown }[]>(lykill, "GET", `bio_gogn?select=gogn&hluti=eq.fylgjast&skuffa=eq.${skuffa}`);
+        const nytt = f(lesaLista(rod[0]?.gogn));
+        await sb(lykill, "POST", "bio_gogn?on_conflict=skuffa,hluti", { skuffa, hluti: "fylgjast", gogn: nytt, uppfaert: new Date().toISOString() });
+        setListar(nytt);
+        setVilla("");
+        return true;
+      } catch (e) {
+        setVilla(`Vistaðist ekki. ${e instanceof Error ? e.message : ""}`);
+        return false;
+      } finally {
+        setIVistun((n) => n - 1);
+      }
+    });
+    bidrod.current = verk;
+    return verk;
   }, [lykill]);
 
   const fylgjaIds = useMemo(() => new Set([...fylgja.map((f) => f.id), ...(safn?.fylgst ?? []).map((t) => t.id)]), [fylgja, safn]);
@@ -184,7 +191,7 @@ export default function BioClient() {
     const nyjar = valdar;
     const baett = new Date().toISOString();
     if (await breyta((l) => ({ ...l, oskir: [...l.oskir, ...nyjar.filter((n) => !l.oskir.some((o) => samaOsk(o, n))).map((n) => ({ ...n, baett }))] }))) {
-      setValdar([]);
+      setValdar((v) => v.filter((x) => !nyjar.some((n) => samaOsk(n, x)))); // hök sem bættust við á meðan vistað var standa
       setFlipi("oskir");
     }
   };
@@ -416,7 +423,7 @@ export default function BioClient() {
                 {n.lysing && <p className={s.lysing}>{n.lysing}</p>}
                 <div className={s.kortTakkar}>
                   <label className={s.hak}>
-                    <input type="checkbox" disabled={aLista(nyOsk(n))} checked={aLista(nyOsk(n)) || erValin(nyOsk(n))} onChange={() => velja(nyOsk(n))} />
+                    <input type="checkbox" aria-label={`Setja ${n.nafn} á óskalista`} disabled={aLista(nyOsk(n))} checked={aLista(nyOsk(n)) || erValin(nyOsk(n))} onChange={() => velja(nyOsk(n))} />
                     {aLista(nyOsk(n)) ? "Á óskalista" : "Setja á óskalista"}
                   </label>
                   {fylgjaIds.has(n.id)
@@ -450,7 +457,7 @@ export default function BioClient() {
                 {m.lysing && <p className={s.lysing}>{m.lysing}</p>}
                 <div className={s.kortTakkar}>
                   <label className={s.hak}>
-                    <input type="checkbox" disabled={aLista(myndOsk(m))} checked={aLista(myndOsk(m)) || erValin(myndOsk(m))} onChange={() => velja(myndOsk(m))} />
+                    <input type="checkbox" aria-label={`Setja ${m.nafn} á óskalista`} disabled={aLista(myndOsk(m))} checked={aLista(myndOsk(m)) || erValin(myndOsk(m))} onChange={() => velja(myndOsk(m))} />
                     {aLista(myndOsk(m)) ? "Á óskalista" : "Setja á óskalista"}
                   </label>
                   {m.slod && <a className={s.textatakki} href={m.slod} target="_blank" rel="noreferrer">Apple TV</a>}
