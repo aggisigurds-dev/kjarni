@@ -198,24 +198,28 @@ async function main() {
   const nafnalisti = fs.existsSync(txt)
     ? fs.readFileSync(txt, "utf8").split(/\r?\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith("#")) : [];
 
+  // Sé heilli möppu bætt við Plex koma tugir þáttaraða sama daginn. Þær eru ekki „nýkomnar“ og mega ekki ýta burt því sem horft er á.
+  const nyjarADegi = new Map();
+  for (const s of thaettir) { const d = Math.floor((s.addedAt ?? 0) / DAGUR); nyjarADegi.set(d, (nyjarADegi.get(d) ?? 0) + 1); }
+  const heilMappa = (addedAt) => (nyjarADegi.get(Math.floor(addedAt / DAGUR)) ?? 0) > 5;
   const nyBaett = new Map(); // ratingKey þáttar → síðast bætt við (sería eða þáttur)
   for (const s of secs.filter((x) => x.type === "show")) {
     for (const m of (await plex(`/library/sections/${s.key}/recentlyAdded?X-Plex-Container-Start=0&X-Plex-Container-Size=150`)).Metadata ?? []) {
       const key = m.type === "season" ? m.parentRatingKey : m.type === "episode" ? m.grandparentRatingKey : m.ratingKey;
-      if (key && (m.addedAt ?? 0) > NU - 30 * DAGUR) nyBaett.set(String(key), Math.max(nyBaett.get(String(key)) ?? 0, m.addedAt));
+      if (key && (m.addedAt ?? 0) > NU - 30 * DAGUR && !heilMappa(m.addedAt)) nyBaett.set(String(key), Math.max(nyBaett.get(String(key)) ?? 0, m.addedAt));
     }
   }
   const virkni = (s) => Math.max(s.lastViewedAt ?? 0, nyBaett.get(String(s.ratingKey)) ?? 0);
   const eftirVirkni = [...thaettir].sort((a, b) => virkni(b) - virkni(a));
   const sjalfvirk = [
     ...eftirVirkni.filter((s) => (s.lastViewedAt ?? 0) > NU - 90 * DAGUR || nyBaett.has(String(s.ratingKey))),
-    ...eftirVirkni.filter((s) => s.lastViewedAt).slice(0, 10),
+    ...thaettir.filter((s) => s.lastViewedAt).sort((a, b) => b.lastViewedAt - a.lastViewedAt).slice(0, 10),
   ].slice(0, 30);
   // Kortið (Plex-lykill → TVmaze-id) ræður: heitin geta verið ólík í Plex og TVmaze, og þá teldist allt vanta.
   const kortSkra = path.join(DIR, "kort.json");
   const kort = fs.existsSync(kortSkra) ? JSON.parse(fs.readFileSync(kortSkra, "utf8")) : {};
   const verk = [
-    ...handvirk.map((h) => ({ tvmazeId: h.id, nafn: String(h.nafn ?? ""), handvirkt: true, plex: thaettir.find((s) => kort[s.ratingKey] === h.id) ?? thattaNofn.get(norm(h.nafn)) })),
+    ...handvirk.map((h) => ({ tvmazeId: h.id, nafn: String(h.nafn ?? ""), handvirkt: true, plex: thaettir.filter((s) => kort[s.ratingKey] === h.id).sort((a, b) => (b.leafCount ?? 0) - (a.leafCount ?? 0))[0] ?? thattaNofn.get(norm(h.nafn)) })),
     ...nafnalisti.map((n) => ({ nafn: n, handvirkt: true, plex: thattaNofn.get(norm(n)) })),
     ...sjalfvirk.map((s) => ({ plex: s, nafn: s.title, handvirkt: false })),
   ];
