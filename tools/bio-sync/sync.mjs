@@ -212,8 +212,8 @@ async function main() {
   const virkni = (s) => Math.max(s.lastViewedAt ?? 0, nyBaett.get(String(s.ratingKey)) ?? 0);
   const eftirVirkni = [...thaettir].sort((a, b) => virkni(b) - virkni(a));
   const sjalfvirk = [
-    ...eftirVirkni.filter((s) => (s.lastViewedAt ?? 0) > NU - 90 * DAGUR || nyBaett.has(String(s.ratingKey))),
     ...thaettir.filter((s) => s.lastViewedAt).sort((a, b) => b.lastViewedAt - a.lastViewedAt).slice(0, 10),
+    ...eftirVirkni.filter((s) => (s.lastViewedAt ?? 0) > NU - 90 * DAGUR || nyBaett.has(String(s.ratingKey))),
   ].slice(0, 30);
   // Kortið (Plex-lykill → TVmaze-id) ræður: heitin geta verið ólík í Plex og TVmaze, og þá teldist allt vanta.
   const kortSkra = path.join(DIR, "kort.json");
