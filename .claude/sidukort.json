@@ -1848,6 +1848,7 @@
     "apps/slokkvitaeki/app/bio/BioClient.tsx",
     "apps/slokkvitaeki/app/bio/Oskalisti.tsx",
     "apps/slokkvitaeki/app/bio/osk.ts",
+    "apps/slokkvitaeki/app/bio/TengjaSima.tsx",
     "apps/database/supabase/schemas/bio.sql",
     "tools/bio-sync/sync.mjs"
    ],

@@ -211,14 +211,15 @@ async function main() {
     ...eftirVirkni.filter((s) => (s.lastViewedAt ?? 0) > NU - 90 * DAGUR || nyBaett.has(String(s.ratingKey))),
     ...eftirVirkni.filter((s) => s.lastViewedAt).slice(0, 10),
   ].slice(0, 30);
+  // Kortið (Plex-lykill → TVmaze-id) ræður: heitin geta verið ólík í Plex og TVmaze, og þá teldist allt vanta.
+  const kortSkra = path.join(DIR, "kort.json");
+  const kort = fs.existsSync(kortSkra) ? JSON.parse(fs.readFileSync(kortSkra, "utf8")) : {};
   const verk = [
-    ...handvirk.map((h) => ({ tvmazeId: h.id, nafn: String(h.nafn ?? ""), handvirkt: true, plex: thattaNofn.get(norm(h.nafn)) })),
+    ...handvirk.map((h) => ({ tvmazeId: h.id, nafn: String(h.nafn ?? ""), handvirkt: true, plex: thaettir.find((s) => kort[s.ratingKey] === h.id) ?? thattaNofn.get(norm(h.nafn)) })),
     ...nafnalisti.map((n) => ({ nafn: n, handvirkt: true, plex: thattaNofn.get(norm(n)) })),
     ...sjalfvirk.map((s) => ({ plex: s, nafn: s.title, handvirkt: false })),
   ];
 
-  const kortSkra = path.join(DIR, "kort.json");
-  const kort = fs.existsSync(kortSkra) ? JSON.parse(fs.readFileSync(kortSkra, "utf8")) : {};
   const fylgst = [];
   const buid = new Set();
   for (const v of verk) {

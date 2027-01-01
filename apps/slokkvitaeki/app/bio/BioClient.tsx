@@ -6,7 +6,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SUPABASE_KEY, SUPABASE_URL } from "@/app/lib/supabase";
 import Oskalisti from "./Oskalisti";
-import { myndaLykill, norm, samaOsk, thattaLykill, type Osk, type SafnNofn, type Tillaga } from "./osk";
+import TengjaSima from "./TengjaSima";
+import { myndaLykill, norm, samaOsk, thattaLykill, vantarLykill, type Osk, type SafnNofn, type Tillaga } from "./osk";
 import s from "./bio.module.css";
 
 type Seria = { s: number; ep: string; n: number };
@@ -72,6 +73,7 @@ function lesaLista(gogn: unknown): Listar {
   return { thaettir: Array.isArray(g.thaettir) ? g.thaettir : [], oskir: Array.isArray(g.oskir) ? g.oskir : [] };
 }
 const nyOsk = (n: NyrThattur): Tillaga => ({ lykill: thattaLykill(n.id), tegund: "thattur", nafn: n.nafn, ar: n.ar, mynd: n.mynd, undir: n.stod, slod: n.slod });
+const vantarOsk = (t: Thattur): Tillaga => ({ lykill: vantarLykill(t.id), tegund: "vantar", nafn: t.nafn, ar: t.ar, mynd: t.mynd, undir: t.stod, slod: t.slod });
 const myndOsk = (m: NyMynd): Tillaga => ({ lykill: myndaLykill(m.nafn, m.ar), tegund: "mynd", nafn: m.nafn, ar: m.ar, mynd: m.mynd, undir: m.leikstjori, slod: m.slod });
 
 // Íslensk mánaðaheiti handskrifuð — sum Chromium-umhverfi skila „Nov“ fyrir is-IS.
@@ -118,7 +120,7 @@ export default function BioClient() {
   const [opid, setOpid] = useState<number | null>(null);
   const [leit, setLeit] = useState("");
   const [nidurstodur, setNidurstodur] = useState<Leitarnidurstada[]>([]);
-  const [afritad, setAfritad] = useState(false);
+  const [tengir, setTengir] = useState(false);
 
   // Lykill úr tenglinum (#k=…) eða úr localStorage
   useEffect(() => {
@@ -183,7 +185,8 @@ export default function BioClient() {
   const fylgjaIds = useMemo(() => new Set([...fylgja.map((f) => f.id), ...(safn?.fylgst ?? []).map((t) => t.id)]), [fylgja, safn]);
   const iPlexNofn = useMemo(() => new Set((safn?.safn.thattaNofn ?? []).map(norm)), [safn]);
   const baetaVid = (f: Fylgja) => void breyta((l) => (l.thaettir.some((x) => x.id === f.id) ? l : { ...l, thaettir: [...l.thaettir, f] }));
-  const fjarlaegja = (id: number) => void breyta((l) => ({ ...l, thaettir: l.thaettir.filter((x) => x.id !== id) }));
+  // „Vantar“-óskin fer með: án þess að fylgst sé með þættinum er ekkert sem uppfærir hana.
+  const fjarlaegja = (id: number) => void breyta((l) => ({ thaettir: l.thaettir.filter((x) => x.id !== id), oskir: l.oskir.filter((o) => o.lykill !== vantarLykill(id)) }));
 
   const aLista = (t: Tillaga) => oskir.some((o) => samaOsk(o, t));
   const erValin = (t: Tillaga) => valdar.some((v) => samaOsk(v, t));
@@ -191,7 +194,9 @@ export default function BioClient() {
   const setjaALista = async () => {
     const nyjar = valdar;
     const baett = new Date().toISOString();
-    if (await breyta((l) => ({ ...l, oskir: [...l.oskir, ...nyjar.filter((n) => !l.oskir.some((o) => samaOsk(o, n))).map((n) => ({ ...n, baett }))] }))) {
+    // „Vantar“ er mælt á þáttum sem er fylgst með, svo þátturinn fer á þann lista líka sé hann ekki þar.
+    const fylgjaMed = nyjar.filter((n) => n.tegund === "vantar").map((n) => ({ id: Number(n.lykill.slice(2)), nafn: n.nafn, ar: n.ar, mynd: n.mynd, stod: n.undir }));
+    if (await breyta((l) => ({ thaettir: [...l.thaettir, ...fylgjaMed.filter((f) => !l.thaettir.some((x) => x.id === f.id))], oskir: [...l.oskir, ...nyjar.filter((n) => !l.oskir.some((o) => samaOsk(o, n))).map((n) => ({ ...n, baett }))] }))) {
       setValdar((v) => v.filter((x) => !nyjar.some((n) => samaOsk(n, x)))); // hök sem bættust við á meðan vistað var standa
       setFlipi("oskir");
     }
@@ -263,12 +268,10 @@ export default function BioClient() {
             <button className={s.smatakki} onClick={() => void lesa(lykill)} disabled={hledur}>{hledur ? "Les…" : "Endurlesa"}</button>
             <button
               className={s.smatakki}
-              onClick={async () => {
-                try { await navigator.clipboard.writeText(`${location.origin}/bio#k=${lykill}`); setAfritad(true); setTimeout(() => setAfritad(false), 2500); } catch {}
-              }}
-              title="Afritar tengil með lyklinum — opnaðu hann í símanum til að tengja hann"
+              aria-expanded={tengir}
+              onClick={() => setTengir((x) => !x)}
             >
-              {afritad ? "Afritað ✓" : "Tengja síma"}
+              Tengja síma
             </button>
           </div>
         </div>
@@ -288,6 +291,8 @@ export default function BioClient() {
           ))}
         </nav>
       </header>
+
+      {tengir && <TengjaSima lykill={lykill} loka={() => setTengir(false)} />}
 
       {villa && <p className={s.villa}>{villa}</p>}
 
@@ -380,6 +385,12 @@ export default function BioClient() {
                     </dl>
 
                     <div className={s.kortTakkar}>
+                      {t.vantar > 0 && (
+                        <label className={s.hak}>
+                          <input type="checkbox" aria-label={`Setja þættina sem vantar í ${t.nafn} á óskalista`} disabled={aLista(vantarOsk(t))} checked={aLista(vantarOsk(t)) || erValin(vantarOsk(t))} onChange={() => velja(vantarOsk(t))} />
+                          {aLista(vantarOsk(t)) ? "Á óskalista" : "Setja það sem vantar á óskalista"}
+                        </label>
+                      )}
                       <button className={s.textatakki} onClick={() => setOpid(opinn ? null : t.id)}>{opinn ? "Fela" : "Allar seríur"}</button>
                       <a className={s.textatakki} href={t.slod} target="_blank" rel="noreferrer">TVmaze</a>
                       {t.uppruni === "sida" && <button className={s.textatakki} onClick={() => fjarlaegja(t.id)}>Hætta að fylgjast</button>}
@@ -469,7 +480,7 @@ export default function BioClient() {
         </section>
       )}
 
-      {flipi === "oskir" && <Oskalisti oskir={oskir} valdar={valdar} vistar={vistar} safn={safn?.safn ?? null} velja={velja} fjarlaegja={takaAfLista} />}
+      {flipi === "oskir" && <Oskalisti oskir={oskir} valdar={valdar} vistar={vistar} safn={safn?.safn ?? null} fylgst={safn?.fylgst ?? []} velja={velja} fjarlaegja={takaAfLista} />}
 
       {valdar.length > 0 && (
         <div className={s.valstika} role="status">

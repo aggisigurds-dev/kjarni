@@ -3,17 +3,17 @@
 // Flipinn „Óskalisti“: leita, haka við nokkra í einu og setja á listann. Listinn flokkar sig sjálfur eftir því
 // hvað er komið í Plex og vísar á hvar má horfa. Ekkert er sótt héðan.
 import { useEffect, useState } from "react";
-import { hvarMaHorfa, iPlex, leitaMynda, leitaThatta, samaOsk, type Osk, type PlexSvar, type SafnNofn, type Tillaga } from "./osk";
+import { hvarMaHorfa, iPlex, leitaMynda, leitaThatta, samaOsk, stadaOskar, type Osk, type PlexSvar, type SafnNofn, type Tillaga, type VantarStada } from "./osk";
 import s from "./bio.module.css";
 
 type Props = {
   oskir: Osk[]; valdar: Tillaga[]; vistar: boolean;
-  safn: SafnNofn | null;
+  safn: SafnNofn | null; fylgst: VantarStada[];
   velja: (t: Tillaga) => void; fjarlaegja: (lyklar: string[]) => void;
 };
-const TEGUND = { mynd: "Mynd", thattur: "Þáttur" } as const;
+const TEGUND = { mynd: "Mynd", thattur: "Þáttur", vantar: "Vantar" } as const;
 
-export default function Oskalisti({ oskir, valdar, vistar, safn, velja, fjarlaegja }: Props) {
+export default function Oskalisti({ oskir, valdar, vistar, safn, fylgst, velja, fjarlaegja }: Props) {
   const [leit, setLeit] = useState("");
   const [fundid, setFundid] = useState<Tillaga[] | null>(null);
   const [villa, setVilla] = useState("");
@@ -33,16 +33,16 @@ export default function Oskalisti({ oskir, valdar, vistar, safn, velja, fjarlaeg
     return () => { clearTimeout(t); stopp.abort(); };
   }, [leit]);
 
-  const merkt = oskir.map((o) => ({ o, plex: iPlex(o, safn) })).sort((a, b) => b.o.baett.localeCompare(a.o.baett));
+  const merkt = oskir.map((o) => ({ o, ...stadaOskar(o, safn, fylgst) })).sort((a, b) => b.o.baett.localeCompare(a.o.baett));
   const vantar = merkt.filter((x) => x.plex !== "ja");
   const komid = merkt.filter((x) => x.plex === "ja");
 
-  const rod = ({ o, plex }: { o: Osk; plex: PlexSvar }) => (
+  const rod = ({ o, plex, texti }: { o: Osk; plex: PlexSvar; texti: string }) => (
     <li key={o.lykill} className={s.oskRod}>
       {o.mynd ? <img src={o.mynd} alt="" loading="lazy" /> : <span className={s.engin} />}
       <span className={s.nidurNafn}>
         <span>{o.nafn}{o.ar ? <span className={s.daufur}> ({o.ar})</span> : null}</span>
-        <span className={s.daufur}>{[TEGUND[o.tegund], o.undir].filter(Boolean).join(", ")}</span>
+        <span className={s.daufur}>{texti}</span>
       </span>
       {plex === "ja"
         ? <span className={s.merkiPlex}>Í Plex</span>

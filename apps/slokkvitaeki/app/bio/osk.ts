@@ -3,8 +3,8 @@
 // 'fylgjast' undir lyklinum `oskir` — ALDREI undir `thaettir`, því bio-sync les hvert id þar sem TVmaze-þátt.
 
 export type Osk = {
-  lykill: string; // "m:<wikidata>" | "m:<heiti>|<ár>" | "t:<tvmaze id>"
-  tegund: "mynd" | "thattur";
+  lykill: string; // "m:<wikidata>" | "m:<heiti>|<ár>" | "t:<tvmaze id>" | "v:<tvmaze id>"
+  tegund: "mynd" | "thattur" | "vantar"; // vantar = þættirnir sem vantar í seríu sem er fylgst með
   nafn: string; ar: number | null; mynd: string | null; undir: string | null; slod: string | null;
   baett: string;
 };
@@ -17,7 +17,10 @@ export type SafnNofn = { thattaNofn: string[]; thattaListi?: PlexListi; myndaNof
 export const norm = (t: string) => t.toLowerCase().replace(/&/g, "and").replace(/\((19|20)\d\d\)/g, "")
   .normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "");
 
+export type VantarStada = { id: number; vantar: number; vantarSeriur: { s: number; ep: string; n: number }[] };
+
 export const thattaLykill = (id: number) => `t:${id}`;
+export const vantarLykill = (id: number) => `v:${id}`;
 export const myndaLykill = (nafn: string, ar: number | null) => `m:${norm(nafn) || nafn.toLowerCase()}|${ar ?? ""}`;
 
 /** Sama ósk þótt hún komi úr leitinni (wikidata-lykill) og af iTunes-listanum (heiti + ár). */
@@ -29,9 +32,26 @@ export function iPlex(o: Tillaga, safn: SafnNofn | null | undefined): PlexSvar {
   if (!safn) return "omaelt";
   const n = norm(o.nafn);
   if (!n) return "omaelt";
+  if (o.tegund === "vantar") return "omaelt"; // sjá stadaOskar
   const listi = o.tegund === "thattur" ? safn.thattaListi : safn.myndaNofn;
   if (!Array.isArray(listi)) return o.tegund === "thattur" && !safn.thattaNofn.some((x) => norm(x) === n) ? "nei" : "omaelt";
   return listi.some(([t, ar]) => norm(t) === n && (o.ar == null || ar == null || Math.abs(ar - o.ar) <= 1)) ? "ja" : "nei";
+}
+
+/** Hvað vantar núna, nýjasta serían fyrst. Lesið úr samstillingunni hverju sinni, aldrei geymt með óskinni. */
+export function vantarTexti(seriur: VantarStada["vantarSeriur"]): string {
+  const r = [...seriur].sort((a, b) => b.s - a.s);
+  const eldri = r.slice(2).reduce((n, x) => n + x.n, 0);
+  return r.slice(0, 2).map((x) => `S${String(x.s).padStart(2, "0")}: ${x.ep}`).join(", ")
+    + (eldri ? ` og ${eldri} ${eldri % 10 === 1 && eldri % 100 !== 11 ? "eldri þáttur" : "eldri þættir"}` : "");
+}
+
+/** Staða óskar og línan undir heitinu. */
+export function stadaOskar(o: Tillaga, safn: SafnNofn | null, fylgst: VantarStada[]): { plex: PlexSvar; texti: string } {
+  if (o.tegund !== "vantar") return { plex: iPlex(o, safn), texti: [o.tegund === "mynd" ? "Mynd" : "Þáttur", o.undir].filter(Boolean).join(", ") };
+  const t = fylgst.find((x) => vantarLykill(x.id) === o.lykill);
+  if (!t) return { plex: "omaelt", texti: "Bíður næstu samstillingar" };
+  return t.vantar === 0 ? { plex: "ja", texti: "Ekkert vantar lengur" } : { plex: "nei", texti: `Vantar ${vantarTexti(t.vantarSeriur)}` };
 }
 
 export const hvarMaHorfa = (nafn: string) => `https://www.justwatch.com/is/leita?q=${encodeURIComponent(nafn)}`;

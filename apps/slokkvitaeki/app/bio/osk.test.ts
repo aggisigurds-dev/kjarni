@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { iPlex, lesaWiki, myndaLykill, samaOsk, type SafnNofn, type Tillaga } from "./osk.ts";
+import { iPlex, lesaWiki, myndaLykill, samaOsk, stadaOskar, vantarTexti, type SafnNofn, type Tillaga } from "./osk.ts";
 
 const mynd = (nafn: string, ar: number | null): Tillaga => ({ lykill: `${nafn}${ar}`, tegund: "mynd", nafn, ar, mynd: null, undir: null, slod: null });
 const thattur = (nafn: string): Tillaga => ({ ...mynd(nafn, null), tegund: "thattur" });
@@ -37,6 +37,17 @@ test("sama ósk úr leit og af iTunes-lista, en ekki endurgerð eða heiti án l
   assert.equal(samaOsk(mynd("Sandur", 1996), thattur("Sandur")), false);
   assert.equal(samaOsk(mynd("千と千尋", 2001), mynd("天気の子", 2001)), false);
   assert.notEqual(myndaLykill("千と千尋", 2001), myndaLykill("天気の子", 2001));
+});
+
+test("þættir sem vantar: staðan kemur úr samstillingunni og hverfur þegar allt er komið", () => {
+  const osk: Tillaga = { ...mynd("Dæmið", 2020), lykill: "v:7", tegund: "vantar" };
+  const seriur = [{ s: 1, ep: "E01", n: 1 }, { s: 2, ep: "E01–E20", n: 20 }, { s: 3, ep: "E05–E07", n: 3 }, { s: 4, ep: "E02", n: 1 }];
+  assert.deepEqual(stadaOskar(osk, SAFN, [{ id: 7, vantar: 25, vantarSeriur: seriur }]), { plex: "nei", texti: "Vantar S04: E02, S03: E05–E07 og 21 eldri þáttur" });
+  assert.equal(stadaOskar(osk, SAFN, [{ id: 7, vantar: 0, vantarSeriur: [] }]).plex, "ja");
+  assert.equal(stadaOskar(osk, SAFN, []).plex, "omaelt");
+  assert.equal(samaOsk(osk, { ...thattur("Dæmið"), ar: 2020 }), false);
+  assert.equal(vantarTexti(seriur.slice(0, 1)), "S01: E01");
+  assert.equal(vantarTexti(seriur.slice(1).concat({ s: 5, ep: "E01", n: 1 })), "S05: E01, S04: E02 og 23 eldri þættir");
 });
 
 test("Wikipedia-svar: röð, ár og leikstjóri", () => {

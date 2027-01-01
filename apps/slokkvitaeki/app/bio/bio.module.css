@@ -129,6 +129,10 @@
 .leitRod { flex: 1; min-width: 0; gap: 10px; }
 .hak input, .leitRod input { width: 20px; height: 20px; flex: none; accent-color: var(--b-gull); }
 .hak:has(input:disabled), .leitRod:has(input:disabled) { cursor: default; color: var(--b-daufur); }
+.tengjaSima { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 20px; margin-bottom: 16px; padding-bottom: 16px; border-bottom: 1px solid var(--b-lina); line-height: 1.5; }
+.tengjaSima > div { flex: 1 1 260px; }
+.tengjaSima p { margin: 0 0 6px; }
+.qr { width: 220px; height: 220px; border-radius: 8px; flex: none; }
 .oskHaus { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 18px 0 6px; font-size: 17px; }
 .oskHaus .textatakki { margin-left: auto; }
 .oskListi { list-style: none; margin: 0; padding: 0; display: grid; gap: 0 24px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr)); }
