@@ -55,6 +55,7 @@ async function sha256(t: string) {
 async function sb<T>(lykill: string, method: "GET" | "POST", q: string, body?: unknown): Promise<T> {
   const r = await fetch(`${SUPABASE_URL}/rest/v1/${q}`, {
     method,
+    signal: AbortSignal.timeout(15000), // vistanir bíða í röð, svo ekkert kall má hanga endalaust
     cache: "no-store",
     headers: {
       apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, "x-bio-key": lykill, "Content-Type": "application/json",
