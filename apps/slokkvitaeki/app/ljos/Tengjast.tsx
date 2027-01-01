@@ -22,7 +22,7 @@ export function TengjaThennanSima({ aLykil, einnotaKodi }: { aLykil: (l: string)
     <section style={SPJALD} aria-label="Tengja þennan síma">
       <h2 style={{ margin: 0, fontSize: 19 }}>Tengja þennan síma</h2>
       <p style={{ margin: 0 }}>Afritaðu kóðann, sendu Claude hann og opnaðu svo síðuna aftur. Þetta þarf aðeins að gera einu sinni.</p>
-      <output style={{ fontSize: "min(24px, 5.5vw)", fontWeight: 800, letterSpacing: ".03em", minHeight: 36, whiteSpace: "nowrap" }}>{kodi || "…"}</output>
+      <output style={{ fontSize: 24, fontWeight: 800, letterSpacing: ".03em", lineHeight: 1.35, minHeight: 36 }}>{kodi || "…"}</output>
       <button style={TAKKI} disabled={!kodi} onClick={async () => {
         try { await navigator.clipboard.writeText(`Tengdu símann við ljósin: ${kodi}`); setAfritad("Afritað. Límdu það í spjallið við Claude."); } catch { setAfritad("Náði ekki að afrita. Skrifaðu kóðann."); }
       }}>Afrita kóðann</button>
