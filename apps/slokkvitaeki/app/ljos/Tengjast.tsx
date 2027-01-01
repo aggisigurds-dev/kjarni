@@ -1,22 +1,28 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { Kerfi } from "./ras";
-import { bidjaUmTengingu } from "./heimatenging";
+import { nyrKodi, type Kerfi } from "./ras";
+import { bidjaUmTengingu, hleypaInn } from "./heimatenging";
 
 const SPJALD = { margin: 0, padding: 16, borderRadius: 20, background: "#1A1D24", border: "1px solid #2E323D", display: "flex", flexDirection: "column", gap: 12, fontSize: 15, lineHeight: 1.5 } as const;
 const TAKKI = { minHeight: 48, padding: "0 18px", borderRadius: 24, border: "1px solid #2E323D", background: "#101217", color: "#F2F2EE", fontSize: 15, fontWeight: 700, cursor: "pointer" } as const;
 
-/** Síminn er ótengdur: sýnir kóðann sem er samþykktur í heimatölvunni. */
-export function TengjaThennanSima({ aLykil }: { aLykil: (l: string) => void }) {
+/** Tækið er ótengt: sýnir kóðann sem er samþykktur í heimatölvunni, eða tengist sjálft ef það skannaði QR-kóða. */
+export function TengjaThennanSima({ aLykil, einnotaKodi }: { aLykil: (l: string) => void; einnotaKodi?: string }) {
   const [kodi, setKodi] = useState("");
   const [afritad, setAfritad] = useState("");
-  useEffect(() => bidjaUmTengingu(setKodi, aLykil), [aLykil]);
+  useEffect(() => bidjaUmTengingu(setKodi, aLykil, einnotaKodi), [aLykil, einnotaKodi]);
+  if (einnotaKodi) return (
+    <section style={SPJALD} aria-label="Tengja þetta tæki">
+      <h2 style={{ margin: 0, fontSize: 19 }}>Tengist ljósunum</h2>
+      <p style={{ margin: 0 }} role="status">Hafðu QR-kóðann opinn í hinu tækinu á meðan.</p>
+    </section>
+  );
   return (
     <section style={SPJALD} aria-label="Tengja þennan síma">
       <h2 style={{ margin: 0, fontSize: 19 }}>Tengja þennan síma</h2>
-      <p style={{ margin: 0 }}>Sendu Claude þennan kóða og opnaðu svo síðuna aftur. Þetta þarf aðeins að gera einu sinni.</p>
-      <output style={{ fontSize: 34, fontWeight: 800, letterSpacing: ".06em", minHeight: 48 }}>{kodi || "…"}</output>
+      <p style={{ margin: 0 }}>Afritaðu kóðann, sendu Claude hann og opnaðu svo síðuna aftur. Þetta þarf aðeins að gera einu sinni.</p>
+      <output style={{ fontSize: "min(24px, 5.5vw)", fontWeight: 800, letterSpacing: ".03em", minHeight: 36, whiteSpace: "nowrap" }}>{kodi || "…"}</output>
       <button style={TAKKI} disabled={!kodi} onClick={async () => {
         try { await navigator.clipboard.writeText(`Tengdu símann við ljósin: ${kodi}`); setAfritad("Afritað. Límdu það í spjallið við Claude."); } catch { setAfritad("Náði ekki að afrita. Skrifaðu kóðann."); }
       }}>Afrita kóðann</button>
@@ -25,25 +31,36 @@ export function TengjaThennanSima({ aLykil }: { aLykil: (l: string) => void }) {
   );
 }
 
-/** Annar sími eða spjaldtölva á heimilinu: QR-kóði teiknaður í þessu tæki, lykillinn fer hvergi annað. */
+/** Annað tæki á heimilinu: QR-kóðinn er einnota. Heimilislykillinn er ekki í honum, svo hann lendir ekki í vafrasögu. */
 export function TengjaAnnad({ lykill, loka }: { lykill: string; loka: () => void }) {
+  const [kodi] = useState(nyrKodi);
   const [qr, setQr] = useState<{ size: number; d: string } | null>(null);
+  const [buid, setBuid] = useState(false);
+  const [afritad, setAfritad] = useState("");
+  const slod = `${location.origin}/ljos#p=${kodi}`;
+  useEffect(() => hleypaInn(lykill, kodi, () => setBuid(true)), [lykill, kodi]);
   useEffect(() => {
     let virkt = true;
     import("uqr").then(({ encode }) => {
-      const { data, size } = encode(`${location.origin}/ljos#k=${lykill}`, { border: 4 });
+      const { data, size } = encode(slod, { border: 4 });
       if (virkt) setQr({ size, d: data.flatMap((r, y) => r.map((a, x) => (a ? `M${x} ${y}h1v1h-1z` : ""))).join("") });
     }).catch(() => {});
     return () => { virkt = false; };
-  }, [lykill]);
+  }, [slod]);
   return (
     <section style={SPJALD} aria-label="Tengja annað tæki">
-      {qr && (
-        <svg viewBox={`0 0 ${qr.size} ${qr.size}`} role="img" aria-label="QR-kóði sem opnar ljósin í öðru tæki" shapeRendering="crispEdges" style={{ width: "100%", maxWidth: 260, alignSelf: "center", borderRadius: 12 }}>
-          <rect width={qr.size} height={qr.size} fill="#fff" /><path d={qr.d} fill="#000" />
-        </svg>
+      {buid ? <p style={{ margin: 0, fontWeight: 700 }} role="status">Hitt tækið er tengt.</p> : (
+        <>
+          {qr && (
+            <svg viewBox={`0 0 ${qr.size} ${qr.size}`} role="img" aria-label="QR-kóði sem tengir annað tæki" shapeRendering="crispEdges" style={{ width: "100%", maxWidth: 260, alignSelf: "center", borderRadius: 12 }}>
+              <rect width={qr.size} height={qr.size} fill="#fff" /><path d={qr.d} fill="#000" />
+            </svg>
+          )}
+          <p style={{ margin: 0 }}>Beindu myndavélinni í hinum símanum að kóðanum og hafðu þessa síðu opna þar til hann er tengdur. Kóðinn virkar fyrir eitt tæki.</p>
+          <button style={TAKKI} onClick={async () => { try { await navigator.clipboard.writeText(slod); setAfritad("Tengillinn er afritaður"); } catch { setAfritad("Náði ekki að afrita"); } }}>Afrita tengil í staðinn</button>
+          <span role="status" style={{ fontSize: 14, color: "#A3A8B4" }}>{afritad}</span>
+        </>
       )}
-      <p style={{ margin: 0 }}>Beindu myndavélinni í hinum símanum að kóðanum. Kóðinn er lykill að ljósunum, svo sýndu hann aðeins heimilisfólki.</p>
       <button style={TAKKI} onClick={loka}>Loka</button>
     </section>
   );

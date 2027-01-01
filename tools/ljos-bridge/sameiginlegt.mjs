@@ -28,14 +28,18 @@ export function innanTima(p, ms) {
 
 // .env er eina geymslan fyrir lykla (í .gitignore). Gildin eru aldrei prentuð.
 export function stillingar(skra) {
-  const texti = () => { try { return readFileSync(skra, "utf8"); } catch { return ""; } };
+  // Aðeins skrá sem er ekki til telst tóm. Önnur lestrarvilla stöðvar skrifin, annars töpuðust hinir lyklarnir.
+  const texti = () => { try { return readFileSync(skra, "utf8"); } catch (e) { if (e.code === "ENOENT") return ""; throw e; } };
+  // Windows læsir skránni augnablik ef annað ferli er að lesa hana.
+  const reyna = (f) => { for (let i = 0; ; i++) try { return f(); } catch (e) { if (i > 8 || !["EPERM", "EBUSY", "EACCES"].includes(e.code)) throw e; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 30); } };
   return {
-    lesa: (k) => new RegExp(`^${k}=(.*)$`, "m").exec(texti())?.[1]?.trim() || "",
+    lesa: (k) => new RegExp(`^${k}=(.*)$`, "m").exec(reyna(texti))?.[1]?.trim() || "",
     vista(k, v) {
-      const re = new RegExp(`^${k}=.*$`, "m"), t = texti();
+      const re = new RegExp(`^${k}=.*$`, "m"), t = reyna(texti);
       const nytt = re.test(t) ? t.replace(re, () => `${k}=${v}`) : `${t}${t && !t.endsWith("\n") ? "\n" : ""}${k}=${v}\n`;
-      writeFileSync(`${skra}.tmp`, nytt, { mode: 0o600 });
-      renameSync(`${skra}.tmp`, skra);
+      const tmp = `${skra}.${process.pid}.tmp`;
+      reyna(() => writeFileSync(tmp, nytt, { mode: 0o600 }));
+      reyna(() => renameSync(tmp, skra));
     },
   };
 }

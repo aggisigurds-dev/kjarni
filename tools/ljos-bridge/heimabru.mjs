@@ -3,14 +3,14 @@
 //
 //   node heimabru.mjs              keyrir brúna
 //   node heimabru.mjs --vakta      keyrir hana og ræsir aftur ef hún stöðvast (notað af verkáætlun Windows)
-//   node heimabru.mjs --samthykkja K7QF-2MXA    tengir símann sem sýnir þennan kóða á /ljos
+//   node heimabru.mjs --samthykkja <kóði>      tengir símann sem sýnir þennan kóða á /ljos
 //   node heimabru.mjs --opna       opnar /ljos tengda í vafra þessarar tölvu
 import { spawn } from "node:child_process";
 import { appendFileSync, existsSync, renameSync, statSync } from "node:fs";
 import { createServer } from "node:net";
 import { fileURLToPath } from "node:url";
 import { createClient } from "@supabase/supabase-js";
-import { erLykill, hreinnKodi, iTexta, kodiFyrir, laesaFyrir, loka, lyklarUr, opna, PORUN_RAS } from "../../apps/slokkvitaeki/app/ljos/ras.ts";
+import { erLykill, hreinnKodi, iTexta, loka, lyklarUr, nyrKodi, opna, PORUN_RAS, svarVidBeidni } from "../../apps/slokkvitaeki/app/ljos/ras.ts";
 import { SUPABASE_KEY, SUPABASE_URL } from "../../apps/slokkvitaeki/app/lib/supabase.ts";
 import { hueKerfi } from "./hue.mjs";
 import { ikeaKerfi } from "./ikea.mjs";
@@ -30,7 +30,7 @@ export function gildBreyting(b) {
 }
 
 // Svarar skeytum. Aðskilið frá netinu svo hægt sé að prófa það eitt og sér.
-export function afgreidsla(kerfi, nuna = Date.now) {
+export function afgreidsla(kerfi, nuna = Date.now, hamark = 8000) { // síminn bíður í 12 s
   const sed = new Map();
   let geymt = null, parar = false;
   const saekja = async () => {
@@ -38,7 +38,7 @@ export function afgreidsla(kerfi, nuna = Date.now) {
     const stada = await Promise.all(kerfi.map(async (k) => {
       if (!k.tengt()) return { heiti: k.heiti, stada: "otengt", fjoldi: 0 };
       try {
-        const l = await innanTima(k.listi(), 15_000);
+        const l = await innanTima(k.listi(), hamark);
         ljos.push(...l.map((x) => ({ ...x, id: k.forskeyti + x.id, room: x.room ?? undefined })));
         return { heiti: k.heiti, stada: "tengt", fjoldi: l.length };
       } catch (e) {
@@ -121,12 +121,10 @@ export async function samthykkja(heimilislykill, kodi, ms) {
   const c = tenging().channel(PORUN_RAS, { config: { broadcast: { ack: true } } });
   const buid = new Promise((ok) => {
     c.on("broadcast", { event: "beidni" }, async ({ payload }) => {
-      const o = payload?.opinber;
-      if (typeof o !== "string" || o.length > 120) return;
       try {
-        if ((await kodiFyrir(o)) !== kodi) return;
-        await c.send({ type: "broadcast", event: "lykill", payload: { til: o, ...(await laesaFyrir(heimilislykill, o)) } });
-        ok(true);
+        const s = await svarVidBeidni(heimilislykill, kodi, payload);
+        // Mistakist sendingin reynir síminn aftur eftir þrjár sekúndur.
+        if (s && (await c.send({ type: "broadcast", event: "lykill", payload: s })) === "ok") ok(true);
       } catch {}
     });
   });
@@ -144,24 +142,26 @@ async function adal() {
 
   if (hvad === "--samthykkja") {
     const k = hreinnKodi(gildi ?? "");
-    if (!k) throw new Error("Kóðinn er átta stafir, t.d. K7QF-2MXA");
+    if (!k) throw new Error("Kóðinn er 16 stafir, eins og hann stendur í símanum");
     console.log(`Bíð eftir símanum með kóðann ${k} …`);
     const ok = await samthykkja(lykill, k, 20 * 60_000);
     console.log(ok ? "Síminn er tengdur." : "Síminn kom ekki fram.");
     process.exit(ok ? 0 : 2);
   }
   if (hvad === "--opna") {
-    const slod = `https://kjarni.vercel.app/ljos#k=${lykill}`;
+    const kodi = nyrKodi(), slod = `https://kjarni.vercel.app/ljos#p=${kodi}`; // einnota, lykillinn er ekki í slóðinni
     const chrome = ["C:/Program Files/Google/Chrome/Application/chrome.exe", "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe"].find((x) => existsSync(x));
     if (!chrome) throw new Error("Chrome fannst ekki");
     spawn(chrome, [`--app=${slod}`, "--window-size=520,900"], { detached: true, stdio: "ignore" }).unref();
-    return;
+    const ok = await samthykkja(lykill, kodi, 90_000);
+    console.log(ok ? "Vafrinn er tengdur." : "Vafrinn kom ekki fram.");
+    process.exit(ok ? 0 : 2);
   }
   if (hvad === "--vakta") {
     const log = MAPPA + "heimabru.log";
     const skra = (t) => {
       try { if (statSync(log).size > 1_000_000) renameSync(log, `${log}.1`); } catch {}
-      appendFileSync(log, t);
+      try { appendFileSync(log, t); } catch {} // læst annálsskrá má ekki fella vaktina
     };
     for (let bid = 5; ; ) {
       const t0 = Date.now();

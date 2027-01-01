@@ -45,9 +45,10 @@ export async function stilla(client, id, { on, bri, color, white }) {
 
 // Finnur stöðina aftur sjálft ef hún fær nýja IP-tölu eða dettur út.
 export function ikeaKerfi(still) {
-  let client = null;
-  const tengjast = async () => {
-    if (client) return client;
+  let client = null, leit = null;
+  // Ein leit í einu, þó margir símar spyrji á meðan stöðin svarar ekki.
+  const tengjast = () => (client ? Promise.resolve(client) : (leit ??= leita().finally(() => { leit = null; })));
+  const leita = async () => {
     const reyna = async (ip) => {
       const c = await createDirigeraClient({ gatewayIP: ip, accessToken: still.lesa("DIRIGERA_TOKEN") });
       await innanTima(c.lights.list(), 6000);
@@ -62,7 +63,7 @@ export function ikeaKerfi(still) {
   };
   const med = async (f) => {
     try {
-      return await innanTima(f(await tengjast()), 12000);
+      return await innanTima(f(await tengjast()), 7000);
     } catch (e) {
       client = null;
       throw e;

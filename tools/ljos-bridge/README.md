@@ -23,10 +23,11 @@ og báðir endar nota sömu skrána.
 
 ## Nýr sími
 
-- Síminn opnar /ljos og sýnir átta stafa kóða. Í heimatölvunni: `node heimabru.mjs --samthykkja K7QF-2MXA`.
-  Kóðinn er reiknaður af dreifilykli símans, svo aðeins sá sími getur opnað svarið. Lykillinn fer aldrei í spjall.
+- Síminn opnar /ljos og sýnir 16 stafa einnota kóða. Í heimatölvunni: `node heimabru.mjs --samthykkja <kóði>`.
+  Kóðinn fer aldrei á rásina. Báðir endar sanna að þeir þekki hann, og heimilislykillinn fer hvorki í spjall né slóð.
 - Eða: „Tengja annan síma“ í tæki sem er þegar tengt, og skanna QR-kóðann.
-- Loka öllum tækjum í einu: eyða línunni `LJOS_LYKILL` úr `.env` og endurræsa brúna. Þá þarf að tengja símana aftur.
+- Loka öllum tækjum í einu: eyða línunni `LJOS_LYKILL` úr `.env` og endurræsa brúna. Hver sími ýtir þá á
+  „Aftengja þetta tæki“ og fær nýjan kóða.
 
 ## Luminus
 

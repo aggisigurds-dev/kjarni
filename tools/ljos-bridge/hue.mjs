@@ -26,9 +26,9 @@ export function finnaHue(ms = 4000) {
 }
 
 export function hueKerfi(still, finna = finnaHue) {
-  let ip = null, herbergi = { t: 0, v: {} };
-  const tengjast = async () => {
-    if (ip) return ip;
+  let ip = null, leit = null, herbergi = { t: 0, v: {} };
+  const tengjast = () => (ip ? Promise.resolve(ip) : (leit ??= leita().finally(() => { leit = null; })));
+  const leita = async () => {
     // Lykillinn er aðeins sendur brúnni sem gaf hann út.
     const sama = async (x) => String((await saekja(x, "/api/config")).bridgeid ?? "").toUpperCase() === still.lesa("HUE_ID");
     const gamla = still.lesa("HUE_IP");
@@ -91,6 +91,7 @@ export function hueKerfi(still, finna = finnaHue) {
           still.vista("HUE_IP", f.ip);
           still.vista("HUE_LYKILL", r.success.username);
           ip = null;
+          herbergi = { t: 0, v: {} };
           return true;
         }
         if (r?.error && r.error.type !== 101) throw new Error(`Hue: ${r.error.description}`);

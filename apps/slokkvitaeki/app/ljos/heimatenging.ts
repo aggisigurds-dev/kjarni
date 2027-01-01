@@ -1,7 +1,7 @@
 // Síminn ↔ heimatölvan. Sjá ras.ts um dulkóðunina og tools/ljos-bridge/heimabru.mjs um hinn endann.
 import { createClient, type RealtimeChannel, type SupabaseClient } from "@supabase/supabase-js";
 import { SUPABASE_KEY, SUPABASE_URL } from "../lib/supabase";
-import { kodiFyrir, loka, lyklarUr, nyPorun, opna, opnaPorun, PORUN_RAS, type Breyting, type HeimaLjos, type Kerfi, type Lokad, type Lyklar, type Porun } from "./ras";
+import { loka, lyklarUr, nyPorun, opna, opnaPorun, PORUN_RAS, sonnun, svarVidBeidni, type Breyting, type HeimaLjos, type Kerfi, type Lokad, type Lyklar, type Porun, type PorunarSvar } from "./ras";
 
 export type Svar = { teg: "svar"; id: string; nu: number; ok: boolean; villa?: string; mistokst?: string[]; ljos?: HeimaLjos[]; kerfi?: Kerfi[] };
 const nyr = () => createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false, storageKey: "ljos-ras" } });
@@ -11,10 +11,12 @@ export class Heimatenging {
   private ch: RealtimeChannel | null = null;
   private bidur = new Map<string, (s: Svar) => void>();
   private skekkja = 0; // munur á klukku símans og heimatölvunnar
+  private lokad = false;
   private tilbuin: Promise<Lyklar>;
 
   constructor(heimilislykill: string) {
     this.tilbuin = lyklarUr(heimilislykill).then((l) => {
+      if (this.lokad) return new Promise<Lyklar>(() => {});
       this.ch = this.c.channel(l.ras, { config: { broadcast: { self: false } } });
       this.ch.on("broadcast", { event: "heima" }, async ({ payload }) => {
         const s = await opna<Svar>(l.aes, "heima", payload as Lokad);
@@ -50,33 +52,46 @@ export class Heimatenging {
   lesa = () => this.spyrja({ teg: "lesa" }, 12_000);
   breyta = (ids: string[], breyting: Breyting) => this.spyrja({ teg: "breyta", ids, breyting }, 20_000);
   paraHue = () => this.spyrja({ teg: "para-hue" }, 105_000);
-  loka() { void this.c.removeAllChannels(); this.c.realtime.disconnect(); }
+  loka() { this.lokad = true; void this.c.removeAllChannels(); this.c.realtime.disconnect(); }
 }
 
-// Nýr sími: sendir dreifilykilinn sinn á þriggja sekúndna fresti þar til kóðinn er samþykktur heima.
+// Nýtt tæki: sendir beiðni á þriggja sekúndna fresti þar til kóðinn er samþykktur.
 // Parið er geymt í hálftíma svo kóðinn breytist ekki þó skipt sé um app á meðan.
 const PORUN_LS = "ljos-porun";
-export function bidjaUmTengingu(aKoda: (kodi: string) => void, aLykil: (lykill: string) => void): () => void {
+export function bidjaUmTengingu(aKoda: (kodi: string) => void, aLykil: (lykill: string) => void, einnotaKodi?: string): () => void {
   const c = nyr();
   let lifandi = true, t: ReturnType<typeof setInterval> | undefined;
   (async () => {
     let p: (Porun & { t: number }) | null = null;
-    try { p = JSON.parse(localStorage.getItem(PORUN_LS) ?? "null"); } catch {}
-    if (!p?.opinber || !p.einka || Date.now() - p.t > 30 * 60_000) p = { ...(await nyPorun()), t: Date.now() };
-    try { localStorage.setItem(PORUN_LS, JSON.stringify(p)); } catch {}
-    const par = p;
+    if (!einnotaKodi) try { p = JSON.parse(localStorage.getItem(PORUN_LS) ?? "null"); } catch {}
+    if (!p?.opinber || !p.einka || !p.kodi || Date.now() - p.t > 30 * 60_000) p = { ...(await nyPorun(einnotaKodi)), t: Date.now() };
+    if (!einnotaKodi) try { localStorage.setItem(PORUN_LS, JSON.stringify(p)); } catch {}
+    const par = p, beidni = { opinber: par.opinber, sonnun: await sonnun(par.kodi, par.opinber) };
     if (!lifandi) return;
-    aKoda(await kodiFyrir(par.opinber));
+    aKoda(par.kodi);
     const ch = c.channel(PORUN_RAS);
     ch.on("broadcast", { event: "lykill" }, async ({ payload }) => {
-      if (payload?.til !== par.opinber) return;
-      const l = await opnaPorun(par, payload as Lokad & { opinber: string });
+      const l = await opnaPorun(par, payload as PorunarSvar);
       if (!l || !lifandi) return;
       try { localStorage.removeItem(PORUN_LS); } catch {}
       aLykil(l);
     });
-    const senda = () => void ch.send({ type: "broadcast", event: "beidni", payload: { opinber: par.opinber } });
+    const senda = () => void ch.send({ type: "broadcast", event: "beidni", payload: beidni });
     ch.subscribe((s) => { if (s === "SUBSCRIBED" && lifandi) { senda(); clearInterval(t); t = setInterval(senda, 3000); } });
   })().catch(() => {});
   return () => { lifandi = false; clearInterval(t); void c.removeAllChannels(); c.realtime.disconnect(); };
+}
+
+// Tengt tæki hleypir öðru inn: bíður eftir því sem skannaði kóðann og sendir því lykilinn læstan, einu sinni.
+export function hleypaInn(lykill: string, kodi: string, aBuid: () => void): () => void {
+  const c = nyr(), ch = c.channel(PORUN_RAS, { config: { broadcast: { ack: true } } });
+  let buid = false;
+  ch.on("broadcast", { event: "beidni" }, async ({ payload }) => {
+    if (buid) return;
+    const s = await svarVidBeidni(lykill, kodi, payload);
+    if (!s || buid) return;
+    if ((await ch.send({ type: "broadcast", event: "lykill", payload: s })) === "ok") { buid = true; aBuid(); }
+  });
+  ch.subscribe();
+  return () => { buid = true; void c.removeAllChannels(); c.realtime.disconnect(); };
 }

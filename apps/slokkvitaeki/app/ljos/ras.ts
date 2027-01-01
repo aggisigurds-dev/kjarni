@@ -52,43 +52,50 @@ export async function opna<T>(aes: CryptoKey, fra: Att, s: Lokad): Promise<T | n
   }
 }
 
-// ── Nýtt tæki tengt án þess að lykillinn fari í spjall, póst eða mynd ──
-// Síminn sýnir kóða sem er reiknaður af dreifilyklinum hans. Kóðinn er samþykktur í heimatölvunni og hún sendir
-// heimilislykilinn læstan þannig að aðeins sá sími getur opnað hann.
-export const PORUN_RAS = "ljos-porun-v1";
+// ── Nýtt tæki tengt án þess að heimilislykillinn fari í spjall, póst, slóð eða vafrasögu ──
+// Nýja tækið er með einnota kóða (80 bitar) sem fer aldrei á rásina. Það sannar að það þekki kóðann, og svarið er læst
+// með dreifilyklum beggja OG kóðanum: ókunnugur getur hvorki fengið lykilinn né þóst vera heimatölvan.
+export const PORUN_RAS = "ljos-porun-v2";
 const STAFIR = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
-export type Porun = { opinber: string; einka: JsonWebKey };
+export type Porun = { kodi: string; opinber: string; einka: JsonWebKey };
+export type PorunarSvar = Lokad & { til: string; opinber: string };
 
-export async function nyPorun(): Promise<Porun> {
+export function nyrKodi(): string {
+  return [...crypto.getRandomValues(new Uint8Array(16))].map((x) => STAFIR[x % 32]).join("").replace(/(.{4})(?=.)/g, "$1-");
+}
+export function hreinnKodi(t: string): string {
+  const k = t.toUpperCase().replace(/O/g, "0").replace(/[IL]/g, "1").replace(/[^0-9A-Z]/g, "");
+  return /^[0-9A-HJKMNP-TV-Z]{16}$/.test(k) ? k.replace(/(.{4})(?=.)/g, "$1-") : "";
+}
+export async function nyPorun(kodi = nyrKodi()): Promise<Porun> {
   const p = await crypto.subtle.generateKey(ALMENNT, true, ["deriveBits"]);
   return {
+    kodi,
     opinber: iTexta(new Uint8Array(await crypto.subtle.exportKey("raw", p.publicKey))),
     einka: await crypto.subtle.exportKey("jwk", p.privateKey),
   };
 }
-export async function kodiFyrir(opinber: string): Promise<string> {
-  const h = new Uint8Array(await crypto.subtle.digest("SHA-256", urTexta(opinber)));
-  const k = [...h.slice(0, 8)].map((x) => STAFIR[x % 32]).join("");
-  return `${k.slice(0, 4)}-${k.slice(4)}`;
-}
-export function hreinnKodi(t: string): string {
-  const k = t.toUpperCase().replace(/O/g, "0").replace(/[IL]/g, "1").replace(/[^0-9A-Z]/g, "");
-  return k.length === 8 ? `${k.slice(0, 4)}-${k.slice(4)}` : "";
-}
-async function sameiginlegur(einka: CryptoKey, opinber: string): Promise<CryptoKey> {
+/** Sönnun um að sendandinn þekki kóðann, bundin við dreifilykilinn hans. */
+export const sonnun = async (kodi: string, opinber: string) => iTexta(await leida(enc(`${kodi}|${opinber}`), "beidni", 256));
+
+async function sameiginlegur(einka: CryptoKey, opinber: string, kodi: string): Promise<CryptoKey> {
   const o = await crypto.subtle.importKey("raw", urTexta(opinber), ALMENNT, false, []);
   const b = new Uint8Array(await crypto.subtle.deriveBits({ name: "ECDH", public: o }, einka, 256));
-  return aesLykill(await leida(b, "porun", 256));
+  return aesLykill(await leida(new Uint8Array([...b, ...enc(kodi)]), "porun", 256));
 }
-export async function laesaFyrir(heimilislykill: string, opinberSima: string): Promise<Lokad & { opinber: string }> {
+/** Svarið til tækis sem sannar að það þekki kóðann. null ef beiðnin er ekki frá því. */
+export async function svarVidBeidni(heimilislykill: string, kodi: string, beidni: { opinber?: unknown; sonnun?: unknown } | null | undefined): Promise<PorunarSvar | null> {
+  const o = beidni?.opinber;
+  if (typeof o !== "string" || o.length > 120 || beidni?.sonnun !== (await sonnun(kodi, o))) return null;
   const e = await crypto.subtle.generateKey(ALMENNT, true, ["deriveBits"]);
-  const s = await loka(await sameiginlegur(e.privateKey, opinberSima), "heima", { lykill: heimilislykill });
-  return { ...s, opinber: iTexta(new Uint8Array(await crypto.subtle.exportKey("raw", e.publicKey))) };
+  const s = await loka(await sameiginlegur(e.privateKey, o, kodi), "heima", { lykill: heimilislykill });
+  return { ...s, til: o, opinber: iTexta(new Uint8Array(await crypto.subtle.exportKey("raw", e.publicKey))) };
 }
-export async function opnaPorun(p: Porun, s: Lokad & { opinber: string }): Promise<string | null> {
+export async function opnaPorun(p: Porun, s: PorunarSvar): Promise<string | null> {
+  if (s?.til !== p.opinber) return null;
   try {
     const einka = await crypto.subtle.importKey("jwk", p.einka, ALMENNT, false, ["deriveBits"]);
-    const r = await opna<{ lykill: string }>(await sameiginlegur(einka, s.opinber), "heima", s);
+    const r = await opna<{ lykill: string }>(await sameiginlegur(einka, s.opinber, p.kodi), "heima", s);
     return r && erLykill(r.lykill) ? r.lykill : null;
   } catch {
     return null;

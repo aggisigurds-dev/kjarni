@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Ljos } from "../api/ljos/route";
 import { Heimatenging } from "./heimatenging";
-import { erLykill, type Kerfi } from "./ras";
+import { erLykill, hreinnKodi, type Kerfi } from "./ras";
 import { Kerfalisti, TengjaAnnad, TengjaThennanSima } from "./Tengjast";
 
 const LYKILL_LS = "ljos-lykill";
@@ -74,11 +74,20 @@ export default function LjosClient() {
   const heima = useRef<Heimatenging | null>(null);
   const sidastBreytt = useRef(0);
   const iGangi = useRef(0);
+  const sidastTokst = useRef(0);
+  const dregur = useRef(false); // fingur á birtusleða
+  const [einnotaKodi, setEinnotaKodi] = useState<string>();
 
   const tengjast = useCallback((l: string) => {
     try { localStorage.setItem(LYKILL_LS, l); } catch {}
+    setEinnotaKodi(undefined);
     setLykill(l);
   }, []);
+  function aftengja() {
+    if (!confirm("Aftengja þetta tæki? Það þarf nýjan kóða til að tengja það aftur.")) return;
+    try { localStorage.removeItem(LYKILL_LS); } catch {}
+    setLykill(null); setKerfi([]); setVilla(""); setSynaQr(false);
+  }
 
   const lesa = useCallback(async () => {
     const h = heima.current;
@@ -91,9 +100,11 @@ export default function LjosClient() {
         setDemo(false);
         setVilla("");
         // Staða sem var lesin áður en síðasta skipun kláraðist er gömul og má ekki snúa takkanum til baka.
-        if (!iGangi.current && byrjun > sidastBreytt.current) setLjos(s.ljos ?? []);
+        sidastTokst.current = Date.now();
+        if (!iGangi.current && !dregur.current && byrjun > sidastBreytt.current) setLjos(s.ljos ?? []);
       } catch (e) {
-        if (heima.current === h) setVilla(e instanceof Error ? e.message : "Villa");
+        // Svar sem týndist við rof má ekki setja villu yfir nýrri og rétta stöðu.
+        if (heima.current === h && sidastTokst.current < byrjun) setVilla(e instanceof Error ? e.message : "Villa");
       }
       return;
     }
@@ -113,16 +124,18 @@ export default function LjosClient() {
     try {
       setPin(sessionStorage.getItem("ljos-pin") ?? "");
       setStadir(JSON.parse(localStorage.getItem("ljos-stadir") ?? "{}"));
-      const ur = new URLSearchParams(location.hash.slice(1)).get("k");
-      if (ur) history.replaceState(null, "", location.pathname);
-      const l = erLykill(ur) ? ur : localStorage.getItem(LYKILL_LS);
-      if (erLykill(l)) { tengjast(l); return; }
+      const einnota = hreinnKodi(new URLSearchParams(location.hash.slice(1)).get("p") ?? "");
+      if (location.hash) history.replaceState(null, "", location.pathname);
+      const l = localStorage.getItem(LYKILL_LS);
+      if (einnota) setEinnotaKodi(einnota);
+      else if (erLykill(l)) { tengjast(l); return; }
     } catch {}
     lesa();
   }, [lesa, tengjast]);
 
   useEffect(() => {
     if (!lykill) return;
+    sidastTokst.current = 0;
     const h = new Heimatenging(lykill);
     heima.current = h;
     setLjos([]);
@@ -241,7 +254,7 @@ export default function LjosClient() {
           </button>
         </header>
 
-        {!lykill && <TengjaThennanSima aLykil={tengjast} />}
+        {!lykill && <TengjaThennanSima key={einnotaKodi ?? "kodi"} aLykil={tengjast} einnotaKodi={einnotaKodi} />}
         {lykill && kerfi.length > 0 && <Kerfalisti kerfi={kerfi} paraHue={async () => { await heima.current?.paraHue(); await lesa(); }} />}
         {villa && <p role="alert" style={{ margin: 0, color: "#FF8A8A", fontSize: 14 }}>{villa}</p>}
 
@@ -361,9 +374,12 @@ export default function LjosClient() {
                 {lit && (
                   <div style={{ display: "flex", alignItems: "center", gap: 12, paddingLeft: 52 }}>
                     <input type="range" min={1} max={100} value={l.bri} aria-label={`Birta ${l.name}`} style={{ flex: 1 }}
+                      onPointerDown={() => { dregur.current = true; }}
+                      onPointerCancel={() => { dregur.current = false; }}
+                      onBlur={() => { dregur.current = false; }}
                       onChange={(e) => setLjos((cur) => cur.map((x) => (x.id === l.id ? { ...x, bri: Number(e.target.value) } : x)))}
-                      onPointerUp={(e) => senda([l.id], { bri: Number((e.target as HTMLInputElement).value) })}
-                      onKeyUp={(e) => senda([l.id], { bri: Number((e.target as HTMLInputElement).value) })} />
+                      onPointerUp={(e) => { dregur.current = false; senda([l.id], { bri: Number((e.target as HTMLInputElement).value) }); }}
+                      onKeyUp={(e) => { if (/^(Arrow|Page|Home|End)/.test(e.key)) senda([l.id], { bri: Number((e.target as HTMLInputElement).value) }); }} />
                     <span style={{ width: 38, textAlign: "right", fontSize: 13, fontWeight: 700 }}>{l.bri}%</span>
                   </div>
                 )}
@@ -390,7 +406,10 @@ export default function LjosClient() {
         )}
 
         {lykill && (synaQr ? <TengjaAnnad lykill={lykill} loka={() => setSynaQr(false)} /> : (
-          <button onClick={() => setSynaQr(true)} style={{ minHeight: 48, borderRadius: 24, border: "1px solid #2E323D", background: "#1A1D24", color: "#F2F2EE", fontSize: 15, fontWeight: 700, cursor: "pointer" }}>Tengja annan síma</button>
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            <button onClick={() => setSynaQr(true)} style={{ flex: "1 1 180px", minHeight: 48, borderRadius: 24, border: "1px solid #2E323D", background: "#1A1D24", color: "#F2F2EE", fontSize: 15, fontWeight: 700, cursor: "pointer" }}>Tengja annan síma</button>
+            <button onClick={aftengja} style={{ flex: "1 1 120px", minHeight: 48, borderRadius: 24, border: "1px solid #2E323D", background: "transparent", color: "#A3A8B4", fontSize: 15, cursor: "pointer" }}>Aftengja þetta tæki</button>
+          </div>
         ))}
 
         <p style={{ margin: 0, fontSize: 13, color: "#8C92A0" }}>

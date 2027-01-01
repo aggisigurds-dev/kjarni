@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { erLykill, hreinnKodi, iTexta, kodiFyrir, laesaFyrir, loka, lyklarUr, nyPorun, opna, opnaPorun } from "../../apps/slokkvitaeki/app/ljos/ras.ts";
+import { erLykill, hreinnKodi, iTexta, loka, lyklarUr, nyPorun, nyrKodi, opna, opnaPorun, sonnun, svarVidBeidni } from "../../apps/slokkvitaeki/app/ljos/ras.ts";
 import { afgreidsla, gildBreyting } from "./heimabru.mjs";
 import { hueKerfi } from "./hue.mjs";
 import { hexToHs, hsToHex, stillingar } from "./sameiginlegt.mjs";
@@ -26,16 +26,24 @@ test("skeyti opnast aðeins með réttum lykli og réttum sendanda", async () =>
   await assert.rejects(lyklarUr("stutt"));
 });
 
-test("nýr sími fær lykilinn, annar sími getur ekki opnað hann", async () => {
-  const k = nyrLykill(), simi = await nyPorun(), annar = await nyPorun();
-  const s = await laesaFyrir(k, simi.opinber);
+test("nýr sími fær lykilinn aðeins með réttum kóða, og tekur ekki við lykli frá ókunnugum", async () => {
+  const k = nyrLykill(), simi = await nyPorun(), { kodi, opinber } = simi;
+  const beidni = { opinber, sonnun: await sonnun(kodi, opinber) };
+  assert.match(kodi, /^([0-9A-Z]{4}-){3}[0-9A-Z]{4}$/);
+  assert.ok(!JSON.stringify(beidni).includes(kodi), "kóðinn fer ekki á rásina");
+  const s = await svarVidBeidni(k, kodi, beidni);
   assert.ok(!JSON.stringify(s).includes(k));
   assert.equal(await opnaPorun(JSON.parse(JSON.stringify(simi)), s), k);
-  assert.equal(await opnaPorun(annar, s), null);
-  const kodi = await kodiFyrir(simi.opinber);
-  assert.match(kodi, /^[0-9A-Z]{4}-[0-9A-Z]{4}$/);
-  assert.equal(hreinnKodi(` ${kodi.toLowerCase().replace("-", " ").replace(/0/g, "o").replace(/1/g, "l")} `), kodi);
-  assert.equal(hreinnKodi("ABC"), "");
+  // Ókunnugur sem hlustar á rásina: afritar sönnunina á eigin lykil, eða sendir símanum sinn eigin lykil.
+  const okunnugur = await nyPorun();
+  assert.equal(await svarVidBeidni(k, kodi, { opinber: okunnugur.opinber, sonnun: beidni.sonnun }), null);
+  assert.equal(await svarVidBeidni(k, kodi, { opinber, sonnun: undefined }), null);
+  assert.equal(await svarVidBeidni(k, kodi, null), null);
+  assert.equal(await opnaPorun({ ...okunnugur, opinber }, s), null);
+  const giskad = nyrKodi(), falskt = await svarVidBeidni(nyrLykill(), giskad, { opinber, sonnun: await sonnun(giskad, opinber) });
+  assert.equal(await opnaPorun(simi, falskt), null, "falskur lykill frá ókunnugum");
+  assert.equal(hreinnKodi(` ${kodi.toLowerCase().replaceAll("-", " ").replace(/0/g, "o").replace(/1/g, "l")} `), kodi);
+  assert.equal(hreinnKodi("K7QF-2MXA"), "");
 });
 
 const gervi = (heiti, forskeyti, x = {}) => {
@@ -48,6 +56,12 @@ test("staða beggja kerfa í einu svari, þó annað svari ekki", async () => {
   const s = await sv({ teg: "lesa", id: "1" });
   assert.deepEqual(s.kerfi, [{ heiti: "IKEA", stada: "tengt", fjoldi: 1 }, { heiti: "Hue", stada: "naest-ekki", fjoldi: 0 }]);
   assert.deepEqual(s.ljos.map((l) => l.id), ["i:a"]);
+});
+
+test("kerfi sem svarar ekki tefur hin ekki", async () => {
+  const s = await afgreidsla([gervi("IKEA", "i:", { listi: () => new Promise(() => {}) }), gervi("Hue", "h:")], Date.now, 50)({ teg: "lesa", id: "1" });
+  assert.deepEqual(s.kerfi.map((k) => k.stada), ["naest-ekki", "tengt"]);
+  assert.equal(s.ljos.length, 1);
 });
 
 test("skipun fer á rétt kerfi, aðeins einu sinni og aðeins ný", async () => {
@@ -118,4 +132,13 @@ test("Hue: pörun, ljós, litir og önnur brú fær ekki lykilinn", async (t) =>
 
 test("litir fram og til baka", () => {
   for (const c of ["#ff0000", "#00ff00", "#0000ff"]) { const h = hexToHs(c); assert.equal(hsToHex(h.colorHue, h.colorSaturation), c); }
+});
+
+test("lestrarvilla á .env eyðir ekki hinum lyklunum", () => {
+  const mappa = mkdtempSync(join(tmpdir(), "ljos-")); // mappa í stað skrár: lesturinn mistekst en skráin „er til“
+  assert.throws(() => stillingar(mappa).vista("A", "1"));
+  const s = stillingar(join(mappa, ".env"));
+  assert.equal(s.lesa("A"), "");
+  s.vista("A", "1"); s.vista("B", "$&2"); s.vista("A", "3");
+  assert.deepEqual([s.lesa("A"), s.lesa("B")], ["3", "$&2"]);
 });
