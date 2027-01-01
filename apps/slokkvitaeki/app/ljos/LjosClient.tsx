@@ -1,7 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Ljos } from "../api/ljos/route";
+import { Heimatenging } from "./heimatenging";
+import { erLykill, type Kerfi } from "./ras";
+import { Kerfalisti, TengjaAnnad, TengjaThennanSima } from "./Tengjast";
+
+const LYKILL_LS = "ljos-lykill";
 
 const SENUR = [
   { key: "kosy10", label: "Kósý 10%", swatch: "#FFB066", on: true, bri: 10, color: "#FFB066" },
@@ -62,9 +67,38 @@ export default function LjosClient() {
   const [stadsetja, setStadsetja] = useState<string | null>(null); // ljós sem er verið að staðsetja
   const [val, setVal] = useState<string | null>(null);
 
+  // Heimatengingin: lykillinn er í þessu tæki, skeytin fara dulkóðuð beint til heimatölvunnar.
+  const [lykill, setLykill] = useState<string | null>(null);
+  const [kerfi, setKerfi] = useState<Kerfi[]>([]);
+  const [synaQr, setSynaQr] = useState(false);
+  const heima = useRef<Heimatenging | null>(null);
+  const sidastBreytt = useRef(0);
+  const iGangi = useRef(0);
+
+  const tengjast = useCallback((l: string) => {
+    try { localStorage.setItem(LYKILL_LS, l); } catch {}
+    setLykill(l);
+  }, []);
+
   const lesa = useCallback(async () => {
+    const h = heima.current;
+    if (h) {
+      const byrjun = Date.now();
+      try {
+        const s = await h.lesa();
+        if (heima.current !== h) return;
+        setKerfi(s.kerfi ?? []);
+        setDemo(false);
+        setVilla("");
+        // Staða sem var lesin áður en síðasta skipun kláraðist er gömul og má ekki snúa takkanum til baka.
+        if (!iGangi.current && byrjun > sidastBreytt.current) setLjos(s.ljos ?? []);
+      } catch (e) {
+        if (heima.current === h) setVilla(e instanceof Error ? e.message : "Villa");
+      }
+      return;
+    }
     try {
-      const r = await fetch("/api/ljos", { cache: "no-store" });
+      const r = await fetch("/api/ljos", { cache: "no-store", headers: { "x-ljos-pin": sessionStorage.getItem("ljos-pin") ?? "" } });
       const j = await r.json();
       if (!r.ok) throw new Error(j.error);
       setLjos(j.lights);
@@ -79,9 +113,25 @@ export default function LjosClient() {
     try {
       setPin(sessionStorage.getItem("ljos-pin") ?? "");
       setStadir(JSON.parse(localStorage.getItem("ljos-stadir") ?? "{}"));
+      const ur = new URLSearchParams(location.hash.slice(1)).get("k");
+      if (ur) history.replaceState(null, "", location.pathname);
+      const l = erLykill(ur) ? ur : localStorage.getItem(LYKILL_LS);
+      if (erLykill(l)) { tengjast(l); return; }
     } catch {}
     lesa();
-  }, [lesa]);
+  }, [lesa, tengjast]);
+
+  useEffect(() => {
+    if (!lykill) return;
+    const h = new Heimatenging(lykill);
+    heima.current = h;
+    setLjos([]);
+    lesa();
+    const t = setInterval(() => { if (!document.hidden) lesa(); }, 5000);
+    const synilegt = () => { if (!document.hidden) lesa(); };
+    document.addEventListener("visibilitychange", synilegt);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", synilegt); heima.current = null; h.loka(); };
+  }, [lykill, lesa]);
 
   function vistaStadi(nytt: Record<string, { x: number; y: number }>) {
     setStadir(nytt);
@@ -136,6 +186,22 @@ export default function LjosClient() {
   async function senda(ids: string[], body: { on?: boolean; bri?: number; color?: string; white?: "warm" | "neutral" | "cool" }) {
     const WHITE = { warm: "#FFC27A", neutral: "#FFF1DE", cool: "#E2ECFF" };
     setLjos((cur) => cur.map((l) => (ids.includes(l.id) ? { ...l, on: body.on ?? l.on, bri: body.bri ?? l.bri, color: body.white ? WHITE[body.white] : body.color ?? l.color } : l)));
+    const h = heima.current;
+    if (h) {
+      if (!ids.length) return;
+      iGangi.current++;
+      try {
+        await h.breyta(ids, body);
+        setVilla("");
+      } catch (e) {
+        setVilla(e instanceof Error ? e.message : "Villa");
+      } finally {
+        iGangi.current--;
+        sidastBreytt.current = Date.now() + 1200; // stöðvarnar eru um sekúndu að segja rétt frá nýju stöðunni
+        setTimeout(lesa, 1500);
+      }
+      return;
+    }
     const r = await fetch("/api/ljos", {
       method: "PUT",
       headers: { "Content-Type": "application/json", "x-ljos-pin": pin },
@@ -167,25 +233,26 @@ export default function LjosClient() {
           <div>
             <p style={{ margin: 0, fontSize: 13, color: "#A3A8B4", fontWeight: 600, letterSpacing: ".04em" }}>LJÓS</p>
             <h1 style={{ margin: "4px 0", fontSize: 30, fontWeight: 800 }}>Langamýri 22</h1>
-            <p style={{ margin: 0, fontSize: 14, color: "#A3A8B4" }}>{kveikt} af {ljos.length} ljósum kveikt</p>
+            <p style={{ margin: 0, fontSize: 14, color: "#A3A8B4" }}>{demo ? "Sýnishorn, síminn er ótengdur" : lykill && !ljos.length ? "Sæki stöðuna" : `${kveikt} af ${ljos.length} ljósum kveikt`}</p>
           </div>
           <button onClick={() => senda(nåanleg, { on: false })} aria-label="Slökkva á öllum ljósum"
-            style={{ width: 48, height: 48, borderRadius: 24, border: "1px solid #2E323D", background: "#1A1D24", color: "#F2F2EE", fontSize: 20, cursor: "pointer" }}>⏻</button>
+            style={{ width: 48, height: 48, borderRadius: 24, border: "1px solid #2E323D", background: "#1A1D24", color: "#F2F2EE", display: "grid", placeItems: "center", flexShrink: 0, cursor: "pointer" }}>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M12 3v9M6.3 7a8 8 0 1 0 11.4 0" /></svg>
+          </button>
         </header>
 
-        {demo && (
-          <p style={{ margin: 0, padding: 12, borderRadius: 12, background: "#2A2216", color: "#F5B544", fontSize: 13 }}>
-            Sýnihamur: Hue er ekki tengt. Stilltu HUE_REMOTE_TOKEN, HUE_USERNAME og LJOS_PIN í Vercel.
-          </p>
-        )}
+        {!lykill && <TengjaThennanSima aLykil={tengjast} />}
+        {lykill && kerfi.length > 0 && <Kerfalisti kerfi={kerfi} paraHue={async () => { await heima.current?.paraHue(); await lesa(); }} />}
         {villa && <p role="alert" style={{ margin: 0, color: "#FF8A8A", fontSize: 14 }}>{villa}</p>}
 
-        <label style={{ fontSize: 13, color: "#A3A8B4", display: "flex", gap: 8, alignItems: "center" }}>
-          PIN
-          <input type="password" inputMode="numeric" value={pin}
-            onChange={(e) => { setPin(e.target.value); try { sessionStorage.setItem("ljos-pin", e.target.value); } catch {} }}
-            style={{ flex: 1, minHeight: 44, borderRadius: 12, border: "1px solid #2E323D", background: "#1A1D24", color: "#F2F2EE", padding: "0 12px", fontSize: 16 }} />
-        </label>
+        {!lykill && !demo && (ljos.length > 0 || villa === "Rangt PIN") && (
+          <label style={{ fontSize: 13, color: "#A3A8B4", display: "flex", gap: 8, alignItems: "center" }}>
+            PIN
+            <input type="password" inputMode="numeric" value={pin} onBlur={lesa}
+              onChange={(e) => { setPin(e.target.value); try { sessionStorage.setItem("ljos-pin", e.target.value); } catch {} }}
+              style={{ flex: 1, minHeight: 44, borderRadius: 12, border: "1px solid #2E323D", background: "#1A1D24", color: "#F2F2EE", padding: "0 12px", fontSize: 16 }} />
+          </label>
+        )}
 
         <svg viewBox="160 0 850 1170" role="group" aria-label="Grunnmynd af Langamýri 22" onClick={smellaKort} style={{ width: "100%", background: "#E8E0EE", borderRadius: 20, cursor: stadsetja ? "crosshair" : "default" }}>
           <image href="/ljos-grunnmynd.jpg" x={0} y={0} width={1080} height={1170} />
@@ -322,8 +389,12 @@ export default function LjosClient() {
           </div>
         )}
 
-        <p style={{ margin: 0, fontSize: 12, color: "#6B7080" }}>
-          Staðsetningar ljósa eru geymdar í þessum vafra. Hue og Luminus (Tuya) stýrast úr skýinu, IKEA í gegnum brú heima (tools/ljos-bridge).
+        {lykill && (synaQr ? <TengjaAnnad lykill={lykill} loka={() => setSynaQr(false)} /> : (
+          <button onClick={() => setSynaQr(true)} style={{ minHeight: 48, borderRadius: 24, border: "1px solid #2E323D", background: "#1A1D24", color: "#F2F2EE", fontSize: 15, fontWeight: 700, cursor: "pointer" }}>Tengja annan síma</button>
+        ))}
+
+        <p style={{ margin: 0, fontSize: 13, color: "#8C92A0" }}>
+          Staðsetningar ljósa eru geymdar í þessum vafra. Heimatölvan stýrir ljósunum, svo það þarf að vera kveikt á henni.
         </p>
       </div>
     </main>

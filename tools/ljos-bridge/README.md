@@ -1,39 +1,56 @@
-# ljos-bridge — IKEA Dirigera → /ljos
+# Heimabrúin — öll ljósin heima á /ljos
 
-Dirigera er bara aðgengilegt á heimanetinu, svo þessi litla þjónusta keyrir heima (PC-tölvan á
-Langamýri eða Raspberry Pi) og `/api/ljos` í skýinu talar við hana.
+Heimatölvan (eða Raspberry Pi) tengir ljósakerfin við `kjarni.vercel.app/ljos`:
 
-## Uppsetning (Node ≥ 20)
+| Kerfi | Hvernig | Tenging |
+|---|---|---|
+| IKEA Dirigera | beint á heimanetinu (`ikea.mjs`) | `npm run auth`, ýta á takkann undir stöðinni |
+| Philips Hue | beint á heimanetinu (`hue.mjs`) | „Tengja Hue“ á /ljos, ýta á takkann ofan á brúnni |
+| Luminus (Tuya) | **ótengt** | þarf `local key` tækjanna, sjá neðst |
+
+**Tölvan hringir sjálf út** og talar við símann um Supabase Realtime. Ekkert er opnað inn á heimanetið og hvorki þarf
+göng (tunnel) né lykla í Vercel. Skeytin eru dulkóðuð (AES-GCM) með heimilislykli sem er aðeins í `.env` hér og í tækjunum
+sem hafa verið tengd; rásin sjálf er opin en heitið er leitt af lyklinum. Dulkóðunin er í `apps/slokkvitaeki/app/ljos/ras.ts`
+og báðir endar nota sömu skrána.
+
+## Uppsetning (Node ≥ 22.18)
 
 1. `npm i` í þessari möppu.
-2. `npm run discover` — finnur IP Dirigera með mDNS (ef það klikkar: lesa IP úr tækjalista routersins, heitir DIRIGERA).
-3. Lyklar búa í `.env` (í `.gitignore`, ALDREI commit-a):
-   ```
-   BRIDGE_TOKEN=<langt leyndarmál — sama gildi og LJOS_BRIDGE_TOKEN í Vercel>
-   DIRIGERA_IP=<valfrjálst, mDNS annars>
-   DIRIGERA_TOKEN=<skrifast af npm run auth>
-   PORT=8787
-   ```
-   Nýtt `BRIDGE_TOKEN`: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`.
-4. `npm run auth` — ýta á hnappinn UNDIR Dirigera-stöðinni innan 60 s þegar beðið er um það.
-   Skrifar `DIRIGERA_TOKEN` (og IP) í `.env` án þess að prenta lykilinn.
-5. `npm start` — brúin hlustar á `http://localhost:8787` og prentar fjölda ljósa.
-   Falið (enginn gluggi): tvísmella á `start-bridge.vbs` (skrifar `bridge.log`) — setja í shell:startup svo hún lifi endurræsingu.
-6. Gera port 8787 aðgengilegt að utan með HTTPS, t.d. Cloudflare Tunnel:
-   `cloudflared tunnel --url http://localhost:8787` (quick tunnel fær nýja slóð í hvert skipti).
-   Portable `bin/cloudflared.exe` (gitignored) + `start-tunnel.vbs` keyrir það falið; slóðin birtist í `tunnel.log`.
-7. Í Vercel (slokkvitaeki): `LJOS_BRIDGE_URL=<https-slóð>` og `LJOS_BRIDGE_TOKEN=<sama og BRIDGE_TOKEN>`.
+2. Lyklar búa í `.env` (í `.gitignore`, ALDREI commit-a og aldrei prenta). Brúin býr sjálf til `LJOS_LYKILL`.
+3. `npm run auth`, ef `DIRIGERA_TOKEN` vantar. IP-talan uppfærist sjálf ef stöðin fær nýja.
+4. `npm start` keyrir brúna. `npm run vakta` ræsir hana líka aftur ef hún stöðvast og skrifar í `heimabru.log`.
+5. Á heimatölvunni sér verkáætlunin `Kjarni-Ljos` í Windows um `--vakta`, við innskráningu og á 10 mín. fresti.
 
-Brúin neitar öllu án `Authorization: Bearer <BRIDGE_TOKEN>`. Ekki opna hana án tunnels með auth.
+## Nýr sími
 
-## Endapunktar
+- Síminn opnar /ljos og sýnir átta stafa kóða. Í heimatölvunni: `node heimabru.mjs --samthykkja K7QF-2MXA`.
+  Kóðinn er reiknaður af dreifilykli símans, svo aðeins sá sími getur opnað svarið. Lykillinn fer aldrei í spjall.
+- Eða: „Tengja annan síma“ í tæki sem er þegar tengt, og skanna QR-kóðann.
+- Loka öllum tækjum í einu: eyða línunni `LJOS_LYKILL` úr `.env` og endurræsa brúna. Þá þarf að tengja símana aftur.
+
+## Luminus
+
+Luminus-appið er Tuya-app með eigin notendagrunn, svo ekki er hægt að sækja lyklana úr því beint. Tækin þarf að færa í
+Smart Life-appið fyrst. Óprófað.
+
+## Próf
+
+`npm test` — dulkóðun, pörun, endurteknar og úreltar skipanir, gervi-Hue-brú.
+
+## Eldri leið: HTTP-brú og göng
+
+`bridge.mjs` er IKEA-brúin frá 08.11.2026 fyrir `/api/ljos` í skýinu (`LJOS_BRIDGE_URL`, `LJOS_BRIDGE_TOKEN`, `LJOS_PIN` í
+Vercel og Cloudflare-göng úr `start-tunnel.vbs`). Hún er **ekki í notkun**: göngin fá nýja slóð við hverja ræsingu.
+Hún hlustar aðeins á 127.0.0.1 og neitar öllu án `Authorization: Bearer <BRIDGE_TOKEN>`.
+
+### Endapunktar
 
 - `GET /lights` → `[{ id, name, room, on, bri (1-100), reachable, color (#hex), canColor, canWhite }]`
 - `PUT /state` `{ ids: [..], on?, bri?, color?: "#rrggbb", white?: "warm"|"neutral"|"cool" }`
   → `{ ok: true, failed: [ids sem höfnuðu] }`; 502 ef öll ljósin höfnuðu.
   Hvíta hitastigið (2700/3300/4000 K) er klemmt innan bils hverrar peru.
 
-## Lærdómshamur (fjarstýringar)
+### Lærdómshamur (fjarstýringar)
 
 `npm run learn` (= `node --env-file=.env bridge.mjs --learn`) listar fjarstýringarnar sem Dirigera
 þekkir (nafn, tengd/OFFLINE, rafhlaða, id) og skrifar svo alla atburði í gluggann:

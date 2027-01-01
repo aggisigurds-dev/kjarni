@@ -3,7 +3,7 @@ import LjosClient from "./LjosClient";
 
 export const metadata: Metadata = {
   title: "Ljós — Langamýri 22",
-  description: "Ljósastýring fyrir Langamýri 22 (Philips Hue í gegnum skýið).",
+  description: "Ljósastýring heimilisins.",
   robots: { index: false, follow: false },
 };
 

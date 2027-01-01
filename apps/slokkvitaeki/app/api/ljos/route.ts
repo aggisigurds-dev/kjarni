@@ -88,11 +88,15 @@ async function bridgeCall(path: string, init?: RequestInit) {
   return res.json();
 }
 
-export async function GET() {
+// Staðan segir hvar logar á heimilinu, svo hún er læst með sama PIN og skipanirnar.
+const rettPin = (req: Request) => Boolean(process.env.LJOS_PIN) && req.headers.get("x-ljos-pin") === process.env.LJOS_PIN;
+
+export async function GET(req: Request) {
   const c = cfg();
   const b = bridge();
   const ty = tuyaCfg();
   if (!c && !b && !ty) return NextResponse.json({ demo: true, lights: DEMO });
+  if (!rettPin(req)) return NextResponse.json({ error: "Rangt PIN" }, { status: 401 });
   const [hueRes, ikeaRes, tuyaRes] = await Promise.allSettled([
     c
       ? (hue(`/${c.user}/lights`, c.token) as Promise<Record<string, HueLight>>).then((raw) =>
@@ -129,8 +133,7 @@ export async function GET() {
 }
 
 export async function PUT(req: Request) {
-  const pin = process.env.LJOS_PIN;
-  if (!pin || req.headers.get("x-ljos-pin") !== pin) {
+  if (!rettPin(req)) {
     return NextResponse.json({ error: "Rangt PIN" }, { status: 401 });
   }
   const body = (await req.json().catch(() => null)) as {

@@ -5,6 +5,7 @@
 import http from "node:http";
 import { createDirigeraClient } from "dirigera";
 import { discoverGatewayIP } from "./node_modules/dirigera/dist/mdnsDiscovery.js";
+import { ljosalisti, stilla } from "./ikea.mjs";
 
 const { DIRIGERA_TOKEN, BRIDGE_TOKEN, PORT = "8787" } = process.env;
 let { DIRIGERA_IP } = process.env;
@@ -19,66 +20,8 @@ if (!DIRIGERA_IP) {
 }
 const client = await createDirigeraClient({ gatewayIP: DIRIGERA_IP, accessToken: DIRIGERA_TOKEN });
 
-// Litir: hex ↔ hue/saturation (Dirigera notar colorHue 0-360, colorSaturation 0-1)
-function hexToHs(hex) {
-  const n = parseInt(hex.slice(1), 16);
-  const r = ((n >> 16) & 255) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
-  const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
-  let h = 0;
-  if (d) h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
-  return { colorHue: Math.round((h * 60 + 360) % 360), colorSaturation: max ? Number((d / max).toFixed(2)) : 0 };
-}
-function hsToHex(h, s) {
-  const f = (n) => {
-    const k = (n + h / 60) % 6;
-    return Math.round((1 - s * Math.max(0, Math.min(k, 4 - k, 1))) * 255).toString(16).padStart(2, "0");
-  };
-  return `#${f(5)}${f(3)}${f(1)}`;
-}
-function approxColor(a) {
-  if (a.colorMode === "color" && typeof a.colorHue === "number") return hsToHex(a.colorHue, a.colorSaturation ?? 1);
-  const k = a.colorTemperature;
-  if (typeof k === "number") return k < 2900 ? "#FFC27A" : k < 3600 ? "#FFE2B8" : "#EEF3FF";
-  return "#FFD9A0";
-}
-
-async function lights() {
-  const list = await client.lights.list();
-  return list
-    .filter((l) => !l.isHidden)
-    .map((l) => ({
-      id: l.id,
-      name: l.attributes.customName || l.id,
-      room: l.room?.name ?? null,
-      on: Boolean(l.attributes.isOn),
-      bri: Math.min(100, Math.max(1, Math.round(l.attributes.lightLevel ?? 100))),
-      reachable: Boolean(l.isReachable),
-      color: approxColor(l.attributes),
-      canColor: (l.capabilities?.canReceive ?? []).includes("colorHue"),
-      canWhite: (l.capabilities?.canReceive ?? []).includes("colorTemperature"),
-    }));
-}
-
-const WHITE_K = { warm: 2700, neutral: 3300, cool: 4000 };
-
-async function setOne(id, { on, bri, color, white }) {
-  if (typeof on === "boolean") await client.lights.setIsOn({ id, isOn: on });
-  if (typeof bri === "number") {
-    await client.lights.setLightLevel({ id, lightLevel: Math.min(100, Math.max(1, Math.round(bri))) });
-  }
-  if (typeof white === "string" && Object.hasOwn(WHITE_K, white)) {
-    // Perurnar hafa hvert sitt bil (Dirigera skilar min/max stundum öfugt) — klemma innan þess.
-    const l = await client.lights.get({ id });
-    const a = l.attributes;
-    const bounds = [a.colorTemperatureMin, a.colorTemperatureMax].filter((x) => typeof x === "number");
-    let k = WHITE_K[white];
-    if (bounds.length === 2) k = Math.min(Math.max(...bounds), Math.max(Math.min(...bounds), k));
-    await client.lights.setLightTemperature({ id, colorTemperature: k });
-  }
-  if (typeof color === "string" && /^#[0-9a-fA-F]{6}$/.test(color)) {
-    await client.lights.setLightColor({ id, ...hexToHs(color) });
-  }
-}
+const lights = () => ljosalisti(client);
+const setOne = (id, b) => stilla(client, id, b);
 
 // Lærdómshamur: `node bridge.mjs --learn` skrifar atburði frá Dirigera (hnappaýtingar o.fl.) í gluggann.
 if (LEARN) {
@@ -133,7 +76,7 @@ const server = http.createServer(async (req, res) => {
     send(502, { error: "dirigera", detail: String(e?.message ?? e).slice(0, 200) });
   }
 });
-server.listen(Number(PORT), async () => {
+server.listen(Number(PORT), "127.0.0.1", async () => {
   let n = "?";
   try { n = (await lights()).length; } catch (e) { console.error("Næ ekki ljósalista:", e.message); }
   console.log(`ljos-bridge á porti ${PORT} · Dirigera ${DIRIGERA_IP} · ${n} ljós`);

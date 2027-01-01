@@ -1,0 +1,187 @@
+// Heimabrúin: tengir öll ljósakerfin heima við /ljos. Tölvan hringir sjálf út, svo ekkert er opnað inn á heimanetið
+// og hvorki þarf göng (tunnel) né lykla í Vercel. Skeytin eru dulkóðuð, sjá apps/slokkvitaeki/app/ljos/ras.ts.
+//
+//   node heimabru.mjs              keyrir brúna
+//   node heimabru.mjs --vakta      keyrir hana og ræsir aftur ef hún stöðvast (notað af verkáætlun Windows)
+//   node heimabru.mjs --samthykkja K7QF-2MXA    tengir símann sem sýnir þennan kóða á /ljos
+//   node heimabru.mjs --opna       opnar /ljos tengda í vafra þessarar tölvu
+import { spawn } from "node:child_process";
+import { appendFileSync, existsSync, renameSync, statSync } from "node:fs";
+import { createServer } from "node:net";
+import { fileURLToPath } from "node:url";
+import { createClient } from "@supabase/supabase-js";
+import { erLykill, hreinnKodi, iTexta, kodiFyrir, laesaFyrir, loka, lyklarUr, opna, PORUN_RAS } from "../../apps/slokkvitaeki/app/ljos/ras.ts";
+import { SUPABASE_KEY, SUPABASE_URL } from "../../apps/slokkvitaeki/app/lib/supabase.ts";
+import { hueKerfi } from "./hue.mjs";
+import { ikeaKerfi } from "./ikea.mjs";
+import { innanTima, stillingar } from "./sameiginlegt.mjs";
+
+const MAPPA = fileURLToPath(new URL(".", import.meta.url));
+const bida = (ms) => new Promise((r) => setTimeout(r, ms));
+const GLUGGI_MS = 60_000; // hve gömul skipun má vera
+
+export function gildBreyting(b) {
+  const s = {};
+  if (typeof b?.on === "boolean") s.on = b.on;
+  if (typeof b?.bri === "number" && Number.isFinite(b.bri)) { s.bri = Math.min(100, Math.max(1, Math.round(b.bri))); s.on ??= true; }
+  if (typeof b?.color === "string" && /^#[0-9a-fA-F]{6}$/.test(b.color)) { s.color = b.color; s.on = true; }
+  if (["warm", "neutral", "cool"].includes(b?.white)) { s.white = b.white; s.on = true; }
+  return Object.keys(s).length ? s : null;
+}
+
+// Svarar skeytum. Aðskilið frá netinu svo hægt sé að prófa það eitt og sér.
+export function afgreidsla(kerfi, nuna = Date.now) {
+  const sed = new Map();
+  let geymt = null, parar = false;
+  const saekja = async () => {
+    const ljos = [];
+    const stada = await Promise.all(kerfi.map(async (k) => {
+      if (!k.tengt()) return { heiti: k.heiti, stada: "otengt", fjoldi: 0 };
+      try {
+        const l = await innanTima(k.listi(), 15_000);
+        ljos.push(...l.map((x) => ({ ...x, id: k.forskeyti + x.id, room: x.room ?? undefined })));
+        return { heiti: k.heiti, stada: "tengt", fjoldi: l.length };
+      } catch (e) {
+        console.error(`${k.heiti}: ${e?.message ?? e}`);
+        return { heiti: k.heiti, stada: "naest-ekki", fjoldi: 0 };
+      }
+    }));
+    return { ljos, kerfi: stada };
+  };
+  // Margir símar í einu deila sama svari í tæpa sekúndu, svo stöðvarnar fái ekki of margar fyrirspurnir.
+  const stada = () => {
+    if (!geymt || nuna() - geymt.t > 900) geymt = { t: nuna(), p: saekja() };
+    return geymt.p;
+  };
+  return async function svara(m) {
+    if (!m || typeof m.id !== "string" || m.id.length > 64) return null;
+    if (m.teg === "lesa") return { teg: "svar", id: m.id, nu: nuna(), ok: true, ...(await stada()) };
+    // Allt sem breytir einhverju þarf að vera nýtt og má aðeins gerast einu sinni.
+    for (const [id, t] of sed) if (nuna() - t > GLUGGI_MS * 3) sed.delete(id);
+    if (typeof m.nu !== "number" || Math.abs(nuna() - m.nu) > GLUGGI_MS || sed.has(m.id)) return { teg: "svar", id: m.id, nu: nuna(), ok: false, villa: "Skipunin rann út. Reyndu aftur." };
+    sed.set(m.id, nuna());
+    if (m.teg === "breyta") {
+      const b = gildBreyting(m.breyting);
+      const ids = Array.isArray(m.ids) ? [...new Set(m.ids.filter((i) => typeof i === "string" && /^[ih]:[\w-]{1,80}$/.test(i)))].slice(0, 100) : [];
+      if (!b || !ids.length) return { teg: "svar", id: m.id, nu: nuna(), ok: false, villa: "Ekkert að breyta" };
+      const r = await Promise.allSettled(ids.map(async (i) => {
+        const k = kerfi.find((x) => i.startsWith(x.forskeyti) && x.tengt());
+        if (!k) throw new Error("kerfið er ótengt");
+        return k.stilla(i.slice(2), b);
+      }));
+      const mistokst = ids.filter((_, n) => r[n].status === "rejected");
+      r.forEach((x, n) => x.status === "rejected" && console.error(`${ids[n].slice(0, 8)}…: ${x.reason?.message ?? x.reason}`));
+      geymt = null;
+      return { teg: "svar", id: m.id, nu: nuna(), ok: mistokst.length < ids.length, mistokst, ...(mistokst.length === ids.length ? { villa: "Ljósin svara ekki" } : {}) };
+    }
+    if (m.teg === "para-hue") {
+      const hue = kerfi.find((k) => k.heiti === "Hue");
+      if (parar || !hue) return { teg: "svar", id: m.id, nu: nuna(), ok: false, villa: "Leit er þegar í gangi" };
+      parar = true;
+      try {
+        const ok = await hue.para();
+        geymt = null;
+        return { teg: "svar", id: m.id, nu: nuna(), ok, ...(ok ? {} : { villa: "Það var ekki ýtt á takkann á Hue-brúnni. Reyndu aftur." }) };
+      } catch (e) {
+        return { teg: "svar", id: m.id, nu: nuna(), ok: false, villa: e?.message ?? "Hue svarar ekki" };
+      } finally {
+        parar = false;
+      }
+    }
+    return null;
+  };
+}
+
+const tenging = () => createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
+
+export async function keyra(heimilislykill, kerfi) {
+  const { ras, aes } = await lyklarUr(heimilislykill);
+  const svara = afgreidsla(kerfi);
+  const c = tenging().channel(ras, { config: { broadcast: { ack: true, self: false } } });
+  let tengd = 0;
+  c.on("broadcast", { event: "simi" }, async ({ payload }) => {
+    const m = await opna(aes, "simi", payload ?? {});
+    if (!m) return;
+    try {
+      const s = await svara(m);
+      if (s) await c.send({ type: "broadcast", event: "heima", payload: await loka(aes, "heima", s) });
+    } catch (e) {
+      console.error("svar barst ekki:", e?.message ?? e);
+    }
+  });
+  c.subscribe((s) => { tengd = s === "SUBSCRIBED" ? Infinity : tengd === Infinity ? Date.now() : tengd; if (s === "SUBSCRIBED") console.log("tengd við rásina"); });
+  const byrjun = Date.now();
+  // Náist rásin ekki aftur innan tveggja mínútna hættir ferlið og --vakta ræsir það hreint.
+  return new Promise((_, nei) => setInterval(() => {
+    if (tengd !== Infinity && Date.now() - Math.max(tengd, byrjun) > 120_000) nei(new Error("rásin náðist ekki"));
+  }, 10_000));
+}
+
+export async function samthykkja(heimilislykill, kodi, ms) {
+  const c = tenging().channel(PORUN_RAS, { config: { broadcast: { ack: true } } });
+  const buid = new Promise((ok) => {
+    c.on("broadcast", { event: "beidni" }, async ({ payload }) => {
+      const o = payload?.opinber;
+      if (typeof o !== "string" || o.length > 120) return;
+      try {
+        if ((await kodiFyrir(o)) !== kodi) return;
+        await c.send({ type: "broadcast", event: "lykill", payload: { til: o, ...(await laesaFyrir(heimilislykill, o)) } });
+        ok(true);
+      } catch {}
+    });
+  });
+  c.subscribe();
+  const r = await Promise.race([buid, bida(ms).then(() => false)]);
+  if (r) await bida(1500);
+  return r;
+}
+
+async function adal() {
+  const [hvad, gildi] = process.argv.slice(2);
+  const still = stillingar(MAPPA + ".env");
+  if (!erLykill(still.lesa("LJOS_LYKILL"))) still.vista("LJOS_LYKILL", iTexta(crypto.getRandomValues(new Uint8Array(32))));
+  const lykill = still.lesa("LJOS_LYKILL");
+
+  if (hvad === "--samthykkja") {
+    const k = hreinnKodi(gildi ?? "");
+    if (!k) throw new Error("Kóðinn er átta stafir, t.d. K7QF-2MXA");
+    console.log(`Bíð eftir símanum með kóðann ${k} …`);
+    const ok = await samthykkja(lykill, k, 20 * 60_000);
+    console.log(ok ? "Síminn er tengdur." : "Síminn kom ekki fram.");
+    process.exit(ok ? 0 : 2);
+  }
+  if (hvad === "--opna") {
+    const slod = `https://kjarni.vercel.app/ljos#k=${lykill}`;
+    const chrome = ["C:/Program Files/Google/Chrome/Application/chrome.exe", "C:/Program Files (x86)/Google/Chrome/Application/chrome.exe"].find((x) => existsSync(x));
+    if (!chrome) throw new Error("Chrome fannst ekki");
+    spawn(chrome, [`--app=${slod}`, "--window-size=520,900"], { detached: true, stdio: "ignore" }).unref();
+    return;
+  }
+  if (hvad === "--vakta") {
+    const log = MAPPA + "heimabru.log";
+    const skra = (t) => {
+      try { if (statSync(log).size > 1_000_000) renameSync(log, `${log}.1`); } catch {}
+      appendFileSync(log, t);
+    };
+    for (let bid = 5; ; ) {
+      const t0 = Date.now();
+      const p = spawn(process.execPath, [fileURLToPath(import.meta.url)], { cwd: MAPPA, windowsHide: true, stdio: ["ignore", "pipe", "pipe"] });
+      for (const s of [p.stdout, p.stderr]) s.on("data", (d) => skra(`${new Date().toISOString().slice(0, 19)} ${d}`));
+      const kodi = await new Promise((r) => { p.on("exit", r); p.on("error", () => r(-1)); });
+      if (kodi === 3) return; // önnur brú er þegar í gangi
+      bid = Date.now() - t0 > 600_000 ? 5 : Math.min(300, bid * 2);
+      skra(`${new Date().toISOString().slice(0, 19)} brúin stöðvaðist (${kodi}), ræsi aftur eftir ${bid} s\n`);
+      await bida(bid * 1000);
+    }
+  }
+
+  // Lás: aðeins ein brú í einu á tölvunni.
+  await new Promise((ok) => createServer().on("error", () => { console.log("Brúin er þegar í gangi."); process.exit(3); }).listen(8788, "127.0.0.1", ok));
+  const kerfi = [ikeaKerfi(still), hueKerfi(still)];
+  for (const k of kerfi) console.log(`${k.heiti}: ${k.tengt() ? await k.listi().then((l) => `${l.length} ljós`, (e) => `næst ekki (${e.message})`) : "ótengt"}`);
+  await keyra(lykill, kerfi);
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+  adal().catch((e) => { console.error("Brúin hætti:", e?.message ?? e); process.exit(1); });
+}

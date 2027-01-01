@@ -1,19 +1,23 @@
 {
   "name": "ljos-bridge",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "IKEA Dirigera -> /api/ljos brú (keyrir heima á sama neti og Dirigera)",
   "type": "module",
   "scripts": {
-    "start": "node --env-file=.env bridge.mjs",
-    "learn": "node --env-file=.env bridge.mjs --learn",
+    "start": "node heimabru.mjs",
+    "vakta": "node heimabru.mjs --vakta",
     "auth": "node --env-file=.env auth.mjs",
-    "discover": "node discover.mjs"
+    "discover": "node discover.mjs",
+    "learn": "node --env-file=.env bridge.mjs --learn",
+    "test": "node --test heimabru.test.mjs",
+    "bridge": "node --env-file=.env bridge.mjs"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22.18"
   },
   "dependencies": {
+    "@supabase/supabase-js": "2.112.3",
     "dirigera": "^2.0.2"
   }
 }

@@ -1,0 +1,82 @@
+// Síminn ↔ heimatölvan. Sjá ras.ts um dulkóðunina og tools/ljos-bridge/heimabru.mjs um hinn endann.
+import { createClient, type RealtimeChannel, type SupabaseClient } from "@supabase/supabase-js";
+import { SUPABASE_KEY, SUPABASE_URL } from "../lib/supabase";
+import { kodiFyrir, loka, lyklarUr, nyPorun, opna, opnaPorun, PORUN_RAS, type Breyting, type HeimaLjos, type Kerfi, type Lokad, type Lyklar, type Porun } from "./ras";
+
+export type Svar = { teg: "svar"; id: string; nu: number; ok: boolean; villa?: string; mistokst?: string[]; ljos?: HeimaLjos[]; kerfi?: Kerfi[] };
+const nyr = () => createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false, storageKey: "ljos-ras" } });
+
+export class Heimatenging {
+  private c: SupabaseClient = nyr();
+  private ch: RealtimeChannel | null = null;
+  private bidur = new Map<string, (s: Svar) => void>();
+  private skekkja = 0; // munur á klukku símans og heimatölvunnar
+  private tilbuin: Promise<Lyklar>;
+
+  constructor(heimilislykill: string) {
+    this.tilbuin = lyklarUr(heimilislykill).then((l) => {
+      this.ch = this.c.channel(l.ras, { config: { broadcast: { self: false } } });
+      this.ch.on("broadcast", { event: "heima" }, async ({ payload }) => {
+        const s = await opna<Svar>(l.aes, "heima", payload as Lokad);
+        if (!s) return;
+        this.skekkja = s.nu - Date.now();
+        this.bidur.get(s.id)?.(s);
+      });
+      return new Promise<Lyklar>((ok) => this.ch!.subscribe((st) => { if (st === "SUBSCRIBED") ok(l); }));
+    });
+  }
+
+  private async spyrja(m: { teg: string } & Record<string, unknown>, ms: number): Promise<Svar> {
+    const id = crypto.randomUUID();
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const svar = new Promise<Svar>((ok, nei) => {
+      this.bidur.set(id, ok);
+      t = setTimeout(() => nei(new Error("Heimatölvan svarar ekki. Er kveikt á henni?")), ms);
+    });
+    svar.catch(() => {});
+    try {
+      await Promise.race([
+        this.tilbuin.then(async (l) => this.ch!.send({ type: "broadcast", event: "simi", payload: await loka(l.aes, "simi", { ...m, id, nu: Date.now() + this.skekkja }) })),
+        svar,
+      ]);
+      const s = await svar;
+      if (!s.ok) throw new Error(s.villa ?? "Ljósin svara ekki");
+      return s;
+    } finally {
+      clearTimeout(t);
+      this.bidur.delete(id);
+    }
+  }
+  lesa = () => this.spyrja({ teg: "lesa" }, 12_000);
+  breyta = (ids: string[], breyting: Breyting) => this.spyrja({ teg: "breyta", ids, breyting }, 20_000);
+  paraHue = () => this.spyrja({ teg: "para-hue" }, 105_000);
+  loka() { void this.c.removeAllChannels(); this.c.realtime.disconnect(); }
+}
+
+// Nýr sími: sendir dreifilykilinn sinn á þriggja sekúndna fresti þar til kóðinn er samþykktur heima.
+// Parið er geymt í hálftíma svo kóðinn breytist ekki þó skipt sé um app á meðan.
+const PORUN_LS = "ljos-porun";
+export function bidjaUmTengingu(aKoda: (kodi: string) => void, aLykil: (lykill: string) => void): () => void {
+  const c = nyr();
+  let lifandi = true, t: ReturnType<typeof setInterval> | undefined;
+  (async () => {
+    let p: (Porun & { t: number }) | null = null;
+    try { p = JSON.parse(localStorage.getItem(PORUN_LS) ?? "null"); } catch {}
+    if (!p?.opinber || !p.einka || Date.now() - p.t > 30 * 60_000) p = { ...(await nyPorun()), t: Date.now() };
+    try { localStorage.setItem(PORUN_LS, JSON.stringify(p)); } catch {}
+    const par = p;
+    if (!lifandi) return;
+    aKoda(await kodiFyrir(par.opinber));
+    const ch = c.channel(PORUN_RAS);
+    ch.on("broadcast", { event: "lykill" }, async ({ payload }) => {
+      if (payload?.til !== par.opinber) return;
+      const l = await opnaPorun(par, payload as Lokad & { opinber: string });
+      if (!l || !lifandi) return;
+      try { localStorage.removeItem(PORUN_LS); } catch {}
+      aLykil(l);
+    });
+    const senda = () => void ch.send({ type: "broadcast", event: "beidni", payload: { opinber: par.opinber } });
+    ch.subscribe((s) => { if (s === "SUBSCRIBED" && lifandi) { senda(); clearInterval(t); t = setInterval(senda, 3000); } });
+  })().catch(() => {});
+  return () => { lifandi = false; clearInterval(t); void c.removeAllChannels(); c.realtime.disconnect(); };
+}
