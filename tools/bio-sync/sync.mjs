@@ -27,7 +27,7 @@ const NYIR_DAGAR = 14; // hversu langt aftur „nýir þættir“ ná
 
 const VID = /\.(mkv|mp4|avi|m4v|mov|wmv|ts|webm|mpg|divx)$/i;
 const SLEPPA = new Set(["$recycle.bin", "system volume information", "windows", "program files", "program files (x86)",
-  "programdata", "appdata", "node_modules", ".git", "recovery", "perflogs", "$winreagent", "projects", "my drive", "shared drives"]);
+  "programdata", "appdata", "node_modules", ".git", "recovery", "perflogs", "$winreagent", "projects", "my drive", "shared drives", "other computers", ".shortcut-targets-by-id", ".encrypted"]);
 
 const log = (...a) => console.log(new Date().toISOString().slice(0, 19).replace("T", " "), ...a);
 const norm = (s) => String(s ?? "").toLowerCase().replace(/&/g, "and").replace(/\((19|20)\d\d\)/g, "")
