@@ -234,9 +234,10 @@ async function main() {
           || await tvm(`/singlesearch/shows?q=${encodeURIComponent(v.plex.title)}`);
         id = fannst?.id;
       }
-      if (!id || buid.has(id)) continue;
+      if (!id) continue;
+      if (v.plex) kort[v.plex.ratingKey] = id; // líka þegar þátturinn er þegar talinn af síðunni: þá finnst Plex-eintakið næst
+      if (buid.has(id)) continue;
       buid.add(id);
-      if (v.plex) kort[v.plex.ratingKey] = id;
       const s = await tvm(`/shows/${id}?embed[]=episodes&embed[]=nextepisode`);
       if (!s) continue;
 

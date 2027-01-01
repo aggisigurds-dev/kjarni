@@ -17,7 +17,7 @@ export type SafnNofn = { thattaNofn: string[]; thattaListi?: PlexListi; myndaNof
 export const norm = (t: string) => t.toLowerCase().replace(/&/g, "and").replace(/\((19|20)\d\d\)/g, "")
   .normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "");
 
-export type VantarStada = { id: number; vantar: number; vantarSeriur: { s: number; ep: string; n: number }[] };
+export type VantarStada = { id: number; vantar: number; utanPlex: number; vantarSeriur: { s: number; ep: string; n: number }[] };
 
 export const thattaLykill = (id: number) => `t:${id}`;
 export const vantarLykill = (id: number) => `v:${id}`;
@@ -25,7 +25,7 @@ export const myndaLykill = (nafn: string, ar: number | null) => `m:${norm(nafn) 
 
 /** Sama ósk þótt hún komi úr leitinni (wikidata-lykill) og af iTunes-listanum (heiti + ár). */
 export const samaOsk = (a: Tillaga, b: Tillaga) => a.lykill === b.lykill
-  || (a.tegund === b.tegund && norm(a.nafn) !== "" && norm(a.nafn) === norm(b.nafn) && (a.ar == null || b.ar == null || Math.abs(a.ar - b.ar) <= 1));
+  || (a.tegund === b.tegund && a.tegund !== "vantar" && norm(a.nafn) !== "" && norm(a.nafn) === norm(b.nafn) && (a.ar == null || b.ar == null || Math.abs(a.ar - b.ar) <= 1));
 
 /** Ber saman við Plex á heiti og ári (±1). Vanti árin (eldri samstilling) er svarið „ómælt“, hvorki já né nei. */
 export function iPlex(o: Tillaga, safn: SafnNofn | null | undefined): PlexSvar {
@@ -43,7 +43,7 @@ export function vantarTexti(seriur: VantarStada["vantarSeriur"]): string {
   const r = [...seriur].sort((a, b) => b.s - a.s);
   const eldri = r.slice(2).reduce((n, x) => n + x.n, 0);
   return r.slice(0, 2).map((x) => `S${String(x.s).padStart(2, "0")}: ${x.ep}`).join(", ")
-    + (eldri ? ` og ${eldri} ${eldri % 10 === 1 && eldri % 100 !== 11 ? "eldri þáttur" : "eldri þættir"}` : "");
+    + (eldri ? ` og ${eldri} ${eldri % 10 === 1 && eldri % 100 !== 11 ? "eldri þátt" : "eldri þætti"}` : "");
 }
 
 /** Staða óskar og línan undir heitinu. */
@@ -51,7 +51,10 @@ export function stadaOskar(o: Tillaga, safn: SafnNofn | null, fylgst: VantarStad
   if (o.tegund !== "vantar") return { plex: iPlex(o, safn), texti: [o.tegund === "mynd" ? "Mynd" : "Þáttur", o.undir].filter(Boolean).join(", ") };
   const t = fylgst.find((x) => vantarLykill(x.id) === o.lykill);
   if (!t) return { plex: "omaelt", texti: "Bíður næstu samstillingar" };
-  return t.vantar === 0 ? { plex: "ja", texti: "Ekkert vantar lengur" } : { plex: "nei", texti: `Vantar ${vantarTexti(t.vantarSeriur)}` };
+  if (t.vantar > 0) return { plex: "nei", texti: `Vantar ${vantarTexti(t.vantarSeriur)}` };
+  // „vantar“ telur ekki þætti sem eru á diski en ekki í Plex; þeir eru ekki komnir fyrr en þeir sjást í sjónvarpinu.
+  const n = t.utanPlex;
+  return n > 0 ? { plex: "nei", texti: `Allt til á diski, en Plex sér ekki ${n} ${n % 10 === 1 && n % 100 !== 11 ? "þátt" : "þætti"}` } : { plex: "ja", texti: "Ekkert vantar lengur" };
 }
 
 export const hvarMaHorfa = (nafn: string) => `https://www.justwatch.com/is/leita?q=${encodeURIComponent(nafn)}`;
