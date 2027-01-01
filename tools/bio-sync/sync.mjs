@@ -149,7 +149,7 @@ async function main() {
   }
   const myndir = [];
   for (const s of secs.filter((x) => x.type === "movie")) {
-    for (const m of (await plex(`/library/sections/${s.key}/all?type=1`)).Metadata ?? []) myndir.push({ n: norm(m.title), y: m.year });
+    for (const m of (await plex(`/library/sections/${s.key}/all?type=1`)).Metadata ?? []) myndir.push({ n: norm(m.title), y: m.year, t: m.title });
   }
   log(`Plex: ${thaettir.length} þættir, ${myndir.length} myndir, ${advaranir.length} möppur sem eru ekki til`);
   const thattaNofn = new Map(thaettir.map((s) => [norm(s.title), s]));
@@ -322,7 +322,8 @@ async function main() {
 
   const gogn = {
     utgafa: 1, uppfaert: new Date().toISOString(), tok: Math.round((Date.now() - t0) / 1000),
-    safn: { thaettir: thaettir.length, myndir: myndir.length, thattaNofn: [...new Set(thaettir.map((s) => s.title))].sort() },
+    safn: { thaettir: thaettir.length, myndir: myndir.length, thattaNofn: [...new Set(thaettir.map((s) => s.title))].sort(),
+      myndaNofn: myndir.map((m) => [m.t, m.y ?? null]) },
     advaranir, fylgst, nyirThaettir, nyjarMyndir,
   };
   fs.writeFileSync(path.join(DIR, "sidasta.json"), JSON.stringify(gogn, null, 2));

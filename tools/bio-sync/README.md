@@ -20,7 +20,8 @@ Skrifar ekkert í Plex og færir engar skrár.
 node tools/bio-sync/sync.mjs           # samstilla og senda
 node tools/bio-sync/sync.mjs --prufa   # ekkert sent, aðeins ~/.kjarni-bio/sidasta.json
 ```
-Node ≥ 20. Tekur um mínútu (TVmaze leyfir ~20 köll á 10 s). Falið, t.d. í Task Scheduler á 3 klst. fresti:
+Node ≥ 20. Tekur um mínútu (TVmaze leyfir ~20 köll á 10 s). Keyrir á heimatölvunni kl. 05:30 (Task Scheduler, `Kjarni-Bio`) svo hún
+keppi ekki við Plex um diskana á meðan horft er. Falið handvirkt:
 `wscript.exe "<repo>\tools\bio-sync\keyra-falid.vbs"` (skrifar í `sync.log`).
 
 ## Lykill

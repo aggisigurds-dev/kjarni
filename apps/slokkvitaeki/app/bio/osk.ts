@@ -1,0 +1,71 @@
+// Óskalistinn í Bíó: leit að myndum (Wikipedia) og þáttum (TVmaze), og svarið við „er þetta þegar í Plex?“.
+// Báðar leitirnar eru opnar og leyfa köll beint úr vafra (CORS). Listinn sjálfur er vistaður í bio_gogn-röðinni
+// 'fylgjast' undir lyklinum `oskir` — ALDREI undir `thaettir`, því bio-sync les hvert id þar sem TVmaze-þátt.
+
+export type Osk = {
+  lykill: string; // "m:<wikidata>" | "m:<heiti>|<ár>" | "t:<tvmaze id>"
+  tegund: "mynd" | "thattur";
+  nafn: string; ar: number | null; mynd: string | null; undir: string | null; slod: string | null;
+  baett: string;
+};
+export type Tillaga = Omit<Osk, "baett">;
+export type PlexSvar = "ja" | "nei" | "omaelt";
+type SafnNofn = { thattaNofn: string[]; myndaNofn?: [string, number | null][] };
+
+export const norm = (t: string) => t.toLowerCase().replace(/&/g, "and").replace(/\((19|20)\d\d\)/g, "")
+  .normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "");
+
+export const thattaLykill = (id: number) => `t:${id}`;
+export const myndaLykill = (nafn: string, ar: number | null) => `m:${norm(nafn) || nafn.toLowerCase()}|${ar ?? ""}`;
+
+/** Sama ósk þótt hún komi úr leitinni (wikidata-lykill) og af iTunes-listanum (heiti + ár). */
+export const samaOsk = (a: Tillaga, b: Tillaga) => a.lykill === b.lykill
+  || (a.tegund === b.tegund && norm(a.nafn) !== "" && norm(a.nafn) === norm(b.nafn) && (a.ar == null || b.ar == null || Math.abs(a.ar - b.ar) <= 1));
+
+/** Ber saman við Plex. Vanti myndalistann (eldri samstilling) er svarið „ómælt“, ekki „nei“. */
+export function iPlex(o: Tillaga, safn: SafnNofn | null | undefined): PlexSvar {
+  if (!safn) return "omaelt";
+  const n = norm(o.nafn);
+  if (!n) return "omaelt";
+  if (o.tegund === "thattur") return safn.thattaNofn.some((x) => norm(x) === n) ? "ja" : "nei";
+  if (!Array.isArray(safn.myndaNofn)) return "omaelt";
+  return safn.myndaNofn.some(([t, ar]) => norm(t) === n && (o.ar == null || ar == null || Math.abs(ar - o.ar) <= 1)) ? "ja" : "nei";
+}
+
+export const hvarMaHorfa = (nafn: string) => `https://www.justwatch.com/is/leita?q=${encodeURIComponent(nafn)}`;
+
+type WikiSida = { index: number; title: string; description?: string; thumbnail?: { source: string }; pageprops?: { wikibase_item?: string } };
+
+export function lesaWiki(j: { query?: { pages?: WikiSida[] } }): Tillaga[] {
+  return (j.query?.pages ?? []).slice().sort((a, b) => a.index - b.index).map((p) => {
+    const ar = Number((p.title.match(/\(((?:19|20)\d\d) film\)$/) ?? (p.description ?? "").match(/\b((?:19|20)\d\d)\b/))?.[1]) || null;
+    const nafn = p.title.replace(/ \((?:(?:19|20)\d\d )?(?:[A-Z][a-z]+ )?film\)$/, "");
+    return {
+      lykill: p.pageprops?.wikibase_item ? `m:${p.pageprops.wikibase_item}` : myndaLykill(nafn, ar),
+      tegund: "mynd" as const, nafn, ar, mynd: p.thumbnail?.source ?? null,
+      undir: (p.description ?? "").match(/(?:directed )?by (.+)$/)?.[1] ?? null,
+      slod: `https://en.wikipedia.org/wiki/${encodeURIComponent(p.title.replace(/ /g, "_"))}`,
+    };
+  });
+}
+
+export async function leitaMynda(q: string, signal: AbortSignal): Promise<Tillaga[]> {
+  const r = await fetch(`https://en.wikipedia.org/w/api.php?${new URLSearchParams({
+    action: "query", format: "json", formatversion: "2", origin: "*", generator: "search",
+    gsrsearch: `${q.replace(/["\\]/g, " ")} hastemplate:"Infobox film"`, gsrlimit: "6", gsrnamespace: "0",
+    prop: "pageimages|description|pageprops", piprop: "thumbnail", pithumbsize: "200", pilicense: "any", pilimit: "6", ppprop: "wikibase_item",
+  })}`, { signal });
+  if (!r.ok) throw new Error(`Wikipedia ${r.status}`);
+  return lesaWiki(await r.json());
+}
+
+type TvShow = { id: number; name: string; premiered: string | null; url: string; image: { medium: string } | null; network: { name: string } | null; webChannel: { name: string } | null };
+
+export async function leitaThatta(q: string, signal: AbortSignal): Promise<Tillaga[]> {
+  const r = await fetch(`https://api.tvmaze.com/search/shows?q=${encodeURIComponent(q)}`, { signal });
+  if (!r.ok) throw new Error(`TVmaze ${r.status}`);
+  return ((await r.json()) as { show: TvShow }[]).slice(0, 6).map(({ show: x }) => ({
+    lykill: thattaLykill(x.id), tegund: "thattur" as const, nafn: x.name, ar: x.premiered ? Number(x.premiered.slice(0, 4)) : null,
+    mynd: x.image?.medium ?? null, undir: x.network?.name ?? x.webChannel?.name ?? null, slod: x.url,
+  }));
+}

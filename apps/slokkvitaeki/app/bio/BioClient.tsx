@@ -5,6 +5,8 @@
 // tenglinum sem bio-sync skrifar (…/bio#k=…) og býr í localStorage; Supabase sér aðeins sha256 af honum.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { SUPABASE_KEY, SUPABASE_URL } from "@/app/lib/supabase";
+import Oskalisti from "./Oskalisti";
+import { myndaLykill, norm, samaOsk, thattaLykill, type Osk, type Tillaga } from "./osk";
 import s from "./bio.module.css";
 
 type Seria = { s: number; ep: string; n: number };
@@ -28,11 +30,12 @@ type NyMynd = {
 };
 type Safn = {
   utgafa: number; uppfaert: string; tok: number;
-  safn: { thaettir: number; myndir: number; thattaNofn: string[] };
+  safn: { thaettir: number; myndir: number; thattaNofn: string[]; myndaNofn?: [string, number | null][] };
   advaranir: { safn: string; mappa: string; tillaga: string | null }[];
   fylgst: Thattur[]; nyirThaettir: NyrThattur[]; nyjarMyndir: NyMynd[];
 };
 type Fylgja = { id: number; nafn: string; ar?: number | null; mynd?: string | null; stod?: string | null };
+type Listar = { thaettir: Fylgja[]; oskir: Osk[] }; // allt innihald raðarinnar 'fylgjast'
 type Leitarnidurstada = { id: number; nafn: string; ar: number | null; mynd: string | null; stod: string | null; stada: string };
 
 const LS = "bio-lykill";
@@ -40,11 +43,9 @@ const FLIPAR = [
   { k: "minir", t: "Mínir þættir" },
   { k: "nyir", t: "Nýir þættir" },
   { k: "myndir", t: "Nýjar myndir" },
+  { k: "oskir", t: "Óskalisti" },
 ] as const;
 type Flipi = (typeof FLIPAR)[number]["k"];
-
-const norm = (t: string) => t.toLowerCase().replace(/&/g, "and").replace(/\((19|20)\d\d\)/g, "")
-  .normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "");
 
 async function sha256(t: string) {
   const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t));
@@ -64,6 +65,13 @@ async function sb<T>(lykill: string, method: "GET" | "POST", q: string, body?: u
   if (!r.ok) throw new Error(`Gagnagrunnur svaraði ${r.status}`);
   return (method === "GET" ? r.json() : null) as Promise<T>;
 }
+
+function lesaLista(gogn: unknown): Listar {
+  const g = (gogn ?? {}) as Partial<Listar>;
+  return { thaettir: Array.isArray(g.thaettir) ? g.thaettir : [], oskir: Array.isArray(g.oskir) ? g.oskir : [] };
+}
+const nyOsk = (n: NyrThattur): Tillaga => ({ lykill: thattaLykill(n.id), tegund: "thattur", nafn: n.nafn, ar: n.ar, mynd: n.mynd, undir: n.stod, slod: n.slod });
+const myndOsk = (m: NyMynd): Tillaga => ({ lykill: myndaLykill(m.nafn, m.ar), tegund: "mynd", nafn: m.nafn, ar: m.ar, mynd: m.mynd, undir: m.leikstjori, slod: m.slod });
 
 // Íslensk mánaðaheiti handskrifuð — sum Chromium-umhverfi skila „Nov“ fyrir is-IS.
 const MAN = ["jan.", "feb.", "mars", "apr.", "maí", "júní", "júlí", "ág.", "sept.", "okt.", "nóv.", "des."];
@@ -97,7 +105,9 @@ export default function BioClient() {
   const [lykill, setLykill] = useState<string | null>(null);
   const [byrjad, setByrjad] = useState(false);
   const [safn, setSafn] = useState<Safn | null>(null);
-  const [fylgja, setFylgja] = useState<Fylgja[]>([]);
+  const [{ thaettir: fylgja, oskir }, setListar] = useState<Listar>({ thaettir: [], oskir: [] });
+  const [valdar, setValdar] = useState<Tillaga[]>([]);
+  const [vistar, setVistar] = useState(false);
   const [flipi, setFlipi] = useState<Flipi>("minir");
   const [villa, setVilla] = useState("");
   const [hledur, setHledur] = useState(false);
@@ -130,8 +140,7 @@ export default function BioClient() {
       const safnRod = rows.find((r) => r.hluti === "safn");
       const fylgjaRod = rows.find((r) => r.hluti === "fylgjast");
       setSafn((safnRod?.gogn as Safn) ?? null);
-      const listi = (fylgjaRod?.gogn as { thaettir?: Fylgja[] } | undefined)?.thaettir;
-      setFylgja(Array.isArray(listi) ? listi : []);
+      setListar(lesaLista(fylgjaRod?.gogn));
       setVilla("");
     } catch (e) {
       setVilla(e instanceof Error ? e.message : "Villa");
@@ -142,24 +151,44 @@ export default function BioClient() {
 
   useEffect(() => { if (lykill) void lesa(lykill); }, [lykill, lesa]);
 
-  const vistaFylgja = useCallback(async (listi: Fylgja[]) => {
-    if (!lykill) return;
-    const fyrri = fylgja;
-    setFylgja(listi);
+  // Báðir listarnir búa í sömu röð. Röðin er lesin fersk á undan hverri vistun og breytingin gerð ofan á hana,
+  // svo sími og tölva með gamla stöðu á skjánum þurrki ekki út það sem hitt tækið bætti við.
+  const breyta = useCallback(async (f: (l: Listar) => Listar) => {
+    if (!lykill) return false;
+    setVistar(true);
     try {
-      await sb(lykill, "POST", "bio_gogn?on_conflict=skuffa,hluti", {
-        skuffa: await sha256(lykill), hluti: "fylgjast", gogn: { thaettir: listi }, uppfaert: new Date().toISOString(),
-      });
+      const skuffa = await sha256(lykill);
+      const rod = await sb<{ gogn: unknown }[]>(lykill, "GET", `bio_gogn?select=gogn&hluti=eq.fylgjast&skuffa=eq.${skuffa}`);
+      const nytt = f(lesaLista(rod[0]?.gogn));
+      await sb(lykill, "POST", "bio_gogn?on_conflict=skuffa,hluti", { skuffa, hluti: "fylgjast", gogn: nytt, uppfaert: new Date().toISOString() });
+      setListar(nytt);
+      setVilla("");
+      return true;
     } catch (e) {
-      setFylgja(fyrri);
-      setVilla(e instanceof Error ? e.message : "Vistaðist ekki");
+      setVilla(`Vistaðist ekki. ${e instanceof Error ? e.message : ""}`);
+      return false;
+    } finally {
+      setVistar(false);
     }
-  }, [lykill, fylgja]);
+  }, [lykill]);
 
   const fylgjaIds = useMemo(() => new Set([...fylgja.map((f) => f.id), ...(safn?.fylgst ?? []).map((t) => t.id)]), [fylgja, safn]);
   const iPlexNofn = useMemo(() => new Set((safn?.safn.thattaNofn ?? []).map(norm)), [safn]);
-  const baetaVid = (f: Fylgja) => { if (!fylgja.some((x) => x.id === f.id)) void vistaFylgja([...fylgja, f]); };
-  const fjarlaegja = (id: number) => void vistaFylgja(fylgja.filter((x) => x.id !== id));
+  const baetaVid = (f: Fylgja) => void breyta((l) => (l.thaettir.some((x) => x.id === f.id) ? l : { ...l, thaettir: [...l.thaettir, f] }));
+  const fjarlaegja = (id: number) => void breyta((l) => ({ ...l, thaettir: l.thaettir.filter((x) => x.id !== id) }));
+
+  const aLista = (t: Tillaga) => oskir.some((o) => samaOsk(o, t));
+  const erValin = (t: Tillaga) => valdar.some((v) => samaOsk(v, t));
+  const velja = (t: Tillaga) => setValdar((v) => (v.some((x) => samaOsk(x, t)) ? v.filter((x) => !samaOsk(x, t)) : [...v, t]));
+  const setjaALista = async () => {
+    const nyjar = valdar;
+    const baett = new Date().toISOString();
+    if (await breyta((l) => ({ ...l, oskir: [...l.oskir, ...nyjar.filter((n) => !l.oskir.some((o) => samaOsk(o, n))).map((n) => ({ ...n, baett }))] }))) {
+      setValdar([]);
+      setFlipi("oskir");
+    }
+  };
+  const takaAfLista = (lyklar: string[]) => void breyta((l) => ({ ...l, oskir: l.oskir.filter((o) => !lyklar.includes(o.lykill)) }));
 
   // TVmaze-leit (opin, CORS) til að bæta þætti á listann
   useEffect(() => {
@@ -246,7 +275,7 @@ export default function BioClient() {
         <nav className={s.flipar} role="tablist">
           {FLIPAR.map((f) => (
             <button key={f.k} role="tab" aria-selected={flipi === f.k} className={flipi === f.k ? s.flipiVal : s.flipi} onClick={() => setFlipi(f.k)}>
-              {f.t}
+              {f.t}{f.k === "oskir" && oskir.length > 0 ? ` (${oskir.length})` : ""}
             </button>
           ))}
         </nav>
@@ -386,6 +415,10 @@ export default function BioClient() {
                 {n.tegund.length > 0 && <p className={s.tegund}>{n.tegund.slice(0, 3).join(" · ")}</p>}
                 {n.lysing && <p className={s.lysing}>{n.lysing}</p>}
                 <div className={s.kortTakkar}>
+                  <label className={s.hak}>
+                    <input type="checkbox" disabled={aLista(nyOsk(n))} checked={aLista(nyOsk(n)) || erValin(nyOsk(n))} onChange={() => velja(nyOsk(n))} />
+                    {aLista(nyOsk(n)) ? "Á óskalista" : "Setja á óskalista"}
+                  </label>
                   {fylgjaIds.has(n.id)
                     ? <span className={s.daufur}>Á listanum</span>
                     : <button className={s.smatakki} onClick={() => baetaVid({ id: n.id, nafn: n.nafn, ar: n.ar, mynd: n.mynd, stod: n.stod })}>+ Fylgjast</button>}
@@ -415,11 +448,27 @@ export default function BioClient() {
                 <p className={s.daufur}>{[m.utgafa && dags(m.utgafa), m.tegund].filter(Boolean).join(" · ")}</p>
                 {m.leikstjori && <p className={s.tegund}>{m.leikstjori}</p>}
                 {m.lysing && <p className={s.lysing}>{m.lysing}</p>}
-                {m.slod && <div className={s.kortTakkar}><a className={s.textatakki} href={m.slod} target="_blank" rel="noreferrer">Apple TV</a></div>}
+                <div className={s.kortTakkar}>
+                  <label className={s.hak}>
+                    <input type="checkbox" disabled={aLista(myndOsk(m))} checked={aLista(myndOsk(m)) || erValin(myndOsk(m))} onChange={() => velja(myndOsk(m))} />
+                    {aLista(myndOsk(m)) ? "Á óskalista" : "Setja á óskalista"}
+                  </label>
+                  {m.slod && <a className={s.textatakki} href={m.slod} target="_blank" rel="noreferrer">Apple TV</a>}
+                </div>
               </article>
             ))}
           </div>
         </section>
+      )}
+
+      {flipi === "oskir" && <Oskalisti oskir={oskir} valdar={valdar} vistar={vistar} safn={safn?.safn ?? null} velja={velja} fjarlaegja={takaAfLista} />}
+
+      {valdar.length > 0 && (
+        <div className={s.valstika} role="status">
+          <span>{valdar.length === 1 ? "1 valið" : `${valdar.length} valin`}</span>
+          <button className={s.textatakki} onClick={() => setValdar([])}>Hreinsa</button>
+          <button className={s.takki} disabled={vistar} onClick={() => void setjaALista()}>{vistar ? "Vista…" : "Setja á óskalista"}</button>
+        </div>
       )}
 
       {safn && (

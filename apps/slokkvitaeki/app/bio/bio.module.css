@@ -125,9 +125,29 @@
 .tegund { margin: 0; font-size: 12.5px; color: var(--b-gull); }
 .lysing { margin: 2px 0 0; font-size: 13px; line-height: 1.45; color: var(--b-daufur); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 
+.hak, .leitRod { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; cursor: pointer; font-size: 13.5px; }
+.leitRod { flex: 1; min-width: 0; gap: 10px; }
+.hak input, .leitRod input { width: 20px; height: 20px; flex: none; accent-color: var(--b-gull); }
+.hak:has(input:disabled), .leitRod:has(input:disabled) { cursor: default; color: var(--b-daufur); }
+.oskHaus { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 18px 0 6px; font-size: 17px; }
+.oskHaus .textatakki { margin-left: auto; }
+.oskListi { list-style: none; margin: 0; padding: 0; display: grid; gap: 0 24px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr)); }
+.oskRod { display: flex; align-items: center; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--b-lina); min-width: 0; }
+.oskRod img { width: 34px; height: 50px; object-fit: cover; border-radius: 4px; background: var(--b-flotur2); flex: none; }
+.oskRod .textatakki { flex: none; min-height: 44px; }
+.valstika {
+  position: sticky; bottom: 0; z-index: 6; display: flex; align-items: center; gap: 16px; margin: 20px -16px 0; padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+  background: var(--b-flotur); border-top: 1px solid var(--b-lina); font-weight: 600;
+}
+.valstika .takki { margin-left: auto; }
+.takki:disabled { opacity: 0.6; cursor: default; }
+.takki:focus-visible, .smatakki:focus-visible, .textatakki:focus-visible, .hak input:focus-visible, .leitRod input:focus-visible { outline: 2px solid var(--b-gull); outline-offset: 2px; }
+
 .fotur { margin-top: 32px; color: var(--b-daufur); font-size: 12.5px; line-height: 1.5; }
 
 @media (max-width: 560px) {
+  .flipar { gap: 2px; }
+  .flipi, .flipiVal { font-size: 13.5px; padding: 12px 6px; }
   .plakat { width: 72px; height: 106px; }
   .kort { gap: 10px; padding: 10px; }
   .grind { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 12px; }
