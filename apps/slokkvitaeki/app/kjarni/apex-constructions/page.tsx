@@ -21,7 +21,7 @@ export default function ApexConstructionsPage() {
   return (
     <div className={`${titill.variable} ${merki.variable} ${snLetur.variable}`}>
       <script dangerouslySetInnerHTML={{ __html: TAKA_LYKIL }} />
-      <ApexcClient />
+      <ApexcClient utgafa={process.env.VERCEL_GIT_COMMIT_SHA ?? ""} />
     </div>
   );
 }

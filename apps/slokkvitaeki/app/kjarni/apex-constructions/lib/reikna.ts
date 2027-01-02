@@ -5,7 +5,7 @@
 //
 // Ekkert er giskað inn í töluna: efni án verðs, stundir án staðfestingar og liðir sem bíða hönnuðar standa utan hennar og
 // eru taldir upp í `vantar`.
-import type { Birgir, Efni, Lidur, Uppskrift, Verd, Verk } from "./gerdir";
+import type { Birgir, Efni, Lidur, Uppskrift, UppskriftLina, Verd, Verk } from "./gerdir";
 import { rada, valid, type Tilbod } from "./verd";
 
 export interface Gogn {
@@ -19,6 +19,13 @@ export interface Gogn {
 
 export function magnLidar(l: Lidur): number | null {
   return l.magn_hand ?? l.magn_teikning;
+}
+
+/** Er liðurinn vara sem var sett beint á listann? Uppskrift ræður sé hún til. */
+export const erVara = (l: Lidur): boolean => !l.uppskrift_id && !!l.efni_id;
+/** Efnið í einni einingu liðar. Vara beint á listann er eins og uppskrift með einni línu: magn 1, engin rýrnun, engin vinna. */
+export function linurLidar(l: Lidur, uppskrift: Uppskrift | null | undefined): UppskriftLina[] {
+  return uppskrift?.linur ?? (erVara(l) ? [{ efni_id: l.efni_id!, magn: 1, rymun: 0 }] : []);
 }
 
 export interface EfnisThorf {
@@ -37,6 +44,7 @@ export interface EfnisThorf {
 
 export interface LidurUt {
   lidur: Lidur;
+  /** null = engin útfærsla valin, eða liðurinn er vara beint á listann. */
   uppskrift: Uppskrift | null;
   magn: number | null;
   efni: { efni: Efni; magn: number; alls: number | null }[];
@@ -80,9 +88,9 @@ export function reikna(g: Gogn, idag: string): Nidurstada {
   const virkir = g.lidir.filter((l) => l.stada === "virkur");
   const thorf = new Map<string, EfnisThorf>();
   for (const l of virkir) {
-    const m = magnLidar(l), u = l.fost_upphaed == null && l.uppskrift_id ? uppskriftir.get(l.uppskrift_id) : undefined;
-    if (!u || m == null || m <= 0) continue;
-    for (const r of u.linur) {
+    const m = magnLidar(l);
+    if (l.fost_upphaed != null || m == null || m <= 0) continue;
+    for (const r of linurLidar(l, l.uppskrift_id ? uppskriftir.get(l.uppskrift_id) : null)) {
       const efni = efnaskra.get(r.efni_id);
       if (!efni || !(r.magn > 0)) continue;
       const netto = m * r.magn, magn = netto * (1 + Math.max(0, r.rymun) / 100);
@@ -118,13 +126,13 @@ export function reikna(g: Gogn, idag: string): Nidurstada {
       return ut;
     }
     if (magn == null) ut.vantar.push("magn");
-    if (!uppskrift) {
+    if (!uppskrift && !(erVara(l) && efnaskra.has(l.efni_id!))) {
       ut.vantar.push("verð");
       return ut;
     }
     if (magn == null || magn <= 0) return ut;
     let eitthvad = false;
-    for (const r of new Set(uppskrift.linur.map((x) => x.efni_id))) {
+    for (const r of new Set(linurLidar(l, uppskrift).map((x) => x.efni_id))) {
       const t = thorf.get(r), n = t?.notkun.find((x) => x.lidur.id === l.id);
       if (!t || !n) continue;
       const alls = t.alls != null && t.magn > 0 ? (t.alls * n.magn) / t.magn : null;
@@ -135,14 +143,15 @@ export function reikna(g: Gogn, idag: string): Nidurstada {
         eitthvad = true;
       }
     }
-    if (uppskrift.klst != null) {
+    if (uppskrift?.klst != null) {
       ut.klst = uppskrift.klst * magn;
       if (taxti == null && ut.klst > 0) ut.vantar.push("taxta");
       else {
         ut.vinna = ut.klst * (taxti ?? 0);
         eitthvad = eitthvad || ut.vinna > 0;
       }
-    } else if (uppskrift.klst_tillaga != null) ut.vantar.push("staðfestar vinnustundir");
+    } else if (uppskrift?.klst_tillaga != null) ut.vantar.push("staðfestar vinnustundir");
+    if (!eitthvad && !ut.vantar.length) ut.vantar.push("verð"); // tóm útfærsla
     ut.alls = eitthvad ? ut.efniskostnadur + ut.vinna : null;
     return ut;
   });

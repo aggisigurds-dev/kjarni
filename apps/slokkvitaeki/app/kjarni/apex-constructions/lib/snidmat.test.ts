@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { EFNI, LIDIR, UPPSKRIFTIR } from "./snidmat";
-import { lesaTolu, tala, kr } from "./tolur";
+import { lesaTolu, tala, kr, krUm } from "./tolur";
 
 test("sniðmátið vísar aðeins í efni og uppskriftir sem eru til", () => {
   const efni = new Set(EFNI.map((e) => e.id)), upp = new Map(UPPSKRIFTIR.map((u) => [u.id, u]));
@@ -34,4 +34,8 @@ test("íslenskar tölur lesnar og skrifaðar", () => {
   assert.equal(tala(-1500), "−1.500");
   assert.equal(tala(-0.2), "0");
   assert.equal(kr(1234), "1.234 kr");
+});
+
+test("upphæðir í yfirliti: nákvæmar undir 100.000 kr, annars í þúsundum", () => {
+  assert.deepEqual([847, 0, 99999.4, 99999.6, 100499, 1234567, -847].map(krUm), ["847 kr", "0 kr", "99.999 kr", "100.000 kr", "100.000 kr", "1.235.000 kr", "−847 kr"]);
 });

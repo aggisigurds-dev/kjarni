@@ -15,7 +15,7 @@ tools: Bash, Read, Grep, Glob, Edit, Write, WebFetch, WebSearch, Skill, ToolSear
 
 ## Hvað þú átt
 - **Síðan** `/kjarni/apex-constructions`: fimm flipar, og sá sjötti (Þrívídd) þegar verkið á teiknað hús. Yfirlit (heildin, hvað vantar), Verkliðir (magn, útfærsla, vinna),
-  Efnislisti (heilar pakkningar, án verða til birgja), Birgjar og verð (hlið við hlið, afsláttur, sérverð), Húsið (mál,
+  Efnislisti (heilar pakkningar, án verða til birgja; Agnar bætir sjálfur við vörum úr hlekk, með mynd), Birgjar og verð (hlið við hlið, afsláttur, sérverð), Húsið (mál,
   hindranir, teikningar, skjöl).
 - **Kóðinn** `apps/slokkvitaeki/app/kjarni/apex-constructions/`: `lib/magntaka.ts` (borð → magn), `lib/reikna.ts`
   (magn × uppskrift → efni → pakkningar → kostnaður), `lib/verd.ts` (sérverð, afsláttur, ódýrast), `lib/snidmat.ts`

@@ -112,3 +112,29 @@ test("breytingar á húsinu sameinast eftir lyklum, og sú sem bregst fer ein ti
   assert.match((await a)!, /samband/);
   assert.equal(await b, null);
 });
+
+test("ferskt skilar því sem stendur í grunninum núna, aldrei gömlum tölum", async () => {
+  const { g, svara, byrja, grunnur } = bekkur();
+  await byrja();
+  const taxti = (a: Allt | null) => (a?.verk[0] as unknown as { taxti: number } | undefined)?.taxti;
+  (grunnur.verk[0] as unknown as { taxti: number }).taxti = 12000; // annað tæki
+  const a = g.ferskt();
+  await svara("saekja");
+  assert.equal(taxti(await a), 12000);
+  const b = g.ferskt();
+  await svara("saekja", false);
+  assert.equal(await b, null, "lesturinn brást");
+  assert.equal(await g.ferskt(20), null, "ekkert svar í tíma");
+});
+
+test("ferskt bíður nýrri lesturs þegar vistun er í gangi", async () => {
+  const { g, svara, byrja } = bekkur();
+  await byrja();
+  void g.breyta("verk", "v", { taxti: 15000 });
+  await tif();
+  const a = g.ferskt();
+  await svara("saekja"); // kom á meðan vistað var: telst ekki
+  await svara("breyta");
+  await svara("saekja");
+  assert.equal((((await a)!.verk[0]) as unknown as { taxti: number }).taxti, 15000);
+});

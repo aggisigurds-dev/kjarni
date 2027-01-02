@@ -19,8 +19,8 @@ export function tala(n: number, d = 0): string {
 export const kr = (n: number) => `${tala(n)} kr`;
 /** Einingarverð: aurar sjást á ódýrum einingum eins og skrúfum. */
 export const krEin = (n: number) => `${tala(n, n < 100 ? 2 : 0)} kr`;
-/** Stórar tölur í yfirliti: námundað í þúsund. */
-export const krUm = (n: number) => kr(Math.round(n / 1000) * 1000);
+/** Tölur í yfirliti: nákvæmar undir 100.000 kr, annars námundaðar í þúsund. */
+export const krUm = (n: number) => kr(Math.abs(Math.round(n)) < 100000 ? n : Math.round(n / 1000) * 1000);
 export const EININGAR: Record<string, string> = { m2: "m²", m: "m", stk: "stk", kg: "kg", l: "l", heild: "heild" };
 export function idag(d = new Date()): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -30,6 +30,6 @@ export function dagur(s: string | null | undefined): string {
   const [a, m, d] = s.slice(0, 10).split("-").map(Number);
   return `${d}.${m}.${a}`;
 }
-/** „308 × plata 120 × 270 cm" eða „4 stk". */
-export const pakkaTexti = (n: number, heiti: string) => (heiti === "stk" ? `${tala(n)} stk` : `${tala(n)} × ${heiti}`);
+/** „308 × plata 120 × 270 cm", „4 stk" eða „28 m²" þegar selt er í stakri einingu. */
+export const pakkaTexti = (n: number, heiti: string) => (Object.values(EININGAR).includes(heiti) ? `${tala(n)} ${heiti}` : `${tala(n)} × ${heiti}`);
 export const magnTexti = (n: number, eining: string) => `${tala(n, n < 100 ? 1 : 0)} ${EININGAR[eining] ?? eining}`;

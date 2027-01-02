@@ -148,7 +148,7 @@ export default function Grunnmynd() {
   const visbending = maelt ? "" : maelir ? "Dragðu línu á milli tveggja staða og slepptu, eða ýttu á mál." : sjon ? "Ýttu á mál til að breyta því. Með „Draga línu“ bætirðu við nýju máli." : "Ýttu á mál til að breyta því, eða á nafn herbergis til að stækka það.";
   return (
     <Kafli titill="Grunnmynd og mál" hnappur={<button type="button" className={`${s.takki} ${s.litill} ${s.blar}`} onClick={() => fara("thrividd")}><Box size={16} aria-hidden="true" />Opna í þrívídd</button>}>
-      <div ref={kort} className={`${g.kort} ${maelt ? g.medFormi : ""}`} style={{ "--hlutfall": (heild[2] - heild[0]) / (heild[3] - heild[1]) } as React.CSSProperties}>
+      <div ref={kort} data-upptekid={maelt || lina ? "" : undefined} className={`${g.kort} ${maelt ? g.medFormi : ""}`} style={{ "--hlutfall": (heild[2] - heild[0]) / (heild[3] - heild[1]) } as React.CSSProperties}>
         <div className={g.mynd}>
           <div ref={flotur} className={`${g.flotur} ${maelir ? g.maelir : ""} ${maelir || sjon ? g.fast : ""}`} tabIndex={0} role="application" aria-label="Grunnmynd hússins. Sömu mál eru í listanum við hliðina."
             onPointerDown={nidur} onPointerMove={faera} onPointerUp={upp} onPointerCancel={upp} onPointerLeave={() => setBendill(null)} onContextMenu={(e) => e.preventDefault()}

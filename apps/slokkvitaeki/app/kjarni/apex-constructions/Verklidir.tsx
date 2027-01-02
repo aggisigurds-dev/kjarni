@@ -1,23 +1,29 @@
 "use client";
 
-import { ChevronDown, Plus, RefreshCw, Trash2 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { ChevronDown, Plus, RefreshCw, ShoppingCart, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Kafli, Reitur, TalaReitur, Texti } from "./hlutar";
 import { lesaBord, munurTeikningar, nyttATeikningu, teknirUt, type Munur, type NyLina } from "./lib/gagnalag";
 import type { Eining, LidStada, Uppskrift, UppskriftLina } from "./lib/gerdir";
-import { beraSamanValkosti, type LidurUt } from "./lib/reikna";
+import { beraSamanValkosti, erVara, type LidurUt } from "./lib/reikna";
 import { EININGAR, kr, krUm, magnTexti, tala } from "./lib/tolur";
+import { tveirDalkar } from "./lib/vorur";
 import { useApexc } from "./samhengi";
+import { TakaUt } from "./Stadfesta";
 import s from "./apexc.module.css";
 
 export default function Verklidir() {
   const { n, verk, lidir, breyta, baeta, segja, hluti, lykill } = useApexc();
   const hlutar = useMemo(() => [...new Set(n.lidir.map((l) => l.lidur.hluti))], [n.lidir]);
-  const [opnir, setOpnir] = useState<Set<string>>(() => new Set([hluti && hlutar.includes(hluti) ? hluti : hlutar[0]]));
-  const [opinn, setOpinn] = useState<string | null>(null);
+  // `hluti` er verkþáttur, einn liður eða „+" sem opnar formið fyrir nýjan lið
+  const [beint] = useState(() => n.lidir.find((l) => l.lidur.id === hluti)?.lidur ?? null);
+  // Á tölvu er pláss fyrir alla verkþættina opna, í síma aðeins þann sem á við
+  const [opnir, setOpnir] = useState<Set<string>>(() => new Set(window.matchMedia("(min-width:1240px)").matches ? hlutar : [beint ? beint.hluti : hluti && hlutar.includes(hluti) ? hluti : hlutar[0]]));
+  const [opinn, setOpinn] = useState<string | null>(beint?.id ?? null);
+  useEffect(() => { if (beint) document.getElementById(`lidur-${beint.id}`)?.scrollIntoView({ block: "center" }); else if (hluti) document.getElementById(`hluti-${hluti}`)?.scrollIntoView({ block: "start" }); }, [beint, hluti]);
   const [munur, setMunur] = useState<{ breytt: Munur[]; nytt: { lina: NyLina; velt: boolean; adur: boolean }[] } | null>(null);
   const [vinnur, setVinnur] = useState(false);
-  const [nyr, setNyr] = useState(false);
+  const [nyr, setNyr] = useState(hluti === "+");
 
   const saekja = async () => {
     setVinnur(true);
@@ -52,7 +58,7 @@ export default function Verklidir() {
       <div className={s.rod}>
         <p className={s.mjukt} style={{ flex: "1 1 220px" }}>Ýttu á lið til að sjá efnið, breyta magni eða skipta um útfærslu.</p>
         {verk.bord_id ? <button type="button" className={s.takki} disabled={vinnur} onClick={saekja}><RefreshCw size={17} aria-hidden="true" />{vinnur ? "Les teikninguna …" : "Uppfæra úr teikningu"}</button> : null}
-        <button type="button" className={s.takki} onClick={() => setNyr((x) => !x)} aria-expanded={nyr}><Plus size={17} aria-hidden="true" />Nýr liður</button>
+        <button type="button" className={`${s.takki} ${s.blar}`} onClick={() => setNyr((x) => !x)} aria-expanded={nyr}><Plus size={17} aria-hidden="true" />Nýr liður</button>
       </div>
 
       {munur ? (
@@ -84,24 +90,25 @@ export default function Verklidir() {
       ) : null}
       {nyr ? <NyrLidur hlutar={hlutar} buid={(id, h) => { setNyr(false); setOpnir((o) => new Set(o).add(h)); setOpinn(id); }} haetta={() => setNyr(false)} /> : null}
 
-      {hlutar.map((h) => {
+      {hlutar.length || nyr ? null : <p className={`${s.kort} ${s.tomt}`}>Enginn verkliður er kominn. Ýttu á „Nýr liður“ til að byrja.</p>}
+      <div className={`${s.dalkar} ${s.kaflar} ${hlutar.length > 1 ? s.tveir : ""}`}>{tveirDalkar(hlutar, (h) => 1 + n.lidir.filter((l) => l.lidur.hluti === h).length).map((dalkur, i) => dalkur.length ? <div key={i} className={s.stafli}>{dalkur.map((h) => {
         const rodir = n.lidir.filter((l) => l.lidur.hluti === h), alls = rodir.reduce((a, l) => a + (l.alls ?? 0), 0), opid = opnir.has(h);
         return (
-          <section key={h} className={s.kort}>
+          <section key={h} id={`hluti-${h}`} className={s.kort}>
             <button type="button" className={s.kaflahaus} aria-expanded={opid} onClick={() => setOpnir((o) => { const x = new Set(o); if (!x.delete(h)) x.add(h); return x; })}>
               <h2>{h}</h2>
               <span className={s.sterkt}>{alls ? krUm(alls) : ""}</span>
               <ChevronDown size={20} aria-hidden="true" />
             </button>
             {opid ? rodir.map((l) => (
-              <div key={l.lidur.id}>
+              <div key={l.lidur.id} id={`lidur-${l.lidur.id}`}>
                 <LidurRod l={l} opinn={opinn === l.lidur.id} opna={() => setOpinn(opinn === l.lidur.id ? null : l.lidur.id)} />
-                {opinn === l.lidur.id ? <LidurOpinn l={l} /> : null}
+                {opinn === l.lidur.id ? <LidurOpinn l={l} hlutar={hlutar} flutt={(x) => setOpnir((o) => new Set(o).add(x))} /> : null}
               </div>
             )) : null}
           </section>
         );
-      })}
+      })}</div> : null)}</div>
     </>
   );
 }
@@ -122,7 +129,7 @@ function LidurRod({ l, opinn, opna }: { l: LidurUt; opinn: boolean; opna: () => 
       <ChevronDown size={18} aria-hidden="true" />
       {lidur.stada === "virkur" ? (
         <span className={s.efnisrod}>
-          {lidur.fost_upphaed != null ? `Fast verð${lidur.fost_heimild ? `, ${lidur.fost_heimild}` : ""}` : uppskrift ? <>{uppskrift.heiti}{l.efni.length > 1 ? `: ${l.efni.map((e) => `${e.efni.heiti.toLowerCase()} ${magnTexti(e.magn, e.efni.eining)}`).join(" · ")}` : ""}</> : "Engin útfærsla valin"}
+          {lidur.fost_upphaed != null ? `Fast verð${lidur.fost_heimild ? `, ${lidur.fost_heimild}` : ""}` : uppskrift ? <>{uppskrift.heiti}{l.efni.length > 1 ? `: ${l.efni.map((e) => `${e.efni.heiti.toLowerCase()} ${magnTexti(e.magn, e.efni.eining)}`).join(" · ")}` : ""}</> : erVara(lidur) ? "Stök vara" : "Engin útfærsla valin"}
           {verdVantar && l.alls != null ? <span className={s.gult}> · hluta vantar verð</span> : null}
         </span>
       ) : null}
@@ -130,9 +137,19 @@ function LidurRod({ l, opinn, opna }: { l: LidurUt; opinn: boolean; opna: () => 
   );
 }
 
-function LidurOpinn({ l }: { l: LidurUt }) {
-  const { gogn, idag, breyta, allt, verk, fara } = useApexc();
-  const { lidur, uppskrift } = l;
+function LidurOpinn({ l, hlutar, flutt }: { l: LidurUt; hlutar: string[]; flutt: (hluti: string) => void }) {
+  const { gogn, idag, breyta, baeta: baetaRod, allt, verk, fara, segja } = useApexc();
+  const { lidur, uppskrift } = l, vara = erVara(lidur);
+  const [vinnur, setVinnur] = useState(false);
+  const nyId = useRef("");
+  /** Tóm útfærsla með heiti liðarins. Auðkennið er geymt svo önnur tilraun búi ekki til aðra. */
+  const buaTil = async () => {
+    setVinnur(true);
+    nyId.current ||= crypto.randomUUID();
+    const id = nyId.current;
+    if (allt.uppskriftir.some((u) => u.id === id) || (await baetaRod("uppskriftir", { id, heiti: lidur.heiti, eining: lidur.eining, linur: [], stadfest: true }))) await breyta("lidir", lidur.id, { uppskrift_id: id });
+    setVinnur(false);
+  };
   const val = useMemo(() => (lidur.valkostir.length > 1 ? beraSamanValkosti(gogn, lidur.id, idag) : []), [gogn, idag, lidur]);
   // Vanti einhvern kostinn staðfestar stundir er aðeins efnið borið saman og það sagt, annars virðist hann ódýrari en hann er.
   const anVinnu = val.some((v) => v.ut.klst == null && v.uppskrift.klst_tillaga != null);
@@ -172,7 +189,9 @@ function LidurOpinn({ l }: { l: LidurUt }) {
       {uppskrift?.ath && lidur.fost_upphaed == null ? <p className={uppskrift.stadfest ? s.mjukt : s.gult}>{uppskrift.ath}</p> : null}
 
       <div className={s.reitir}>
-        <Reitur heiti="Magn">{(id) => <TalaReitur id={id} merki={`Magn í ${lidur.heiti}`} gildi={lidur.magn_hand} autt={lidur.magn_teikning != null ? `${tala(lidur.magn_teikning, 2)} af teikningu` : "vantar"} eining={EININGAR[lidur.eining]} vista={(t) => baeta({ magn_hand: t })} />}</Reitur>
+        <Reitur heiti="Heiti">{(id) => <Texti id={id} mest={200} gildi={lidur.heiti} vista={(t) => (t ? baeta({ heiti: t }) : false)} />}</Reitur>
+        <Reitur heiti="Verkþáttur">{(id) => <Texti id={id} gildi={lidur.hluti} tillogur={hlutar} vista={(t) => { if (!t) return false; flutt(t); return baeta({ hluti: t }); }} />}</Reitur>
+        <Reitur heiti="Magn">{(id) => <TalaReitur id={id} merki={`Magn í ${lidur.heiti}`} gildi={lidur.magn_hand} autt={lidur.magn_teikning != null ? `${tala(lidur.magn_teikning, 2)} af teikningu` : "vantar"} eining={EININGAR[lidur.eining]} vista={(t) => (vara && t === 0 ? (segja("Fjöldinn þarf að vera stærri en 0. Settu „Ekki með“ í Stöðu eða taktu liðinn út.", true), false) : baeta({ magn_hand: t }))} />}</Reitur>
         <Reitur heiti="Staða">
           {(id) => (
             <select id={id} value={lidur.stada} onChange={(e) => baeta({ stada: e.target.value as LidStada })}>
@@ -180,44 +199,61 @@ function LidurOpinn({ l }: { l: LidurUt }) {
             </select>
           )}
         </Reitur>
-        <Reitur heiti="Útfærsla">
+        {vara ? null : <Reitur heiti="Útfærsla">
           {(id) => (
             <select id={id} value={lidur.uppskrift_id ?? ""} onChange={(e) => baeta({ uppskrift_id: e.target.value || null })}>
               <option value="">Engin</option>
               {hentar.map((u) => <option key={u.id} value={u.id}>{u.heiti}</option>)}
             </select>
           )}
-        </Reitur>
+        </Reitur>}
         <Reitur heiti="Fast verð án VSK (tilboð)">{(id) => <TalaReitur id={id} merki={`Fast verð í ${lidur.heiti}, án VSK`} gildi={lidur.fost_upphaed} autt="ekkert" eining="kr" vista={(t) => baeta({ fost_upphaed: t, ...(t != null && lidur.stada === "bidur" ? { stada: "virkur" as const } : {}) })} />}</Reitur>
         {lidur.fost_upphaed != null ? <Reitur heiti="Frá hverjum er verðið">{(id) => <Texti id={id} gildi={lidur.fost_heimild ?? ""} vista={(t) => baeta({ fost_heimild: t || null })} />}</Reitur> : null}
         <Reitur heiti="Athugasemd">{(id) => <Texti id={id} gildi={lidur.ath ?? ""} vista={(t) => baeta({ ath: t || null })} />}</Reitur>
       </div>
-      {uppskrift && lidur.fost_upphaed == null ? <UppskriftKafli u={uppskrift} /> : null}
+      {uppskrift && lidur.fost_upphaed == null ? <UppskriftKafli key={uppskrift.id} u={uppskrift} /> : null}
+      {!uppskrift && !vara && lidur.fost_upphaed == null ? (
+        <div className={s.rod}>
+          <button type="button" className={`${s.takki} ${s.blar}`} disabled={vinnur} onClick={() => void buaTil()}><Plus size={17} aria-hidden="true" />{vinnur ? "Vista …" : "Búa til útfærslu"}</button>
+          <span className={s.mjukt}>Þá geturðu sett efni og vinnustundir í liðinn.</span>
+        </div>
+      ) : null}
       <div className={s.rod}>
-        <button type="button" className={`${s.takki} ${s.litill} ${s.enda}`} onClick={() => { if (window.confirm(`Taka „${lidur.heiti}“ af listanum?`)) void baeta({ eytt: true }); }}><Trash2 size={16} aria-hidden="true" />Taka út</button>
+        {vara ? <button type="button" className={`${s.takki} ${s.litill}`} onClick={() => fara("efni", lidur.efni_id!)}><ShoppingCart size={16} aria-hidden="true" />Mynd, verð og verslun</button> : null}
+        <TakaUt spurning={`Taka „${lidur.heiti}“ af listanum?`} gera={() => baeta({ eytt: true })} />
       </div>
     </div>
   );
 }
 
 function UppskriftKafli({ u }: { u: Uppskrift }) {
-  const { breyta, allt, verk, segja } = useApexc();
-  const [nytt, setNytt] = useState("");
+  const { breyta, baeta, allt, verk, segja } = useApexc();
+  const [nyttEfni, setNyttEfni] = useState<{ id: string; heiti: string; eining: Eining } | null>(null), [vinnur, setVinnur] = useState(false);
+  const [tom] = useState(!u.linur.length);
   // Uppskriftin er sameiginleg öllum verkum í skúffunni, ekki aðeins þessu
   const nota = allt.lidir.filter((l) => l.uppskrift_id === u.id && allt.verk.some((v) => v.id === l.verk_id)), annars = nota.length - 1, onnur = new Set(nota.filter((l) => l.verk_id !== verk.id).map((l) => l.verk_id)).size;
   const linur = (f: (x: UppskriftLina[]) => UppskriftLina[]) => breyta("uppskriftir", u.id, { linur: f(u.linur) });
   const heiti = (id: string) => allt.efni.find((e) => e.id === id);
+  // Ein plata eða ein hurð rýrnar ekki. Annað efni er keypt með 10% umfram þar til annað er slegið inn
+  const iLinu = (id: string, eining: Eining) => linur((x) => [...x, { efni_id: id, magn: 1, rymun: eining === "stk" ? 0 : 10 }]);
+  const baetaNyju = async (e: { id: string; heiti: string; eining: Eining }) => {
+    setVinnur(true);
+    if ((allt.efni.some((x) => x.id === e.id) || (await baeta("efni", { ...e, heiti: e.heiti.trim(), flokkur: "Annað" }))) && (await iLinu(e.id, e.eining))) setNyttEfni(null);
+    setVinnur(false);
+  };
   return (
-    <details className={s.uppskrift}>
+    <details className={s.uppskrift} open={tom || undefined}>
       <summary>Vinnustundir og efni á {EININGAR[u.eining]}</summary>
       <div className={s.kortEfni}>
+        <Reitur heiti="Heiti útfærslu">{(id) => <Texti id={id} mest={200} gildi={u.heiti} vista={(t) => (t ? breyta("uppskriftir", u.id, { heiti: t }) : false)} />}</Reitur>
         {annars > 0 ? <p className={s.mjukt}>Breyting hér nær líka til {annars === 1 ? "eins annars liðar" : `${annars} annarra liða`} sem {annars === 1 ? "notar" : "nota"} sömu útfærslu{onnur ? `, þar af í ${onnur === 1 ? "öðru verki" : `${onnur} öðrum verkum`}` : ""}.</p> : null}
         <div className={s.rod}>
           <span className={s.sterkt}>Vinna</span>
-          <TalaReitur merki={`Vinnustundir á ${EININGAR[u.eining]}`} gildi={u.klst} autt="ekki með" eining={`klst/${EININGAR[u.eining]}`} vista={(t) => breyta("uppskriftir", u.id, { klst: t, klst_heimild: t == null ? "Tillaga, óstaðfest" : "Slegið inn" })} mjor />
+          <TalaReitur merki={`Vinnustundir á ${EININGAR[u.eining]}`} gildi={u.klst} autt="vantar" eining={`klst/${EININGAR[u.eining]}`} vista={(t) => breyta("uppskriftir", u.id, { klst: t, klst_heimild: t == null ? "Tillaga, óstaðfest" : "Slegið inn" })} mjor />
           {u.klst == null && u.klst_tillaga != null ? <button type="button" className={`${s.takki} ${s.litill}`} onClick={() => breyta("uppskriftir", u.id, { klst: u.klst_tillaga, klst_heimild: "Tillaga, samþykkt" })}>Nota tillögu: {tala(u.klst_tillaga, 2)} klst</button> : null}
         </div>
-        <table className={`${s.tafla} ${s.stafla}`}>
+        {u.linur.length ? null : <p className={s.mjukt}>Ekkert efni er komið í útfærsluna.</p>}
+        {u.linur.length ? <table className={`${s.tafla} ${s.stafla}`}>
           <thead><tr><th scope="col">Efni</th><th scope="col">Magn á {EININGAR[u.eining]}</th><th scope="col">Rýrnun</th><th scope="col"><span className={s.fela}>Aðgerð</span></th></tr></thead>
           <tbody>
             {u.linur.map((r, i) => {
@@ -235,10 +271,24 @@ function UppskriftKafli({ u }: { u: Uppskrift }) {
               );
             })}
           </tbody>
-        </table>
+        </table> : null}
+        {nyttEfni ? (
+          <form className={s.form} onSubmit={(x) => { x.preventDefault(); x.stopPropagation(); if (!vinnur) void baetaNyju(nyttEfni); }}>
+            <div className={s.reitir}>
+              <Reitur heiti="Heiti efnis">{(id) => <input id={id} required autoFocus maxLength={200} value={nyttEfni.heiti} onChange={(x) => setNyttEfni({ ...nyttEfni, heiti: x.target.value })} />}</Reitur>
+              <Reitur heiti="Eining">{(id) => <select id={id} value={nyttEfni.eining} onChange={(x) => setNyttEfni({ ...nyttEfni, eining: x.target.value as Eining })}>{Object.entries(EININGAR).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>}</Reitur>
+            </div>
+            <div className={s.rod}><button type="submit" className={`${s.takki} ${s.blar}`} disabled={vinnur || !nyttEfni.heiti.trim()}>{vinnur ? "Vista …" : "Bæta efninu við"}</button><button type="button" className={`${s.takki} ${s.ber}`} onClick={() => setNyttEfni(null)}>Hætta við</button></div>
+          </form>
+        ) : null}
         <div className={s.rod}>
-          <select aria-label="Bæta efni við útfærsluna" value={nytt} style={{ maxWidth: 260 }} onChange={(e) => { const id = e.target.value; setNytt(""); if (id) void linur((x) => [...x, { efni_id: id, magn: 1, rymun: 10 }]); }}>
+          <select aria-label="Bæta efni við útfærsluna" value="" style={{ maxWidth: 260 }} onChange={(e) => {
+            const x = allt.efni.find((y) => y.id === e.target.value);
+            if (e.target.value === "+") setNyttEfni({ id: crypto.randomUUID(), heiti: "", eining: "stk" });
+            else if (x) void iLinu(x.id, x.eining);
+          }}>
             <option value="">Bæta við efni …</option>
+            <option value="+">Nýtt efni, ekki á listanum</option>
             {allt.efni.filter((e) => !u.linur.some((r) => r.efni_id === e.id)).map((e) => <option key={e.id} value={e.id}>{e.heiti}</option>)}
           </select>
           <label className={s.hak}><input type="checkbox" checked={u.stadfest} onChange={(e) => breyta("uppskriftir", u.id, { stadfest: e.target.checked })} />Útfærslan er staðfest</label>
@@ -265,7 +315,7 @@ function NyrLidur({ hlutar, buid, haetta }: { hlutar: string[]; buid: (id: strin
     >
       <h3>Nýr verkliður</h3>
       <div className={s.reitir}>
-        <Reitur heiti="Heiti">{(id) => <input id={id} required maxLength={200} value={heiti} onChange={(e) => setHeiti(e.target.value)} />}</Reitur>
+        <Reitur heiti="Heiti">{(id) => <input id={id} required autoFocus maxLength={200} value={heiti} onChange={(e) => setHeiti(e.target.value)} />}</Reitur>
         <Reitur heiti="Verkþáttur">{(id) => <><input id={id} list="apexc-hlutar" value={hluti} onChange={(e) => setHluti(e.target.value)} /><datalist id="apexc-hlutar">{hlutar.map((h) => <option key={h} value={h} />)}</datalist></>}</Reitur>
         <Reitur heiti="Eining">{(id) => <select id={id} value={eining} onChange={(e) => setEining(e.target.value as Eining)}>{Object.entries(EININGAR).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>}</Reitur>
       </div>
