@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Husgrunnur, Husstada } from "./gerdir";
-import { andhverfa, bilTilHlida, erHus, flatarmal, leggjaAd, midja, radad, sameina, snyrta, stadarkassi, valNu, veggbutar, veggirNu } from "./rumfraedi";
+import { andhverfa, bilMilli, bilTilHlida, erHus, faeraBil, flatarmal, gripa, kantar, leggjaAd, lesaMal, malHussins, midja, radad, retta, samaLina, sameina, snyrta, stadarkassi, valNu, veggbutar, veggirNu } from "./rumfraedi";
 import { VORUR } from "./vorur";
 
 const HUS: Husgrunnur = {
@@ -73,20 +73,85 @@ test("hlutur leggst að vegg og snýr rétt á gólfinu", () => {
   const fjarri = { t: "pax100", x: 1.6, z: 2, r: 0 };
   assert.deepEqual(leggjaAd(fjarri, v, w), fjarri);
 });
-test("laust bil til hliðanna, og ekkert svar þar sem vegg vantar", () => {
-  const v = { b: 1, d: 0.6 };
-  const b = bilTilHlida({ t: "pax100", x: 1.2, z: 3, r: 0 }, v, veggbutar(veggirNu(HUS, "idag", { skil: "med" })))!;
-  nalaegt(b[0], 0.5);
-  nalaegt(b[1], 1.2);
-  assert.equal(bilTilHlida({ t: "pax100", x: 1.2, z: 3, r: 0 }, v, []), null);
+const VEGGIR = veggirNu(HUS, "idag", { skil: "med" }), SKAPUR = { b: 1, d: 0.6 };
+const bil = (x: number, z: number, r: number, s = SKAPUR, v = VEGGIR) => bilTilHlida({ t: "fataskapur", x, z, r }, s, v).map((q) => q && `${Math.round(q.m * 100)} ${q.ad}`);
+test("laust bil til hliðanna, séð framan á hlutinn", () => {
+  assert.deepEqual(bil(1.2, 3, 0), ["50 vegg", "120 vegg"]);
+  assert.deepEqual(bil(1.2, 3, 180), ["120 vegg", "50 vegg"]); // snýr öfugt: vinstri og hægri víxlast
+  assert.deepEqual(bil(1.2, 3, 0, SKAPUR, []), [null, null]);
+});
+test("bil að hurð og horni á veggnum sem hluturinn stendur við", () => {
+  const ofn = { b: 0.8, d: 0.1 };
+  // Innveggurinn er í x 2,9 til 3,0 með hurð frá z 1,0 til 1,9. Ofninn stendur austan við hann og snýr í austur.
+  assert.deepEqual(bil(3.05, 2.8, 90, ofn), ["60 vegg", "50 hurð"]);
+  // Veggur sem endar úti á gólfi: bilið er að horninu.
+  const stubbur = [{ r: [1, 1, 1.1, 3] as [number, number, number, number] }];
+  assert.deepEqual(bil(1.15, 2, 90, ofn, stubbur), ["60 horni", "60 horni"]);
+  // Tveir samliggjandi bútar eru einn veggur.
+  assert.deepEqual(bil(1.15, 2, 90, ofn, [{ r: [1, 1, 1.1, 2] }, { r: [1, 2, 1.1, 3] }]), ["60 horni", "60 horni"]);
+});
+test("slegið bil færir hlutinn eftir veggnum, á rétta hlið", () => {
+  const ofn = { b: 0.8, d: 0.1 }, h = { t: "ofn", x: 3.05, z: 2.8, r: 90 };
+  const til = faeraBil(h, ofn, VEGGIR, 1, 0.45);
+  nalaegt(til.x, 3.05);
+  nalaegt(til.z, 2.75);
+  assert.equal(Math.round(bilTilHlida(til, ofn, VEGGIR)[1]!.m * 100), 45);
+  nalaegt(faeraBil({ t: "ofn", x: 1.2, z: 3, r: 180 }, SKAPUR, VEGGIR, 0, 1).x, 1.4);
+});
+test("mælipunktur grípur í brún og málið réttist eftir veggnum", () => {
+  const k = kantar(VEGGIR, [[3, 2.4, 3.1, 3.2]]);
+  assert.deepEqual(gripa([3.03, 0.5, 1.86], k, 0.1), [3, 0.5, 1.9]); // hurðarkantur
+  assert.deepEqual(gripa([3.1, 0.5, 2.43], k, 0.1), [3.1, 0.5, 2.4]); // horn á ofni
+  assert.deepEqual(gripa([5, 0.5, 2], k, 0.1), [5, 0.5, 2]);
+  const a: [number, number, number] = [3.1, 0.5, 2.4];
+  nalaegt(bilMilli(a, retta(a, [3, 1.1, 1.9])), 0.5); // framhlið ofns að hurð í veggnum: aðeins eftir veggnum
+  assert.deepEqual(retta(a, [3.2, 1.6, 2.5]), [3.1, 1.6, 2.4]); // upp: hæð
+  nalaegt(bilMilli([0, 0.5, 0], retta([0, 0.5, 0], [3, 0.5, 4])), 5); // á ská helst á ská
+});
+test("slegin mál: sentimetrar, og metrar þegar komma er í lágri tölu", () => {
+  for (const [t, m] of [["84", 0.84], ["84,5", 0.845], ["1,25", 1.25], ["1.25", 1.25], ["2,4 m", 2.4], ["8,7", 0.087], ["9,5", 0.095], ["3m", 3], ["300", 3], [" 45 cm ", 0.45], ["455 mm", 0.455]] as const) assert.equal(lesaMal(t), m, t);
+  for (const t of ["", "abc", "-5", "0", "9999", "1,2,3"]) assert.equal(lesaMal(t), null, t);
+});
+test("vegglengd sem er slegin inn: fasti endinn stendur, og ógild lengd víkur", () => {
+  const h: Husgrunnur = { ...HUS, veggir: [{ r: [2, 1, 2.1, 3], lengd: { val: "l", fast: "b" } }, { r: [0, 0, 2, 0.1], lengd: { val: "l", fast: "a" } }, { r: [2, 0, 2.1, 1], farinnUndir: { val: "l", m: 1.5 } }], valkostir: [{ id: "l", heiti: "Lengd", kostir: [], lengd: { min: 0.5, max: 5, sjalf: 2 } }] };
+  assert.ok(erHus(h));
+  assert.deepEqual(valNu(h, {}), { l: "2" });
+  assert.deepEqual(valNu(h, { val: { l: "2.75" } }), { l: "2.75" });
+  for (const g of ["langur", "9", "", "-1"]) assert.deepEqual(valNu(h, { val: { l: g } }), { l: "2" });
+  const [x, y, z] = veggirNu(h, "idag", { l: "1" });
+  assert.deepEqual([x.r, y.r, z.farinn], [[2, 2, 2.1, 3], [0, 0, 1, 0.1], true]);
+  assert.equal(veggirNu(h, "idag", { l: "2" })[2].farinn, false);
+  assert.deepEqual(h.veggir[0].r, [2, 1, 2.1, 3]); // grunnurinn er óbreyttur
 });
 test("vistaður hlutur er í millimetrum og snúningurinn innan hrings", () => {
   assert.deepEqual(snyrta({ t: "lina", x: 1.23456, z: 2, r: -90, b: 1.20004 }), { t: "lina", x: 1.235, z: 2, r: 270, b: 1.2 });
   assert.deepEqual(snyrta({ t: "pax100", x: 1, z: 2, r: 360 }), { t: "pax100", x: 1, z: 2, r: 0 });
+  assert.deepEqual(radad(HUS, { innbu: { g1: { burt: true }, h1: snyrta({ t: "ofn", x: 1, z: 2, r: 0, b: 1.2, d: 0.11, h: 0.5 }) } }, thekkt), { h1: { t: "ofn", x: 1, z: 2, r: 0, b: 1.2, d: 0.11, h: 0.5 } });
 });
 test("vöruskráin: stærðir eru raunhæfar og flokkur á öllu", () => {
   for (const [t, v] of Object.entries(VORUR)) {
-    assert.ok(v.b > 0.2 && v.b <= 4 && v.d >= 0.1 && v.d <= 2.1 && v.h > 0.2 && v.h <= 2.6, t);
+    assert.ok(v.b > 0.2 && v.b <= 4 && v.d >= 0.1 && v.d <= 2.6 && v.h > 0.2 && v.h <= 2.6, t);
     assert.ok(v.heiti && v.flokkur, t);
   }
+});
+test("lengdir hússins: hver málsett lína, gluggi, op og veggur sem má lengja kemur einu sinni", () => {
+  const hus: Husgrunnur = {
+    ...HUS, mallinur: [[0.2, 1, 2.9, 1], [1, 0.2, 1, 3.8]],
+    veggir: [...HUS.veggir, { r: [3, 2, 5, 2.1], op: [{ t: "op", a: 3.5, b: 4.5, n: 0, e: 2.1 }], lengd: { val: "lengja", endi: "b" } } as Husgrunnur["veggir"][number]],
+    valkostir: [...HUS.valkostir!, { id: "lengja", heiti: "Veggurinn", kostir: [], lengd: { min: 1, max: 3, sjalf: 2 } }],
+  };
+  const l = malHussins(hus, hus.veggir), fa = (t: string) => l.filter((q) => q.tegund === t);
+  assert.deepEqual(fa("lengd").map((q) => [q.heiti, Math.round(q.m * 100)]), [["A, breidd", 270], ["A, lengd", 360]]);
+  assert.deepEqual(fa("gluggi").map((q) => [q.heiti, q.m]), [["Gluggi, A", 1]]);
+  assert.deepEqual(fa("op").map((q) => q.m), [1]);
+  assert.deepEqual(fa("veggur").map((q) => [q.heiti, q.m, q.val]), [["Veggurinn", 2, { id: "lengja", min: 1, max: 3 }]]);
+  // Strikið á myndinni er jafn langt og talan segir. Hurðir eru ekki með.
+  for (const q of l) nalaegt(bilMilli(q.a, q.b), q.m);
+  assert.equal(l.length, 5);
+});
+test("sama línan þekkist í báðar áttir, en ekki nálæg lína", () => {
+  const p = { a: [0, 0.03, 0] as [number, number, number], b: [2, 0.03, 0] as [number, number, number] };
+  assert.ok(samaLina(p, { a: [2, 1, 0.01], b: [0, 1, 0] }));
+  assert.ok(!samaLina(p, { a: [0, 0.03, 0.1], b: [2, 0.03, 0.1] }));
+  assert.ok(!samaLina(p, { a: [0, 0.03, 0], b: [2.5, 0.03, 0] }));
 });

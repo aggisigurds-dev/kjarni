@@ -4,7 +4,6 @@ import { ArrowLeft, Box, Building2, LayoutDashboard, Link2, ListChecks, Plus, Sh
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Merki } from "./hlutar";
-import { erHus } from "./hus3d/rumfraedi";
 import { baeta as baetaRod, breyta as breytaRod, bordId, LYKILL_MYNSTUR, lesaBord, saekjaAllt, stofnaVerk, type Tafla, type Toflur } from "./lib/gagnalag";
 import { Geymir, type Breyting } from "./lib/geymir";
 import { reikna, type Gogn } from "./lib/reikna";
@@ -127,7 +126,7 @@ export default function ApexcClient() {
     window.scrollTo(0, 0);
   }, []);
   const veljaVerk = (id: string) => {
-    const f: Flipi = erHus(geymir.stada.allt?.verk.find((v) => v.id === id)?.hus3d) ? "thrividd" : "yfirlit";
+    const f: Flipi = geymir.stada.allt?.verk.find((v) => v.id === id)?.hus3d ? "thrividd" : "yfirlit";
     history.pushState(null, "", `${location.pathname}?verk=${encodeURIComponent(id)}${f === "yfirlit" ? "" : `&flipi=${f}`}`);
     setSlod({ flipi: f, verk: id });
   };
@@ -151,7 +150,7 @@ export default function ApexcClient() {
   }, [lykill, allt, verk, dagur, breyta, baeta, fara, hluti, segja]);
 
   // Þrívíddin er aðeins til í verkum sem eiga teiknað hús.
-  const flipar = FLIPAR.filter((f) => f.id !== "thrividd" || erHus(verk?.hus3d)), flipi = flipar.some((f) => f.id === slod.flipi) ? slod.flipi : "yfirlit";
+  const flipar = FLIPAR.filter((f) => f.id !== "thrividd" || !!verk?.hus3d), flipi = flipar.some((f) => f.id === slod.flipi) ? slod.flipi : "yfirlit";
   const Skjar = SKJAR[flipi];
   const deila = async () => {
     try {
@@ -194,7 +193,7 @@ export default function ApexcClient() {
 
   return (
     <ApexcSamhengi.Provider value={samhengi}>
-      <div className={`${s.sida} ${flipi === "thrividd" ? s.breitt : ""}`}>
+      <div className={`${s.sida} ${flipi === "thrividd" ? s.breitt : flipi === "husid" ? s.vitt : ""}`}>
         <aside className={s.hlid}>
           <div className={s.vorumerki}>
             <Merki staerd={56} />

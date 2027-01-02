@@ -5,6 +5,8 @@
 
 export type Utgafa = "idag" | "teikning";
 export type Punktur = [number, number];
+/** Punktur í rýminu: x, y (hæð frá gólfi) og z. */
+export type Rumpunktur = [number, number, number];
 export type Ferningur = [number, number, number, number];
 
 /** Op í vegg frá `a` til `b` eftir lengdinni, neðri brún `n` og efri brún `e`. */
@@ -30,6 +32,10 @@ export interface Veggur3d {
   ef?: Record<string, string>;
   /** Á teikningunni en ekki lengur í húsinu. */
   farinn?: boolean;
+  /** Lengdin kemur úr þessum valkosti. Endinn `fast` stendur kyrr: „a" er sá með lægra hnitið. */
+  lengd?: { val: string; fast: "a" | "b" };
+  /** Farinn þegar lengdin í þessum valkosti er undir `m`. */
+  farinnUndir?: { val: string; m: number };
   haed?: number;
 }
 export interface Herbergi {
@@ -43,13 +49,16 @@ export interface Herbergi {
   flisar?: boolean;
   lysing?: string;
 }
-/** Hlutur á gólfi: miðja, snúningur í gráðum (0 = framhliðin snýr niður á teikningunni) og breidd þegar hún er stillt. */
+/** Hlutur á gólfi: miðja, snúningur í gráðum (0 = framhliðin snýr niður á teikningunni) og breidd, dýpt og hæð þegar þær eru stilltar. */
 export interface Hlutur {
   t: string;
   x: number;
   z: number;
   r: number;
   b?: number;
+  d?: number;
+  /** Hæð hlutarins sjálfs, án bilsins undir þeim sem hanga á vegg. */
+  h?: number;
 }
 export interface Svalir {
   r: Ferningur;
@@ -60,10 +69,17 @@ export interface Valkostur {
   id: string;
   heiti: string;
   kostir: { gildi: string; heiti: string }[];
+  /** Valið er lengd í metrum í stað kostanna. */
+  lengd?: { min: number; max: number; sjalf: number };
 }
 export interface Husgrunnur {
   lysing?: string;
+  /** Lofthæð við útveggi, og alls staðar þar sem loftið er flatt. */
   lofthaed: number;
+  /** Hallandi loft í þessum herbergjum: mænirinn liggur eftir x, hér er z hans og hæð loftsins undir honum. */
+  loft?: { maenir: number; haed: number; herb: string[] };
+  /** Litur veggja, og tónn sem leggst yfir parketið og flísarnar. */
+  litir?: { veggur?: string; golf?: string; flisar?: string };
   plata: Ferningur;
   /** Áttin norður á teikningunni: gráður réttsælis frá „upp". */
   nordur: number;
@@ -86,10 +102,29 @@ export interface Osk {
   gert?: boolean;
   skrad: string;
 }
+/** Mál sem notandinn mældi á staðnum. Talan hans stendur óbreytt þótt myndin segi annað. */
+export interface Eigidmal {
+  a: Rumpunktur;
+  b: Rumpunktur;
+  m: number;
+  texti?: string;
+  skrad: string;
+}
+/** Lengd sem húsið sjálft segir til um: málsett lína, gluggi, op í innvegg eða veggur sem má lengja. */
+export interface Mallina {
+  a: Rumpunktur;
+  b: Rumpunktur;
+  m: number;
+  heiti: string;
+  tegund: "lengd" | "gluggi" | "op" | "veggur";
+  /** Valkosturinn sem ræður lengdinni. Sé hún leiðrétt færist veggurinn sjálfur. */
+  val?: { id: string; min: number; max: number };
+}
 export interface Husstada {
   innbu?: Record<string, Hlutur | { burt: true }>;
   oskir?: Record<string, Osk>;
   val?: Record<string, string>;
+  mal?: Record<string, Eigidmal>;
 }
 /** Breyting á stöðunni: aðeins lyklarnir sem breytast, null tekur lykil út. Gagnagrunnurinn sameinar hana við það sem stendur. */
 export type Husbreyting = { [G in keyof Husstada]?: { [id: string]: NonNullable<Husstada[G]>[string] | null } };
