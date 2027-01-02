@@ -139,7 +139,7 @@
 .oskRod img { width: 34px; height: 50px; object-fit: cover; border-radius: 4px; background: var(--b-flotur2); flex: none; }
 .oskRod .textatakki { flex: none; min-height: 44px; }
 .valstika {
-  position: sticky; bottom: 0; z-index: 6; display: flex; align-items: center; gap: 16px; margin: 20px -16px 0; padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+  position: sticky; bottom: 0; z-index: 6; display: flex; align-items: center; gap: 16px; margin: 20px calc(var(--b-hlid) * -1) 0; padding: 10px var(--b-hlid) calc(10px + env(safe-area-inset-bottom));
   background: var(--b-flotur); border-top: 1px solid var(--b-lina); font-weight: 600;
 }
 .valstika .takki { margin-left: auto; }
