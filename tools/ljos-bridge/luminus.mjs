@@ -38,7 +38,7 @@ export function luminusKerfi(mappa, { skanna = skannaNet, frestur = 2500, nuna =
   const lesa = (skra, annars) => { try { return JSON.parse(readFileSync(join(mappa, skra), "utf8")); } catch (e) { if (e.code !== "ENOENT") console.error(`Luminus, ${skra}: ${e.code ?? "ólæsileg"}`); return annars; } };
   const samband = new Map(); // auðkenni → { slod, t, dps, nidri }
   let leit = null, leitad = -Infinity;
-  const lyklar = () => lesa("lyklar.json", []).filter((x) => x.flokkur === "dd" && x.lykill?.length === 16).sort((a, b) => (a.id < b.id ? -1 : 1));
+  const lyklar = () => [lesa("lyklar.json", [])].flat().filter((x) => x?.flokkur === "dd" && typeof x.id === "string" && x.lykill?.length === 16).sort((a, b) => (a.id < b.id ? -1 : 1));
   const taeki = (slod, lykill) => { const [ip, gatt] = slod.split(":"); return tuyaTaeki({ ip, gatt: Number(gatt), lykill, frestur }); };
   const setja = (id, slod, t, dps = null) => { samband.get(id)?.t.loka(); samband.set(id, { slod, t, dps, nidri: dps ? null : samband.get(id)?.nidri ?? null }); };
 
@@ -60,20 +60,20 @@ export function luminusKerfi(mappa, { skanna = skannaNet, frestur = 2500, nuna =
 
   const byrja = async () => {
     if (samband.size) return;
-    const stadir = lesa("stadir.json", {});
+    const stadir = lesa("stadir.json", {}) ?? {};
     for (const x of lyklar()) if (typeof stadir[x.id] === "string") setja(x.id, stadir[x.id], taeki(stadir[x.id], x.lykill));
     if (!samband.size && nuna() - leitad > 60_000) await innanTima(leita(), 7000);
     if (!samband.size) throw new Error("enginn borði svaraði á heimanetinu");
   };
-  // Borði sem svarar ekki tefur ekki hin ljósin: hann er reyndur aftur á hálfrar mínútu fresti og leitað að honum á tíu mínútna fresti.
+  const reyna = (id, x) => (x.reynir ??= x.t.lesa().then((dps) => { x.dps = dps; x.nidri = null; }, (e) => {
+    if (x.nidri === null) console.error(`Luminus …${id.slice(-4)}: ${e.message}`);
+    x.nidri = nuna();
+  }).finally(() => { x.reynir = null; }));
+  // Borði sem svarar ekki tefur hin ljósin aðeins einu sinni. Eftir það er hann reyndur til hliðar á hálfrar mínútu fresti.
   const stada = async (id) => {
     const x = samband.get(id);
-    if (x.nidri !== null && nuna() - x.nidri < 30_000) return x;
-    try { x.dps = await x.t.lesa(); x.nidri = null; } catch (e) {
-      if (x.nidri === null) console.error(`Luminus …${id.slice(-4)}: ${e.message}`);
-      x.nidri = nuna();
-      if (nuna() - leitad > 600_000) void leita();
-    }
+    if (x.nidri === null) await reyna(id, x);
+    else if (nuna() - x.nidri >= 30_000) void reyna(id, x);
     return x;
   };
   // Borðar sem heita það sama í Smart Life eru eitt ljós. Auðkennið er af þeim fyrsta, hvort sem hann er í sambandi eða ekki.
@@ -86,6 +86,8 @@ export function luminusKerfi(mappa, { skanna = skannaNet, frestur = 2500, nuna =
     loka: () => { for (const x of samband.values()) x.t.loka(); },
     async listi() {
       await byrja();
+      // Týndur borði, eða borði sem hefur aldrei fundist: leitað til hliðar á tíu mínútna fresti á meðan einhver er að nota ljósin.
+      if (nuna() - leitad > 600_000 && lyklar().some((x) => samband.get(x.id)?.nidri !== null)) void leita();
       return Promise.all(ljosin().map(async ({ id, nafn, bordar }) => {
         const st = await Promise.all(bordar.map(stada)), naest = st.filter((x) => x.nidri === null);
         const { dps } = naest.find((x) => x.dps?.[20]) ?? naest[0] ?? st[0], s = lesaStodu(dps ?? {}), herb = herbergiLykill(nafn);
@@ -110,7 +112,11 @@ export function luminusKerfi(mappa, { skanna = skannaNet, frestur = 2500, nuna =
         else if (/^#[0-9a-fA-F]{6}$/.test(color ?? "")) { const c = hexToHs(color); s.litur = [c.colorHue, Math.round(c.colorSaturation * 1000)]; }
         Object.assign(dps, malning({ litur: s.litur, tonn: bil(s.tonn ?? 0, 0, 1000), birta: bil(s.birta, 10, 1000) }));
       }
-      const r = await Promise.allSettled(l.bordar.map(async (b) => { const x = samband.get(b); await x.t.setja(dps); x.nidri = null; }));
+      const virkir = l.bordar.filter((b) => samband.get(b).nidri === null);
+      const r = await Promise.allSettled((virkir.length ? virkir : l.bordar).map(async (b) => {
+        const x = samband.get(b);
+        try { await x.t.setja(dps); x.nidri = null; } catch (e) { x.nidri = nuna(); throw e; }
+      }));
       if (r.every((x) => x.status === "rejected")) throw r[0].reason;
     },
   };

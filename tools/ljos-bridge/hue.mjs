@@ -28,7 +28,7 @@ export function finnaHue(ms = 4000) {
   });
 }
 
-// Dulkóðað samband við brúna. Vottorðið ber númer hennar, svo lykillinn fer ekki á annað tæki.
+// Dulkóðað samband við brúna. Vottorðið ber númer hennar, svo lykillinn fer ekki óvart á annað tæki.
 const tengjaBru = (ip, id) => new Promise((ok, nei) => {
   const s = connect({ host: ip, port: 443, rejectUnauthorized: false, timeout: 6000 }, () => {
     if (String(s.getPeerCertificate()?.subject?.CN).toUpperCase() !== id) return s.destroy(new Error("Önnur Hue-brú en sú sem var tengd"));
@@ -101,13 +101,19 @@ export function hueKerfi(still, finna = finnaHue) {
     },
     // Segir frá takka (1 til 4) og snúningi á hringrofanum um leið og það gerist. Opinn straumur frá brúnni sem tengist
     // aftur sjálfur. Aðrir Hue-rofar eru látnir í friði. Skilar falli sem hættir að hlusta.
-    hlusta(f, { tengjaVid = tengjaBru, bid = 5000 } = {}) {
-      let virkt = true, opid = null, villa = "";
+    hlusta(f, { tengjaVid = tengjaBru, bid = 5000, svarfrestur = 8000, thogn = 600_000 } = {}) {
+      let virkt = true, opid = null, villa = "", thagnadi = false;
       const spyrja = async (slod, accept) => {
         const s = await tengjaVid((await tengjast()).replace(/:.*/, ""), still.lesa("HUE_ID"));
         s.setKeepAlive(true, 30_000);
+        // Brú sem tekur við en svarar ekki, og straumur sem þegir lengi, eru opnuð aftur.
+        s.setTimeout(svarfrestur, () => s.destroy(new Error("Hue svarar ekki")));
         return new Promise((ok, nei) => {
-          const q = request({ createConnection: () => s, host: "hue", path: slod, headers: { "hue-application-key": still.lesa("HUE_LYKILL"), accept } }, (r) => (r.statusCode === 200 ? ok(r) : (r.destroy(), nei(new Error(`Hue: ${r.statusCode}`)))));
+          const q = request({ createConnection: () => s, host: "hue", path: slod, headers: { "hue-application-key": still.lesa("HUE_LYKILL"), accept } }, (r) => {
+            if (r.statusCode !== 200) return r.destroy(), nei(new Error(`Hue: ${r.statusCode}`));
+            if (accept === "text/event-stream") { s.removeAllListeners("timeout"); s.setTimeout(thogn, () => { thagnadi = true; s.destroy(); }); }
+            ok(r);
+          });
           opid = q.on("error", nei).end();
         });
       };
@@ -130,7 +136,12 @@ export function hueKerfi(still, finna = finnaHue) {
       (async () => {
         for (; virkt; await new Promise((r) => setTimeout(r, bid))) {
           if (!still.lesa("HUE_LYKILL")) continue;
-          try { await straumur(); } catch (e) { if (virkt && villa !== e.message) console.error(`Hue, rofi: ${(villa = e.message)}`); }
+          thagnadi = false;
+          try { await straumur(); } catch (e) {
+            if (!virkt || thagnadi) continue;
+            ip = null; // brúin gæti hafa fengið nýja tölu
+            if (villa !== e.message) console.error(`Hue, rofi: ${(villa = e.message)}`);
+          }
         }
       })();
       return () => { virkt = false; opid?.destroy(); };

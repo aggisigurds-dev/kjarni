@@ -9,7 +9,7 @@ import { erLykill, hreinnKodi, iTexta, loka, lyklarUr, nyPorun, nyrKodi, opna, o
 import { athygli, flokka, gildirStadir, gildSkrad, sameina, upptalning } from "../../apps/slokkvitaeki/app/ljos/bunadur.ts";
 import { herbergiEftirStad, herbergiLykill, herbergiVid, herbergjalisti } from "../../apps/slokkvitaeki/app/ljos/herbergi.ts";
 import { bunadarskra } from "./bunadarskra.mjs";
-import { afgreidsla, gildBreyting, teikningaskra } from "./heimabru.mjs";
+import { afgreidsla, gildBreyting, medRofa, teikningaskra } from "./heimabru.mjs";
 import { hueKerfi } from "./hue.mjs";
 import { bidrod, hopaskipanir, innstungustada, ljosalisti, taekiUrStod, veljaTakka } from "./ikea.mjs";
 import { hexToHs, hsToHex, stillingar } from "./sameiginlegt.mjs";
@@ -188,12 +188,38 @@ test("hringrofinn á Hue: ýting og snúningur koma úr straumi brúarinnar, að
   assert.ok(leidir.every(([u, k]) => u === "/api/config" || k === "profunarlykill"));
 });
 
+test("hringrofinn lifir af nýja IP-tölu á Hue-brúnni og brú sem þegir", async (t) => {
+  const still = stillingar(join(mkdtempSync(join(tmpdir(), "ljos-")), ".env")), tengt = [], ny = createServer((q, r) => {
+    if (q.url === "/api/config") return r.end(JSON.stringify({ bridgeid: "0017AAFFFE000001" }));
+    if (q.url.startsWith("/clip")) return r.end(JSON.stringify({ data: [] }));
+    r.writeHead(200).write(": hi\n\n");
+  }).listen(0, "127.0.0.1"), gamla = createServer((q, r) => { if (q.url === "/api/config") r.end(JSON.stringify({ bridgeid: "0017AAFFFE000001" })); }).listen(0, "127.0.0.1"); // tekur við en svarar ekki á nýju leiðinni
+  await Promise.all([ny, gamla].map((s) => new Promise((r) => (s.listening ? r() : s.on("listening", r)))));
+  const g = gamla.address().port, n = ny.address().port;
+  for (const [k, v] of [["HUE_ID", "0017AAFFFE000001"], ["HUE_IP", `127.0.0.1:${g}`], ["HUE_LYKILL", "profunarlykill"]]) still.vista(k, v);
+  const haetta = hueKerfi(still, async () => ({ ip: `127.0.0.1:${n}` })).hlusta(() => {}, { tengjaVid: async (ip) => { tengt.push(ip); return connect(Number(still.lesa("HUE_IP").split(":")[1]), "127.0.0.1"); }, bid: 20, svarfrestur: 60, thogn: 150 });
+  t.after(() => { haetta(); for (const s of [ny, gamla]) { s.closeAllConnections(); s.close(); } });
+  const thar = async (f, h) => { for (let i = 0; i < 300 && !f(); i++) await new Promise((r) => setTimeout(r, 10)); assert.ok(f(), h); };
+  await thar(() => tengt.length >= 3, "reynir aftur þó brúin svari ekki");
+  gamla.closeAllConnections(); gamla.close();
+  await thar(() => still.lesa("HUE_IP") === `127.0.0.1:${n}`, "finnur brúna aftur á nýrri tölu");
+  const f = tengt.length; await thar(() => tengt.length >= f + 6, "straumur sem þegir of lengi er opnaður aftur");
+});
+test("það sem er stillt á síðunni er tilkynnt rofanum áður en það er sent", async () => {
+  const rod = [], k = gervi("IKEA", "i:", { stilla: async (id) => void rod.push(`stilla ${id}`), raesaSenu: async (id) => void rod.push(`sena ${id}`) }), [f, g] = medRofa([k, gervi("Hue", "h:")], { handvirkt: (id) => rod.push(`rofi ${id ?? "allt"}`) });
+  await f.stilla("a", { on: true }); await f.raesaSenu("S");
+  assert.deepEqual(rod, ["rofi i:a", "stilla a", "rofi allt", "sena S"]);
+  assert.equal(g.raesaSenu, undefined); assert.equal(f.heiti, "IKEA");
+});
+
 test("IKEA fær eina skipun á herbergi þegar öll ljós þess fá það sama, annars eina á ljós", () => {
   const l = (id, room, x = {}) => ({ id, type: "light", room: { id: room }, isReachable: true, ...x }), list = [l("a", "R1"), l("b", "R1"), l("c", "R1", { isReachable: false }), l("d", "R2"), l("e", "R2"), { id: "s", type: "outlet", room: { id: "R1" }, isReachable: true }, l("f", undefined)];
   const hop = (par) => hopaskipanir(list, par).map(([hvar, id, b]) => `${hvar} ${id} ${JSON.stringify(b)}`);
   assert.deepEqual(hop([["a", { on: true, bri: 20, white: "warm" }], ["b", { on: true, bri: 20 }]]), ['room R1 {"on":true}', 'room R1 {"bri":20}', 'ljos a {"white":"warm"}'], "stöðin hunsar birtu sem kemur með kveikju (mælt), og tónn fer aðeins á þá peru sem hefur hann");
   assert.deepEqual(hop([["a", { bri: 20 }], ["b", { bri: 30 }], ["d", { bri: 5 }], ["e", { bri: 5 }]]), ['ljos a {"bri":20}', 'ljos b {"bri":30}', 'room R2 {"bri":5}']);
   assert.deepEqual(hop([["d", { bri: 5 }]]), ['ljos d {"bri":5}'], "hitt ljósið í herberginu á ekki að breytast");
+  const falid = [...list, l("g", "R2", { isHidden: true })];
+  assert.deepEqual(hopaskipanir(falid, [["d", { bri: 5 }], ["e", { bri: 5 }]]).map((x) => x[0]), ["ljos", "ljos"], "falið ljós í herberginu breytist ekki");
   assert.deepEqual(hop([["f", { on: false }], ["a", { on: false }], ["b", { on: false }]]), ['ljos f {"on":false}', 'room R1 {"on":false}'], "ljós utan herbergja");
 });
 

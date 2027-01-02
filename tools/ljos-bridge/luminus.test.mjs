@@ -81,6 +81,35 @@ test("detti báðir út sést það á síðunni og skipun mistekst", async (t) 
   assert.deepEqual([l.reachable, l.bri], [false, 3], "síðasta þekkta staða");
   await assert.rejects(k.stilla("aaa1", { on: false }));
 });
+test("dauður borði tefur hvorki lestur né skipun, heldur er reyndur til hliðar", async (t) => {
+  const h = await heimili(t, { frestur: 400 }), { a, b, k } = h;
+  await k.listi(); a.hegdun.thegir = true; await k.listi(); // tekur við tengingu en svarar ekki, eins og borði úr sambandi
+  for (const n of [1, 2]) {
+    h.lida(31_000);
+    const t0 = performance.now();
+    await k.listi(); await k.stilla("aaa1", { on: n === 1 });
+    assert.ok(performance.now() - t0 < 200, `${Math.round(performance.now() - t0)} ms`);
+  }
+  assert.deepEqual(b.skipanir, [{ 20: true }, { 20: false }]);
+  a.hegdun.thegir = false;
+  for (let i = 0; i < 100 && a.skipanir.length === 0; i++) { h.lida(31_000); await k.listi(); await new Promise((r) => setTimeout(r, 20)); await k.stilla("aaa1", { on: true }); }
+  assert.ok(a.skipanir.length, "kemur aftur þegar hann svarar");
+});
+test("borði sem var ekki í sambandi við fyrstu leit finnst síðar", async (t) => {
+  const h = await heimili(t), { a, b, k } = h;
+  h.finnast([`127.0.0.1:${a.gatt}`]); await k.listi(); await k.leitad();
+  h.finnast([`127.0.0.1:${a.gatt}`, `127.0.0.1:${b.gatt}`]); h.lida(11 * 60_000); await k.listi(); await k.leitad();
+  await k.stilla("aaa1", { on: false });
+  assert.deepEqual([a.skipanir.length, b.skipanir.length], [1, 1]);
+});
+test("röng lyklaskrá eða staðaskrá fellir ekkert", async (t) => {
+  for (const x of ['{"taeki":[]}', "null", "[null, 7]", '[{"id":"a"']) {
+    const mappa = mkdtempSync(join(tmpdir(), "luminus-")); writeFileSync(join(mappa, "lyklar.json"), x);
+    assert.equal(luminusKerfi(mappa).tengt(), false, x);
+  }
+  const { k, mappa } = await heimili(t); writeFileSync(join(mappa, "stadir.json"), "null");
+  assert.equal((await k.listi()).length, 1);
+});
 test("finnist enginn borði er það villa en ekki tómur listi", async (t) => {
   const h = await heimili(t); h.finnast([]);
   await assert.rejects(h.k.listi(), /enginn borði/);

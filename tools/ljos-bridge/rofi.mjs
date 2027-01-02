@@ -27,15 +27,20 @@ export function rofi(kerfi, { nuna = Date.now, bil = 350, eftirlit = 7000 } = {}
       for (const x of r) if (x.status === "rejected") console.error(`rofi, ${k.heiti}: ${x.reason?.message ?? x.reason}`);
     }));
   };
-  // Ein og ein pera sleppir stundum skipun (mælt í svefnherberginu). Þær sem brugðust ekki við fá hana aftur, hver fyrir sig.
-  // Ljós sem svaraði einu sinni er ekki elt, og ekki heldur ljós sem einhver hefur stillt á síðunni eða með fjarstýringu.
+  // Ein og ein pera sleppir stundum skipun (mælt í svefnherberginu). Þær sem svara aldrei á eftirlitstímanum fá hana aftur,
+  // hver fyrir sig. Ljós sem svaraði er ekki elt þó því sé breytt strax aftur, og ekki ljós sem var stillt á síðunni.
   async function fylgjaEftir(mitt, par) {
-    const ekki = (a, b) => Math.abs(a - b) > 2;
     for (let i = 0; i < 2; i++) {
-      await new Promise((r) => setTimeout(r, eftirlit));
-      const nu = new Map((await lesa()).map((l) => [l.id, l]));
-      par = par.filter(([l, b]) => { const x = nu.get(l.id); return x && bedid.get(l.id)?.b === b && (x.on !== b.on ? l.on !== b.on : b.on && ekki(x.bri, b.bri) && !ekki(x.bri, l.bri)); });
-      if (mitt !== nyjast || snuningur || !par.length) return;
+      let nu;
+      for (let n = 0; n < 4; n++) {
+        await new Promise((r) => setTimeout(r, eftirlit / 4));
+        nu = new Map((await lesa()).map((l) => [l.id, l]));
+        par = par.filter(([l, b]) => { const x = nu.get(l.id); return x && bedid.get(l.id)?.b === b && (x.on !== b.on || (b.on && Math.abs(x.bri - b.bri) > 2)); });
+        if (mitt !== nyjast || !par.length) return;
+      }
+      // Sé það orðið eitthvað þriðja stillti einhver það sjálfur.
+      par = par.filter(([l, b]) => { const x = nu.get(l.id); return x.on !== b.on ? l.on !== b.on : Math.abs(x.bri - l.bri) <= 2; });
+      if (!par.length) return;
       console.log(`rofi: ${par.length} ljós brugðust ekki við, reyni aftur`);
       await Promise.allSettled(par.map(([l, b]) => innanTima(l.k.stilla(l.sitt, b), 12_000)));
     }
@@ -44,13 +49,13 @@ export function rofi(kerfi, { nuna = Date.now, bil = 350, eftirlit = 7000 } = {}
   const handvirkt = (id) => { if (id) bedid.delete(id); else bedid.clear(); snuningur = null; };
 
   // Ýti einhver á annan takka á meðan sá fyrri er að klárast gildir sá síðasti.
-  let rod = Promise.resolve(), nyjast = 0;
+  let rod = Promise.resolve(), snyst = Promise.resolve(), nyjast = 0;
   function takki(n) {
     const t = TAKKAR[n];
     if (!t) return rod;
     const mitt = ++nyjast;
     snuningur = null;
-    return (rod = rod.then(async () => {
+    return (rod = rod.then(() => snyst).then(async () => { // skipun frá hringnum sem er á leiðinni klárast fyrst
       if (mitt !== nyjast) return;
       const t0 = performance.now(), par = (await ljosin()).map((l) => { const { white, ...b } = t.ljos(l); return [l, white && l.canWhite ? { ...b, white } : b]; });
       // Fyrst kviknar, svo slokknar, svo aldrei verði alveg dimmt á milli.
@@ -73,7 +78,7 @@ export function rofi(kerfi, { nuna = Date.now, bil = 350, eftirlit = 7000 } = {}
         while (snuningur === s && Math.abs(s.safnad) >= 1) {
           const d = s.safnad; s.safnad = 0;
           const par = s.ljos.map((l) => { const bri = Math.round(klemma(l.bri + d)); return bri === l.bri ? null : ((l.bri = bri), [l, { bri }]); }).filter(Boolean);
-          if (par.length) await stilla(par);
+          if (par.length) await (snyst = stilla(par));
           await new Promise((r) => setTimeout(r, bil));
         }
       } catch (e) { console.error(`rofi: ${e.message}`); } finally { s.virkt = false; }

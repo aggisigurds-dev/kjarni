@@ -47,7 +47,7 @@ export async function stilla(client, id, { on, bri, color, white }) {
 // með kveikju (mælt), og ekki hafa allar perur tón. Ljós sem ekki næst í telja ekki með.
 export function hopaskipanir(list, par) {
   const naest = list.filter((x) => x.type === "light" && !x.isHidden && x.isReachable), herbergi = new Map(naest.map((x) => [x.id, x.room?.id])), ut = [];
-  const fjoldi = (r) => naest.filter((x) => x.room?.id === r).length;
+  const fjoldi = (r) => list.filter((x) => x.type === "light" && x.isReachable && x.room?.id === r).length; // falin ljós líka, þau breyttust með
   for (const k of ["on", "bri", "white"]) {
     const hluti = par.filter(([, b]) => b[k] !== undefined).map(([id, b]) => [id, { [k]: b[k] }]);
     const hopar = new Map();

@@ -34,7 +34,14 @@ export function lotulykill(lykill, okkar, thess) {
   const c = createCipheriv("aes-128-gcm", lykill, okkar.subarray(0, 12));
   return Buffer.concat([c.update(Buffer.from(okkar.map((x, i) => x ^ thess[i]))), c.final()]);
 }
-const gildin = (efni) => { const i = efni.indexOf("{"); if (i < 0) return null; const j = JSON.parse(efni.subarray(i).toString()); return j.dps ?? j.data?.dps ?? null; };
+/** Gildin í skeytinu. Á undan þeim geta verið fjögurra bæta villunúmer og 15 bæta haus útgáfunnar, og þar má hvaða bæti sem er standa. */
+export function gildin(efni) {
+  if (efni[0] === 0) efni = efni.subarray(4);
+  if (efni.subarray(0, 3).toString() === "3.5") efni = efni.subarray(15);
+  if (efni[0] !== 0x7b) return null;
+  const j = JSON.parse(efni.toString());
+  return j.dps ?? j.data?.dps ?? null;
+}
 
 /** Samband við eitt tæki. Það er opnað þegar þess þarf og lokað eftir tvær mínútur án notkunar, svo Smart Life komist líka að. */
 export function tuyaTaeki({ ip, lykill, gatt = 6668, frestur = 4000, hvild = 120_000, slag = 9000 }) {

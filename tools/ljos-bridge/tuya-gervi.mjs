@@ -13,7 +13,7 @@ export async function gervitaeki(t, { lykill = LYKILL, dps = { 20: true, 21: "wh
     g.tengingar++; g.opin.add(s); s.on("close", () => g.opin.delete(s)).on("error", () => {});
     let b = Buffer.alloc(0), S = null, N, R, nr = 1;
     const senda = (teg, efni, k = S) => { const p = pakka(nr++, teg, efni, k); s.write(p.subarray(0, 7)); s.write(p.subarray(7)); }; // svarið kemur í bútum
-    g.segja = (x) => senda(SKEYTI.breytt, Buffer.concat([Buffer.from("3.5"), Buffer.alloc(12), Buffer.from(JSON.stringify({ protocol: 4, t: 1, data: { dps: x } }))]));
+    g.segja = (x) => senda(SKEYTI.breytt, Buffer.concat([Buffer.alloc(4), Buffer.from("3.5"), Buffer.alloc(12, 0x7b), Buffer.from(JSON.stringify({ protocol: 4, t: 1, data: { dps: x } }))]));
     s.on("data", (d) => {
       let heil; [heil, b] = skipta(Buffer.concat([b, d]));
       for (const p of heil) {

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { gervitaeki, LYKILL } from "./tuya-gervi.mjs";
-import { tuyaTaeki } from "./tuya.mjs";
+import { gildin, lotulykill, opnaSkeyti, skipta, SKEYTI, tuyaTaeki } from "./tuya.mjs";
 
 const tengja = (g, x = {}) => tuyaTaeki({ ip: "127.0.0.1", gatt: g.gatt, lykill: LYKILL, frestur: 400, ...x });
 
@@ -39,4 +39,14 @@ test("sambandinu er haldið lifandi á meðan það er notað og lokað þegar e
   await tharTil(() => g.slog >= 2 && g.opin.size === 1);
   await tharTil(() => g.opin.size === 0);
   assert.deepEqual(await d.lesa(), { 20: true, 21: "white" });
+});
+// Viðmiðin eru búin til með öðru dulkóðunarsafni (Python), svo villa í okkar kóða getur ekki falið sig í gervitækinu.
+// Númerið í haus skeytisins hækkar við hvert skeyti og verður stundum 0x7b, sama bæti og slaufusviginn sem JSON byrjar á.
+test("föst viðmiðunarskeyti opnast rétt", () => {
+  const LK = Buffer.from("0123456789abcdef"), rod = (n, fra = 0) => Buffer.from(Array.from({ length: n }, (_, i) => i + fra));
+  const b = Buffer.from("00006699000000000007000000080000005f000102030405060708090a0bfd3fc41d2d5a0e36e826071ac0facb2d00d7568125c338240306899c838991587235ebcccadfb4e50e46d3ff5c57260307127a0c0e0a6144328bb202261eac2fcd3384367b2a162c70888b87515c4649b0defe00009966", "hex");
+  const [[skeyti], rest] = skipta(Buffer.concat([b, b.subarray(0, 30)])), { teg, efni } = opnaSkeyti(skeyti, LK);
+  assert.deepEqual([teg, rest.length, gildin(efni)], [8, 30, { 20: false }]);
+  assert.equal(lotulykill(LK, rod(16), rod(16, 100)).toString("hex"), "995ba0797218575a8c42637ebce7cc51");
+  assert.deepEqual(SKEYTI, { hefja: 3, svar: 4, stadfesta: 5, breytt: 8, hjartslattur: 9, stilla: 13, lesa: 16 });
 });
