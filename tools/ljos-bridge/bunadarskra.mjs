@@ -23,6 +23,7 @@ export function bunadarskra(slod) {
       const b = gildirStadir(x);
       if (!b) return { villa: "Ógildur staður" };
       const stadir = Object.fromEntries(Object.entries({ ...lesa().stadir, ...b }).filter(([, s]) => s));
+      if (Object.keys(stadir).length > 200) return { villa: "Skráin er full, mest 200 ljós" }; // lesa() hafnar stærri skrá
       skrifa({ stadir });
       return { stadir };
     },

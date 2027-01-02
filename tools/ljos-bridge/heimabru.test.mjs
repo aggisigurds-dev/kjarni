@@ -413,6 +413,14 @@ test("staðir ljósa: geymdir við hlið búnaðarins og hvorugt skrifar yfir hi
   assert.equal(readFileSync(slod, "utf8"), fyrir);
 });
 
+test("staðir ljósa: mest 200 samtals og full skrá læsist ekki", () => {
+  const s = bunadarskra(join(mkdtempSync(join(tmpdir(), "ljos-")), "bunadur.json")), hopur = (fra, til) => Object.fromEntries(Array.from({ length: til - fra }, (_, n) => [`i:${fra + n}`, { x: n, y: n }]));
+  assert.equal(Object.keys(s.setjaStadi(hopur(0, 150)).stadir).length, 150);
+  assert.match(s.setjaStadi(hopur(150, 250)).villa ?? "", /200/);
+  assert.equal(Object.keys(s.stadir()).length, 150);
+  assert.equal(Object.keys(s.setjaStadi({ "i:0": null, "i:1": { x: 7, y: 7 } }).stadir).length, 149);
+});
+
 test("teikningin kemur í hlutum og ný skrá tekur við af þeirri gömlu", async () => {
   const slod = join(mkdtempSync(join(tmpdir(), "ljos-")), "teikning.json"), sv = afgreidsla([gervi("IKEA", "i:")], Date.now, 200, null, teikningaskra(slod));
   const lesa = async () => (await sv({ teg: "lesa", id: "l" })).teikning;
