@@ -21,6 +21,8 @@ export type Takkaval = { takki: string; n: number; mynstur: keyof typeof MYNSTUR
 export type Taeki = {
   id: string; nafn: string; tegund: Tegund; kerfi: string; gerd?: string; herbergi?: string;
   rafhlada?: number; rafhlodugerd?: string; naest?: boolean; stjornar?: string[]; senur?: string[]; takkar?: Takkaval[];
+  /** Aðeins á innstungum sem hægt er að kveikja og slökkva á. */
+  kveikt?: boolean;
 };
 /** Það sem er skráð í höndunum: heilt tæki (m:) eða viðbót við tæki sem stöðin þekkir (i: og h:). */
 export type Skrad = { id: string; nafn: string; tegund: Tegund; kerfi: string; herbergi: string; rafhlodugerd: string; athugasemd: string };

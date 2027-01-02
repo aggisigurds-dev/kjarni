@@ -57,6 +57,7 @@ export class Heimatenging {
   // Brúin notar forskeytið i: á öll auðkenni stöðvarinnar.
   veljaTakka = (t: Takkaval, sena: string) => this.spyrja({ teg: "velja-takka", takki: `i:${t.takki}`, mynstur: t.mynstur, sena }, 14_000);
   raesaSenu = (sena: string) => this.spyrja({ teg: "sena", sena }, 12_000);
+  innstunga = (taeki: string, on: boolean) => this.spyrja({ teg: "innstunga", taeki, on }, 12_000);
   paraHue = () => this.spyrja({ teg: "para-hue" }, 105_000);
   loka() { this.lokad = true; void this.c.removeAllChannels(); this.c.realtime.disconnect(); }
 }

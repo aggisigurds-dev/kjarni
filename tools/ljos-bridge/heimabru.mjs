@@ -73,10 +73,15 @@ export function afgreidsla(kerfi, nuna = Date.now, hamark = 8000, skra = null) {
       olesid: kerfi.filter((k) => tk.has(k.forskeyti) && !tk.get(k.forskeyti).v).map((k) => k.heiti), // ekki það sama og „engin tæki“
     };
   };
+  // Rofinn á innstungu fylgir ljósalestrinum, annað um hana er allt að mínútu gamalt.
+  const medRofa = (x) => {
+    const kveikt = kerfi.find((k) => x.id.startsWith(k.forskeyti))?.innstungur?.().get(x.id.slice(2));
+    return kveikt === undefined ? x : { ...x, kveikt };
+  };
   const skrad = () => { try { return skra.listi(); } catch (e) { console.error(`búnaðarskrá: ${e?.message ?? e}`); return null; } };
   // Margir símar í einu deila sama svari í tæpa sekúndu, svo stöðvarnar fái ekki of margar fyrirspurnir.
   const stada = () => {
-    if (!geymt || nuna() - geymt.t > 900) geymt = { t: nuna(), p: Promise.all([saekja(), taekjalisti()]).then(([s, b]) => ({ ...s, ...b })) };
+    if (!geymt || nuna() - geymt.t > 900) geymt = { t: nuna(), p: Promise.all([saekja(), taekjalisti()]).then(([s, b]) => ({ ...s, ...b, taeki: b.taeki.map(medRofa) })) };
     return geymt.p;
   };
   return async function svara(m) {
@@ -107,6 +112,19 @@ export function afgreidsla(kerfi, nuna = Date.now, hamark = 8000, skra = null) {
       } catch (e) {
         console.error(`búnaðarskrá: ${e?.message ?? e}`);
         return { teg: "svar", id: m.id, nu: nuna(), ok: false, villa: "Búnaðarskráin í heimatölvunni er ólæsileg. Ekkert var vistað." };
+      }
+    }
+    if (m.teg === "innstunga") {
+      const id = typeof m.taeki === "string" && /^[ih]:[\w-]{1,80}$/.test(m.taeki) ? m.taeki : "", k = kerfi.find((x) => id.startsWith(x.forskeyti) && x.innstunga && x.tengt());
+      if (!k || typeof m.on !== "boolean") return { teg: "svar", id: m.id, nu: nuna(), ok: false, villa: "Ógilt val" };
+      try {
+        await k.innstunga(id.slice(2), m.on);
+        return { teg: "svar", id: m.id, nu: nuna(), ok: true };
+      } catch (e) {
+        console.error(`innstunga: ${e?.message ?? e}`);
+        return { teg: "svar", id: m.id, nu: nuna(), ok: false, villa: "Innstungan svarar ekki" };
+      } finally {
+        geymt = null;
       }
     }
     if (m.teg === "velja-takka" || m.teg === "sena") {
