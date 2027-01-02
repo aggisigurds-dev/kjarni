@@ -20,6 +20,10 @@ export interface Op {
   lom?: "a" | "b";
   inn?: 1 | -1;
   gler?: boolean;
+  /** Gluggasilla sem nær svona marga metra inn fyrir vegginn. */
+  silla?: number;
+  /** Hvítur karmur um op sem engin hurð er í. */
+  karmur?: boolean;
   /** Settur á í leidretting.ts: heiti opsins þegar kantur þess er færður. */
   lykill?: string;
 }
@@ -51,6 +55,8 @@ export interface Herbergi {
   p: Punktur[];
   midja?: Punktur;
   flisar?: boolean;
+  /** Engir gólflistar í þessu herbergi, til dæmis flísalagt bað. */
+  listalaust?: boolean;
   lysing?: string;
 }
 /** Hlutur á gólfi: miðja, snúningur í gráðum (0 = framhliðin snýr niður á teikningunni) og breidd, dýpt og hæð þegar þær eru stilltar. */
@@ -68,6 +74,10 @@ export interface Svalir {
   r: Ferningur;
   haed?: number;
   handrid: Ferningur[];
+  /** Smellanlegar viðarflísar á gólfinu í stað pallaefnis. */
+  golf?: "hnota";
+  /** Steyptur kantur með hvítri járnstöng efst í stað timburhandriðs. `handrid` er þá miðjan á kantinum. */
+  kantur?: "steypa";
 }
 export interface Valkostur {
   id: string;
@@ -84,6 +94,8 @@ export interface Husgrunnur {
   loft?: { maenir: number; haed: number; herb: string[] };
   /** Litur veggja, og tónn sem leggst yfir parketið og flísarnar. */
   litir?: { veggur?: string; golf?: string; flisar?: string };
+  /** Hæð á hvítum gólflistum með veggjum. Vanti hana eru engir listar. */
+  golflistar?: number;
   plata: Ferningur;
   /** Áttin norður á teikningunni: gráður réttsælis frá „upp". */
   nordur: number;

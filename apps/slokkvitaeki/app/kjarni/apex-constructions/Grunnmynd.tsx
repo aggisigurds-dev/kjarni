@@ -8,7 +8,7 @@ import g from "./grunnmynd.module.css";
 import type { Ferningur, Herbergi, Op, Punktur, Rumpunktur, Veggur3d } from "./hus3d/gerdir";
 import h3 from "./hus3d/hus3d.module.css";
 import { cmTexti, Malalisti, Malform, useMalin, type Opidmal } from "./hus3d/malin";
-import { bilMilli, dreginLina, flatarmal, malpunktur, midja, stadarkassi, veggbutar } from "./hus3d/rumfraedi";
+import { bilMilli, dreginLina, flatarmal, malpunktur, midja, sillan, stadarkassi, veggbutar } from "./hus3d/rumfraedi";
 import { VORUR } from "./hus3d/vorur";
 import { useApexc } from "./samhengi";
 import s from "./apexc.module.css";
@@ -155,7 +155,7 @@ export default function Grunnmynd() {
             onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z") { e.preventDefault(); malin.afturkalla(); } else if (e.key === "Escape") loka(); }}>
             {W ? (
               <svg width={W} height={H} aria-hidden="true">
-                {(hus.svalir ?? []).map((v, i) => <g key={i}><rect className={g.svalir} {...kassi(v.r)} />{v.handrid.map((r, n) => { const [x0, y0] = px(r[0], r[1]), [x1, y1] = px(r[2], r[3]); return <line key={n} className={g.handrid} x1={x0} y1={y0} x2={x1} y2={y1} />; })}</g>)}
+                {(hus.svalir ?? []).map((v, i) => <g key={i}><rect className={v.golf ? g.hnota : g.svalir} {...kassi(v.r)} />{v.handrid.map((r, n) => { const [x0, y0] = px(r[0], r[1]), [x1, y1] = px(r[2], r[3]); return <line key={n} className={v.kantur ? g.steypa : g.handrid} style={v.kantur ? { strokeWidth: 0.15 * k } : undefined} x1={x0} y1={y0} x2={x1} y2={y1} />; })}</g>)}
                 <rect className={g.plata} {...kassi(hus.plata)} />
                 {hus.herbergi.map((h) => <polygon key={h.id} className={h.flisar ? g.flisar : g.golf} points={h.p.map(([x, z]) => px(x, z).join()).join(" ")} />)}
                 {hlutir.map((h) => <rect key={h.id} className={h.uppi ? g.uppi : g.hlutur} rx="2" {...kassi(h.r)} />)}
@@ -210,7 +210,8 @@ function Listi({ children }: { children: React.ReactNode }) {
 function Opid({ v, o, px, k }: { v: Veggur3d; o: Op; px: (x: number, z: number) => Punktur; k: number }) {
   const x = langsX(v.r), [n, f] = x ? [v.r[1], v.r[3]] : [v.r[0], v.r[2]], m = (n + f) / 2, p = (langs: number, thvert: number) => (x ? px(langs, thvert) : px(thvert, langs)).join(" ");
   if (o.t === "op") return null;
-  if (o.t !== "hurd") return <path className={g.gluggi} d={`M${p(o.a, n)}L${p(o.b, n)}L${p(o.b, f)}L${p(o.a, f)}ZM${p(o.a, m)}L${p(o.b, m)}`} />;
+  const q = sillan(v, o), horn = q && [px(q[0], q[1]), px(q[2], q[3])];
+  if (o.t !== "hurd") return <>{horn ? <rect className={g.hlutur} x={horn[0][0]} y={horn[0][1]} width={horn[1][0] - horn[0][0]} height={horn[1][1] - horn[0][1]} /> : null}<path className={g.gluggi} d={`M${p(o.a, n)}L${p(o.b, n)}L${p(o.b, f)}L${p(o.a, f)}ZM${p(o.a, m)}L${p(o.b, m)}`} /></>;
   const [lom, las] = o.lom === "b" ? [o.b, o.a] : [o.a, o.b], L = o.b - o.a, blad = m + (o.inn ?? 1) * L, r = L * k;
   // Boginn fer stystu leið frá læsingunni að blaðinu: snúningurinn ræðst af því hvorum megin lamirnar eru og hvert opnast.
   const snu = (las > lom) === (o.inn ?? 1) > 0 === x ? 1 : 0;

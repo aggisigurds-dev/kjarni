@@ -1,7 +1,7 @@
 // Sviðið sjálft: húsið, húsgögnin, myndavélin og fingurnir. Veit ekkert um React eða vistun: Thrividd.tsx ræður því.
 import type { Three } from "../../turbopaint/lib/board/three-hleda";
 import type { Eigidmal, Ferningur, Hlutur, Husgrunnur, Op, Punktur, Rumpunktur, Utgafa, Veggur3d } from "./gerdir";
-import { bilMilli, breidd, dreginLina, dypt, erMal, flatarmal, inniI, leggjaAd, malpunktur, midja, samaLina, stadarkassi, veggbutar, veggirNu } from "./rumfraedi";
+import { bilMilli, breidd, dreginLina, dypt, erMal, flatarmal, golflistar, inniI, leggjaAd, malpunktur, midja, samaLina, sillan, stadarkassi, veggbutar, veggirNu } from "./rumfraedi";
 import type { Opidmal } from "./malin";
 import { malHussins } from "./leidretting";
 import { losa, Smidur, verkfaeri, type Efni, type Verkfaeri } from "./smidur";
@@ -25,6 +25,8 @@ interface Merki { el: HTMLElement; v: Three; tegund: "herb" | "mal" | "maeling" 
 interface Syn { snu: number; halla: number; fjarl: number; x: number; y: number; z: number }
 
 /** Í yfirliti og ofan frá eru veggirnir lækkaðir svo sjáist ofan í herbergin. */
+/** Þykktin á steyptum svalakanti. */
+const STEYPA = 0.15;
 const LAGT = 1.15, GRUNNT = 0.14, AUGNHAED = 1.6, SYN = 42, SYN_INNI = 68;
 /** Plássið sem takkarnir taka efst og neðst á myndinni (px). */
 const EFRI = 64, NEDRI = 58, THRONGT = 350; // mjórri mynd en þetta: takkarnir uppi fara í tvær raðir
@@ -42,6 +44,8 @@ export class Sena {
   private golf: Three[] = [];
   private loft: Three;
   private veggir: Three;
+  /** Gólflistarnir: utan við veggina svo mæling grípi í vegginn sjálfan. */
+  private listar: Three;
   private utveggir: { inni: Three; har: Three; lagur: Three; grunnur: Three; ut: Punktur; m: Punktur }[] = [];
   private innveggir: { inni: Three; har: Three; lagur: Three }[] = [];
   private butar: Ferningur[] = [];
@@ -106,13 +110,13 @@ export class Sena {
     sol.shadow.mapSize.set(2048, 2048);
     sol.shadow.bias = -0.0006;
     sol.shadow.normalBias = 0.02;
-    [this.fast, this.loft, this.veggir, this.innbu, this.malLinur, this.maeling, this.eiginLinur, this.ljos] = Array.from({ length: 8 }, () => new T.Group());
+    [this.fast, this.loft, this.veggir, this.innbu, this.malLinur, this.maeling, this.eiginLinur, this.ljos, this.listar] = Array.from({ length: 9 }, () => new T.Group());
     [this.eiginEfni, this.malEfni] = ["#8f3f00", "#0b2146"].map((l) => new T.MeshBasicMaterial({ color: new T.Color(l).convertSRGBToLinear(), depthTest: false }));
     this.ljosefni = new T.MeshBasicMaterial({ color: "#f2a900", transparent: true, opacity: 0.55, depthTest: false });
     this.utlina = new T.LineSegments(this.v.kantar, new T.LineBasicMaterial({ color: "#f2a900", depthTest: false }));
     this.utlina.renderOrder = 9;
     this.utlina.visible = false;
-    this.svid.add(this.himinn, sol, sol.target, this.fast, this.loft, this.veggir, this.innbu, this.malLinur, this.maeling, this.eiginLinur, this.ljos, this.utlina);
+    this.svid.add(this.himinn, sol, sol.target, this.fast, this.loft, this.veggir, this.innbu, this.malLinur, this.maeling, this.eiginLinur, this.ljos, this.listar, this.utlina);
     this.golfefni = golfefni(T);
     this.loftefni = this.v.efni.loft.clone();
     this.loftefni.side = T.BackSide; // flatt loft sést aðeins neðan frá
@@ -164,11 +168,18 @@ export class Sena {
     this.golf = [];
     const s = new Smidur(this.v, false);
     s.kassi(x1 - x0, 0.3, z1 - z0, (x0 + x1) / 2, -0.31, (z0 + z1) / 2, "skuggi");
-    for (const { r: [a, b, c, d], haed = 1.1, handrid } of hus.svalir ?? []) {
-      s.kassi(c - a, 0.22, d - b, (a + c) / 2, -0.28, (b + d) / 2, "skuggi");
-      this.fast.add(this.flotur([[a, b], [c, b], [c, d], [a, d]], this.golfefni[2], -0.05));
+    for (const { r: [a, b, c, d], haed = 1.1, handrid, golf, kantur } of hus.svalir ?? []) {
+      s.kassi(c - a, 0.22, d - b, (a + c) / 2, -0.28, (b + d) / 2, kantur ?? "skuggi");
+      this.fast.add(this.flotur([[a, b], [c, b], [c, d], [a, d]], this.golfefni[golf === "hnota" ? 3 : 2], -0.05));
       for (const [hx0, hz0, hx1, hz1] of handrid) {
         const L = Math.hypot(hx1 - hx0, hz1 - hz0), n = Math.max(1, Math.round(L / 0.95)), x = hx0 !== hx1;
+        if (kantur === "steypa") {
+          const brun = haed - 0.18, mx = (hx0 + hx1) / 2, mz = (hz0 + hz1) / 2;
+          s.kassi(x ? L + STEYPA : STEYPA, brun + 0.28, x ? STEYPA : L + STEYPA, mx, -0.28, mz, "steypa");
+          s.kassi(0.045, L, 0.045, mx, haed - 0.0225 - L / 2, mz, "hvitt", { kringlott: true, snu: x ? [0, 0, Math.PI / 2] : [Math.PI / 2, 0, 0] });
+          for (let i = 0; i <= n; i++) s.kassi(0.03, haed - 0.02 - brun, 0.03, hx0 + ((hx1 - hx0) * i) / n, brun, hz0 + ((hz1 - hz0) * i) / n, "hvitt", { kringlott: true });
+          continue;
+        }
         for (let i = 0; i < n; i++) { const t = (i + 0.5) / n; s.kassi(x ? L / n - 0.05 : 0.03, haed - 0.14, x ? 0.03 : L / n - 0.05, hx0 + (hx1 - hx0) * t, 0.02, hz0 + (hz1 - hz0) * t, "hvitt"); }
         s.kassi(x ? L + 0.06 : 0.09, 0.05, x ? 0.09 : L + 0.06, (hx0 + hx1) / 2, haed - 0.1, (hz0 + hz1) / 2, "birki");
       }
@@ -200,6 +211,7 @@ export class Sena {
     f.rotation.x = -Math.PI / 2;
     f.position.y = y;
     f.receiveShadow = true;
+    f.userData.efni = efni.name;
     return f;
   }
   private smidaVeggi() {
@@ -217,6 +229,12 @@ export class Sena {
     }
     const inn = nu.filter((x) => !x.ytri);
     this.innveggir.push({ inni: smid(inn, inni), har: smid(inn, hus.lofthaed), lagur: smid(inn, LAGT) });
+    losa(this.listar);
+    if (hus.golflistar) {
+      const s = new Smidur(this.v, false);
+      for (const [a, b, c, d] of golflistar(nu, hus.herbergi)) s.kassi(c - a, hus.golflistar, d - b, (a + c) / 2, 0.004, (b + d) / 2, "hvitt");
+      this.listar.add(s.ljuka());
+    }
     this.veggjasyn();
   }
   /** Útveggurinn sem snýr að þér lækkar niður í gólf, hinir standa, og innveggir ná upp í borðhæð. Með „Háir veggir" standa þeir allir. */
@@ -831,12 +849,14 @@ function smidaVegg(s: Smidur, v: Veggur3d, haed: number, lofthaed: number) {
     butur(o.a, o.b, 0, Math.min(o.n, H));
     if (H > o.e) butur(o.a, o.b, o.e, H);
     if (!v.farinn && H > GRUNNT) smidaOp(s, o, kubbur, langsX, m, th, H);
+    const q = o.n < H ? sillan(v, o) : null;
+    if (q) s.kassi(q[2] - q[0], 0.035, q[3] - q[1], (q[0] + q[2]) / 2, o.n - 0.03, (q[1] + q[3]) / 2, "hvitt");
     t = o.b;
   }
   butur(t, a1, 0, H);
 }
 function smidaOp(s: Smidur, o: Op, kubbur: (a: number, b: number, y0: number, y1: number, e: Efni, d?: number, k?: number) => void, langsX: boolean, m: number, th: number, H: number) {
-  if (o.t === "op") return;
+  if (o.t === "op" && !o.karmur) return;
   const L = o.b - o.a, kd = Math.min(th + 0.02, 0.2);
   if (o.t === "gluggi" || o.t === "renni") {
     const k = 0.05, renni = o.t === "renni", n = renni ? 3 : Math.max(1, Math.round(L / 0.85));
@@ -849,6 +869,7 @@ function smidaOp(s: Smidur, o: Op, kubbur: (a: number, b: number, y0: number, y1
   }
   for (const e of [o.a, o.b - 0.04]) kubbur(e, e + 0.04, 0, o.e, "hvitt", th + 0.03);
   kubbur(o.a, o.b, o.e - 0.04, o.e, "hvitt", th + 0.03);
+  if (o.t === "op") return;
   // Hurðablaðið stendur opið á lömum við annan endann.
   const fraA = o.lom !== "b", lamir = fraA ? o.a + 0.04 : o.b - 0.04, opnun = 1.25 * (o.inn ?? 1), lb = L - 0.08, h = Math.min(o.e - 0.06, H);
   const snu = (langsX ? 0 : -Math.PI / 2) + (fraA ? 0 : Math.PI) + (fraA ? -opnun : opnun) * (langsX ? 1 : -1);
@@ -859,12 +880,12 @@ function smidaOp(s: Smidur, o: Op, kubbur: (a: number, b: number, y0: number, y1
   });
 }
 
-/* ── Gólfefnin: ljóst eikarparket, flísar og pallur ──────────────────────────────────────────────────────────── */
+/* ── Gólfefnin: hvít eik, flísar, pallur og viðarflísar á svalir ──────────────────────────────────────────────────────────── */
 
 function golfefni(T: Three): Three[] {
   let fraei = 7;
   const slembi = () => (fraei = (fraei * 16807) % 2147483647) / 2147483647;
-  const mynstur = (teikna: (x: CanvasRenderingContext2D, n: number) => void, metrar: number) => {
+  const mynstur = (name: string, teikna: (x: CanvasRenderingContext2D, n: number) => void, metrar: number) => {
     const c = Object.assign(document.createElement("canvas"), { width: 1024, height: 1024 });
     teikna(c.getContext("2d")!, 1024);
     const t = new T.CanvasTexture(c);
@@ -872,11 +893,11 @@ function golfefni(T: Three): Three[] {
     t.repeat.set(1 / metrar, 1 / metrar);
     t.encoding = T.sRGBEncoding;
     t.anisotropy = 8;
-    return new T.MeshStandardMaterial({ map: t, roughness: 0.7 });
+    return new T.MeshStandardMaterial({ name, map: t, roughness: 0.7 });
   };
-  const bord = ([h, s, l]: number[], sveifla: number) => (x: CanvasRenderingContext2D, n: number) => { // borð 16 cm breið, misjafnlega löng
-    const br = n / 15;
-    for (let i = 0; i < 15; i++) for (let y = -slembi() * n * 0.5; y < n; ) {
+  const bord = ([h, s, l]: number[], sveifla: number, fj: number) => (x: CanvasRenderingContext2D, n: number) => { // misjafnlega löng borð, `fj` hlið við hlið
+    const br = n / fj;
+    for (let i = 0; i < fj; i++) for (let y = -slembi() * n * 0.5; y < n; ) {
       const L = n * (0.45 + slembi() * 0.4);
       x.fillStyle = `hsl(${h} ${s}% ${l + (slembi() - 0.5) * sveifla}%)`;
       x.fillRect(i * br, y, br, L);
@@ -891,12 +912,24 @@ function golfefni(T: Three): Three[] {
   };
   const flisar = (x: CanvasRenderingContext2D, n: number) => {
     for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) {
-      x.fillStyle = `hsl(208 10% ${74 + slembi() * 4}%)`;
+      x.fillStyle = `hsl(30 6% ${80 + slembi() * 4}%)`;
       x.fillRect((i * n) / 4, (j * n) / 4, n / 4, n / 4);
-      x.strokeStyle = "hsl(208 10% 88%)";
+      x.strokeStyle = "hsl(30 6% 93%)";
       x.lineWidth = 5;
       x.strokeRect((i * n) / 4, (j * n) / 4, n / 4, n / 4);
     }
   };
-  return [mynstur(bord([35, 42, 74], 6), 2.4), mynstur(flisar, 2.4), mynstur(bord([28, 26, 56], 8), 2.1)];
+  const smellt = (x: CanvasRenderingContext2D, n: number) => { // 30 cm flísar: fjórir reitir, þrír rimlar í hverjum, til skiptis langsum og þversum
+    const q = n / 8, b = q / 3;
+    x.fillStyle = "hsl(24 30% 12%)";
+    x.fillRect(0, 0, n, n);
+    for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) for (let k = 0; k < 3; k++) {
+      const [x0, y0, w, h] = (i + j) % 2 ? [i * q + 3, j * q + k * b + 3, q - 6, b - 5] : [i * q + k * b + 3, j * q + 3, b - 5, q - 6];
+      x.fillStyle = `hsl(${24 + slembi() * 5} ${36 + slembi() * 10}% ${30 + slembi() * 10}%)`;
+      x.fillRect(x0, y0, w, h);
+      x.fillStyle = "hsl(22 40% 18% / .22)";
+      for (let l = 0; l < 4; l++) { const t = slembi(); if (w > h) x.fillRect(x0, y0 + t * h, w, 1.5); else x.fillRect(x0 + t * w, y0, 1.5, h); }
+    }
+  };
+  return [mynstur("parket", bord([34, 24, 81], 5, 10), 2.4), mynstur("flisar", flisar, 2.4), mynstur("pallur", bord([28, 26, 56], 8, 15), 2.1), mynstur("hnota", smellt, 1.2)]; // parketborðin eru 24 cm breið, pallurinn 14 cm
 }

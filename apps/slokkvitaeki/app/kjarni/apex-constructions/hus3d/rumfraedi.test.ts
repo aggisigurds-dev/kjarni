@@ -1,8 +1,8 @@
 // Tilbúið hús: 6 × 4 m, einn innveggur með hurð. Mál raunverulegra húsa eiga ekki heima hér.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { Husgrunnur, Husstada } from "./gerdir";
-import { andhverfa, bilMilli, bilTilHlida, dreginLina, erHus, faeraBil, flatarmal, gripa, kantar, leggjaAd, lesaMal, malpunktur, midja, radad, retta, samaLina, sameina, snyrta, stadarkassi, valNu, veggbutar, veggirNu } from "./rumfraedi";
+import type { Husgrunnur, Husstada, Veggur3d } from "./gerdir";
+import { andhverfa, bilMilli, bilTilHlida, dreginLina, erHus, faeraBil, flatarmal, gripa, kantar, leggjaAd, lesaMal, malpunktur, midja, radad, retta, samaLina, sameina, snyrta, stadarkassi, valNu, veggbutar, veggirNu, golflistar, sillan } from "./rumfraedi";
 import { VORUR } from "./vorur";
 
 const HUS: Husgrunnur = {
@@ -159,4 +159,27 @@ test("dregin lína: endinn nemur við vegginn sem hún stefnir á, horn og hurð
   assert.deepEqual(malpunktur([0.28, 0.03, 1.5], v, [], 0.25), [0.2, 0.03, 1.5]);
   const [a, b] = dreginLina([0.2, 0, 2], [0.2, 2.1, 2.03], v, [], 0.25); // upp eftir vegg
   assert.deepEqual([a, b], [[0.2, 0, 2], [0.2, 2.1, 2]]);
+});
+
+test("gluggasillan snýr inn í herbergið hvernig sem útveggurinn liggur", () => {
+  const o = { t: "gluggi", a: 2, b: 3, n: 0.6, e: 2.2, silla: 0.2 } as const, nalaegt = (r: number[] | null, v: number[]) => v.forEach((x, i) => assert.ok(Math.abs(r![i] - x) < 1e-9, `${r} / ${v}`));
+  nalaegt(sillan({ r: [0, 0, 9, 0.2], ytri: "upp" }, o), [1.95, 0.1, 3.05, 0.4]);
+  nalaegt(sillan({ r: [0, 8, 9, 8.2], ytri: "nidur" }, o), [1.95, 7.8, 3.05, 8.1]);
+  nalaegt(sillan({ r: [0, 0, 0.2, 8], ytri: "vinstri" }, o), [0.1, 1.95, 0.4, 3.05]);
+  nalaegt(sillan({ r: [8.8, 0, 9, 8], ytri: "haegri" }, o), [8.6, 1.95, 8.9, 3.05]);
+  assert.equal(sillan({ r: [0, 0, 9, 0.2], ytri: "upp" }, { ...o, silla: undefined }), null);
+  assert.equal(sillan({ r: [0, 0, 9, 0.2] }, o), null); // innveggur á enga sillu
+});
+
+test("gólflistar fylgja veggjum inni í herbergjum, sleppa hurðaropum og herbergjum án lista", () => {
+  const veggir = [{ r: [0, 0, 6.2, 0.2], ytri: "upp" }, { r: [0, 3.2, 6.2, 3.4], ytri: "nidur" }, { r: [0, 0.2, 0.2, 3.2], ytri: "vinstri" }, { r: [6, 0.2, 6.2, 3.2], ytri: "haegri" }, { r: [3, 0.2, 3.1, 3.2], op: [{ t: "hurd", a: 1, b: 2, n: 0, e: 2.1 }] }] as Veggur3d[];
+  const a = { id: "a", heiti: "A", p: [[0.2, 0.2], [3, 0.2], [3, 3.2], [0.2, 3.2]] as [number, number][] }, b = { id: "b", heiti: "B", p: [[3.1, 0.2], [6, 0.2], [6, 3.2], [3.1, 3.2]] as [number, number][] };
+  const metrar = (r: number[][]) => r.reduce((s, q) => s + Math.max(q[2] - q[0], q[3] - q[1]) - 0.024, 0), nalaegt = (x: number, y: number) => assert.ok(Math.abs(x - y) < 1e-6, `${x} / ${y}`);
+  nalaegt(metrar(golflistar(veggir, [a, b])), 2 * (2.8 + 3) - 1 + 2 * (2.9 + 3) - 1);
+  nalaegt(metrar(golflistar(veggir, [a, { ...b, listalaust: true }])), 2 * (2.8 + 3) - 1);
+  assert.ok(golflistar(veggir, [a, b]).every(([x0, z0, x1, z1]) => x0 > 0.18 && z0 > 0.18 && x1 < 6.02 && z1 < 3.22), "enginn listi utan á húsinu");
+  assert.ok(golflistar([...veggir, { r: [1.5, 2, 1.6, 3.2] }] as Veggur3d[], [a]).some((q) => q[3] < 2.001 && q[1] > 1.98), "endinn á vegg sem stendur út í herbergið fær líka lista");
+  const opid = [veggir[0], veggir[1], veggir[2], veggir[3]]; // milliveggurinn tekinn: ein lína eftir öllum langveggnum
+  assert.equal(golflistar(opid, [a, b]).length, 4);
+  nalaegt(metrar(golflistar(opid, [a, b])), 2 * 5.8 + 2 * 3);
 });

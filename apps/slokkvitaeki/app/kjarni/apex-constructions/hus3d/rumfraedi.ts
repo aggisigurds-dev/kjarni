@@ -1,11 +1,45 @@
 // Reikningurinn á bak við þrívíddina, án three.js svo hægt sé að prófa hann.
-import type { Eigidmal, Ferningur, Herbergi, Hlutur, Husbreyting, Husgrunnur, Husstada, Punktur, Rumpunktur, Utgafa, Veggur3d } from "./gerdir";
+import type { Eigidmal, Ferningur, Herbergi, Hlutur, Husbreyting, Husgrunnur, Husstada, Op, Punktur, Rumpunktur, Utgafa, Veggur3d } from "./gerdir";
 
 /** Stærð vöru á gólfi. `umgjord` = dýptin með stólunum í kring. */
 export interface Staerd {
   b: number;
   d: number;
   umgjord?: number;
+}
+
+/** Gólflistarnir séðir ofan frá: með hverri vegghlið sem snýr inn í herbergi, en ekki þvert yfir hurð eða op. */
+export function golflistar(veggir: Veggur3d[], herbergi: Herbergi[], th = 0.012): Ferningur[] {
+  const butar = veggbutar(veggir), ut: Ferningur[] = [];
+  const iVegg = (x: number, z: number) => butar.some((r) => x > r[0] && x < r[2] && z > r[1] && z < r[3]);
+  for (const r of butar) for (const i of [0, 1] as const) for (const att of [-1, 1]) {
+    const c = att < 0 ? r[1 - i] : r[3 - i], [a, b] = [r[i], r[i + 2]], p = (t: number, thvert: number): Punktur => (i ? [thvert, t] : [t, thvert]);
+    const skil = [a, b, ...butar.flatMap((q) => [q[i], q[i + 2]]), ...herbergi.flatMap((h) => h.p.map((q) => q[i]))].filter((t) => t >= a && t <= b).sort((x, y) => x - y);
+    const kaflar: { a: number; b: number; h: "listi" | "autt" | "ekki" }[] = []; // bútarnir á milli tveggja skila eru annaðhvort allir við herbergi eða ekki
+    for (let n = 1; n < skil.length; n++) {
+      if (skil[n] - skil[n - 1] < 1e-6) continue;
+      const q = p((skil[n - 1] + skil[n]) / 2, c + att * 0.01), vegg = iVegg(...q), herb = herbergi.find((x) => inniI(q, x.p)), h = vegg || herb?.listalaust ? "ekki" : herb ? "listi" : "autt", s = kaflar.at(-1);
+      if (s?.h === h) s.b = skil[n]; else kaflar.push({ a: skil[n - 1], b: skil[n], h });
+    }
+    // Þar sem veggur var tekinn er mjó rönd sem er í hvorugu herberginu: listinn heldur áfram yfir hana.
+    kaflar.forEach((k, n) => { if (k.h === "autt" && k.b - k.a < 0.2 && kaflar[n - 1]?.h === "listi" && kaflar[n + 1]?.h === "listi") k.h = "listi"; });
+    kaflar.forEach((k, n) => {
+      if (k.h !== "listi" || kaflar[n - 1]?.h === "listi") return;
+      let m = n;
+      while (kaflar[m + 1]?.h === "listi") m++;
+      const [x0, z0] = p(k.a - th, att < 0 ? c - th : c), [x1, z1] = p(kaflar[m].b + th, att < 0 ? c : c + th);
+      ut.push([x0, z0, x1, z1]);
+    });
+  }
+  return ut;
+}
+/** Sillan nær þetta langt út fyrir gluggann hvorum megin. */
+const SILLA_YFIR = 0.05;
+/** Gluggasillan séð ofan frá: frá miðjum vegg og `silla` metra inn í herbergið. */
+export function sillan({ r, ytri }: Veggur3d, { a, b, silla }: Op): Ferningur | null {
+  if (!silla || !ytri) return null;
+  const x = ytri === "upp" || ytri === "nidur", [n, f] = x ? [r[1], r[3]] : [r[0], r[2]], m = (n + f) / 2, [p, q] = ytri === "upp" || ytri === "vinstri" ? [m, f + silla] : [n - silla, m];
+  return x ? [a - SILLA_YFIR, p, b + SILLA_YFIR, q] : [p, a - SILLA_YFIR, q, b + SILLA_YFIR];
 }
 
 const tolur = (x: unknown, n: number) => Array.isArray(x) && x.length === n && x.every(Number.isFinite);
