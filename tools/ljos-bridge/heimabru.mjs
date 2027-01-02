@@ -6,7 +6,8 @@
 //   node heimabru.mjs --samthykkja <kóði>      tengir símann sem sýnir þennan kóða á /ljos
 //   node heimabru.mjs --opna       opnar /ljos tengda í vafra þessarar tölvu
 import { spawn } from "node:child_process";
-import { appendFileSync, existsSync, renameSync, statSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { appendFileSync, existsSync, readFileSync, renameSync, statSync } from "node:fs";
 import { createServer } from "node:net";
 import { fileURLToPath } from "node:url";
 import { createClient } from "@supabase/supabase-js";
@@ -20,6 +21,22 @@ import { innanTima, stillingar } from "./sameiginlegt.mjs";
 const MAPPA = fileURLToPath(new URL(".", import.meta.url));
 const bida = (ms) => new Promise((r) => setTimeout(r, ms));
 const GLUGGI_MS = 60_000; // hve gömul skipun má vera
+const HLUTI = 60_000; // stafir af teikningunni í hverju skeyti, vel undir hámarki rásarinnar
+
+// Teikningin af húsinu (teikning.json, í .gitignore). Lesin aftur þegar skránni er skipt út.
+export function teikningaskra(slod) {
+  let t = null;
+  return () => {
+    try {
+      const m = statSync(slod).mtimeMs;
+      if (t?.m !== m) { const texti = readFileSync(slod, "utf8"); JSON.parse(texti); t = { m, texti, utgafa: createHash("sha256").update(texti).digest("hex").slice(0, 16) }; }
+      return t;
+    } catch (e) {
+      if (e?.code !== "ENOENT") console.error(`teikning: ${e?.message ?? e}`);
+      return null;
+    }
+  };
+}
 
 export function gildBreyting(b) {
   const s = {};
@@ -31,7 +48,7 @@ export function gildBreyting(b) {
 }
 
 // Svarar skeytum. Aðskilið frá netinu svo hægt sé að prófa það eitt og sér.
-export function afgreidsla(kerfi, nuna = Date.now, hamark = 8000, skra = null) { // síminn bíður í 12 s
+export function afgreidsla(kerfi, nuna = Date.now, hamark = 8000, skra = null, teikning = () => null) { // síminn bíður í 12 s
   const sed = new Map(), tk = new Map();
   let geymt = null, parar = false;
   const saekja = async () => {
@@ -78,7 +95,7 @@ export function afgreidsla(kerfi, nuna = Date.now, hamark = 8000, skra = null) {
     const kveikt = kerfi.find((k) => x.id.startsWith(k.forskeyti))?.innstungur?.().get(x.id.slice(2));
     return kveikt === undefined ? x : { ...x, kveikt };
   };
-  const skrad = () => { try { return skra.listi(); } catch (e) { console.error(`búnaðarskrá: ${e?.message ?? e}`); return null; } };
+  const skrad = () => { try { return { skrad: skra.listi(), stadir: skra.stadir() }; } catch (e) { console.error(`búnaðarskrá: ${e?.message ?? e}`); return { skrad: null }; } };
   // Margir símar í einu deila sama svari í tæpa sekúndu, svo stöðvarnar fái ekki of margar fyrirspurnir.
   const stada = () => {
     if (!geymt || nuna() - geymt.t > 900) geymt = { t: nuna(), p: Promise.all([saekja(), taekjalisti()]).then(([s, b]) => ({ ...s, ...b, taeki: b.taeki.map(medRofa) })) };
@@ -86,7 +103,12 @@ export function afgreidsla(kerfi, nuna = Date.now, hamark = 8000, skra = null) {
   };
   return async function svara(m) {
     if (!m || typeof m.id !== "string" || m.id.length > 64) return null;
-    if (m.teg === "lesa") return { teg: "svar", id: m.id, nu: nuna(), ok: true, ...(await stada()), ...(skra ? { skrad: skrad() } : {}) };
+    if (m.teg === "lesa") return { teg: "svar", id: m.id, nu: nuna(), ok: true, ...(await stada()), ...(skra ? skrad() : {}), teikning: teikning()?.utgafa };
+    if (m.teg === "teikning") {
+      const t = teikning(), n = m.hluti;
+      if (!t || t.utgafa !== m.utgafa || !Number.isInteger(n) || n < 0 || n * HLUTI >= t.texti.length) return { teg: "svar", id: m.id, nu: nuna(), ok: false, villa: "Teikningin fannst ekki" };
+      return { teg: "svar", id: m.id, nu: nuna(), ok: true, hluti: t.texti.slice(n * HLUTI, (n + 1) * HLUTI), hlutar: Math.ceil(t.texti.length / HLUTI) };
+    }
     // Allt sem breytir einhverju þarf að vera nýtt og má aðeins gerast einu sinni.
     for (const [id, t] of sed) if (nuna() - t > GLUGGI_MS * 3) sed.delete(id);
     if (typeof m.nu !== "number" || Math.abs(nuna() - m.nu) > GLUGGI_MS || sed.has(m.id)) return { teg: "svar", id: m.id, nu: nuna(), ok: false, villa: "Skipunin rann út. Reyndu aftur." };
@@ -105,9 +127,9 @@ export function afgreidsla(kerfi, nuna = Date.now, hamark = 8000, skra = null) {
       geymt = null;
       return { teg: "svar", id: m.id, nu: nuna(), ok: mistokst.length < ids.length, mistokst, ...(mistokst.length === ids.length ? { villa: "Ljósin svara ekki" } : {}) };
     }
-    if (skra && (m.teg === "skra-taeki" || m.teg === "eyda-taeki")) {
+    if (skra && ["skra-taeki", "eyda-taeki", "stadir"].includes(m.teg)) {
       try {
-        const r = m.teg === "skra-taeki" ? skra.vista(m.taeki) : skra.eyda(m.taeki);
+        const r = m.teg === "stadir" ? skra.setjaStadi(m.stadir) : m.teg === "skra-taeki" ? skra.vista(m.taeki) : skra.eyda(m.taeki);
         return { teg: "svar", id: m.id, nu: nuna(), ok: !r.villa, ...r };
       } catch (e) {
         console.error(`búnaðarskrá: ${e?.message ?? e}`);
@@ -165,9 +187,9 @@ export function afgreidsla(kerfi, nuna = Date.now, hamark = 8000, skra = null) {
 
 const tenging = () => createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
 
-export async function keyra(heimilislykill, kerfi, skra = null) {
+export async function keyra(heimilislykill, kerfi, skra = null, teikning = undefined) {
   const { ras, aes } = await lyklarUr(heimilislykill);
-  const svara = afgreidsla(kerfi, Date.now, 8000, skra);
+  const svara = afgreidsla(kerfi, Date.now, 8000, skra, teikning);
   const c = tenging().channel(ras, { config: { broadcast: { ack: true, self: false } } });
   let tengd = 0;
   c.on("broadcast", { event: "simi" }, async ({ payload }) => {
@@ -250,7 +272,7 @@ async function adal() {
   await new Promise((ok) => createServer().on("error", () => { console.log("Brúin er þegar í gangi."); process.exit(3); }).listen(8788, "127.0.0.1", ok));
   const kerfi = [ikeaKerfi(still), hueKerfi(still)];
   for (const k of kerfi) console.log(`${k.heiti}: ${k.tengt() ? await k.listi().then((l) => `${l.length} ljós`, (e) => `næst ekki (${e.message})`) : "ótengt"}`);
-  await keyra(lykill, kerfi, bunadarskra(MAPPA + "bunadur.json"));
+  await keyra(lykill, kerfi, bunadarskra(MAPPA + "bunadur.json"), teikningaskra(MAPPA + "teikning.json"));
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

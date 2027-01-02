@@ -6,9 +6,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { erLykill, hreinnKodi, iTexta, loka, lyklarUr, nyPorun, nyrKodi, opna, opnaPorun, sonnun, svarVidBeidni } from "../../apps/slokkvitaeki/app/ljos/ras.ts";
 import { athygli, flokka, gildSkrad, sameina, upptalning } from "../../apps/slokkvitaeki/app/ljos/bunadur.ts";
-import { herbergiLykill, herbergjalisti } from "../../apps/slokkvitaeki/app/ljos/herbergi.ts";
+import { herbergiEftirStad, herbergiLykill, herbergiVid, herbergjalisti } from "../../apps/slokkvitaeki/app/ljos/herbergi.ts";
 import { bunadarskra } from "./bunadarskra.mjs";
-import { afgreidsla, gildBreyting } from "./heimabru.mjs";
+import { afgreidsla, gildBreyting, teikningaskra } from "./heimabru.mjs";
 import { hueKerfi } from "./hue.mjs";
 import { bidrod, innstungustada, ljosalisti, taekiUrStod, veljaTakka } from "./ikea.mjs";
 import { hexToHs, hsToHex, stillingar } from "./sameiginlegt.mjs";
@@ -396,4 +396,44 @@ test("takkaval sýnir allar senur sem gilda, og lestur frá því fyrir breyting
   assert.equal((await nu).taeki[0].nafn, "nytt");
   t += 1000;
   assert.equal((await lesa()).taeki[0].nafn, "nytt");
+});
+
+test("staðir ljósa: geymdir við hlið búnaðarins og hvorugt skrifar yfir hitt", async () => {
+  let n = 0;
+  const slod = join(mkdtempSync(join(tmpdir(), "ljos-")), "bunadur.json"), sv = afgreidsla([gervi("IKEA", "i:")], Date.now, 200, bunadarskra(slod));
+  const m = (teg, x) => sv({ teg, id: `s${++n}`, nu: Date.now(), ...x });
+  assert.deepEqual((await m("lesa")).stadir, {});
+  assert.deepEqual((await m("stadir", { stadir: { "i:a": { x: 10.4, y: 20 }, "h:1": { x: 1, y: 2, auka: "x" } } })).stadir, { "i:a": { x: 10, y: 20 }, "h:1": { x: 1, y: 2 } });
+  await m("skra-taeki", { taeki: { nafn: "Lengja", tegund: "lengja" } });
+  assert.deepEqual((await m("stadir", { stadir: { "h:1": null } })).stadir, { "i:a": { x: 10, y: 20 } });
+  const fyrir = readFileSync(slod, "utf8"), l = await m("lesa");
+  assert.deepEqual([l.skrad.length, l.stadir], [1, { "i:a": { x: 10, y: 20 } }]);
+  for (const x of [null, [], {}, { "i:a": {} }, { "i:a": { x: "1", y: 2 } }, { "i:a": { x: 1, y: NaN } }, { "i:a": { x: 1, y: 9999 } }, { "x:a": { x: 1, y: 2 } }, { "i:a": undefined }]) assert.equal((await m("stadir", { stadir: x })).ok, false, JSON.stringify(x));
+  assert.equal((await m("stadir", { stadir: { "i:a": null }, nu: Date.now() - 61_000 })).ok, false);
+  assert.equal(readFileSync(slod, "utf8"), fyrir);
+});
+
+test("teikningin kemur í hlutum og ný skrá tekur við af þeirri gömlu", async () => {
+  const slod = join(mkdtempSync(join(tmpdir(), "ljos-")), "teikning.json"), sv = afgreidsla([gervi("IKEA", "i:")], Date.now, 200, null, teikningaskra(slod));
+  const lesa = async () => (await sv({ teg: "lesa", id: "l" })).teikning;
+  assert.equal(await lesa(), undefined, "engin teikning");
+  const allt = JSON.stringify({ mynd: "ö".repeat(130_000) });
+  writeFileSync(slod, allt);
+  const utgafa = await lesa(), hluti = (n, u = utgafa) => sv({ teg: "teikning", id: "t", utgafa: u, hluti: n }), r = [await hluti(0), await hluti(1), await hluti(2)];
+  assert.match(utgafa, /^[0-9a-f]{16}$/);
+  assert.deepEqual([r[0].hlutar, r.map((x) => x.hluti).join("") === allt], [3, true]);
+  for (const x of [await hluti(3), await hluti(-1), await hluti(0.5), await hluti("0"), await hluti(0, "annad")]) assert.equal(x.ok, false);
+  writeFileSync(slod, "{}  ");
+  assert.notEqual(await lesa(), utgafa);
+  writeFileSync(slod, '{"my');
+  assert.equal(await lesa(), undefined, "hálfskrifuð skrá er ekki send");
+});
+
+test("ljós telst í því rými sem það er í á teikningunni", () => {
+  const hus = [{ key: "stofa", nafn: "Stofa", p: [[50, 0], [100, 0], [100, 100], [80, 100], [80, 50], [50, 50]] }, { key: "hol", nafn: "Hol", p: [[0, 50], [80, 50], [80, 100], [0, 100]] }];
+  assert.deepEqual([[60, 20], [60, 70], [90, 90], [5, 5]].map(([x, y]) => herbergiVid(hus, x, y)?.key), ["stofa", "hol", "stofa", undefined]);
+  assert.equal(herbergiEftirStad("Living room", hus[1]), "Hol");
+  assert.equal(herbergiEftirStad("Dining room", hus[0]), "Dining room", "borðstofan er hluti stofunnar á teikningunni");
+  assert.equal(herbergiEftirStad("Living room"), "Living room");
+  assert.deepEqual(herbergjalisti([{ id: "1", room: "Hol" }, { id: "2", room: "Living room" }, { id: "3", room: "Eldhus" }].map((l) => ({ reachable: true, on: false, bri: 1, ...l }))).map((h) => h.heiti), ["Stofa", "Hol", "Eldhús"]);
 });

@@ -1,20 +1,31 @@
 // Handskráður búnaður, geymdur í bunadur.json hjá brúnni (í .gitignore). Eitt tæki er skrifað í einu, svo tveir símar
 // skrifa ekki hvor yfir annan. Skemmd skrá er aldrei skrifuð yfir: þá stöðvast skrifin og villan sést.
-import { gildSkrad, HAMARK_SKRAD } from "../../apps/slokkvitaeki/app/ljos/bunadur.ts";
+import { gildirStadir, gildSkrad, HAMARK_SKRAD } from "../../apps/slokkvitaeki/app/ljos/bunadur.ts";
 import { skraargeymsla } from "./sameiginlegt.mjs";
 
 export function bunadarskra(slod) {
   const g = skraargeymsla(slod, { afrit: true });
-  const listi = () => {
+  const lesa = () => {
     const t = g.lesa();
-    if (t === null) return [];
-    const l = JSON.parse(t)?.taeki;
+    if (t === null) return { taeki: [], stadir: {} };
+    const { taeki: l, stadir = {} } = JSON.parse(t) ?? {};
     if (!Array.isArray(l) || l.some((x) => !x?.id || gildSkrad(x).villa)) throw new Error("bunadur.json er skemmd");
-    return l;
+    if (Object.keys(stadir).length && !gildirStadir(stadir)) throw new Error("bunadur.json er skemmd");
+    return { taeki: l, stadir };
   };
-  const geyma = (taeki) => { g.skrifa(JSON.stringify({ taeki }, null, 1) + "\n"); return taeki; };
+  const listi = () => lesa().taeki;
+  const skrifa = (breytt) => g.skrifa(JSON.stringify({ ...lesa(), ...breytt }, null, 1) + "\n");
+  const geyma = (taeki) => { skrifa({ taeki }); return taeki; };
   return {
     listi,
+    stadir: () => lesa().stadir,
+    setjaStadi(x) {
+      const b = gildirStadir(x);
+      if (!b) return { villa: "Ógildur staður" };
+      const stadir = Object.fromEntries(Object.entries({ ...lesa().stadir, ...b }).filter(([, s]) => s));
+      skrifa({ stadir });
+      return { stadir };
+    },
     vista(x) {
       const { gildi, villa } = gildSkrad(x);
       if (villa) return { villa };

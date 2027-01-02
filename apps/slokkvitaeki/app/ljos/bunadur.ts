@@ -52,6 +52,23 @@ export function gildSkrad(x: unknown): { gildi: Skrad; villa?: undefined } | { v
   return { gildi: g };
 }
 
+/** Hvar ljósið er á teikningunni af húsinu. Geymt í heimatölvunni, svo öll tæki sýni það sama. */
+export type Stadur = { x: number; y: number };
+export type Stadir = Record<string, Stadur>;
+/** Hreinsar breytingar á stöðum: null tekur ljósið af sínum stað. undefined ef eitthvað er ógilt. */
+export function gildirStadir(x: unknown): Record<string, Stadur | null> | undefined {
+  const allt = x && typeof x === "object" && !Array.isArray(x) ? Object.entries(x as Record<string, unknown>) : [];
+  if (!allt.length || allt.length > 200) return undefined;
+  const ut: Record<string, Stadur | null> = {};
+  for (const [id, s] of allt) {
+    if (!ID.test(id)) return undefined;
+    const { x: a, y: b } = (s ?? {}) as Partial<Stadur>;
+    if (s !== null && !(typeof a === "number" && typeof b === "number" && Math.abs(a) < 5000 && Math.abs(b) < 5000)) return undefined;
+    ut[id] = s === null ? null : { x: Math.round(a!), y: Math.round(b!) };
+  }
+  return ut;
+}
+
 /** Setur saman það sem stöðvarnar segja og það sem er skráð. Skráð herbergi og rafhlöðugerð gilda framar. */
 export function sameina(taeki: Taeki[], skrad: Skrad[]): Lina[] {
   const eftir = new Map(skrad.map((s) => [s.id, s]));

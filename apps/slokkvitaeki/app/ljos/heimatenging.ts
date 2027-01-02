@@ -1,10 +1,11 @@
 // Síminn ↔ heimatölvan. Sjá ras.ts um dulkóðunina og tools/ljos-bridge/heimabru.mjs um hinn endann.
 import { createClient, type RealtimeChannel, type SupabaseClient } from "@supabase/supabase-js";
 import { SUPABASE_KEY, SUPABASE_URL } from "../lib/supabase";
-import type { Sena, Skrad, Taeki, Takkaval } from "./bunadur";
+import type { Sena, Skrad, Stadir, Stadur, Taeki, Takkaval } from "./bunadur";
+import type { Teikning } from "./herbergi";
 import { loka, lyklarUr, nyPorun, opna, opnaPorun, PORUN_RAS, sonnun, svarVidBeidni, type Breyting, type HeimaLjos, type Kerfi, type Lokad, type Lyklar, type Porun, type PorunarSvar } from "./ras";
 
-export type Svar = { teg: "svar"; id: string; nu: number; ok: boolean; villa?: string; mistokst?: string[]; ljos?: HeimaLjos[]; kerfi?: Kerfi[]; taeki?: Taeki[]; olesid?: string[]; senur?: Sena[]; skrad?: Skrad[] | null };
+export type Svar = { teg: "svar"; id: string; nu: number; ok: boolean; villa?: string; mistokst?: string[]; ljos?: HeimaLjos[]; kerfi?: Kerfi[]; taeki?: Taeki[]; olesid?: string[]; senur?: Sena[]; skrad?: Skrad[] | null; stadir?: Stadir; teikning?: string; hluti?: string; hlutar?: number };
 const nyr = () => createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false, storageKey: "ljos-ras" } });
 
 export class Heimatenging {
@@ -58,6 +59,16 @@ export class Heimatenging {
   veljaTakka = (t: Takkaval, sena: string) => this.spyrja({ teg: "velja-takka", takki: `i:${t.takki}`, mynstur: t.mynstur, sena }, 14_000);
   raesaSenu = (sena: string) => this.spyrja({ teg: "sena", sena }, 12_000);
   innstunga = (taeki: string, on: boolean) => this.spyrja({ teg: "innstunga", taeki, on }, 12_000);
+  setjaStadi = (stadir: Record<string, Stadur | null>) => this.spyrja({ teg: "stadir", stadir }, 12_000);
+  /** Teikningin af húsinu kemur dulkóðuð í nokkrum hlutum. Hún er hvergi á vefnum. */
+  saekjaTeikningu = async (utgafa: string): Promise<Teikning> => {
+    const hluti = async (n: number) => {
+      const s = await this.spyrja({ teg: "teikning", utgafa, hluti: n }, 20_000);
+      return { texti: s.hluti ?? "", hlutar: s.hlutar ?? 1 };
+    };
+    const fyrsti = await hluti(0), hinir = await Promise.all(Array.from({ length: fyrsti.hlutar - 1 }, (_, i) => hluti(i + 1)));
+    return JSON.parse([fyrsti, ...hinir].map((h) => h.texti).join("")) as Teikning;
+  };
   paraHue = () => this.spyrja({ teg: "para-hue" }, 105_000);
   loka() { this.lokad = true; void this.c.removeAllChannels(); this.c.realtime.disconnect(); }
 }

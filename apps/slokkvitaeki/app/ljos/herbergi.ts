@@ -1,5 +1,17 @@
 import type { HeimaLjos } from "./ras";
 
+/** Húsið séð ofan frá: myndin, hvar hún liggur í hnitakerfinu og herbergin sem marghyrningar. Kemur frá heimatölvunni. */
+export type Teikning = { mynd: string; rammi: [number, number, number, number]; herbergi: { key: string; nafn: string; p: [number, number][] }[] };
+
+/** Í hvaða herbergi punkturinn er. */
+export function herbergiVid(herbergi: Teikning["herbergi"], x: number, y: number) {
+  return herbergi.find(({ p }) => {
+    let inni = false;
+    for (let i = 0, j = p.length - 1; i < p.length; j = i++) if (p[i][1] > y !== p[j][1] > y && x < ((p[j][0] - p[i][0]) * (y - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) inni = !inni;
+    return inni;
+  });
+}
+
 const einfalt = (nafn?: string) => (nafn ?? "").trim().toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[ðđ]/g, "d").replace(/þ/g, "th").replace(/æ/g, "ae");
 
 // Ágiskun um hvar á teikningunni herbergið er. „living“ og „dining“ eru hlutar stofunnar á teikningunni.
@@ -14,10 +26,15 @@ export function herbergiLykill(nafn?: string): string | undefined {
   return tbl.find(([k]) => n.includes(k))?.[1];
 }
 
+/** Herbergið á teikningunni sem heitið í appinu á við. Stofa og borðstofa eru eitt rými þar. */
+export const rymiHeitis = (nafn?: string) => { const k = herbergiLykill(nafn); return k === "living" || k === "dining" ? "stofa" : k; };
+/** Ljós sem hefur verið fært í annað rými á teikningunni telst þar, þó ljósaappið hafi það enn í gamla herberginu. */
+export const herbergiEftirStad = (room: string | undefined, rymi?: { key: string; nafn: string }) => (rymi && rymi.key !== rymiHeitis(room) ? rymi.nafn : room);
+
 // Rofar og sleðar fara eftir þessu heiti, svo aðeins nákvæmlega sama herbergið er sameinað. Ekki er giskað á orðhluta.
 const HEITI: [string, string[]][] = [
   ["Stofa", ["stofa", "living room", "living", "livingroom"]], ["Borðstofa", ["bordstofa", "dining room", "dining", "diningroom"]],
-  ["Eldhús", ["eldhus", "kitchen"]], ["Anddyri", ["anddyri", "hallway"]], ["Svefnherbergi", ["svefnherbergi", "bedroom"]], ["Bað", ["bad", "badherbergi", "bathroom"]],
+  ["Hol", ["hol", "sjonvarpshol"]], ["Eldhús", ["eldhus", "kitchen"]], ["Anddyri", ["anddyri", "hallway"]], ["Svefnherbergi", ["svefnherbergi", "bedroom"]], ["Bað", ["bad", "badherbergi", "bathroom"]],
   ["Allt húsið", ["allt husid"]],
 ];
 /** Sama heiti þó öppin skrifi það hvort á sinn hátt, svo IKEA- og Hue-ljós í sama herbergi lendi saman. */
