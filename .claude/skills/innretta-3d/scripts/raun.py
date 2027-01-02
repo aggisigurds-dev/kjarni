@@ -77,7 +77,7 @@ def bita(p):
 for k, e in d['ut'].items():
     if k in SLEPPA: continue
     if k not in E: # annar litur en í fyrsta húsinu: sléttur flötur í sama lit
-        lt = k[6:12] if k.startswith('litur_') else 'cccccc'; print('EFNI VANTAR', k); E[k] = (efni(k, lt, .6), 0)
+        lt = str(e.get('litur') or 'cccccc').lstrip('#'); print('EFNI VANTAR', k); E[k] = (efni(k, lt, .6), 0)
     hn, fl = [], []; kulur = []
     for c in bita(e['p']):
         s = {}
