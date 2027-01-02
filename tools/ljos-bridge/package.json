@@ -10,7 +10,7 @@
     "auth": "node --env-file=.env auth.mjs",
     "discover": "node discover.mjs",
     "learn": "node --env-file=.env bridge.mjs --learn",
-    "test": "node --test heimabru.test.mjs",
+    "test": "node --test heimabru.test.mjs tuya.test.mjs luminus.test.mjs",
     "bridge": "node --env-file=.env bridge.mjs"
   },
   "engines": {

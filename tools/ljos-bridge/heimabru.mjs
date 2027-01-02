@@ -9,6 +9,8 @@ import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, readFileSync, renameSync, statSync } from "node:fs";
 import { createServer } from "node:net";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createClient } from "@supabase/supabase-js";
 import { erLykill, hreinnKodi, iTexta, loka, lyklarUr, nyrKodi, opna, PORUN_RAS, svarVidBeidni } from "../../apps/slokkvitaeki/app/ljos/ras.ts";
@@ -16,6 +18,7 @@ import { SUPABASE_KEY, SUPABASE_URL } from "../../apps/slokkvitaeki/app/lib/supa
 import { bunadarskra } from "./bunadarskra.mjs";
 import { hueKerfi } from "./hue.mjs";
 import { ikeaKerfi } from "./ikea.mjs";
+import { luminusKerfi } from "./luminus.mjs";
 import { innanTima, stillingar } from "./sameiginlegt.mjs";
 
 const MAPPA = fileURLToPath(new URL(".", import.meta.url));
@@ -115,7 +118,7 @@ export function afgreidsla(kerfi, nuna = Date.now, hamark = 8000, skra = null, t
     sed.set(m.id, nuna());
     if (m.teg === "breyta") {
       const b = gildBreyting(m.breyting);
-      const ids = Array.isArray(m.ids) ? [...new Set(m.ids.filter((i) => typeof i === "string" && /^[ih]:[\w-]{1,80}$/.test(i)))].slice(0, 100) : [];
+      const ids = Array.isArray(m.ids) ? [...new Set(m.ids.filter((i) => typeof i === "string" && /^[ihl]:[\w-]{1,80}$/.test(i)))].slice(0, 100) : [];
       if (!b || !ids.length) return { teg: "svar", id: m.id, nu: nuna(), ok: false, villa: "Ekkert að breyta" };
       const r = await Promise.allSettled(ids.map(async (i) => {
         const k = kerfi.find((x) => i.startsWith(x.forskeyti) && x.tengt());
@@ -270,7 +273,7 @@ async function adal() {
 
   // Lás: aðeins ein brú í einu á tölvunni.
   await new Promise((ok) => createServer().on("error", () => { console.log("Brúin er þegar í gangi."); process.exit(3); }).listen(8788, "127.0.0.1", ok));
-  const kerfi = [ikeaKerfi(still), hueKerfi(still)];
+  const kerfi = [ikeaKerfi(still), hueKerfi(still), luminusKerfi(join(homedir(), ".kjarni-ljos", "luminus"))];
   for (const k of kerfi) console.log(`${k.heiti}: ${k.tengt() ? await k.listi().then((l) => `${l.length} ljós`, (e) => `næst ekki (${e.message})`) : "ótengt"}`);
   await keyra(lykill, kerfi, bunadarskra(MAPPA + "bunadur.json"), teikningaskra(MAPPA + "teikning.json"));
 }

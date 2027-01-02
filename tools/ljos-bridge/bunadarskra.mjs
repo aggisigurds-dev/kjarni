@@ -31,7 +31,7 @@ export function bunadarskra(slod) {
       const { gildi, villa } = gildSkrad(x);
       if (villa) return { villa };
       // Viðbót við tæki frá stöðinni sem er orðin tóm er tekin af skrá.
-      if (/^[ih]:/.test(gildi.id) && !gildi.herbergi && !gildi.rafhlodugerd && !gildi.athugasemd) return this.eyda(gildi.id);
+      if (/^[ihl]:/.test(gildi.id) && !gildi.herbergi && !gildi.rafhlodugerd && !gildi.athugasemd) return this.eyda(gildi.id);
       const l = listi(), i = l.findIndex((y) => y.id === gildi.id);
       if (i >= 0) return { skrad: geyma(l.with(i, gildi)) };
       // Síminn gefur nýju tæki auðkenni, svo endurtekin vistun eftir týnt svar býr ekki til tvö eins.

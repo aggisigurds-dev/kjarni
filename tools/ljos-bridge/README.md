@@ -6,7 +6,7 @@ Heimatölvan (eða Raspberry Pi) tengir ljósakerfin við `kjarni.vercel.app/ljo
 |---|---|---|
 | IKEA Dirigera | beint á heimanetinu (`ikea.mjs`) | `npm run auth`, ýta á takkann undir stöðinni |
 | Philips Hue | beint á heimanetinu (`hue.mjs`) | „Tengja Hue“ á /ljos, ýta á takkann ofan á brúnni |
-| Luminus (Tuya) | **ótengt** | þarf `local key` tækjanna, sjá neðst |
+| Luminus (Tuya) | beint á heimanetinu (`luminus.mjs`, `tuya.mjs`) | lyklar sóttir einu sinni úr Smart Life, sjá neðst |
 
 **Tölvan hringir sjálf út** og talar við símann um Supabase Realtime. Ekkert er opnað inn á heimanetið og hvorki þarf
 göng (tunnel) né lykla í Vercel. Skeytin eru dulkóðuð (AES-GCM) með heimilislykli sem er aðeins í `.env` hér og í tækjunum
@@ -44,12 +44,19 @@ Flipinn „Búnaður“ á /ljos sýnir allt sem er ekki ljós: fjarstýringar, 
 
 ## Luminus
 
-Luminus-appið er Tuya-app með eigin notendagrunn, svo ekki er hægt að sækja lyklana úr því beint. Tækin þarf að færa í
-Smart Life-appið fyrst. Óprófað.
+Borðarnir eru Tuya-tæki og tala við brúna beint á heimanetinu (útgáfa 3.5, TCP 6668), án skýs. Þeir þurfa að vera í
+Smart Life-appinu þegar lyklarnir eru sóttir. Eftir það þarf appið ekki, en það virkar áfram.
+
+- Lyklarnir eru í `~/.kjarni-ljos/luminus/lyklar.json`, aldrei í repóinu og aldrei prentaðir. Sé borði settur upp á nýtt
+  í appinu fær hann nýjan lykil og þá þarf að sækja þá aftur.
+- Brúin finnur borðana sjálf: hún leitar að opinni gátt á netinu og aðeins réttur borði svarar með sínum lykli. Ný
+  IP-tala skiptir því engu. Síðasta tala er geymd í `stadir.json` við hlið lyklanna.
+- Birta og litur eru lesin úr gildi 24 en skrifuð í gildi 61 („paint_colour_data“). Hvítt er mælt á borðunum
+  (02.01.2027). Litur er eftir lýsingu Tuya og er ÓMÆLDUR á borðunum sjálfum.
 
 ## Próf
 
-`npm test` — dulkóðun, pörun, endurteknar og úreltar skipanir, gervi-Hue-brú, búnaðarskrá.
+`npm test` — dulkóðun, pörun, endurteknar og úreltar skipanir, gervi-Hue-brú, gervi-Luminus-borðar, búnaðarskrá.
 
 ## Eldri leið: HTTP-brú og göng
 

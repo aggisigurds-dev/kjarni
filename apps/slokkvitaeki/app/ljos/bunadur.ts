@@ -24,13 +24,13 @@ export type Taeki = {
   /** Aðeins á innstungum sem hægt er að kveikja og slökkva á. */
   kveikt?: boolean;
 };
-/** Það sem er skráð í höndunum: heilt tæki (m:) eða viðbót við tæki sem stöðin þekkir (i: og h:). */
+/** Það sem er skráð í höndunum: heilt tæki (m:) eða viðbót við tæki sem stöðin þekkir (i:, h: og l:). */
 export type Skrad = { id: string; nafn: string; tegund: Tegund; kerfi: string; herbergi: string; rafhlodugerd: string; athugasemd: string };
 export type Lina = Taeki & { athugasemd: string; handskrad: boolean; sest: boolean; fraStod?: Taeki };
 
 export const LENGD = { nafn: 60, kerfi: 30, herbergi: 40, rafhlodugerd: 30, athugasemd: 300 } as const;
 export const HAMARK_SKRAD = 200;
-const ID = /^[ihm]:[\w-]{1,80}$/;
+const ID = /^[ihlm]:[\w-]{1,80}$/;
 
 /** Skilar hreinsaðri skráningu eða ástæðunni fyrir því að henni er hafnað. Ekkert er stytt þegjandi. */
 export function gildSkrad(x: unknown): { gildi: Skrad; villa?: undefined } | { villa: string; gildi?: undefined } {

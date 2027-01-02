@@ -5,7 +5,7 @@ import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { erLykill, hreinnKodi, iTexta, loka, lyklarUr, nyPorun, nyrKodi, opna, opnaPorun, sonnun, svarVidBeidni } from "../../apps/slokkvitaeki/app/ljos/ras.ts";
-import { athygli, flokka, gildSkrad, sameina, upptalning } from "../../apps/slokkvitaeki/app/ljos/bunadur.ts";
+import { athygli, flokka, gildirStadir, gildSkrad, sameina, upptalning } from "../../apps/slokkvitaeki/app/ljos/bunadur.ts";
 import { herbergiEftirStad, herbergiLykill, herbergiVid, herbergjalisti } from "../../apps/slokkvitaeki/app/ljos/herbergi.ts";
 import { bunadarskra } from "./bunadarskra.mjs";
 import { afgreidsla, gildBreyting, teikningaskra } from "./heimabru.mjs";
@@ -144,6 +144,15 @@ test("Hue: pörun, ljós, litir og önnur brú fær ekki lykilinn", async (t) =>
   id = "AAAAAAAAAAAAAAAA"; slodir.length = 0;
   await assert.rejects(hueKerfi(still, finna).listi(), /Önnur Hue-brú/);
   assert.ok(slodir.every((s) => !s.includes("profunarlykill")));
+});
+
+test("þriðja kerfið, Luminus, er með í lestri, skipunum, stöðum á teikningu og skráningu", async () => {
+  const t = 1_800_000_000_000, l = gervi("Luminus", "l:"), sv = afgreidsla([gervi("IKEA", "i:"), l], () => t);
+  assert.deepEqual((await sv({ teg: "lesa", id: "1" })).kerfi.map((k) => k.heiti), ["IKEA", "Luminus"]);
+  assert.equal((await sv({ teg: "breyta", id: "2", nu: t, ids: ["l:bf12ab"], breyting: { bri: 1 } })).ok, true);
+  assert.deepEqual(l.kall, [["bf12ab", { bri: 1, on: true }]]);
+  assert.deepEqual(gildirStadir({ "l:bf12ab": { x: 1, y: 2 } }), { "l:bf12ab": { x: 1, y: 2 } });
+  assert.equal(gildSkrad({ id: "l:bf12ab", nafn: "Borði", tegund: "lengja" }).villa, undefined);
 });
 
 test("litir fram og til baka", () => {
