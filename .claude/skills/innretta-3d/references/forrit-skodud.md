@@ -15,7 +15,7 @@ repós og staða hverrar sýnisíðu. Vélin heima er fjögurra kjarna, 16 GB og
 | benrugg/AI-Render | Blender-mynd í gegnum Stable Diffusion | Annaðhvort greidd þjónusta eða skjákort heima |
 | KunalMGupta/interioragent | Gervigreind raðar í herbergi eftir texta | Þarf OpenAI-lykil. Húsgagnasafnið er aðeins til rannsókna (CC BY-NC). Við erum þegar með íbúðina |
 | kakajan/blenderAI | Spjall við gervigreind inni í Blender | Lotan skrifar þegar í Blender beint |
-| grebtsew/FloorplanToBlender3d | Veggir lesnir sjálfkrafa af grunnmynd | Óþarft hér, veggirnir eru komnir í réttum málum |
+| grebtsew/FloorplanToBlender3d | Veggir lesnir sjálfkrafa af grunnmynd | **Keyrt 05.10.2026** á okkar teikningum (Charlize #863): heldur aðeins stærstu útlínunni, og texti og húsgögn verða veggir |
 | CreativeDesigner3D/home_builder og safnið með | Skápar og veggir eftir málum í Blender | Hætt: gert fyrir Blender 2.93 og 3, við erum á 5.2 |
 | agmmnn/awesome-blender | Listi yfir viðbætur og söfn | Gagnlegur til að leita í |
 
