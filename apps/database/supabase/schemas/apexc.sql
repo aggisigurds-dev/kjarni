@@ -194,6 +194,27 @@ begin
 end
 $$;
 
+-- Ein breyting á uppröðun, ósk eða vali, sameinuð við það sem stendur: tvö tæki geta þá ekki skrifað hvort yfir annað.
+-- Aðeins nefndir lyklar breytast og null tekur lykil út. Reglurnar á töflunni gilda (security invoker).
+create or replace function public.apexc_hus3d_breyta(verk text, breyting jsonb)
+returns setof text
+language sql
+volatile
+security invoker
+set search_path = ''
+as $$
+  update public.apexc_verk v
+  set hus3d_stada = v.hus3d_stada || (
+    select coalesce(jsonb_object_agg(g.key, jsonb_strip_nulls(coalesce(v.hus3d_stada -> g.key, '{}') || g.value)), '{}')
+    from jsonb_each(breyting) g
+    where g.key in ('innbu', 'oskir', 'val') and jsonb_typeof(g.value) = 'object'
+  )
+  where v.id = verk and v.skuffa = (select public.apexc_skuffa()) and not v.eytt
+  returning v.id
+$$;
+revoke all on function public.apexc_hus3d_breyta(text, jsonb) from public;
+grant execute on function public.apexc_hus3d_breyta(text, jsonb) to anon, authenticated;
+
 create or replace trigger apexc_verk_stimpill before update on public.apexc_verk for each row execute function public.apexc_stimpill();
 create or replace trigger apexc_efni_stimpill before update on public.apexc_efni for each row execute function public.apexc_stimpill();
 create or replace trigger apexc_uppskriftir_stimpill before update on public.apexc_uppskriftir for each row execute function public.apexc_stimpill();

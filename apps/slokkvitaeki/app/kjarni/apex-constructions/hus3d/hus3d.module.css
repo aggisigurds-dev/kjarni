@@ -74,4 +74,5 @@
  .valinn{gap:7px;padding:9px 11px}.valinn span{font-size:13.5px}
  .hnappar{flex-wrap:nowrap}.hnappar button{padding:0 11px;font-size:14.5px}.hnappar button:not([aria-label])>svg{display:none}
 }
+@media(max-width:389px){.hnappar{flex-wrap:wrap}}
 @media print{.grind{display:none}}

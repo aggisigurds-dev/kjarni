@@ -57,6 +57,8 @@ export class Sena {
   private maelir = false;
   private valid: string | null = null;
   private syn: Syn = { snu: 0.5, halla: 0.72, fjarl: 20, x: 0, y: 0, z: 0 };
+  /** Notandinn hefur sjálfur fært sjónarhornið: það stendur þótt myndin breyti um stærð. */
+  private hreyfd = false;
   private inni = { x: 0, z: 0, snu: 0, halla: -0.06 };
   private rammi = 0;
   private hreyfing = 0;
@@ -119,7 +121,7 @@ export class Sena {
     if (nytt) { this.smidaFast(); this.setjaSol(); }
     this.smidaVeggi();
     this.innbu.visible = this.syna.husgogn && utgafa === "idag";
-    if (nytt) this.stilla(this.heildarsyn());
+    if (nytt) { this.hreyfd = false; this.stilla(this.heildarsyn()); }
     this.merkja();
     this.skuggar();
   }
@@ -243,6 +245,11 @@ export class Sena {
     const adrir = [...this.smidad].filter(([i]) => i !== id).map(([, s]) => stadarkassi(s.h, VORUR[s.h.t]));
     return leggjaAd(h, VORUR[h.t], [...this.butar, ...adrir]);
   }
+  /** Staður innan hússins og svalanna, svo hlutur týnist ekki langt úti. */
+  innan(x: number, z: number): Punktur {
+    const hus = this.hus!, r = [hus.plata, ...(hus.svalir ?? []).map((s) => s.r)], mork = (k: number) => [Math.min(...r.map((q) => q[k])), Math.max(...r.map((q) => q[k + 2]))], [a, b] = mork(0), [c, d] = mork(1);
+    return [Math.min(b, Math.max(a, x)), Math.min(d, Math.max(c, z))];
+  }
   /** Staðurinn sem nýr hlutur lendir á: miðja myndarinnar, innan húss. */
   lending(): Punktur {
     const [x0, z0, x1, z1] = this.hus!.plata, i = this.inni, k = Math.cos(i.snu) * 2, q = Math.sin(i.snu) * 2;
@@ -340,6 +347,7 @@ export class Sena {
 
   setjaHam(h: Hamur, stadur?: [number, number, number?]) {
     this.hamur = h;
+    this.hreyfd = false;
     cancelAnimationFrame(this.hreyfing);
     this.auga.fov = h === "inni" ? SYN_INNI : SYN;
     this.auga.updateProjectionMatrix();
@@ -359,6 +367,7 @@ export class Sena {
     const [x, z] = midja(h);
     if (this.hamur === "inni") return this.setjaHam("inni", [x, z, this.inni.snu]);
     const b = Math.max(...h.p.map((q) => q[0])) - Math.min(...h.p.map((q) => q[0])), d = Math.max(...h.p.map((q) => q[1])) - Math.min(...h.p.map((q) => q[1]));
+    this.hreyfd = true;
     this.fljuga({ ...this.syn, x, y: 0, z, fjarl: (Math.hypot(b, d) * 0.75) / Math.tan(((SYN / 2) * Math.PI) / 180) / Math.min(1, this.hlutfall()) });
   }
   private hlutfall() { return (this.strigi.clientWidth || 1) / (this.strigi.clientHeight || 1); }
@@ -438,7 +447,7 @@ export class Sena {
     this.auga.aspect = w / h;
     this.auga.updateProjectionMatrix();
     for (const m of this.merki) m.br = 0;
-    if (this.hus && this.hamur !== "inni" && !this.smidad.has(this.valid ?? "")) this.syn = this.heildarsyn();
+    if (this.hus && this.hamur !== "inni" && !this.hreyfd && !this.smidad.has(this.valid ?? "")) this.syn = this.heildarsyn();
     this.teikna();
   }
 
@@ -470,6 +479,7 @@ export class Sena {
     c.addEventListener("pointermove", (e) => this.faera(e), o);
     c.addEventListener("pointerup", (e) => this.upp(e), o);
     c.addEventListener("pointercancel", (e) => this.upp(e), o);
+    c.addEventListener("webglcontextrestored", () => this.skuggar(), o); // skjákortið sleppti myndinni: teiknuð aftur
     c.addEventListener("contextmenu", (e) => e.preventDefault(), o);
     c.addEventListener("wheel", (e) => {
       if (this.hamur === "inni") return;
@@ -479,11 +489,13 @@ export class Sena {
   }
   private staekka(k: number) {
     cancelAnimationFrame(this.hreyfing);
+    this.hreyfd = true;
     this.stilla({ ...this.syn, fjarl: Math.min(60, Math.max(2.2, this.syn.fjarl * k)) });
   }
-  staekkaUmTakka(inn: boolean) { if (this.hamur !== "inni") this.fljuga({ ...this.syn, fjarl: Math.min(60, Math.max(2.2, this.syn.fjarl * (inn ? 0.72 : 1.39))) }, 250); }
+  staekkaUmTakka(inn: boolean) { this.hreyfd = true; if (this.hamur !== "inni") this.fljuga({ ...this.syn, fjarl: Math.min(60, Math.max(2.2, this.syn.fjarl * (inn ? 0.72 : 1.39))) }, 250); }
   private hlidra(dx: number, dy: number) {
     const s = this.syn, k = (2 * s.fjarl * Math.tan(((SYN / 2) * Math.PI) / 180)) / (this.strigi.clientHeight || 1), c = Math.cos(s.snu), n = Math.sin(s.snu), f = dy * k / Math.max(0.45, Math.cos(s.halla));
+    this.hreyfd = true;
     this.stilla({ ...s, x: s.x - dx * k * c - f * n, z: s.z + dx * k * n - f * c });
   }
   private nidur(e: PointerEvent) {
@@ -524,7 +536,8 @@ export class Sena {
       const p = this.aGolfi(e), s = this.smidad.get(this.drag.id);
       if (!p || !s) return;
       const rada = (n: number) => Math.round(n * 50) / 50;
-      s.h = this.drag.h = this.leggja({ ...this.drag.fyrir, x: rada(p[0] + this.drag.dx), z: rada(p[1] + this.drag.dz) }, this.drag.id);
+      const [x, z] = this.innan(rada(p[0] + this.drag.dx), rada(p[1] + this.drag.dz));
+      s.h = this.drag.h = this.leggja({ ...this.drag.fyrir, x, z }, this.drag.id);
       this.stadsetja(s);
       this.bod.dregid(s.h);
       this.ramma();
@@ -534,7 +547,7 @@ export class Sena {
       this.inni.halla = Math.max(-1.2, Math.min(1.1, this.inni.halla + dy * 0.0036));
       this.teikna();
     } else if (this.hamur === "ofan" || sn.takki || sn.skift) this.hlidra(dx, dy);
-    else this.stilla({ ...this.syn, snu: this.syn.snu - dx * 0.006, halla: Math.min(1.45, Math.max(0.02, this.syn.halla - dy * 0.005)) });
+    else { this.hreyfd = true; this.stilla({ ...this.syn, snu: this.syn.snu - dx * 0.006, halla: Math.min(1.45, Math.max(0.02, this.syn.halla - dy * 0.005)) }); }
   }
   private upp(e: PointerEvent) {
     const sn = this.snerting;

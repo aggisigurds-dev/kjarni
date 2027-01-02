@@ -4,8 +4,9 @@ import { ArrowLeft, Box, Building2, LayoutDashboard, Link2, ListChecks, Plus, Sh
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Merki } from "./hlutar";
+import { erHus } from "./hus3d/rumfraedi";
 import { baeta as baetaRod, breyta as breytaRod, bordId, LYKILL_MYNSTUR, lesaBord, saekjaAllt, stofnaVerk, type Tafla, type Toflur } from "./lib/gagnalag";
-import { Geymir } from "./lib/geymir";
+import { Geymir, type Breyting } from "./lib/geymir";
 import { reikna, type Gogn } from "./lib/reikna";
 import { idag as iDag } from "./lib/tolur";
 import { ApexcSamhengi, FLIPAR, type Flipi, type Samhengi } from "./samhengi";
@@ -17,7 +18,7 @@ import Thrividd from "./Thrividd";
 import Verklidir from "./Verklidir";
 import Yfirlit from "./Yfirlit";
 
-const GEYMSLA = "apexc-lykill", LYKILL_I_SLOD = /[#&]k=([A-Za-z0-9_-]{32,128})/;
+const GAMLA_LENID = "slokkvitaeki.vercel.app", GEYMSLA = "apexc-lykill", LYKILL_I_SLOD = /[#&]k=([A-Za-z0-9_-]{32,128})/;
 const TAKN = { yfirlit: LayoutDashboard, lidir: ListChecks, efni: ShoppingCart, birgjar: Tags, husid: Building2, thrividd: Box } as const;
 const SKJAR = { yfirlit: Yfirlit, lidir: Verklidir, efni: Efnislisti, birgjar: Birgjar, husid: Husid, thrividd: Thrividd } as const;
 
@@ -69,6 +70,12 @@ export default function ApexcClient() {
   const vistad = useCallback((um: string, v: string | null, texti: string) => setVillubod((x) => (v ? { um, texti } : x?.um === um ? null : x)), []);
 
   useEffect(() => {
+    // Lykillinn býr í vafranum á einu léni. Gamla lénið færir hann með sér á það rétta, svo tækið haldist tengt.
+    if (location.hostname === GAMLA_LENID) {
+      const k = lesaLykil();
+      location.replace(`https://kjarni.vercel.app${location.pathname}${location.search}${k ? `#k=${k}` : ""}`);
+      return;
+    }
     setLykill(lesaLykil());
     setSlod(lesaSlod());
     const til = () => setSlod(lesaSlod());
@@ -118,14 +125,14 @@ export default function ApexcClient() {
     window.scrollTo(0, 0);
   }, []);
   const veljaVerk = (id: string) => {
-    const f: Flipi = geymir.stada.allt?.verk.find((v) => v.id === id)?.hus3d ? "thrividd" : "yfirlit";
+    const f: Flipi = erHus(geymir.stada.allt?.verk.find((v) => v.id === id)?.hus3d) ? "thrividd" : "yfirlit";
     history.pushState(null, "", `${location.pathname}?verk=${encodeURIComponent(id)}${f === "yfirlit" ? "" : `&flipi=${f}`}`);
     setSlod({ flipi: f, verk: id });
   };
 
-  const breyta = useCallback(async <T extends Tafla>(t: T, id: string, b: Partial<Toflur[T]> & { eytt?: boolean }): Promise<boolean> => {
+  const breyta = useCallback(async <T extends Tafla>(t: T, id: string, b: Breyting<T>): Promise<boolean> => {
     const v = await geymir.breyta(t, id, b);
-    vistad(`${t}:${id}`, v, `${v}. Athugaðu töluna og reyndu aftur.`);
+    vistad(`${t}:${id}`, v, `${v}. ${b.hus3d_breyting ? "Reyndu" : "Athugaðu töluna og reyndu"} aftur.`);
     return !v;
   }, [geymir, vistad]);
   const baeta = useCallback(async <T extends Tafla>(t: T, rod: Partial<Toflur[T]>): Promise<Toflur[T] | null> => {
@@ -142,7 +149,7 @@ export default function ApexcClient() {
   }, [lykill, allt, verk, dagur, breyta, baeta, fara, hluti, segja]);
 
   // Þrívíddin er aðeins til í verkum sem eiga teiknað hús.
-  const flipar = FLIPAR.filter((f) => f.id !== "thrividd" || verk?.hus3d), flipi = flipar.some((f) => f.id === slod.flipi) ? slod.flipi : "yfirlit";
+  const flipar = FLIPAR.filter((f) => f.id !== "thrividd" || erHus(verk?.hus3d)), flipi = flipar.some((f) => f.id === slod.flipi) ? slod.flipi : "yfirlit";
   const Skjar = SKJAR[flipi];
   const deila = async () => {
     try {

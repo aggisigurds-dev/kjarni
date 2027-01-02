@@ -1,11 +1,43 @@
 // Reikningurinn á bak við þrívíddina, án three.js svo hægt sé að prófa hann.
-import type { Ferningur, Herbergi, Hlutur, Husgrunnur, Husstada, Punktur, Utgafa, Veggur3d } from "./gerdir";
+import type { Ferningur, Herbergi, Hlutur, Husbreyting, Husgrunnur, Husstada, Punktur, Utgafa, Veggur3d } from "./gerdir";
 
 /** Stærð vöru á gólfi. `umgjord` = dýptin með stólunum í kring. */
 export interface Staerd {
   b: number;
   d: number;
   umgjord?: number;
+}
+
+const tolur = (x: unknown, n: number) => Array.isArray(x) && x.length === n && x.every(Number.isFinite);
+/** Er þetta hús sem hægt er að teikna? Gallað hús á ekki að fella síðuna. */
+export function erHus(h: unknown): h is Husgrunnur {
+  try {
+    const x = h as Husgrunnur;
+    return Number.isFinite(x.lofthaed) && Number.isFinite(x.nordur) && tolur(x.plata, 4)
+      && x.veggir.every((v) => tolur(v.r, 4) && (v.op ?? []).every((o) => [o.a, o.b, o.n, o.e].every(Number.isFinite)))
+      && x.herbergi.every((q) => !!q.id && q.p.length > 2 && q.p.every((p) => tolur(p, 2)))
+      && (x.svalir ?? []).every((q) => tolur(q.r, 4) && q.handrid.every((l) => tolur(l, 4)))
+      && (x.mallinur ?? []).every((l) => tolur(l, 4))
+      && (x.valkostir ?? []).every((v) => !!v.id && v.kostir.length > 0);
+  } catch {
+    return false;
+  }
+}
+
+type Greinar = Record<string, Record<string, unknown>>;
+/** Sama sameining og `apexc_hus3d_breyta` í gagnagrunninum: aðeins nefndir lyklar breytast, null tekur lykil út. */
+export function sameina(stada: Husstada, b: Husbreyting): Husstada {
+  const ut = { ...stada } as Greinar;
+  for (const [g, breyttir] of Object.entries(b as Greinar)) {
+    const nu = Object.fromEntries(Object.entries({ ...ut[g], ...breyttir }).filter(([, x]) => x !== null));
+    if (Object.keys(nu).length) ut[g] = nu; else delete ut[g];
+  }
+  return ut as Husstada;
+}
+/** Breytingin sem tekur `b` til baka. Snertir aðeins sömu lykla, svo það sem annað tæki skráði á meðan stendur. */
+export function andhverfa(stada: Husstada, b: Husbreyting): Husbreyting {
+  const s = stada as Greinar;
+  return Object.fromEntries(Object.entries(b as Greinar).map(([g, l]) => [g, Object.fromEntries(Object.keys(l).map((k) => [k, s[g]?.[k] ?? null]))]));
 }
 
 export function flatarmal(p: Punktur[]): number {

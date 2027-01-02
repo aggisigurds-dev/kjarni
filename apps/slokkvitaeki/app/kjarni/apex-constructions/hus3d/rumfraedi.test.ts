@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Husgrunnur, Husstada } from "./gerdir";
-import { bilTilHlida, flatarmal, leggjaAd, midja, radad, snyrta, stadarkassi, valNu, veggbutar, veggirNu } from "./rumfraedi";
+import { andhverfa, bilTilHlida, erHus, flatarmal, leggjaAd, midja, radad, sameina, snyrta, stadarkassi, valNu, veggbutar, veggirNu } from "./rumfraedi";
 import { VORUR } from "./vorur";
 
 const HUS: Husgrunnur = {
@@ -20,6 +20,24 @@ const HUS: Husgrunnur = {
 const thekkt = (t: string) => t in VORUR;
 const nalaegt = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-9, `${a} ≠ ${b}`);
 
+test("breyting snertir aðeins sína lykla og null tekur lykil út", () => {
+  const s: Husstada = { oskir: { o1: { texti: "a", herb: "a", skrad: "1" } }, innbu: { g1: { burt: true } } };
+  const ny = sameina(s, { innbu: { h1: { t: "pax100", x: 1, z: 1, r: 0 }, g1: null } });
+  assert.deepEqual(ny, { oskir: s.oskir, innbu: { h1: { t: "pax100", x: 1, z: 1, r: 0 } } });
+  assert.deepEqual(sameina(ny, { innbu: { h1: null } }), { oskir: s.oskir });
+  assert.deepEqual(s.innbu, { g1: { burt: true } });
+});
+test("afturköllun skilar fyrri stöðu en heldur því sem annað tæki skráði á meðan", () => {
+  const s: Husstada = { val: { skil: "med" } }, b = { val: { skil: "an" }, innbu: { h1: { t: "pax100", x: 1, z: 1, r: 0 } } };
+  const til = andhverfa(s, b);
+  assert.deepEqual(sameina(sameina(s, b), til), s);
+  const fraHinu = { oskir: { o9: { texti: "frá hinu tækinu", herb: "a", skrad: "2" } } };
+  assert.deepEqual(sameina(sameina(sameina(s, b), fraHinu), til), { ...s, ...fraHinu });
+});
+test("gallað hús er ekki teiknað", () => {
+  assert.ok(erHus(HUS));
+  for (const h of [null, undefined, {}, [], "hus", { ...HUS, plata: [0, 0, 6] }, { ...HUS, lofthaed: "2.5" }, { ...HUS, veggir: [{ r: [0, 0, null, 1] }] }, { ...HUS, valkostir: [{ id: "x", heiti: "X", kostir: [] }] }, { ...HUS, valkostir: {} }]) assert.equal(erHus(h), false, JSON.stringify(h));
+});
 test("flatarmál og miðja herbergis", () => {
   nalaegt(flatarmal(HUS.herbergi[0].p), 2.7 * 3.6);
   assert.deepEqual(midja(HUS.herbergi[0]).map((x) => Math.round(x * 100) / 100), [1.55, 2]);

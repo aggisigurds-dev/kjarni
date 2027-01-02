@@ -91,3 +91,5 @@ export interface Husstada {
   oskir?: Record<string, Osk>;
   val?: Record<string, string>;
 }
+/** Breyting á stöðunni: aðeins lyklarnir sem breytast, null tekur lykil út. Gagnagrunnurinn sameinar hana við það sem stendur. */
+export type Husbreyting = { [G in keyof Husstada]?: { [id: string]: NonNullable<Husstada[G]>[string] | null } };

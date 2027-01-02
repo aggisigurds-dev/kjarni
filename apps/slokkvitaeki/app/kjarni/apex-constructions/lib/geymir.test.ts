@@ -96,3 +96,19 @@ test("ný röð birtist þegar hún er vistuð, og ekki falli hún", async () =>
   assert.match((await b).villa!, /samband/);
   assert.equal(g.stada.allt!.birgjar.length, 1);
 });
+
+test("breytingar á húsinu sameinast eftir lyklum, og sú sem bregst fer ein til baka", async () => {
+  const { g, svara, byrja } = bekkur();
+  await byrja();
+  const stada = () => (g.stada.allt!.verk[0] as { hus3d_stada?: unknown }).hus3d_stada;
+  const osk = { texti: "a", herb: "a", skrad: "1" };
+  const a = g.breyta("verk", "v", { hus3d_breyting: { oskir: { o1: osk } } }), b = g.breyta("verk", "v", { hus3d_breyting: { val: { skil: "an" } } });
+  assert.deepEqual(stada(), { oskir: { o1: osk }, val: { skil: "an" } });
+  assert.equal("hus3d_breyting" in g.stada.allt!.verk[0], false);
+  await tif();
+  await svara("breyta", false);
+  assert.deepEqual(stada(), { val: { skil: "an" } });
+  await svara("breyta");
+  assert.match((await a)!, /samband/);
+  assert.equal(await b, null);
+});

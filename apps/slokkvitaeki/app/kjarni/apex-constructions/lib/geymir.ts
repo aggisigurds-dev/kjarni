@@ -3,9 +3,12 @@
 // - Ein vistun í einu á hverja röð, svo tvær breytingar á sama lið geti ekki lent í öfugri röð.
 // - Bregðist vistun fer aðeins sá reitur til baka. Það sem vistaðist á sömu röð stendur.
 // - Endurlestur sem lagði af stað áður en vistun byrjaði eða kláraðist er eldri en skjárinn: honum er hent og lesið aftur.
+import type { Husbreyting, Husstada } from "../hus3d/gerdir";
+import { sameina } from "../hus3d/rumfraedi";
 import type { Allt, Tafla, Toflur } from "./gagnalag";
 
-export type Breyting<T extends Tafla = Tafla> = Partial<Toflur[T]> & { eytt?: boolean };
+/** `hus3d_breyting`: aðeins lyklarnir sem breytast í `hus3d_stada`, svo tvö tæki skrifi ekki hvort yfir annað. */
+export type Breyting<T extends Tafla = Tafla> = Partial<Toflur[T]> & { eytt?: boolean; hus3d_breyting?: Husbreyting };
 export interface Adgangur {
   saekja(): Promise<Allt>;
   breyta<T extends Tafla>(t: T, id: string, b: Breyting<T>): Promise<void>;
@@ -24,9 +27,9 @@ export interface Stada {
 }
 interface Bid { t: Tafla; id: string; b: Breyting }
 
-function leggja(a: Allt, { t, id, b }: Bid): Allt {
-  const rodir = a[t] as { id: string }[];
-  return { ...a, [t]: b.eytt ? rodir.filter((r) => r.id !== id) : rodir.map((r) => (r.id === id ? { ...r, ...b } : r)) } as Allt;
+function leggja(a: Allt, { t, id, b: { hus3d_breyting: h, ...b } }: Bid): Allt {
+  const rodir = a[t] as { id: string; hus3d_stada?: Husstada }[];
+  return { ...a, [t]: b.eytt ? rodir.filter((r) => r.id !== id) : rodir.map((r) => (r.id === id ? { ...r, ...b, ...(h ? { hus3d_stada: sameina(r.hus3d_stada ?? {}, h) } : {}) } : r)) } as Allt;
 }
 const bodin = (e: unknown) => (e instanceof Error ? e.message : String(e));
 

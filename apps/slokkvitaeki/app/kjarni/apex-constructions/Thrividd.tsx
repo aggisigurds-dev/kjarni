@@ -1,10 +1,10 @@
 "use client";
 
 import { Armchair, Check, Copy, Minus, Plus, RotateCw, Ruler, Trash2, Undo2, X } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Component, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { saekjaThree } from "../turbopaint/lib/board/three-hleda";
-import type { Hlutur, Husstada, Osk, Utgafa } from "./hus3d/gerdir";
-import { bilTilHlida, breidd, flatarmal, radad, snyrta, stadarkassi, valNu, veggbutar, veggirNu } from "./hus3d/rumfraedi";
+import type { Hlutur, Husbreyting, Husgrunnur, Husstada, Osk, Utgafa } from "./hus3d/gerdir";
+import { andhverfa, bilTilHlida, breidd, flatarmal, radad, snyrta, stadarkassi, valNu, veggbutar, veggirNu } from "./hus3d/rumfraedi";
 import { Sena, type Hamur } from "./hus3d/sena";
 import { VORUR } from "./hus3d/vorur";
 import { useApexc } from "./samhengi";
@@ -12,15 +12,26 @@ import h3 from "./hus3d/hus3d.module.css";
 import s from "./apexc.module.css";
 
 const HAMIR: [Hamur, string][] = [["yfirlit", "Yfirlit"], ["ofan", "Ofan frá"], ["inni", "Ganga inn"]];
+const FLIPAR3D = [["herbergi", "Herbergi"], ["rada", "Raða inn"], ["oskir", "Óskir"]] as const;
 const ALLT_HUSID = "annad";
 const cm = (n: number) => Math.round(n * 100);
 const m2 = (n: number) => n.toFixed(1).replace(".", ",") + " m²";
 const nyttId = (f: string) => f + Math.random().toString(36).slice(2, 10);
 const thekkt = (t: string) => t in VORUR;
 
-export default function Thrividd() {
+/** Falli teikningin stendur restin af síðunni. */
+class Villumork extends Component<{ children: ReactNode }, { fell: boolean }> {
+  state = { fell: false };
+  static getDerivedStateFromError() { return { fell: true }; }
+  render() { return this.state.fell ? <p className={`${s.kort} ${s.kortEfni}`} role="alert">Þrívíddin af þessu húsi opnaðist ekki. Hinir fliparnir virka áfram.</p> : this.props.children; }
+}
+export default function Thrividd() { return <Villumork><Husmynd /></Villumork>; }
+
+function Husmynd() {
   const { verk, breyta, segja } = useApexc();
-  const hus = verk.hus3d!, stada: Husstada = useMemo(() => verk.hus3d_stada ?? {}, [verk.hus3d_stada]);
+  // Endurlestur skilar sama húsi sem nýjum hlut. Borið saman eftir innihaldi svo sjónarhornið standi.
+  const husTexti = useMemo(() => JSON.stringify(verk.hus3d), [verk.hus3d]), hus = useMemo(() => JSON.parse(husTexti) as Husgrunnur, [husTexti]);
+  const stada: Husstada = useMemo(() => verk.hus3d_stada ?? {}, [verk.hus3d_stada]);
   const strigi = useRef<HTMLCanvasElement>(null), merki = useRef<HTMLDivElement>(null), attaviti = useRef<HTMLDivElement>(null), svid = useRef<HTMLDivElement>(null), oskreitur = useRef<HTMLTextAreaElement>(null);
   const [sena, setSena] = useState<Sena | null>(null), [villa, setVilla] = useState("");
   const [hamur, setHamur] = useState<Hamur>("yfirlit"), [utgafa, setUtgafa] = useState<Utgafa>("idag");
@@ -28,31 +39,36 @@ export default function Thrividd() {
   const [valid, setValid] = useState<string | null>(null), [dregid, setDregid] = useState<Hlutur | null>(null);
   const [flipi, setFlipi] = useState<"herbergi" | "rada" | "oskir">("herbergi"), [opid, setOpid] = useState<string | null>(null);
   const [osk, setOsk] = useState(""), [oskHerb, setOskHerb] = useState(hus.herbergi[0]?.id ?? ALLT_HUSID);
-  const [saga, setSaga] = useState<Husstada[]>([]);
+  const [saga, setSaga] = useState<Husbreyting[]>([]);
+  /** Hlutur á ferð með örvalyklunum. Vistast einu sinni, þegar lyklinum er sleppt. */
+  const [yta, setYta] = useState<{ id: string; h: Hlutur } | null>(null);
 
   const val = useMemo(() => valNu(hus, stada), [hus, stada]);
-  const innbu = useMemo(() => radad(hus, stada, thekkt), [hus, stada]);
+  const innbu = useMemo(() => { const i = radad(hus, stada, thekkt); return yta && i[yta.id] ? { ...i, [yta.id]: yta.h } : i; }, [hus, stada, yta]);
   const butar = useMemo(() => veggbutar(veggirNu(hus, utgafa, val)), [hus, utgafa, val]);
   const oskir = useMemo(() => Object.entries(stada.oskir ?? {}).sort((a, b) => String(a[1].skrad).localeCompare(String(b[1].skrad))), [stada]);
   const fjoldi = useMemo(() => oskir.reduce<Record<string, number>>((f, [, o]) => (o.gert ? f : { ...f, [o.herb]: (f[o.herb] ?? 0) + 1 }), {}), [oskir]);
   const tvaerUtgafur = hus.veggir.some((v) => v.utgafa);
 
-  /** Ein breyting á stöðunni. Fyrri staða geymist svo hægt sé að afturkalla. */
-  const vista = useCallback((ny: Husstada, rekja = true) => {
-    if (rekja) setSaga((x) => [...x.slice(-39), stada]);
-    void breyta("verk", verk.id, { hus3d_stada: ny });
+  /** Ein breyting á stöðunni. Breytingin til baka geymist svo hægt sé að afturkalla. Svarið er false þegar hún vistaðist ekki. */
+  const vista = useCallback(async (b: Husbreyting, rekja = true): Promise<boolean> => {
+    const til = andhverfa(stada, b);
+    if (rekja) setSaga((x) => [...x.slice(-39), til]);
+    const ok = await breyta("verk", verk.id, { hus3d_breyting: b });
+    if (!ok) setSaga((x) => (rekja ? x.filter((y) => y !== til) : [...x, b]));
+    return ok;
   }, [stada, breyta, verk.id]);
   const vistaHlut = (id: string, x: Hlutur | null) => {
-    const nu = { ...stada.innbu };
-    if (x) nu[id] = snyrta(x); else if (hus.innbu?.[id]) nu[id] = { burt: true }; else delete nu[id];
-    vista({ ...stada, innbu: nu });
+    setYta(null);
+    void vista({ innbu: { [id]: x ? snyrta(x) : hus.innbu?.[id] ? { burt: true } : null } });
   };
+  const ljukaYtu = () => { if (yta) vistaHlut(yta.id, yta.h); };
   const afturkalla = () => {
     const f = saga[saga.length - 1];
     if (!f) return;
     setSaga(saga.slice(0, -1));
     setValid(null);
-    vista(f, false);
+    void vista(f, false);
   };
   const opnaHerbergi = (id: string) => { setFlipi("herbergi"); setOpid(id); };
 
@@ -85,6 +101,7 @@ export default function Thrividd() {
     const [x, z] = sena.lending(), id = nyttId("h"), v = VORUR[t];
     setUtgafa("idag");
     setHusgogn(true);
+    setMaelir(false);
     vistaHlut(id, { t, x, z, r: 0, ...(v.teygja ? { b: v.b } : {}) });
     if (hamur === "inni") skiptaHam("ofan");
     setValid(id);
@@ -111,33 +128,40 @@ export default function Thrividd() {
     if (k === "Escape") { setValid(null); setMaelir(false); return; }
     if (att[k] && (valid || hamur === "inni")) {
       e.preventDefault();
-      if (!sena?.skref(...att[k])) stilla((x) => ({ ...x, x: x.x + att[k][0] * 0.05, z: x.z + att[k][1] * 0.05 }));
+      if (sena?.skref(...att[k]) || !valid || !hlutur) return;
+      const [x, z] = sena?.innan(hlutur.x + att[k][0] * 0.05, hlutur.z + att[k][1] * 0.05) ?? [hlutur.x, hlutur.z];
+      setYta({ id: valid, h: { ...hlutur, x, z } });
     } else if (valid && k.toLowerCase() === "r" && !e.ctrlKey && !e.metaKey) snua();
     else if (valid && (k === "Delete" || k === "Backspace")) { e.preventDefault(); fjarlaegja(); }
   };
 
-  const skraOsk = (e: React.FormEvent) => {
+  const skraOsk = async (e: React.FormEvent) => {
     e.preventDefault();
     const t = osk.trim();
     if (!t) return oskreitur.current?.focus();
-    vista({ ...stada, oskir: { ...stada.oskir, [nyttId("o")]: { texti: t, herb: oskHerb, gert: false, skrad: new Date().toISOString() } } });
     setOsk("");
-    segja("Óskin er skráð");
+    if (await vista({ oskir: { [nyttId("o")]: { texti: t, herb: oskHerb, gert: false, skrad: new Date().toISOString() } } })) segja("Óskin er skráð");
+    else setOsk((x) => (x ? `${t}\n${x}` : t)); // textinn má ekki týnast
   };
-  const breytaOsk = (id: string, o: Osk | null) => {
-    const nu = { ...stada.oskir };
-    if (o) nu[id] = o; else delete nu[id];
-    vista({ ...stada, oskir: nu });
-  };
+  const breytaOsk = (id: string, o: Osk | null) => void vista({ oskir: { [id]: o } });
   const visbending = maelir ? (punktar === 1 ? "Smelltu á hinn endann." : punktar === 2 ? "Smelltu aftur til að mæla annað." : "Smelltu á tvo staði til að mæla á milli þeirra.")
     : utgafa === "teikning" ? "Gult er á teikningunni en ekki í húsinu í dag."
     : hamur === "inni" ? "Dragðu til að horfa í kringum þig. Smelltu á gólfið til að ganga þangað." : "";
   const stadir = [...hus.herbergi.map((x) => ({ id: x.id, heiti: x.heiti })), { id: ALLT_HUSID, heiti: "Allt húsið" }];
+  /** Ósk á herbergi sem er ekki lengur til stendur undir „Allt húsið". */
+  const hvar = (o: Osk) => (stadir.some((x) => x.id === o.herb) ? o.herb : ALLT_HUSID);
+  const flettaFlipum = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    const d = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    if (!d) return;
+    const f = FLIPAR3D[(FLIPAR3D.findIndex(([x]) => x === flipi) + d + FLIPAR3D.length) % FLIPAR3D.length][0];
+    setFlipi(f);
+    document.getElementById(`h3f-${f}`)?.focus();
+  };
 
   return (
     <div className={h3.grind}>
       <div className={`${s.kort} ${h3.svid}`} ref={svid}>
-        <canvas ref={strigi} tabIndex={0} aria-label="Húsið í þrívídd. Dragðu til að snúa, skrunaðu til að stækka." onKeyDown={lyklar} />
+        <canvas ref={strigi} tabIndex={0} role="application" aria-label="Húsið í þrívídd. Dragðu til að snúa, skrunaðu til að stækka." onKeyDown={lyklar} onKeyUp={(e) => { if (e.key.startsWith("Arrow")) ljukaYtu(); }} onBlur={ljukaYtu} />
         <div ref={merki} className={h3.merki} aria-hidden="true" />
         {villa ? <p className={h3.bida} role="alert">{villa}</p> : sena ? null : <p className={h3.bida} role="status">Opna þrívíddina …</p>}
         <div className={h3.efri}>
@@ -174,9 +198,9 @@ export default function Thrividd() {
       </div>
 
       <section className={`${s.kort} ${h3.spjald}`} aria-label="Herbergi, húsgögn og óskir">
-        <div className={h3.flipar} role="tablist">
-          {([["herbergi", "Herbergi"], ["rada", "Raða inn"], ["oskir", "Óskir"]] as const).map(([f, t]) => (
-            <button key={f} type="button" role="tab" id={`h3f-${f}`} aria-controls={`h3s-${f}`} aria-selected={flipi === f} onClick={() => setFlipi(f)}>{t}{f === "oskir" && oskir.some(([, o]) => !o.gert) ? <b className={h3.fjoldi}>{oskir.filter(([, o]) => !o.gert).length}</b> : null}</button>
+        <div className={h3.flipar} role="tablist" onKeyDown={flettaFlipum}>
+          {FLIPAR3D.map(([f, t]) => (
+            <button key={f} type="button" role="tab" tabIndex={flipi === f ? 0 : -1} id={`h3f-${f}`} aria-controls={`h3s-${f}`} aria-selected={flipi === f} onClick={() => setFlipi(f)}>{t}{f === "oskir" && oskir.some(([, o]) => !o.gert) ? <b className={h3.fjoldi}>{oskir.filter(([, o]) => !o.gert).length}</b> : null}</button>
           ))}
         </div>
 
@@ -204,7 +228,7 @@ export default function Thrividd() {
                 {hus.valkostir.map((v) => (
                   <div key={v.id} role="group" aria-label={v.heiti}>
                     <span>{v.heiti}</span>
-                    <div className={h3.rofi}>{v.kostir.map((k) => <button key={k.gildi} type="button" aria-pressed={val[v.id] === k.gildi} onClick={() => { setUtgafa("idag"); vista({ ...stada, val: { ...stada.val, [v.id]: k.gildi } }); }}>{k.heiti}</button>)}</div>
+                    <div className={h3.rofi}>{v.kostir.map((k) => <button key={k.gildi} type="button" aria-pressed={val[v.id] === k.gildi} onClick={() => { setUtgafa("idag"); void vista({ val: { [v.id]: k.gildi } }); }}>{k.heiti}</button>)}</div>
                   </div>
                 ))}
               </div>
@@ -234,10 +258,10 @@ export default function Thrividd() {
               <textarea id="h3-osk" ref={oskreitur} rows={2} maxLength={600} value={osk} onChange={(e) => setOsk(e.target.value)} />
               <div><select aria-label="Herbergi" value={oskHerb} onChange={(e) => setOskHerb(e.target.value)}>{stadir.map((x) => <option key={x.id} value={x.id}>{x.heiti}</option>)}</select><button type="submit" className={`${s.takki} ${s.blar}`}>Skrá ósk</button></div>
             </form>
-            {oskir.length ? stadir.filter((x) => oskir.some(([, o]) => o.herb === x.id)).map((x) => (
+            {oskir.length ? stadir.filter((x) => oskir.some(([, o]) => hvar(o) === x.id)).map((x) => (
               <div key={x.id} className={h3.oskir}>
                 <h3>{x.heiti}</h3>
-                {oskir.filter(([, o]) => o.herb === x.id).map(([id, o]) => (
+                {oskir.filter(([, o]) => hvar(o) === x.id).map(([id, o]) => (
                   <div key={id} className={o.gert ? h3.gert : undefined}>
                     <label><input type="checkbox" checked={!!o.gert} onChange={() => breytaOsk(id, { ...o, gert: !o.gert })} /><span>{o.texti}</span></label>
                     <button type="button" aria-label={`Taka út: ${o.texti}`} onClick={() => breytaOsk(id, null)}><X size={18} aria-hidden="true" /></button>

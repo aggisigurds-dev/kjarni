@@ -1,6 +1,7 @@
 import { createContext, useContext } from "react";
 import type { Allt, LidurRod, Tafla, Toflur } from "./lib/gagnalag";
 import type { Verk } from "./lib/gerdir";
+import type { Breyting } from "./lib/geymir";
 import type { Gogn, Nidurstada } from "./lib/reikna";
 
 export const FLIPAR = [
@@ -22,7 +23,7 @@ export interface Samhengi {
   gogn: Gogn;
   n: Nidurstada;
   /** Breytir strax á skjánum og vistar. Bregðist vistunin fer gamla gildið aftur í þann reit, boð koma upp og svarið er false. */
-  breyta: <T extends Tafla>(t: T, id: string, b: Partial<Toflur[T]> & { eytt?: boolean }) => Promise<boolean>;
+  breyta: <T extends Tafla>(t: T, id: string, b: Breyting<T>) => Promise<boolean>;
   baeta: <T extends Tafla>(t: T, rod: Partial<Toflur[T]>) => Promise<Toflur[T] | null>;
   fara: (f: Flipi, hluti?: string) => void;
   /** Kaflinn sem opnast fyrst í Verkliðum. */
