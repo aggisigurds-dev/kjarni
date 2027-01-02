@@ -22,7 +22,8 @@ export default function Birgjar() {
   const q = leit.trim().toLowerCase();
   const flokkar = useMemo(() => [...new Set(allt.efni.map((e) => e.flokkur))].sort((a, b) => a.localeCompare(b, "is")).map((f) => [f, allt.efni.filter((e) => e.flokkur === f).length] as const), [allt.efni]);
   // Tómt val = efni í verkinu, og leitin nær þá til allra. Valinn flokkur þrengir leitina.
-  const synd = allt.efni.filter((e) => (val === OLL || (val ? e.flokkur === val : q || thorf.has(e.id) || e.id === hluti)) && (!q || `${e.heiti} ${e.flokkur} ${allt.verd.filter((v) => v.efni_id === e.id).map((v) => `${v.heiti} ${v.vnr ?? ""}`).join(" ")}`.toLowerCase().includes(q)));
+  const v = val === OLL || flokkar.some(([f]) => f === val) ? val : "";
+  const synd = allt.efni.filter((e) => (v === OLL || (v ? e.flokkur === v : q || thorf.has(e.id) || e.id === hluti)) && (!q || `${e.heiti} ${e.flokkur} ${allt.verd.filter((r) => r.efni_id === e.id).map((r) => `${r.heiti} ${r.vnr ?? ""}`).join(" ")}`.toLowerCase().includes(q)));
   synd.sort((a, b) => Number(b.id === hluti) - Number(a.id === hluti) || Number(thorf.get(a.id)?.alls != null) - Number(thorf.get(b.id)?.alls != null) || a.flokkur.localeCompare(b.flokkur, "is"));
 
   return (
@@ -35,14 +36,14 @@ export default function Birgjar() {
         <div className={s.kortEfni}>
           <div className={s.rod}>
             <input type="search" aria-label="Leita að efni" placeholder="Leita að efni eða vörunúmeri" value={leit} onChange={(e) => setLeit(e.target.value)} style={{ flex: "1 1 220px", width: "auto" }} />
-            <select aria-label="Hvaða efni á að sýna" value={val} onChange={(e) => setVal(e.target.value)} style={{ flex: "0 1 260px", width: "auto" }}>
+            <select aria-label="Hvaða efni á að sýna" value={v} onChange={(e) => setVal(e.target.value)} style={{ flex: "0 1 260px", width: "auto" }}>
               <option value="">Efni í verkinu ({thorf.size})</option>
               <option value={OLL}>Öll efni ({allt.efni.length})</option>
               <optgroup label="Einn flokkur">{flokkar.map(([f, fj]) => <option key={f} value={f}>{f} ({fj})</option>)}</optgroup>
             </select>
           </div>
           <p className={`${s.mjukt} ${s.smatt}`}>Öll verð eru sýnd án VSK. Ýttu á efni til að bera birgjana saman og breyta verði.</p>
-          {nyttEfni ? <NyttEfni buid={() => { setNyttEfni(false); setVal(OLL); }} /> : null}
+          {nyttEfni ? <NyttEfni buid={() => setNyttEfni(false)} vistad={() => { setVal(OLL); setLeit(""); }} /> : null}
         </div>
         {synd.length ? synd.map((e) => <EfniVerd key={e.id} e={e} magn={thorf.get(e.id)?.magn ?? 0} synt={e.id === hluti} />) : <p className={s.tomt}>Ekkert efni fannst</p>}
       </Kafli>
@@ -215,12 +216,12 @@ function NyrBirgir({ buid }: { buid: () => void }) {
   );
 }
 
-function NyttEfni({ buid }: { buid: () => void }) {
+function NyttEfni({ buid, vistad }: { buid: () => void; vistad: () => void }) {
   const { baeta, allt } = useApexc();
   const flokkar = [...new Set(allt.efni.map((e) => e.flokkur))];
   const [heiti, setHeiti] = useState(""), [eining, setEining] = useState<Eining>("stk"), [flokkur, setFlokkur] = useState(flokkar[0] ?? "Annað");
   return (
-    <form className={s.form} onSubmit={async (e) => { e.preventDefault(); if (await baeta("efni", { heiti: heiti.trim(), eining, flokkur: flokkur.trim() || "Annað" })) buid(); }}>
+    <form className={s.form} onSubmit={async (e) => { e.preventDefault(); if (await baeta("efni", { heiti: heiti.trim(), eining, flokkur: flokkur.trim() || "Annað" })) { vistad(); buid(); } }}>
       <div className={s.reitir}>
         <Reitur heiti="Heiti efnis">{(id) => <input id={id} required maxLength={200} value={heiti} onChange={(e) => setHeiti(e.target.value)} />}</Reitur>
         <Reitur heiti="Eining">{(id) => <select id={id} value={eining} onChange={(e) => setEining(e.target.value as Eining)}>{Object.entries(EININGAR).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>}</Reitur>

@@ -76,7 +76,8 @@ def bita(p):
         else: yield v[i:i + 3]; i += 3
 for k, e in d['ut'].items():
     if k in SLEPPA: continue
-    if k not in E: print('EFNI VANTAR', k); continue
+    if k not in E: # annar litur en í fyrsta húsinu: sléttur flötur í sama lit
+        lt = k[6:12] if k.startswith('litur_') else 'cccccc'; print('EFNI VANTAR', k); E[k] = (efni(k, lt, .6), 0)
     hn, fl = [], []; kulur = []
     for c in bita(e['p']):
         s = {}
@@ -113,8 +114,8 @@ def saekja(n, x, y, z, haed, snu=0, adeins=None):
     for o in ny:
         if not o.parent: o.matrix_world = M @ o.matrix_world
     print(n, 'stærð', [round(q * s, 2) for q in hi - lo])
-gp = d['ut']['grodur']['p']; X, Y, Z = gp[0::3], gp[1::3], gp[2::3]
-saekja('pachira_aquatica_01', (min(X) + max(X)) / 2, min(Y) - .03, (min(Z) + max(Z)) / 2, max(Y) - min(Y) + .1, adeins='_d')
+gp = d['ut'].get('grodur', {}).get('p'); X, Y, Z = (gp[0::3], gp[1::3], gp[2::3]) if gp else ((), (), ())
+if gp: saekja('pachira_aquatica_01', (min(X) + max(X)) / 2, min(Y) - .03, (min(Z) + max(Z)) / 2, max(Y) - min(Y) + .1, adeins='_d')
 for h in U['hlutir']: saekja(*h)
 
 # Þunnar gardínur: x frá og til, z og hæð.

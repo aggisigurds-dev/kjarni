@@ -57,9 +57,12 @@ hvert þeirra: `references/forrit-skodud.md`. Lestu þá skrá áður en þú le
 2. **Uppsetningin** er `uppsetning.json` í sömu möppu:
    `sjonarhorn` `{"eldhus": [x, z, snúningur, augnhæð, brennivídd]}` · `hlutir` `[heiti, x, y, z, hæð, snúningur]` (skraut af Poly Haven) ·
    `gardinur` `[x frá, x til, z, hæð]` · `lampar` `[x, y, z, vött, þvermál]` (kvöldmynd) · `sol` `[x, y, z]` · `birta` (1,9 er sjálfgefið).
+   **Skrifturnar eru afritaðar í þessa sömu möppu og keyrðar þar**, aldrei úr repóinu: þær lesa `hus.json` og skrifa myndirnar í sína eigin möppu, og
+   það eru mál heimilis. `.gitignore` í kjarna ver þær skrár líka.
 3. **Efnin** fara í `efni/` (`<heiti>_diff.jpg`, `_rough.jpg`, `_nor_gl.jpg`, 2K) og hlutir í `hlutir/<heiti>/`, af api.polyhaven.com (CC0). Notuð eru
    `oak_wood_planks`, `oak_veneer_01` og `rough_linen`, og plantan `pachira_aquatica_01`. Tónninn er stilltur í töflunni `E` í `scripts/raun.py`.
-4. **Keyrðu** alltaf með `scripts/keyra.ps1 "eldhus,stofa --br 560 --sm 10 --thr 2"`. Það stöðvar sína eigin keyrslu þrengist um minnið. `bida.ps1` bíður
+   Litur sem er ekki í töflunni verður sléttur flötur og skriftan skrifar `EFNI VANTAR`: bættu honum þá við.
+4. **Keyrðu** alltaf með `keyra.ps1 "eldhus,stofa --br 560 --sm 10 --thr 2"`. Það stöðvar sína eigin keyrslu þrengist um minnið. `bida.ps1` bíður
    fyrst eftir lausu minni. `--kvold` kveikir á lömpunum í stað sólarinnar.
 5. **Prufur fyrst** (560 px, um ein mínúta á mynd), skoðaðu hverja, og svo lokamynd (1280 px, `--sm 40`). Ein keyrsla í einu á tölvunni, og gáðu fyrst hvort
    önnur lota er að teikna. Lægsti forgangur virkar ekki á fullri vél: þá fær keyrslan engan tíma. Fækkaðu þráðum í staðinn.
