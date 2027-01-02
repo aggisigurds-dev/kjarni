@@ -1,22 +1,24 @@
 "use client";
 
-import { ExternalLink, FileText, Plus, Trash2, Upload } from "lucide-react";
-import { useRef, useState } from "react";
+import { Box, ChevronLeft, ChevronRight, ExternalLink, FileText, Plus, Trash2, Upload, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { Kafli, Reitur, Texti } from "./hlutar";
 import { bordId, hladaUpp, LEYFD_SKJOL } from "./lib/gagnalag";
-import type { Skjal } from "./lib/gerdir";
+import { flokkaSkjol } from "./lib/skjol";
 import { useSlodir } from "./slodir";
 import { useApexc } from "./samhengi";
 import s from "./apexc.module.css";
 
 export default function Husid() {
-  const { verk, allt, breyta, baeta, lykill, segja } = useApexc();
-  const skjol = allt.skjol.filter((x) => x.verk_id === verk.id).sort((a, b) => a.radnr - b.radnr);
+  const { verk, allt, breyta, baeta, fara, lykill, segja } = useApexc();
+  const skjol = allt.skjol.filter((x) => x.verk_id === verk.id), safn = flokkaSkjol(skjol), myndir = safn.flatMap((f) => f.skjol).filter((x) => x.mime.startsWith("image/"));
   const slodir = useSlodir(skjol.map((x) => x.slod));
   const flokkar = [...new Set(verk.hus.map((h) => h.flokkur))];
   const [nytt, setNytt] = useState(false), [f, setF] = useState({ flokkur: flokkar[0] ?? "Húsið", heiti: "", gildi: "" });
   const [bord, setBord] = useState(""), [hledur, setHledur] = useState(false);
+  const [opin, setOpin] = useState<string | null>(null), [allar, setAllar] = useState<string[]>([]);
   const skra = useRef<HTMLInputElement>(null);
+  const takaUt = (x: { id: string; heiti: string }) => { if (window.confirm(`Taka „${x.heiti}“ af listanum?`)) void breyta("skjol", x.id, { eytt: true }); };
   const tenglar = [...(verk.bord_id ? [{ heiti: "Teikningin í TurboPaint", slod: `/kjarni/turbopaint?bord=${verk.bord_id}&ham=husgerd` }] : []), ...verk.tenglar];
 
   const upp = async (skrar: FileList | null) => {
@@ -40,7 +42,36 @@ export default function Husid() {
   };
 
   return (
-    <>
+    <div className={s.husid}>
+      <Kafli titill="Teikningar, þrívídd og myndir" hnappur={<>
+        {verk.hus3d ? <button type="button" className={`${s.takki} ${s.litill} ${s.blar}`} onClick={() => fara("thrividd")}><Box size={16} aria-hidden="true" />Opna í þrívídd</button> : null}
+        <input ref={skra} type="file" multiple accept={LEYFD_SKJOL} className={s.fela} tabIndex={-1} aria-hidden="true" onChange={(e) => upp(e.target.files)} />
+        <button type="button" className={`${s.takki} ${s.litill}`} disabled={hledur} onClick={() => skra.current?.click()}><Upload size={16} aria-hidden="true" />{hledur ? "Hleð upp …" : "Bæta við skjali"}</button>
+      </>}>
+        {safn.map((f) => (
+          <section key={f.flokkur} aria-label={f.flokkur}>
+            <h3 className={s.flokkur}>{f.flokkur} <span className={s.mjukt}>{f.skjol.length}</span></h3>
+            <div className={`${s.myndir} ${allar.includes(f.flokkur) ? s.allar : ""}`}>
+              {f.skjol.map((x) => x.mime.startsWith("image/") ? (
+                <button key={x.id} type="button" className={`${s.mynd} ${x.tegund === "teikning" ? s.teikning : ""}`} onClick={() => setOpin(x.id)}>
+                  {slodir[x.slod] ? <img src={slodir[x.slod]} alt="" loading="lazy" decoding="async" /> : <span className={s.skjalamynd} />}
+                  <span>{x.stutt}</span>
+                </button>
+              ) : (
+                <div key={x.id} className={s.skjalid}>
+                  <a className={s.mynd} href={slodir[x.slod]} target="_blank" rel="noreferrer"><span className={s.skjalamynd}><FileText size={34} aria-hidden="true" /></span><span>{x.stutt}</span></a>
+                  <button type="button" className={`${s.takki} ${s.litill} ${s.ber}`} aria-label={`Taka út: ${x.heiti}`} onClick={() => takaUt(x)}><Trash2 size={16} aria-hidden="true" /></button>
+                </div>
+              ))}
+            </div>
+            {f.skjol.length > 4 && !allar.includes(f.flokkur) ? <p className={s.synaAllar}><button type="button" className={`${s.takki} ${s.litill}`} onClick={() => setAllar([...allar, f.flokkur])}>Sýna allt ({f.skjol.length})</button></p> : null}
+          </section>
+        ))}
+        {!safn.length ? <p className={s.tomt}>Engin skjöl enn. PDF, PNG, JPG eða WebP, mest 25 MB hvert.</p> : null}
+      </Kafli>
+      {opin && myndir.some((x) => x.id === opin) ? <Skodari myndir={myndir} slodir={slodir} opin={opin} velja={setOpin} takaUt={takaUt} /> : null}
+
+      <div className={s.stafli}>
       <Kafli titill={verk.stadur || "Húsið"} hnappur={<button type="button" className={`${s.takki} ${s.litill}`} aria-expanded={nytt} onClick={() => setNytt(!nytt)}><Plus size={16} aria-hidden="true" />Bæta við</button>}>
         {verk.lysing ? <p className={s.kortEfni}>{verk.lysing}</p> : null}
         {nytt ? (
@@ -80,10 +111,6 @@ export default function Husid() {
         </Kafli>
       ) : null}
 
-      <Kafli titill="Teikningar, myndir og skjöl" hnappur={<><input ref={skra} type="file" multiple accept={LEYFD_SKJOL} className={s.fela} tabIndex={-1} aria-hidden="true" onChange={(e) => upp(e.target.files)} /><button type="button" className={`${s.takki} ${s.litill}`} disabled={hledur} onClick={() => skra.current?.click()}><Upload size={16} aria-hidden="true" />{hledur ? "Hleð upp …" : "Bæta við skjali"}</button></>}>
-        {skjol.length ? <div className={s.myndir}>{skjol.map((x) => <SkjalSpjald key={x.id} x={x} slod={slodir[x.slod]} />)}</div> : <p className={s.tomt}>Engin skjöl enn. PDF, PNG, JPG eða WebP, mest 25 MB hvert.</p>}
-      </Kafli>
-
       <Kafli titill="Tenglar">
         {tenglar.length ? <ul className={s.listi}>{tenglar.map((t) => <li key={t.slod}><a className={s.snertlina} href={t.slod} target="_blank" rel="noreferrer">{t.heiti} <ExternalLink size={13} aria-hidden="true" /></a></li>)}</ul> : null}
         <form className={`${s.kortEfni} ${s.linuform}`} onSubmit={async (e) => { e.preventDefault(); const id = bordId(bord); if (!id) return segja("Þetta er ekki hlekkur á TurboPaint-borð", true); if (await breyta("verk", verk.id, { bord_id: id })) { setBord(""); segja("Teikningin er tengd. Ýttu á „Uppfæra úr teikningu“ í Verkliðum til að sækja magnið."); } }}>
@@ -101,20 +128,39 @@ export default function Husid() {
           <button type="button" className={`${s.takki} ${s.litill}`} onClick={() => { if (window.confirm(`Taka verkið „${verk.heiti}“ af listanum? Birgjar og verð haldast.`)) void breyta("verk", verk.id, { eytt: true }); }}><Trash2 size={16} aria-hidden="true" />Taka verkið af listanum</button>
         </div>
       </Kafli>
-    </>
+      </div>
+    </div>
   );
 }
 
-function SkjalSpjald({ x, slod }: { x: Skjal; slod?: string }) {
-  const { breyta } = useApexc();
-  const mynd = x.mime.startsWith("image/");
+/** Ein mynd í einu, í fullri stærð gluggans. Ýtt á mynd stækkar hana þar sem ýtt var, og örvar eða strok fletta. */
+function Skodari({ myndir, slodir, opin, velja, takaUt }: { myndir: ReturnType<typeof flokkaSkjol>[number]["skjol"]; slodir: Record<string, string>; opin: string; velja: (id: string | null) => void; takaUt: (x: { id: string; heiti: string }) => void }) {
+  const d = useRef<HTMLDialogElement>(null), flotur = useRef<HTMLDivElement>(null), fra = useRef<number | null>(null);
+  const [stor, setStor] = useState<{ x: number; y: number } | null>(null);
+  const i = myndir.findIndex((x) => x.id === opin), x = myndir[i], slod = slodir[x.slod];
+  const fletta = (n: number) => { setStor(null); velja(myndir[(i + n + myndir.length) % myndir.length].id); };
+  useEffect(() => { d.current?.showModal(); }, []);
+  useEffect(() => {
+    const f = flotur.current;
+    if (stor && f) f.scrollTo(stor.x * f.scrollWidth - f.clientWidth / 2, stor.y * f.scrollHeight - f.clientHeight / 2);
+  }, [stor]);
   return (
-    <div className={s.skjalid}>
-      <a className={s.mynd} href={slod} target="_blank" rel="noreferrer">
-        {mynd && slod ? <img src={slod} alt="" loading="lazy" /> : <span className={s.skjalamynd}><FileText size={34} aria-hidden="true" /></span>}
-        <span>{x.heiti}</span>
-      </a>
-      <button type="button" className={`${s.takki} ${s.litill} ${s.ber}`} aria-label={`Taka út: ${x.heiti}`} onClick={() => { if (window.confirm(`Taka „${x.heiti}“ af listanum?`)) void breyta("skjol", x.id, { eytt: true }); }}><Trash2 size={16} aria-hidden="true" /></button>
-    </div>
+    <dialog ref={d} className={s.skodari} aria-label={x.heiti} onClose={() => velja(null)} onKeyDown={(e) => { if (e.key === "ArrowRight") fletta(1); else if (e.key === "ArrowLeft") fletta(-1); }}>
+      <div className={s.skodarahaus}>
+        <strong>{x.stutt}</strong><span>{i + 1} af {myndir.length}</span>
+        <a href={slod} target="_blank" rel="noreferrer" aria-label="Opna myndina í nýjum flipa"><ExternalLink size={20} aria-hidden="true" /></a>
+        <button type="button" aria-label={`Taka út: ${x.heiti}`} onClick={() => takaUt(x)}><Trash2 size={20} aria-hidden="true" /></button>
+        <button type="button" aria-label="Loka" autoFocus onClick={() => d.current?.close()}><X size={24} aria-hidden="true" /></button>
+      </div>
+      <div ref={flotur} className={`${s.skodaraflotur} ${stor ? s.stor : ""}`}
+        onTouchStart={(e) => { fra.current = !stor && e.touches.length === 1 ? e.touches[0].clientX : null; }}
+        onTouchEnd={(e) => { const m = fra.current === null ? 0 : e.changedTouches[0].clientX - fra.current; fra.current = null; if (Math.abs(m) > 60) fletta(m < 0 ? 1 : -1); }}>
+        {slod ? <img key={x.id} src={slod} alt={x.heiti} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setStor(stor ? null : { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height }); }} /> : null}
+      </div>
+      {myndir.length > 1 ? <>
+        <button type="button" className={s.fyrri} aria-label="Fyrri mynd" onClick={() => fletta(-1)}><ChevronLeft size={30} aria-hidden="true" /></button>
+        <button type="button" className={s.naesta} aria-label="Næsta mynd" onClick={() => fletta(1)}><ChevronRight size={30} aria-hidden="true" /></button>
+      </> : null}
+    </dialog>
   );
 }
