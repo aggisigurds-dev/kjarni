@@ -21,6 +21,8 @@ export type Takkaval = { takki: string; n: number; mynstur: keyof typeof MYNSTUR
 export type Taeki = {
   id: string; nafn: string; tegund: Tegund; kerfi: string; gerd?: string; herbergi?: string;
   rafhlada?: number; rafhlodugerd?: string; naest?: boolean; stjornar?: string[]; senur?: string[]; takkar?: Takkaval[];
+  /** Hue-rofinn sem heimatölvan stýrir öllum ljósunum með, sjá stemning.ts. */
+  hringrofi?: boolean;
   /** Aðeins á innstungum sem hægt er að kveikja og slökkva á. */
   kveikt?: boolean;
 };

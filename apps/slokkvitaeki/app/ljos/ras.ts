@@ -6,7 +6,7 @@ export type Lokad = { iv: string; d: string };
 export type Lyklar = { ras: string; aes: CryptoKey };
 export type HeimaLjos = { id: string; name: string; on: boolean; bri: number; reachable: boolean; color: string; canColor: boolean; canWhite: boolean; room?: string };
 export type Kerfi = { heiti: "IKEA" | "Hue" | "Luminus"; stada: "tengt" | "otengt" | "naest-ekki"; fjoldi: number };
-export type Breyting = { on?: boolean; bri?: number; color?: string; white?: "warm" | "neutral" | "cool" };
+export type Breyting = { on?: boolean; bri?: number; color?: string; white?: "candle" | "warm" | "neutral" | "cool" };
 type Att = "simi" | "heima";
 
 type Baeti = Uint8Array<ArrayBuffer>;

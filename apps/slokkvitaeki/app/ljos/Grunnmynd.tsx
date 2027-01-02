@@ -3,6 +3,7 @@
 // Húsið séð ofan frá. Myndin er lag undir ljósunum: blár skuggi liggur yfir herbergjunum og hvert ljós sem logar
 // lýsir sitt herbergi upp að veggjunum, í sínum lit. Gult á síðunni þýðir aðeins að þar logi.
 import { memo, useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
+import { createPortal } from "react-dom";
 import { ljosflotur, samtengd } from "./birta";
 import type { Eining } from "./einingar";
 import { herbergiVid, type Teikning } from "./herbergi";
@@ -32,9 +33,13 @@ const litur = (e: Eining) => (e.ljos.find((l) => l.on) ?? e.ljos[0]).color;
 // Ljósið er flötur en ekki punktur: þrír upphafspunktar gefa mýkri skil þar sem horn skyggir á.
 const JADRAR = [[0, 0], [-15, 11], [15, -11]];
 
+/** Það sem má færa á teikningunni: ljós, eða fjarstýring á sínum stað í húsinu. */
+type Hlutur = Pick<Eining, "lykill" | "heiti" | "ids" | "x" | "y">;
+export type Fjarstyring = Hlutur & { stadsett: boolean; hringrofi: boolean };
+
 const PX = 2.4; // einingar teikningarinnar á hvern punkt á mjóasta skjá, þar er þrengst um heitin
 /** Hvar heitið stendur við ljósið svo það lendi hvorki á næsta ljósi né út af myndinni. */
-function hlid(e: Eining, onnur: Eining[], [x0, y0, b, h]: Teikning["rammi"]) {
+function hlid(e: Hlutur, onnur: Hlutur[], [x0, y0, b, h]: Teikning["rammi"]) {
   const w = (18 + e.heiti.length * 7.5) * PX, hae = 24 * PX, bil = (e.ids.length > 2 ? 25 : 20) * PX, r = 17 * PX;
   const reitir = { haegri: [e.x + bil, e.y - hae / 2], vinstri: [e.x - bil - w, e.y - hae / 2], undir: [e.x - w / 2, e.y + bil], yfir: [e.x - w / 2, e.y - bil - hae] };
   const laust = ([x, y]: number[]) => x >= x0 && x + w <= x0 + b && y >= y0 && y + hae <= y0 + h && onnur.every((o) => o.lykill === e.lykill || o.x < x - r || o.x > x + w + r || o.y < y - r || o.y > y + hae + r);
@@ -44,10 +49,14 @@ function hlid(e: Eining, onnur: Eining[], [x0, y0, b, h]: Teikning["rammi"]) {
 
 type Dreg = { lykill: string; x: number; y: number };
 /** smellaLjos fær líka að vita hvort stjórnspjaldið stýri þessu ljósi einu. Fyrsti smellur velur ljósið, sá næsti kveikir eða slekkur. */
-export type Adgerdir = { smellaGolf: (e: Eining) => void; smellaLjos: (e: Eining, valid: boolean) => void; faera: (e: Eining, x: number, y: number) => void };
+export type Adgerdir = { smellaGolf: (e: Eining) => void; smellaLjos: (e: Eining, valid: boolean) => void; smellaRofa: (r: Fjarstyring) => void; faera: (e: Hlutur, x: number, y: number) => void };
 
-export const Grunnmynd = memo(function Grunnmynd({ rammi, teikning, einingar, synaAn, radar, valin, smellaGolf, smellaLjos, faera }: {
-  rammi: Teikning["rammi"]; teikning?: Teikning; einingar: Eining[];
+export const Grunnmynd = memo(function Grunnmynd({ rammi, teikning, einingar, rofar, bakki, bidur, setBidur, synaAn, radar, valin, smellaGolf, smellaLjos, smellaRofa, faera }: {
+  rammi: Teikning["rammi"]; teikning?: Teikning; einingar: Eining[]; rofar: Fjarstyring[];
+  /** Þar bíða rofarnir sem eru ekki á teikningunni á meðan raðað er. Þeir eru dregnir þaðan á húsið. */
+  bakki: HTMLElement | null;
+  /** Það sem er valið á meðan raðað er, tómt ef ekkert. Næsti smellur á húsið færir það þangað. */
+  bidur: string; setBidur: (lykill: string) => void;
   /** Ljós sem ná ekki sambandi sjást aðeins þegar þau eru skoðuð eða þegar ljósum er raðað. */
   synaAn: boolean; radar: boolean;
   /** Ljósin í stjórnspjaldinu. Sé það aðeins eitt ljós stendur heiti þess á teikningunni á meðan. */
@@ -56,11 +65,10 @@ export const Grunnmynd = memo(function Grunnmynd({ rammi, teikning, einingar, sy
   const id = useId().replace(/\W/g, ""), svg = useRef<SVGSVGElement>(null), audkenni = (teg: string, k: string) => `${id}-${teg}-${k.replace(/[^\w-]/g, "_")}`;
   const [yfir, setYfir] = useState(""); // ljósið eða herbergið sem bent er á
   const [dreg, setDreg] = useState<Dreg | null>(null);
-  const [bidur, setBidur] = useState(""); // ljós sem bíður eftir nýjum stað
   const grip = useRef<Dreg & { dx: number; dy: number; faerd: boolean }>(null);
   const hverfur = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(hverfur.current), []);
-  useEffect(() => { setBidur(""); setDreg(null); setYfir(""); grip.current = null; }, [radar]);
+  useEffect(() => { setDreg(null); setYfir(""); grip.current = null; }, [radar]);
   // Fingur fer af skjánum um leið og smellt er, svo heitið stendur áfram í smástund.
   const benda = (k: string, fingur = false) => { clearTimeout(hverfur.current); setYfir(k); if (fingur) hverfur.current = setTimeout(() => setYfir(""), 2400); };
 
@@ -69,36 +77,39 @@ export const Grunnmynd = memo(function Grunnmynd({ rammi, teikning, einingar, sy
   const stadur = (x: number, y: number) => ({ "--x": `${((x - x0) / b) * 100}%`, "--y": `${((y - y0) / h) * 100}%` }) as CSSProperties;
   const hnit = (e: { clientX: number; clientY: number }) => { const r = svg.current!.getBoundingClientRect(); return { x: x0 + ((e.clientX - r.left) / r.width) * b, y: y0 + ((e.clientY - r.top) / r.height) * h }; };
   const synd = einingar.filter((e) => radar || (e.stadsett && (e.samband || synaAn))).map((e) => (dreg?.lykill === e.lykill ? { ...e, x: dreg.x, y: dreg.y } : e));
+  const rofarnir = rofar.flatMap((e) => (dreg?.lykill === e.lykill ? [{ ...e, x: dreg.x, y: dreg.y }] : e.stadsett ? [e] : [])), iBid = rofar.filter((e) => !e.stadsett);
   const naest = synd.filter((e) => e.samband), hopar = [...new Set(naest.flatMap((e) => (e.rymi && herbergi.some((r) => r.key === e.rymi) ? samtengd(e.rymi).join("-") : [])))];
 
-  const faeraTil = (lykill: string, x: number, y: number) => { const e = einingar.find((m) => m.lykill === lykill), p = innan(x, y); if (e && (p.x !== e.x || p.y !== e.y)) faera(e, p.x, p.y); setDreg(null); };
-  const drattur = (e: Eining) => radar && {
-    onPointerDown: (ev: PointerEvent<HTMLElement>) => { if (ev.button) return; const p = hnit(ev); grip.current = { lykill: e.lykill, ...p, dx: e.x - p.x, dy: e.y - p.y, faerd: false }; ev.currentTarget.setPointerCapture(ev.pointerId); },
+  const faeraTil = (lykill: string, x: number, y: number) => { const e = [...einingar, ...rofar].find((m) => m.lykill === lykill), p = innan(x, y); if (e && (p.x !== e.x || p.y !== e.y)) faera(e, p.x, p.y); setDreg(null); };
+  const aMynd = ({ x, y }: { x: number; y: number }) => x >= x0 && x <= x0 + b && y >= y0 && y <= y0 + h;
+  /** urBakka: rofinn er ekki á myndinni enn og fer þangað sem fingurinn er. Sé honum sleppt utan hennar gerist ekkert. */
+  const drattur = (e: Hlutur, urBakka = false) => radar && {
+    onPointerDown: (ev: PointerEvent<HTMLElement>) => { if (ev.button) return; const p = hnit(ev); grip.current = { lykill: e.lykill, ...p, dx: urBakka ? 0 : e.x - p.x, dy: urBakka ? 0 : e.y - p.y, faerd: false }; ev.currentTarget.setPointerCapture(ev.pointerId); },
     onPointerMove: (ev: PointerEvent<HTMLElement>) => {
       const g = grip.current;
       if (g?.lykill !== e.lykill) return;
       const p = hnit(ev);
       if (!g.faerd && Math.hypot(p.x - g.x, p.y - g.y) < 8) return;
       g.faerd = true;
-      setDreg({ lykill: e.lykill, ...innan(p.x + g.dx, p.y + g.dy) });
+      setDreg(urBakka && !aMynd(p) ? null : { lykill: e.lykill, ...innan(p.x + g.dx, p.y + g.dy) });
     },
     onPointerUp: (ev: PointerEvent<HTMLElement>) => {
       const g = grip.current, p = hnit(ev);
       grip.current = null;
       if (g?.lykill !== e.lykill) return;
       setBidur(g.faerd || bidur === e.lykill ? "" : e.lykill);
-      if (g.faerd) faeraTil(e.lykill, p.x + g.dx, p.y + g.dy);
+      if (g.faerd && (!urBakka || aMynd(p))) faeraTil(e.lykill, p.x + g.dx, p.y + g.dy); else setDreg(null);
     },
     onPointerCancel: () => { grip.current = null; setDreg(null); },
   };
   // Lyklaborð: örvarnar færa ljósið um 10 einingar, með Shift um 2. Staðurinn er vistaður þegar lyklinum er sleppt.
-  const orvar = (e: Eining) => (ev: KeyboardEvent) => {
+  const orvar = (e: Hlutur) => (ev: KeyboardEvent) => {
     const att = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, [number, number]>)[ev.key], d = ev.shiftKey ? 2 : 10;
     if (!radar || !att) return;
     ev.preventDefault();
     setDreg({ lykill: e.lykill, ...innan(e.x + att[0] * d, e.y + att[1] * d) });
   };
-  const ljuka = (e: Eining) => { if (!grip.current && dreg?.lykill === e.lykill) faeraTil(e.lykill, dreg.x, dreg.y); };
+  const ljuka = (e: Hlutur) => { if (!grip.current && dreg?.lykill === e.lykill) faeraTil(e.lykill, dreg.x, dreg.y); };
 
   /** Smellur á gólf velur herbergi þess ljóss sem er næst. Stofa og borðstofa eru eitt rými á myndinni. */
   function smellaMynd(ev: React.MouseEvent) {
@@ -110,7 +121,13 @@ export const Grunnmynd = memo(function Grunnmynd({ rammi, teikning, einingar, sy
   const bentRymi = radar ? undefined : herbergi.find((r) => r.key === yfir), iBentu = naest.filter((e) => e.rymi === bentRymi?.key);
   const valid = (e: Eining) => e.ids.some((i) => valin.includes(i)), eittValid = synd.filter(valid).length === 1;
   const eittOgSer = (e: Eining) => valin.length === e.ids.length && valid(e);
-  const merkt = synd.filter((e) => radar || yfir === e.lykill || (eittValid && valid(e)));
+  const merkt: Hlutur[] = [...synd.filter((e) => radar || yfir === e.lykill || (eittValid && valid(e))), ...rofarnir.filter((e) => radar || yfir === e.lykill)], allt: Hlutur[] = [...synd, ...rofarnir];
+  // Það sem ljós og rofar eiga sameiginlegt á teikningunni: heiti sem birtist, örvar og dráttur.
+  const hegdun = (e: Hlutur) => ({
+    onKeyDown: orvar(e), onKeyUp: (ev: KeyboardEvent) => { if (ev.key.startsWith("Arrow")) ljuka(e); }, onBlur: () => { ljuka(e); setYfir(""); }, onFocus: (ev: React.FocusEvent) => { if (ev.currentTarget.matches(":focus-visible")) benda(e.lykill); },
+    onPointerEnter: (ev: PointerEvent) => { if (ev.pointerType === "mouse") benda(e.lykill); }, onPointerLeave: () => setYfir(""), ...drattur(e),
+  });
+  const veljaHlut = (e: Hlutur) => setBidur(bidur === e.lykill ? "" : e.lykill);
 
   const pollar = (teg: "p" | "g") => naest.map((e) => {
     const hopur = e.rymi && herbergi.some((r) => r.key === e.rymi) ? samtengd(e.rymi) : undefined, still = { className: s.pollur, fill: `url(#${audkenni(teg, e.lykill)})`, style: { opacity: styrkur(e) } };
@@ -154,14 +171,22 @@ export const Grunnmynd = memo(function Grunnmynd({ rammi, teikning, einingar, sy
           <button key={e.lykill} type="button" className={s.ljos} style={{ ...stadur(e.x, e.y), "--litur": litur(e) } as CSSProperties}
             data-on={on} data-samband={e.samband} data-krona={e.ids.length > 2} data-valid={radar ? bidur === e.lykill || dreg?.lykill === e.lykill : valid(e)}
             aria-pressed={radar ? bidur === e.lykill : undefined} aria-current={(!radar && eittOgSer(e)) || undefined} aria-label={`${e.heiti}: ${!radar && eittOgSer(e) ? "valið, " : ""}${radar ? "færa" : !e.samband ? "nær ekki sambandi" : on ? `kveikt, ${medalbirta(e.ljos)}%` : "slökkt"}`}
-            onClick={(ev) => { if (!radar) { if (e.samband) smellaLjos(e, eittOgSer(e)); } else if (!ev.detail) setBidur(bidur === e.lykill ? "" : e.lykill); }}
-            onKeyDown={orvar(e)} onKeyUp={(ev) => { if (ev.key.startsWith("Arrow")) ljuka(e); }} onBlur={() => { ljuka(e); setYfir(""); }} onFocus={(ev) => { if (ev.currentTarget.matches(":focus-visible")) benda(e.lykill); }}
-            onPointerEnter={(ev) => { if (ev.pointerType === "mouse") benda(e.lykill); }} onPointerLeave={() => setYfir("")} {...drattur(e)}>
+            onClick={(ev) => { if (!radar) { if (e.samband) smellaLjos(e, eittOgSer(e)); } else if (!ev.detail) veljaHlut(e); }}
+            {...hegdun(e)}>
             <span>{on && !radar ? medalbirta(e.ljos) : ""}</span>
           </button>
         );
       })}
-      {merkt.map((e) => <span key={e.lykill} aria-hidden="true" className={s.heiti} data-hlid={radar ? (e.x > x0 + b * 0.55 ? "vinstri" : "haegri") : hlid(e, synd, rammi)} data-krona={e.ids.length > 2} data-framar={dreg?.lykill === e.lykill || yfir === e.lykill} style={stadur(e.x, e.y)}>{e.heiti}</span>)}
+      {rofarnir.map((e) => (
+        <button key={e.lykill} type="button" className={s.rofi} style={stadur(e.x, e.y)} data-hringrofi={e.hringrofi} data-valid={radar && (bidur === e.lykill || dreg?.lykill === e.lykill)}
+          aria-pressed={radar ? bidur === e.lykill : undefined} aria-haspopup={radar ? undefined : "dialog"} aria-label={`${e.heiti}: ${radar ? "færa" : "rofi"}`} onClick={(ev) => { if (!radar) smellaRofa(e); else if (!ev.detail) veljaHlut(e); }} {...hegdun(e)}>
+          <span />
+        </button>
+      ))}
+      {radar && bakki && createPortal(iBid.map((e) => (
+        <button key={e.lykill} type="button" className={s.midinn} aria-pressed={bidur === e.lykill} aria-label={`${e.heiti}: setja á teikninguna`} data-hringrofi={e.hringrofi} onClick={(ev) => { if (!ev.detail) veljaHlut(e); }} {...drattur(e, true)}><span aria-hidden="true" className={s.merki} />{e.heiti}</button>
+      )), bakki)}
+      {merkt.map((e) => <span key={e.lykill} aria-hidden="true" className={s.heiti} data-hlid={radar ? (e.x > x0 + b * 0.55 ? "vinstri" : "haegri") : hlid(e, allt, rammi)} data-krona={e.ids.length > 2} data-framar={dreg?.lykill === e.lykill || yfir === e.lykill} style={stadur(e.x, e.y)}>{e.heiti}</span>)}
       {bentRymi && !iBentu.length && <span aria-hidden="true" className={s.midi} style={stadur(...midja(bentRymi.p))}>{bentRymi.nafn}<i>{einingar.some((e) => e.rymi === bentRymi.key) ? "nær ekki sambandi" : "ekkert ljós"}</i></span>}
     </div>
   );

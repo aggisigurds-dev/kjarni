@@ -3,6 +3,8 @@ import { createDirigeraClient } from "dirigera";
 import { discoverGatewayIP } from "./node_modules/dirigera/dist/mdnsDiscovery.js";
 import { hexToHs, hsToHex, hvitLitur, innanTima, WHITE_K } from "./sameiginlegt.mjs";
 
+const bida = (ms) => new Promise((r) => setTimeout(r, ms));
+
 function litur(a) {
   if (a.colorMode === "color" && typeof a.colorHue === "number") return hsToHex(a.colorHue, a.colorSaturation ?? 1);
   return typeof a.colorTemperature === "number" ? hvitLitur(a.colorTemperature) : "#FFD9A0";
@@ -24,11 +26,11 @@ export async function ljosalisti(client, list) {
     }));
 }
 
+// Birtan fer síðust: tónn sem kemur á eftir henni stöðvar dimminguna þar sem hún er stödd (50 til 63% í stað 1%), og birta
+// sem kemur strax á eftir tóninum týnist hjá sumum perum. Með þessu bili tóku allar tólf við (mælt 02.01.2027).
+const TONBIL = 300;
 export async function stilla(client, id, { on, bri, color, white }) {
   if (typeof on === "boolean") await client.lights.setIsOn({ id, isOn: on });
-  if (typeof bri === "number") {
-    await client.lights.setLightLevel({ id, lightLevel: Math.min(100, Math.max(1, Math.round(bri))) });
-  }
   if (typeof white === "string" && Object.hasOwn(WHITE_K, white)) {
     // Perurnar hafa hvert sitt bil (Dirigera skilar min/max stundum öfugt) — klemma innan þess.
     const a = (await client.lights.get({ id })).attributes;
@@ -40,24 +42,43 @@ export async function stilla(client, id, { on, bri, color, white }) {
   if (typeof color === "string" && /^#[0-9a-fA-F]{6}$/.test(color)) {
     await client.lights.setLightColor({ id, ...hexToHs(color) });
   }
+  if (typeof bri === "number") {
+    if (white || color) await bida(TONBIL);
+    await client.lights.setLightLevel({ id, lightLevel: Math.min(100, Math.max(1, Math.round(bri))) });
+  }
 }
 
 // Fái öll ljós í herbergi sömu skipun dugar stöðinni ein á herbergið: 40 ms í stað 1,5 sek. á 21 ljós (mælt 02.01.2027).
-// Kveikja, birta og hvítur tónn fara hvert í sínu skeyti, í þeirri röð: stöðin svarar „í lagi“ en hunsar birtu sem kemur
+// Kveikja, hvítur tónn eða litur, og birta fara hvert í sínu skeyti, í þeirri röð (sjá TONBIL): stöðin svarar „í lagi“ en hunsar birtu sem kemur
 // með kveikju (mælt), og ekki hafa allar perur tón. Ljós sem ekki næst í telja ekki með.
 export function hopaskipanir(list, par) {
   const naest = list.filter((x) => x.type === "light" && !x.isHidden && x.isReachable), herbergi = new Map(naest.map((x) => [x.id, x.room?.id])), ut = [];
   const fjoldi = (r) => list.filter((x) => x.type === "light" && x.isReachable && x.room?.id === r).length; // falin ljós líka, þau breyttust með
-  for (const k of ["on", "bri", "white"]) {
+  for (const k of ["on", "white", "color", "bri"]) {
     const hluti = par.filter(([, b]) => b[k] !== undefined).map(([id, b]) => [id, { [k]: b[k] }]);
     const hopar = new Map();
     for (const [id, b] of hluti) { const r = herbergi.get(id) ?? `ljos:${id}`; hopar.set(r, [...(hopar.get(r) ?? []), [id, b]]); }
     for (const [r, h] of hopar) {
-      if (h.length === fjoldi(r) && h.every(([, b]) => JSON.stringify(b) === JSON.stringify(h[0][1]))) ut.push(["room", r, h[0][1]]);
+      if (k !== "color" && h.length === fjoldi(r) && h.every(([, b]) => JSON.stringify(b) === JSON.stringify(h[0][1]))) ut.push(["room", r, h[0][1]]);
       else for (const [id, b] of h) ut.push(["ljos", id, b]);
     }
   }
   return ut;
+}
+
+/** `haett` stöðvar það sem eftir er, þegar önnur ýting er tekin við. Pera sem hangir er ekki reynd aftur í næsta þrepi. */
+export async function sendaSkipanir(c, allar, haett = () => false, frestur = 7000) {
+  const heiti = { on: (x) => ({ isOn: x }), bri: (x) => ({ lightLevel: x }), white: (x) => ({ colorTemperature: WHITE_K[x] }) }, villur = [], fallin = new Set();
+  let tokst = 0;
+  for (const k of ["on", "white", "color", "bri"]) {
+    if (k === "bri" && allar.some(([, , b]) => b.bri !== undefined) && allar.some(([, , b]) => b.white || b.color)) await bida(TONBIL);
+    if (haett()) break;
+    await Promise.all(allar.filter(([, id, b]) => b[k] !== undefined && !fallin.has(id)).map(async ([hvar, id, b]) => {
+      const t0 = performance.now();
+      try { await innanTima(hvar === "ljos" ? stilla(c, id, b) : c.rooms.setAttributes({ id, deviceType: "light", attributes: heiti[k](b[k]) }), frestur); tokst++; } catch (e) { if (performance.now() - t0 >= frestur - 5) fallin.add(id); villur.push(e?.message ?? e); }
+    }));
+  }
+  if (villur.length) throw Object.assign(new Error(`${villur.length} af ${villur.length + tokst} skipunum mistókust: ${villur[0]}`), { hluti: tokst > 0 });
 }
 
 const TEGUND = { controller: "fjarstyring", outlet: "innstunga", sensor: "skynjari", gateway: "stod" };
@@ -111,8 +132,6 @@ export function taekiUrStod(list, senur = []) {
 
 // Hvort straumur er á hverri innstungu. Kemur með sama lestri og ljósin.
 export const innstungustada = (list) => new Map(list.filter((x) => x.type === "outlet" && !x.isHidden).map((x) => [x.id, Boolean(x.attributes?.isOn)]));
-
-const bida = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Velur hvaða senu flýtitakki ræsir. Stillingin er vistuð á stöðinni, svo takkinn virkar þó slökkt sé á tölvunni og
 // breytingin sést líka í IKEA-appinu. Aðeins kveikjum senanna er breytt, ekki því hvað þær gera. Stöðin tekur aðeins við
@@ -212,14 +231,9 @@ export function ikeaKerfi(still) {
     // Villa í einni peru (t.d. án litar) slítur ekki sambandinu við stöðina.
     stilla: async (id, b) => innanTima(stilla(await tengjast(), id, b), 12000),
     // Mörg ljós í einu, hvert með sína breytingu.
-    async stillaMorg(par) {
-      const c = await tengjast(), allar = hopaskipanir(sidast, par), villur = [];
-      const heiti = { on: (x) => ({ isOn: x }), bri: (x) => ({ lightLevel: x }), white: (x) => ({ colorTemperature: WHITE_K[x] }) };
-      for (const k of ["on", "bri", "white"]) {
-        const r = await Promise.allSettled(allar.filter(([, , b]) => b[k] !== undefined).map(([hvar, id, b]) => innanTima(hvar === "ljos" ? stilla(c, id, b) : c.rooms.setAttributes({ id, deviceType: "light", attributes: heiti[k](b[k]) }), 12000)));
-        villur.push(...r.filter((x) => x.status === "rejected").map((x) => x.reason?.message ?? x.reason));
-      }
-      if (villur.length) throw new Error(`${villur.length} af ${allar.length} skipunum mistókust: ${villur[0]}`);
+    async stillaMorg(par, haett) {
+      const c = await tengjast();
+      await sendaSkipanir(c, hopaskipanir(sidast, par), haett);
     },
   };
 }

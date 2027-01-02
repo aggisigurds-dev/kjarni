@@ -2,16 +2,21 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { gildirStadir, sameina, type Sena, type Skrad, type Stadir, type Stadur, type Taeki } from "./bunadur";
-import { Bunadarflipi } from "./Bunadarflipi";
+import { Kafli, Valid } from "./Breytibord";
+import { Bunadarflipi, type Opna } from "./Bunadarflipi";
 import { erTeikning, husid, type Eining } from "./einingar";
-import { Grunnmynd, type Adgerdir } from "./Grunnmynd";
+import { Grunnmynd, type Adgerdir, type Fjarstyring } from "./Grunnmynd";
 import { Heimatenging, type Svar } from "./heimatenging";
 import { herbergisheiti, type Teikning } from "./herbergi";
+import { Hringrofi } from "./Hringrofi";
 import { letur } from "./letur";
 import { erLykill, hreinnKodi, nyrKodi, type Breyting, type HeimaLjos, type Kerfi } from "./ras";
-import { ljosval, Senur, Stjornbord, type Senuval, type Styring } from "./Stjornbord";
+import { INNBYGGDAR, TONAR } from "./stemning";
+import { stemningalisti, Stemningargluggi, Stemningarod, type Spjald, type Stemn } from "./Stemningar";
+import { ljosval, Stjornbord, type Styring } from "./Stjornbord";
 import { Takn } from "./Takn";
 import { Kerfalisti, TengjaAnnad, TengjaThennanSima } from "./Tengjast";
+import k from "./breytibord.module.css";
 import t from "./litir.module.css";
 import s from "./ljos.module.css";
 
@@ -20,14 +25,6 @@ const geymt = (k: string): unknown => { try { return JSON.parse(localStorage.get
 const geyma = (k: string, v: unknown) => { try { if (v === undefined) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 /** Staðan er lesin á fimm sekúndna fresti. Sé hún óbreytt heldur hún sér, svo síðan og teikningin teiknast ekki aftur. */
 const efNytt = <T,>(nytt: T) => (fyrri: T) => (JSON.stringify(fyrri) === JSON.stringify(nytt) ? fyrri : nytt);
-
-const lit = (key: string, label: string, bri: number, color: string): Senuval => ({ key, label, bri, litur: color, breyting: { on: true, bri, color } });
-const SENUR: Senuval[] = [
-  lit("kosy10", "Kósý 10%", 10, "#FFB066"), lit("kosy", "Kósý", 40, "#FFC27A"), lit("bjart", "Bjart", 100, "#FFF4E0"),
-  { key: "hvitt", label: "Hvítt", bri: 80, litur: "#F4F6FF", breyting: { on: true, bri: 80, white: "neutral" } },
-  { key: "slokkt", label: "Slökkt", bri: 0, litur: "#FFFFFF", breyting: { on: false } },
-];
-const HVITT = { warm: "#FFC27A", neutral: "#FFF1DE", cool: "#E2ECFF" };
 
 // Táknið á skjáborðinu opnar síðuna í eigin glugga með #bord. Chrome man síðustu stærð, svo gluggi sem er of lítill
 // fyrir stjórnborðið er stækkaður. Í venjulegum flipa gerir vafrinn ekkert við þessu.
@@ -56,6 +53,15 @@ export default function LjosClient() {
   const [stadir, setStadir] = useState<Stadir>({});
   const [radar, setRadar] = useState(false);
   const [aftur, setAftur] = useState<Record<string, Stadur | null>[]>([]); // fyrri staðir, svo hægt sé að afturkalla
+  const [sidastValinn, setSidastValinn] = useState<Eining | Fjarstyring>();
+  const [bidur, setBidur] = useState(""), [bakki, setBakki] = useState<HTMLElement | null>(null); // það sem er valið á teikningunni á meðan raðað er, og bakkinn með óstaðsettum rofum
+
+  // Stemningar: listinn og stillingar Hue-rofans koma að heiman. Vantar sé brúin þar eldri en síðan.
+  const [stemn, setStemn] = useState<Stemn>();
+  const [stemngluggi, setStemngluggi] = useState<{ spjald: Spjald | null } | null>(null);
+  const [stilli, setStilli] = useState<{ id: string; nafn: string } | null>(null); // stemning sem er verið að stilla upp á nýtt
+  const [vistar, setVistar] = useState(false), [opna, setOpna] = useState<Opna>();
+  const stemnBreytt = useRef(0);
   const teikningUtgafa = useRef(""), teikningBid = useRef(0);
   const stadirBreytt = useRef(0), stadirIGangi = useRef(0), stadirHeima = useRef(false), flutt = useRef<Heimatenging | null>(null);
   const stadarod = useRef<Promise<unknown>>(Promise.resolve()); // ein færsla í einu, svo sú síðasta gildi
@@ -75,7 +81,7 @@ export default function LjosClient() {
   const sidastTokst = useRef(0);
   const villaTil = useRef(0); // villa úr skipun stendur í nokkrar sekúndur þó staðan sé lesin aftur
   const [einnotaKodi, setEinnotaKodi] = useState<string>();
-  const bunadargluggi = useRef<HTMLDialogElement>(null), hus = useRef<HTMLElement>(null);
+  const bunadargluggi = useRef<HTMLDialogElement>(null), hus = useRef<HTMLElement>(null), breytitakki = useRef<HTMLButtonElement>(null), lokidtakki = useRef<HTMLButtonElement>(null);
 
   const tengjast = useCallback((l: string) => {
     try { localStorage.setItem(LYKILL_LS, l); } catch {}
@@ -96,6 +102,7 @@ export default function LjosClient() {
     bunadargluggi.current?.close();
     setLykill(null); setLjos([]); setDemo(true); setKerfi([]); setVilla(""); setSynaQr(""); setTaeki(undefined); setSkrad([]); setIkeaSenur([]);
     setTeikning(undefined); setStadir({}); setRadar(false); setAftur([]); setVal(""); setSynaAn(false);
+    setStemn(undefined); setStemngluggi(null); setStilli(null);
   }
 
   const kvarta = (e: unknown) => { villaTil.current = Date.now() + 6000; setVilla(e instanceof Error ? e.message : "Villa"); };
@@ -105,6 +112,14 @@ export default function LjosClient() {
     skradBreytt.current = Date.now();
     if (x.skrad) setSkrad(x.skrad);
   }
+
+  async function breytaStemn(f: (h: Heimatenging) => Promise<Svar>) {
+    if (!heima.current) throw new Error("Tækið er ótengt");
+    const x = await f(heima.current);
+    stemnBreytt.current = Date.now();
+    if (x.rofi) setStemn((fyrri) => ({ hreyfing: fyrri?.hreyfing ?? null, stemningar: x.stemningar ?? null, rofi: x.rofi! }));
+  }
+  const nefna = stemn && (async (id: string, nafn: string) => { await breytaStemn((x) => x.nefna(id, nafn)); await lesa(); });
 
   async function skipun(f: (h: Heimatenging) => Promise<Svar>) {
     const h = heima.current;
@@ -117,6 +132,15 @@ export default function LjosClient() {
     }
   }
   const raesaSenu = (id: string) => void skipun((h) => h.raesaSenu(id));
+  /** Kveikir á stemningu. Sama leið og Hue-rofinn fer, svo öll herbergin svara í einu. Partý sem er í gangi er stoppað með sama takka. */
+  function setjaStemningu(id: string) {
+    const u = INNBYGGDAR.find((x) => x.id === id);
+    if (!stemn) { if (u) void senda(naest, u.ljos({ id: "i:", canColor: true })); return; }
+    const stoppa = stemn.hreyfing === id;
+    if (u && !u.hreyfing && !stemn.stemningar?.some((x) => x.id === id)) setLjos((l) => l.map((x) => { if (!x.reachable) return x; const { white, color, ...r } = u.ljos(x); return { ...x, ...r, color: color ?? (white ? TONAR[white] : x.color) }; }));
+    setStemn({ ...stemn, hreyfing: u?.hreyfing && !stoppa ? id : null });
+    void skipun((x) => (stoppa ? x.stoppa() : x.stemning(id)));
+  }
   function innstunga(id: string, on: boolean) {
     setTaeki((l) => l?.map((x) => (x.id === id ? { ...x, kveikt: on } : x)));
     void skipun((h) => h.innstunga(id, on));
@@ -163,8 +187,9 @@ export default function LjosClient() {
         // Kerfi sem brúin hefur ekki náð að lesa enn heldur því sem síðast sást, svo opið form hverfi ekki.
         // Staða sem var lesin áður en síðasta skipun kláraðist er gömul og má ekki snúa takkanum til baka.
         const gamalt = iGangi.current > 0 || byrjun <= sidastBreytt.current;
-        if (x.taeki) setTaeki((fyrri) => [...x.taeki!.map((y) => (gamalt && y.kveikt !== undefined ? { ...y, kveikt: fyrri?.find((z) => z.id === y.id)?.kveikt ?? y.kveikt } : y)), ...(fyrri ?? []).filter((y) => x.olesid?.includes(y.kerfi))]);
+        if (x.taeki) setTaeki((fyrri) => efNytt([...x.taeki!.map((y) => (gamalt && y.kveikt !== undefined ? { ...y, kveikt: fyrri?.find((z) => z.id === y.id)?.kveikt ?? y.kveikt } : y)), ...(fyrri ?? []).filter((y) => x.olesid?.includes(y.kerfi))])(fyrri as Taeki[]));
         if (x.senur) setIkeaSenur(efNytt(x.senur));
+        if (!gamalt && byrjun > stemnBreytt.current) setStemn(efNytt<Stemn | undefined>(x.rofi && { stemningar: x.stemningar ?? null, rofi: x.rofi, hreyfing: x.hreyfing ?? null }));
         setOlaesileg(x.skrad === null);
         if (x.skrad && byrjun > skradBreytt.current) setSkrad(efNytt(x.skrad));
         stadirHeima.current = Boolean(x.stadir);
@@ -227,7 +252,7 @@ export default function LjosClient() {
 
   async function senda(ids: string[], body: Breyting) {
     if (!ids.length) return;
-    setLjos((cur) => cur.map((l) => (ids.includes(l.id) ? { ...l, on: body.on ?? (body.bri || body.color || body.white ? true : l.on), bri: body.bri ?? l.bri, color: body.white ? HVITT[body.white] : body.color ?? l.color } : l)));
+    setLjos((cur) => cur.map((l) => (ids.includes(l.id) ? { ...l, on: body.on ?? (body.bri || body.color || body.white ? true : l.on), bri: body.bri ?? l.bri, color: body.white ? TONAR[body.white] : body.color ?? l.color } : l)));
     if (heima.current) return skipun((h) => h.breyta(ids, body));
     try {
       const r = await fetch("/api/ljos", { method: "PUT", headers: { "Content-Type": "application/json", "x-ljos-pin": pin }, body: JSON.stringify({ ids, ...body }) });
@@ -259,21 +284,30 @@ export default function LjosClient() {
   const naest = ljos.filter((l) => l.reachable).map((l) => l.id), kveikt = synd.filter((l) => l.on && l.reachable).length;
   const rodVal = h.rodir.find((r) => r.heiti === val), valin = useMemo(() => (rodVal ? rodVal.einingar : h.einingar.filter((e) => ljosval(e) === val)).flatMap((e) => e.ids), [rodVal, h, val]);
 
+  const linur = useMemo(() => sameina(taeki ?? [], skrad), [taeki, skrad]);
+  const rofar = useMemo<Fjarstyring[]>(() => (teikning ? linur.filter((x) => x.tegund === "fjarstyring").map((x) => ({ lykill: x.id, heiti: x.nafn, ids: [x.id], x: stadir[x.id]?.x ?? 0, y: stadir[x.id]?.y ?? 0, stadsett: Boolean(stadir[x.id]), hringrofi: Boolean(x.hringrofi) })) : []), [linur, stadir, teikning]);
+  const listi = useMemo(() => stemningalisti(stemn), [stemn]);
+  const herbergin = useMemo(() => h.rodir.map((r) => ({ heiti: r.heiti, ids: h.einingar.filter((e) => herbergisheiti(e.ljos[0].room) === r.heiti).flatMap((e) => e.ids) })), [h]); // líka ljós sem ná ekki sambandi núna
+  const opnaTaeki = (id: string) => { setOpna({ id }); const g = bunadargluggi.current; if (g && !g.open) g.showModal(); };
+
   // Teikningin er aðeins teiknuð upp á nýtt þegar ljósin breytast, svo aðgerðirnar sem hún fær eru alltaf þær sömu.
   const nyjast = useRef<Adgerdir>(null!);
   useEffect(() => {
     nyjast.current = {
       smellaLjos: (e, valid) => { if (!valid) setVal(ljosval(e)); else void senda(e.ljos.filter((l) => l.reachable).map((l) => l.id), { on: !e.ljos.some((l) => l.on) }); },
       smellaGolf: (e) => { const r = h.rodir.find((x) => x.einingar.includes(e))?.heiti ?? ""; setVal(r === val ? "" : r); },
+      smellaRofa: (r) => opnaTaeki(r.ids[0]),
       faera: (e, x, y) => { setAftur((a) => [...a, Object.fromEntries(e.ids.map((id) => [id, stadir[id] ?? null]))]); void vistaStadi(Object.fromEntries(e.ids.map((id) => [id, { x, y }]))); },
     };
   });
-  const adgerdir = useMemo<Adgerdir>(() => ({ smellaLjos: (e: Eining, valid: boolean) => nyjast.current.smellaLjos(e, valid), smellaGolf: (e: Eining) => nyjast.current.smellaGolf(e), faera: (e: Eining, x: number, y: number) => nyjast.current.faera(e, x, y) }), []);
+  const adgerdir = useMemo<Adgerdir>(() => ({ smellaLjos: (e: Eining, valid: boolean) => nyjast.current.smellaLjos(e, valid), smellaGolf: (e) => nyjast.current.smellaGolf(e), smellaRofa: (r) => nyjast.current.smellaRofa(r), faera: (e, x, y) => nyjast.current.faera(e, x, y) }), []);
 
   function rada(a: boolean) {
     setRadar(a);
     setAftur([]);
+    setBidur("");
     if (a) hus.current?.scrollIntoView({ block: "nearest", behavior: "instant" });
+    setTimeout(() => (a ? lokidtakki : breytitakki).current?.focus({ preventScroll: true })); // takkinn sem ýtt var á er horfinn
   }
   function afturkalla() {
     const sidast = aftur.at(-1);
@@ -282,7 +316,19 @@ export default function LjosClient() {
     void vistaStadi(sidast).then((tokst) => { if (!tokst) setAftur((a) => [...a, sidast]); });
   }
 
-  const rafhlodur = sameina(taeki ?? [], skrad).filter((l) => l.rafhlada !== undefined && l.rafhlada <= 10).length;
+  async function vistaStillta() {
+    if (!stilli) return;
+    setVistar(true);
+    try { await breytaStemn((x) => x.vistaStemningu(stilli, true)); setStilli(null); } catch (e) { kvarta(e); }
+    setVistar(false);
+  }
+
+  const fundinn = radar ? [...h.einingar, ...rofar].find((e) => e.lykill === bidur) : undefined;
+  if (fundinn && fundinn !== sidastValinn) setSidastValinn(fundinn);
+  // Svari stöðin ekki einum lestri hverfur ljósið augnablik. Formið stendur á meðan, svo nafn í innslætti tapist ekki.
+  const valinn = fundinn ?? (radar && bidur && sidastValinn?.lykill === bidur ? sidastValinn : undefined), valinnRofi = rofar.find((r) => r === valinn), oradadir = rofar.filter((r) => !r.stadsett).length;
+  const hueRofi = linur.find((x) => x.hringrofi), hringrofi = stemn && <Hringrofi rofi={stemn.rofi} listi={listi} herbergi={herbergin} vista={(r) => breytaStemn((x) => x.stillaRofa(r))} />;
+  const rafhlodur = linur.filter((l) => l.rafhlada !== undefined && l.rafhlada <= 10).length;
   const anHerbergi = [...new Set(h.an.map((l) => herbergisheiti(l.room)))].map((r) => `${r}: ${h.an.filter((l) => herbergisheiti(l.room) === r).map((l) => l.name.trim()).join(", ")}`);
 
   const synaHus = Boolean(lykill) || (!demo && ljos.length > 0), villubord = villa && <p role="alert" className={s.villubord}>{villa}</p>;
@@ -302,13 +348,13 @@ export default function LjosClient() {
               <span>Búnaður{rafhlodur > 0 && <small>{rafhlodur} {eintala(rafhlodur) ? "þarf" : "þurfa"} rafhlöðu</small>}</span>
             </button>
             {/* Listinn og formin lifa áfram þó glugganum sé lokað eða skjánum snúið, svo innsláttur tapist ekki. */}
-            <dialog ref={bunadargluggi} className={s.gluggi} aria-label="Búnaður" onClose={() => setSynaQr("")} onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }}>
+            <dialog ref={bunadargluggi} className={s.gluggi} aria-label="Búnaður" onClose={() => { setSynaQr(""); setOpna(undefined); }} onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }}>
               <div className={s.bladid}>
                 <div className={s.gluggahaus}>
                   <h2>Búnaður</h2>
                   <button type="button" className={s.hringur} aria-label="Loka" onClick={() => bunadargluggi.current?.close()}><Takn n="loka" /></button>
                 </div>
-                {taeki && <Bunadarflipi taeki={taeki} skrad={skrad} olaesileg={olaesileg} senur={ikeaSenur} innstunga={innstunga} velja={async (x, sena) => { await heima.current?.veljaTakka(x, sena); await lesa(); }} herbergiLjosa={ljos.map((l) => l.room)} vista={(x) => breytaSkra((y) => y.skraTaeki(x))} eyda={(id) => breytaSkra((y) => y.eydaTaeki(id))} />}
+                {taeki && <Bunadarflipi taeki={taeki} skrad={skrad} olaesileg={olaesileg} senur={ikeaSenur} innstunga={innstunga} velja={async (x, sena) => { await heima.current?.veljaTakka(x, sena); await lesa(); }} herbergiLjosa={ljos.map((l) => l.room)} opna={opna} hringrofi={hringrofi} nefna={nefna} vista={(x) => breytaSkra((y) => y.skraTaeki(x))} eyda={(id) => breytaSkra((y) => y.eydaTaeki(id))} />}
                 <section className={s.tengingar} aria-label="Tengingar">
                   <h3>Tengingar</h3>
                   {kerfi.length > 0 && <Kerfalisti kerfi={kerfi} paraHue={async () => { await heima.current?.paraHue(); await lesa(); }} />}
@@ -325,21 +371,22 @@ export default function LjosClient() {
             </dialog>
           </section>
         )}
-        <button type="button" className={s.slokkva} disabled={!kveikt} aria-label="Slökkva á öllum ljósum" onClick={() => void senda(naest, { on: false })}><Takn n="slokkva" /><span>Slökkva allt</span></button>
+        <button type="button" className={s.slokkva} disabled={!kveikt} aria-label="Slökkva á öllum ljósum" onClick={() => setjaStemningu("slokkva")}><Takn n="slokkva" /><span>Slökkva allt</span></button>
       </header>
 
       {synaHus ? (
         <section ref={hus} className={s.hus} aria-label="Grunnmynd">
-          <Grunnmynd rammi={h.rammi} teikning={teikning} einingar={h.einingar} synaAn={synaAn} radar={radar} valin={valin} {...adgerdir} />
+          <Grunnmynd rammi={h.rammi} teikning={teikning} einingar={h.einingar} rofar={rofar} bakki={bakki} bidur={bidur} setBidur={setBidur} synaAn={synaAn} radar={radar} valin={valin} {...adgerdir} />
+          {!radar && !stilli && h.einingar.length > 0 && <button type="button" className={s.breyta} ref={breytitakki} onClick={() => rada(true)}><Takn n="blyantur" />Breyta</button>}
         </section>
       ) : <div className={s.otengt}>{tengja}</div>}
 
       <section className={s.stjorn} aria-label="Ljós">
         {radar && (
           <div className={s.radarbord} role="status">
-            <p>Dragðu ljósin á sinn stað</p>
+            <p>Dragðu ljós{rofar.length > 0 && " og rofa"} á sinn stað</p>
             <button type="button" className={s.takki} disabled={!aftur.length} onClick={afturkalla}>Afturkalla</button>
-            <button type="button" className={s.adal} onClick={() => rada(false)}>Lokið</button>
+            <button type="button" className={s.adal} ref={lokidtakki} onClick={() => rada(false)}>Lokið</button>
           </div>
         )}
         {synaHus && tengja}
@@ -348,15 +395,44 @@ export default function LjosClient() {
             <input className={s.reitur} type="password" inputMode="numeric" value={pin} onBlur={() => void lesa()} onChange={(e) => { setPin(e.target.value); try { sessionStorage.setItem("ljos-pin", e.target.value); } catch {} }} />
           </label>
         )}
-        <Senur senur={SENUR} velja={(b) => void senda(naest, b)} />
-        <Stjornbord hus={h} val={val} velja={setVal} styring={styring} ikeaSenur={ikeaSenur} raesaSenu={raesaSenu} />
+        {stilli && (
+          <div className={s.radarbord} role="status">
+            <p>Stilltu ljósin fyrir {stilli.nafn}</p>
+            <button type="button" className={s.takki} onClick={() => setStilli(null)}>Hætta við</button>
+            <button type="button" className={s.adal} disabled={vistar} onClick={() => void vistaStillta()}>Vista</button>
+          </div>
+        )}
+        {stemn?.hreyfing && !radar && (
+          <div className={s.igangi} role="status">
+            <p>{listi.find((x) => x.id === stemn.hreyfing)?.nafn} er í gangi</p>
+            <button type="button" className={s.adal} onClick={() => setjaStemningu(stemn.hreyfing!)}>Stoppa</button>
+          </div>
+        )}
+        {radar && (valinn
+          ? <Valid key={valinn.lykill} heiti={valinn.heiti} perur={valinn.ids.length} nefna={nefna && valinn.ids.length === 1 && !valinn.lykill.startsWith("m:") ? (nafn) => nefna(valinn.lykill, nafn) : undefined} stillingar={valinnRofi && (() => opnaTaeki(valinnRofi.lykill))} taka={valinnRofi?.stadsett ? () => { setAftur((a) => [...a, { [valinnRofi.lykill]: stadir[valinnRofi.lykill] ?? null }]); void vistaStadi({ [valinnRofi.lykill]: null }); } : undefined} />
+          : stemn && <p className={k.abending}>Ýttu á ljós{rofar.length > 0 && " eða rofa"} til að breyta nafninu.</p>)}
+        {!stilli && <Stemningarod listi={listi} hreyfing={stemn?.hreyfing ?? null} breytir={radar} velja={(x) => (radar ? setStemngluggi({ spjald: x }) : setjaStemningu(x.id))} ny={stemn?.stemningar && !stemn.hreyfing ? () => setStemngluggi({ spjald: null }) : undefined} />}
+        {radar && rofar.length > 0 && (
+          <section className={k.kafli} aria-label="Rofar sem eru ekki á teikningunni" hidden={!oradadir}>
+            <h2>Rofar sem eru ekki á teikningunni</h2>
+            <p>Dragðu rofann á húsið, eða ýttu á hann og svo á staðinn.</p>
+            <div ref={setBakki} className={k.bakki} />
+          </section>
+        )}
+        {radar && hueRofi && hringrofi && <Kafli heiti={hueRofi.nafn}>{hringrofi}</Kafli>}
+        {!radar && <Stjornbord hus={h} val={val} velja={setVal} styring={styring} hlyjast={Boolean(stemn)} ikeaSenur={ikeaSenur} raesaSenu={raesaSenu} />}
         <div className={s.nedst}>
           {h.an.length > 0 && <button type="button" className={s.kyrr} aria-expanded={synaAn} onClick={() => setSynaAn(!synaAn)}>{h.an.length} ljós {eintala(h.an.length) ? "nær" : "ná"} ekki sambandi<Takn n="or" /></button>}
-          {synaHus && !radar && h.einingar.length > 0 && <button type="button" className={s.kyrr} onClick={() => rada(true)}><Takn n="rada" />Raða ljósum</button>}
           {synaAn && h.an.length > 0 && <ul>{anHerbergi.map((x) => <li key={x}>{x}</li>)}</ul>}
         </div>
       </section>
 
+      {stemngluggi && (
+        <Stemningargluggi spjald={stemngluggi.spjald} loka={() => setStemngluggi(null)}
+          vista={(nafn) => breytaStemn((x) => x.vistaStemningu(stemngluggi.spjald ? { id: stemngluggi.spjald.id, nafn } : { id: `s:${crypto.randomUUID()}`, nafn, ny: true }, !stemngluggi.spjald))}
+          stilla={() => { const x = stemngluggi.spjald; if (!x) return; rada(false); setVal(""); setStilli({ id: x.id, nafn: x.nafn }); setjaStemningu(x.id); hus.current?.scrollIntoView({ block: "start", behavior: "instant" }); }}
+          taka={() => breytaStemn((x) => x.eydaStemningu(stemngluggi.spjald!.id))} />
+      )}
       {villubord}
     </main>
   );

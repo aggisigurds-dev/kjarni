@@ -1,8 +1,8 @@
 // Litir, tímamörk og .env sem bæði ljósakerfin nota.
 import { closeSync, copyFileSync, existsSync, fsyncSync, openSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 
-export const WHITE_K = { warm: 2700, neutral: 3300, cool: 4000 };
-export const hvitLitur = (k) => (k < 2900 ? "#FFC27A" : k < 3600 ? "#FFE2B8" : "#EEF3FF");
+export const WHITE_K = { candle: 2202, warm: 2700, neutral: 3300, cool: 4000 };
+export const hvitLitur = (k) => (k < 2450 ? "#FFB35C" : k < 2900 ? "#FFC27A" : k < 3600 ? "#FFE2B8" : "#EEF3FF");
 
 // hex ↔ litblær 0-360 og mettun 0-1
 export function hexToHs(hex) {

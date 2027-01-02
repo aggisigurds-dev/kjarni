@@ -23,3 +23,6 @@
 .hnappur { min-width: 0; margin: 0; padding: 0; border: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .hnappur legend { padding: 0; margin-bottom: 4px; font-weight: 700; }
 .hnappur select { padding-inline: 6px; }
+/* Hue-rofinn: takkarnir fjórir í tveimur dálkum og hringurinn undir, eins og á rofanum sjálfum. */
+.hringrofi { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.hringrofi > :nth-child(n + 5) { grid-column: 1 / -1; }

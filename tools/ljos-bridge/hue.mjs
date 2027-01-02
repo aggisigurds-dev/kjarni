@@ -126,7 +126,10 @@ export function hueKerfi(still, finna = finnaHue) {
           villa = "";
           const linur = (t + d).split("\n");
           t = linur.pop();
-          for (const l of linur) if (l.startsWith("data: ")) for (const x of JSON.parse(l.slice(6)).flatMap((e) => (e.type === "update" ? e.data : []))) {
+          const sogn = linur.filter((l) => l.startsWith("data: ")).flatMap((l) => JSON.parse(l.slice(6)));
+          // Rofi sem var tengdur upp á nýtt í Hue-appinu hefur ný auðkenni á tökkunum: þau eru sótt aftur.
+          if (sogn.some((e) => e.type === "add" && e.data.some((x) => x.type === "button"))) { thagnadi = true; opid.destroy(); return; }
+          for (const x of sogn.flatMap((e) => (e.type === "update" ? e.data : []))) {
             const n = hnappar.get(x.id), r = skifur.some((s) => s.id === x.id) && x.relative_rotary?.rotary_report?.rotation;
             if (n && x.button?.button_report?.event === "initial_press") f({ takki: n });
             if (r) f({ skref: r.direction === "clock_wise" ? r.steps : -r.steps });

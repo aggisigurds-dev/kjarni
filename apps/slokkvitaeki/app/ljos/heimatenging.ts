@@ -3,9 +3,10 @@ import { createClient, type RealtimeChannel, type SupabaseClient } from "@supaba
 import { SUPABASE_KEY, SUPABASE_URL } from "../lib/supabase";
 import type { Sena, Skrad, Stadir, Stadur, Taeki, Takkaval } from "./bunadur";
 import type { Teikning } from "./herbergi";
+import type { Rofaval, Stemningarspjald } from "./stemning";
 import { loka, lyklarUr, nyPorun, opna, opnaPorun, PORUN_RAS, sonnun, svarVidBeidni, type Breyting, type HeimaLjos, type Kerfi, type Lokad, type Lyklar, type Porun, type PorunarSvar } from "./ras";
 
-export type Svar = { teg: "svar"; id: string; nu: number; ok: boolean; villa?: string; mistokst?: string[]; ljos?: HeimaLjos[]; kerfi?: Kerfi[]; taeki?: Taeki[]; olesid?: string[]; senur?: Sena[]; skrad?: Skrad[] | null; stadir?: Stadir; teikning?: string; hluti?: string; hlutar?: number };
+export type Svar = { teg: "svar"; id: string; nu: number; ok: boolean; villa?: string; mistokst?: string[]; ljos?: HeimaLjos[]; kerfi?: Kerfi[]; taeki?: Taeki[]; olesid?: string[]; senur?: Sena[]; skrad?: Skrad[] | null; stadir?: Stadir; stemningar?: Stemningarspjald[] | null; rofi?: Rofaval; hreyfing?: string | null; teikning?: string; hluti?: string; hlutar?: number };
 const nyr = () => createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false, storageKey: "ljos-ras" } });
 
 export class Heimatenging {
@@ -60,6 +61,13 @@ export class Heimatenging {
   raesaSenu = (sena: string) => this.spyrja({ teg: "sena", sena }, 12_000);
   innstunga = (taeki: string, on: boolean) => this.spyrja({ teg: "innstunga", taeki, on }, 12_000);
   setjaStadi = (stadir: Record<string, Stadur | null>) => this.spyrja({ teg: "stadir", stadir }, 12_000);
+  stemning = (id: string) => this.spyrja({ teg: "stemning", stemning: id }, 20_000);
+  stoppa = () => this.spyrja({ teg: "stoppa" }, 20_000);
+  /** nuna: ljósin vistast eins og þau eru. Annars breytist aðeins nafnið. */
+  vistaStemningu = (stemning: { id: string; nafn: string; ny?: boolean }, nuna: boolean) => this.spyrja({ teg: "vista-stemningu", stemning, nuna }, 14_000);
+  eydaStemningu = (id: string) => this.spyrja({ teg: "eyda-stemningu", stemning: id }, 12_000);
+  stillaRofa = (rofi: Rofaval) => this.spyrja({ teg: "stilla-rofa", rofi }, 12_000);
+  nefna = (taeki: string, nafn: string) => this.spyrja({ teg: "nefna", taeki, nafn }, 12_000);
   /** Teikningin af húsinu kemur dulkóðuð í nokkrum hlutum. Hún er hvergi á vefnum. */
   saekjaTeikningu = async (utgafa: string): Promise<Teikning> => {
     const hluti = async (n: number) => {

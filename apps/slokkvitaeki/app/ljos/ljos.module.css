@@ -15,6 +15,9 @@
 .slokkva:disabled { color: var(--jadar); opacity: 0.6; cursor: default; }
 
 .hus { min-width: 0; width: min(100%, max(344px, calc((100dvh - 330px) * var(--hlutfall)))); /* birtan sést undir húsinu án þess að skruna */ margin-inline: auto; scroll-margin: 8px; }
+/* „Breyta“ situr á auða svæðinu efst til vinstri á teikningunni, utan við húsið sjálft. */
+.hus { position: relative; }
+.breyta { position: absolute; z-index: 2; top: 6px; left: 0; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px 0 10px; border: 0; border-radius: 12px; background: #fff; color: var(--stal); font-size: var(--s-texti); font-weight: 600; cursor: pointer; }
 .stjorn { container: ljos / inline-size; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
 
 /* Ótengt tæki: kóðinn stendur þar sem húsið verður. */
@@ -29,12 +32,22 @@
 
 /* Ljósum raðað: leiðbeiningin og „Lokið“ eru alltaf við höndina. */
 .radarbord { position: fixed; z-index: 5; inset: auto 12px calc(12px + env(safe-area-inset-bottom)); display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 16px; border-radius: 16px; background: #fff; box-shadow: 0 6px 28px rgb(29 41 64 / 0.24); }
-.radarbord p { flex: 1; margin: 0; font-weight: 600; line-height: 1.2; }
+.igangi { display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 16px; border-radius: 16px; background: #fff; }
+.radarbord p, .igangi p { flex: 1; margin: 0; font-weight: 600; line-height: 1.2; }
 .villubord { position: fixed; z-index: 6; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); translate: -50% 0; width: max-content; max-width: calc(100% - 24px); box-sizing: border-box; margin: 0; padding: 10px 16px; border-radius: 12px; background: #fff; color: var(--villa); font-weight: 600; box-shadow: 0 6px 28px rgb(29 41 64 / 0.24); }
+
+/* Lítill gluggi fyrir eina stemningu */
+.litill { box-sizing: border-box; width: min(420px, calc(100% - 24px)); margin: auto; padding: 0; border: 0; border-radius: 20px; background: #fff; color: inherit; }
+.litill::backdrop { background: rgb(29 41 64 / 0.35); }
+.litill form { display: flex; flex-direction: column; gap: 12px; padding: 8px 20px 20px; }
+.litill p { margin: 0; color: var(--daufur); }
+.litill p.villa { color: var(--villa); }
+.litillhaus { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-right: -12px; }
+.litillhaus h2 { margin: 0; font-size: var(--s-titill); font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; overflow-wrap: anywhere; }
 
 .takki, .adal { min-height: 44px; padding: 0 16px; border-radius: 12px; border: 1.5px solid var(--jadar); background: #fff; color: var(--texti); font-size: var(--s-texti); font-weight: 600; cursor: pointer; }
 .adal { border-color: var(--stal); background: var(--stal); color: #fff; }
-.takki:disabled, .adal:disabled { opacity: 0.5; cursor: default; }
+.takki:disabled, .adal:disabled, .adal[aria-disabled="true"] { opacity: 0.5; cursor: default; }
 .takkarod { display: flex; flex-wrap: wrap; gap: 8px; }
 .takkarod > * { flex: 1 1 auto; }
 .merki { display: flex; flex-direction: column; gap: 4px; min-width: 0; color: var(--daufur); }
@@ -62,6 +75,7 @@
 
 /* Í síma liggur villan ofan við röðunarborðann, og síðan lengist svo hún hylji ekki neðstu takkana. */
 @media (max-width: 639px), (max-aspect-ratio: 1/1) {
+  .sida:has(.radarbord) { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
   .sida:has(> .villubord) { padding-bottom: calc(88px + env(safe-area-inset-bottom)); }
   .sida:has(.radarbord) > .villubord { bottom: calc(96px + env(safe-area-inset-bottom)); }
 }

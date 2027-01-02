@@ -57,7 +57,8 @@ Smart Life-appinu þegar lyklarnir eru sóttir. Eftir það þarf appið ekki, e
 
 ## Hringrofinn (Hue tap dial switch)
 
-Rofinn stýrir öllum ljósum heimilisins, í öllum kerfunum (`rofi.mjs`). Takkarnir eru í `TAKKAR`: 1 dagur, 2 kvöld, 3 nótt
+Rofinn stýrir öllum ljósum heimilisins, í öllum kerfunum (`rofi.mjs`). Hvað takkarnir gera er valið á síðunni og geymt í
+`stemningar.json`. Sjálfgefið (`SJALFGEFINN_ROFI` í `stemning.ts`): 1 dagur, 2 kvöld, 3 nótt
 (aðeins ljósaborðarnir, 1%) og 4 slekkur allt. Hringurinn hækkar og lækkar birtu á öllu sem logar.
 
 - Brúin hlustar á atburðastraum Hue (v2) og tengist aftur sjálf. **Heimatölvan þarf að vera í gangi.**

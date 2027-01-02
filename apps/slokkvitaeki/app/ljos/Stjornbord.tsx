@@ -11,15 +11,18 @@ import s from "./stjornbord.module.css";
 
 /** forskoda sýnir birtuna strax á teikningunni á meðan dregið er. senda skilar henni til ljósanna. */
 export type Styring = { senda: (ids: string[], b: Breyting) => void; forskoda: (ids: string[], bri: number | null) => void };
-export type Senuval = { key: string; label: string; litur: string; bri: number; breyting: Breyting };
 
-const HVITT = [["warm", "Heitt"], ["neutral", "Hvítt"], ["cool", "Kalt"]] as const;
+const HVITT = [["candle", "Hlýjast"], ["warm", "Heitt"], ["neutral", "Hvítt"], ["cool", "Kalt"]] as const;
 const LITIR = [["Rauður", "#FF5A5A"], ["Appelsínugulur", "#FF9A3C"], ["Gulur", "#FFD84A"], ["Grænn", "#7CE07C"], ["Blágrænn", "#3FD6C8"], ["Ljósblár", "#5CC8FF"], ["Blár", "#4C7DFF"], ["Fjólublár", "#B07CFF"], ["Bleikur", "#FF6FC8"], ["Hlýr", "#FFC27A"]] as const;
 
 // Birta og tónn breyta þeim ljósum sem loga. Logi ekkert kviknar á öllum. Annars kveikti stikan á sofandi ljósum.
 const loga = (h: Herbergi) => (h.kveikt.length ? h.kveikt : h.naest).map((l) => l.id);
 const stada = (h: Herbergi, allt?: boolean) => (!h.kveikt.length ? "Slökkt" : `${h.bri}%${!allt && h.kveikt.length < h.naest.length ? `, ${h.kveikt.length} af ${h.naest.length}` : ""}`);
 const ein = (l: HeimaLjos) => herbergi(l.name.trim(), [l]);
+
+/** Margar perur í einu ljósi: færri perur gefa minni birtu en 1% á þeim öllum. Þær sem loga dreifast jafnt á röðina. */
+const MARGAR = 5, perufjoldi = (n: number) => [...new Set([n, Math.round(n / 2), Math.round(n / 3), Math.round(n / 6)])].filter((k) => k > 0);
+const dreift = (l: HeimaLjos[], k: number) => { const r = [...l].sort((a, b) => a.name.localeCompare(b.name, "is", { numeric: true })); return Array.from({ length: k }, (_, i) => r[Math.floor((i * r.length) / k)]); };
 
 /** Birtan er send þegar stikunni er sleppt. Á meðan dregið er ræður fingurinn en ekki staðan frá stöðinni. */
 function Birta({ h, stor, styring: { senda, forskoda } }: { h: Herbergi; stor?: boolean; styring: Styring }) {
@@ -62,25 +65,10 @@ function Lina({ h, valin = false, velja, styring, children }: { h: Herbergi; val
   );
 }
 
-export function Senur({ senur, velja }: { senur: Senuval[]; velja: (b: Breyting) => void }) {
-  return (
-    <div className={s.senur} role="group" aria-label="Senur">
-      {senur.map((x) => (
-        <button key={x.key} type="button" onClick={() => velja(x.breyting)}>
-          <span aria-hidden="true" className={s.lampi} data-logar={x.bri > 0} style={{ "--litur": x.litur, "--r": `${38 + x.bri}%` } as CSSProperties}>
-            <svg viewBox="0 0 40 28"><path d="M20 0v11" /><ellipse cx="20" cy="23" rx="5" ry="3" /><path d="M9 23a11 11 0 0 1 22 0z" /></svg>
-          </span>
-          {x.label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 /** Tómt val stýrir öllu húsinu. Annars er valið heiti herbergis, eða lykill ljóss með forskeytinu „ljos:“. */
 export const ljosval = (e: Eining) => `ljos:${e.lykill}`;
 
-export function Stjornbord({ hus, val, velja, styring, ikeaSenur, raesaSenu }: { hus: Hus; val: string; velja: (v: string) => void; styring: Styring; ikeaSenur: Sena[]; raesaSenu: (id: string) => void }) {
+export function Stjornbord({ hus, val, velja, styring, hlyjast, ikeaSenur, raesaSenu }: { /** eldri brú þekkir ekki hlýjasta tóninn */ hlyjast: boolean; hus: Hus; val: string; velja: (v: string) => void; styring: Styring; ikeaSenur: Sena[]; raesaSenu: (id: string) => void }) {
   const [opid, setOpid] = useState(""); // „perur“ eða „litir“ undir spjaldinu, bundið við það sem er valið
   const rod = hus.rodir.find((r) => r.heiti === val || r.einingar.some((e) => ljosval(e) === val)), ljosid = rod?.heiti === val ? undefined : rod?.einingar.find((e) => ljosval(e) === val);
   // Missi það sem er valið samband stendur spjaldið óvirkt á sínum stað. Annars lenti næsti smellur á öllu húsinu.
@@ -100,11 +88,17 @@ export function Stjornbord({ hus, val, velja, styring, ikeaSenur, raesaSenu }: {
         <Birta h={h} stor styring={styring} />
         <div className={s.tonar}>
           <div role="group" aria-label={`Tónn, ${h.heiti}`}>
-            {HVITT.map(([k, t]) => <button key={k} type="button" disabled={!h.naest.length} onClick={() => styring.senda(loga(h), { white: k })}>{t}</button>)}
+            {HVITT.filter(([k]) => hlyjast || k !== "candle").map(([k, t]) => <button key={k} type="button" disabled={!h.naest.length} onClick={() => styring.senda(loga(h), { white: k })}>{t}</button>)}
           </div>
           {litanleg.length > 0 && <button type="button" className={s.meira} aria-expanded={synir("litir")} aria-label={`Litur á ${h.heiti}`} onClick={() => skipta("litir")}><Takn n="litur" />Litur</button>}
           {perur.length > 0 && <button type="button" className={s.meira} aria-expanded={synir("perur")} onClick={() => skipta("perur")}>{perur.length} perur<Takn n="or" /></button>}
         </div>
+        {perur.length >= MARGAR && h.naest.length >= MARGAR && (
+          <div className={s.fjoldi} role="group" aria-label="Perur sem loga">
+            <span>Perur sem loga</span>
+            {perufjoldi(h.naest.length).map((k) => <button key={k} type="button" aria-pressed={h.kveikt.length === k} onClick={() => { const a = dreift(h.naest, k).map((l) => l.id), af = h.naest.filter((l) => !a.includes(l.id)).map((l) => l.id); styring.senda(a, { on: true, bri: Math.max(1, h.bri) }); styring.senda(af, { on: false }); }}>{k}</button>)}
+          </div>
+        )}
         {synir("litir") && <div className={s.litir}>{LITIR.map(([n, c]) => <button key={c} type="button" aria-label={n} style={{ background: c }} onClick={() => styring.senda(litanleg, { color: c })} />)}</div>}
         {synir("perur") && <ul className={s.perur} aria-label="Perur">{perur.map((l) => <Lina key={l.id} h={ein(l)} styring={styring} />)}</ul>}
       </div>

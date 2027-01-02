@@ -1,0 +1,10 @@
+/* Breytingahamurinn: hvít spjöld eins og stjórnspjaldið, rofar sem bíða eru miðar sem má draga á húsið. */
+.valid, .kafli { display: flex; flex-direction: column; gap: 10px; padding: 12px 16px 16px; border-radius: 20px; background: #fff; }
+.kafli[hidden] { display: none; }
+.valid h2, .kafli h2 { margin: 0; font-size: var(--s-texti); font-weight: 700; line-height: 1.3; }
+.valid h2 small { display: block; color: var(--daufur); font-size: var(--s-smatt); font-weight: 500; }
+.nafn { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 8px; }
+.kafli p { margin: 0; color: var(--daufur); }
+.bakki { display: flex; flex-wrap: wrap; gap: 8px; }
+.bakki:empty { display: none; }
+.abending { margin: 0; color: var(--daufur); }

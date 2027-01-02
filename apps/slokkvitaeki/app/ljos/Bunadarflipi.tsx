@@ -1,8 +1,9 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { athygli, flokka, KERFI, LENGD, MYNSTUR, sameina, TEGUNDIR, upptalning, type Lina, type Sena, type Skrad, type Taeki, type Takkaval, type Tegund } from "./bunadur";
 import { herbergisheiti } from "./herbergi";
+import { LENGD_NAFNS } from "./stemning";
 import { Rofi } from "./Stjornbord";
 import { Takn } from "./Takn";
 import b from "./bunadur.module.css";
@@ -11,11 +12,14 @@ import s from "./ljos.module.css";
 type Velja = (t: Takkaval, sena: string) => Promise<void>;
 type Innstunga = (id: string, on: boolean) => void;
 type Vista = (x: Skrad & { nytt?: boolean }) => Promise<void>;
+type Nefna = (id: string, nafn: string) => Promise<void>;
+/** Tækið sem á að opna. Nýr hlutur í hvert sinn, svo sama tækið opnist líka tvisvar í röð. */
+export type Opna = { id: string };
 const Villa = ({ texti }: { texti: string }) => (texti ? <p role="alert" className={s.villa}>{texti}</p> : null);
 const skilabod = (x: unknown, annars: string) => (x instanceof Error ? x.message : annars);
 
 /** Nýtt tæki, breyting á handskráðu tæki, eða viðbót við tæki sem stöðin þekkir (nafn og tegund koma þá þaðan). */
-function Skraning({ lina: opnud, herbergi, vista, loka }: { lina?: Lina; herbergi: string[]; vista: Vista; loka: () => void }) {
+function Skraning({ lina: opnud, herbergi, vista, nefna, loka }: { lina?: Lina; herbergi: string[]; vista: Vista; nefna?: Nefna; loka: () => void }) {
   // Formið heldur sig við tækið eins og það var þegar opnað var, þó listinn uppfærist á meðan.
   const [{ lina, id }] = useState(() => ({ lina: opnud, id: opnud?.id ?? `m:${crypto.randomUUID()}` }));
   const stod = lina?.fraStod;
@@ -34,11 +38,15 @@ function Skraning({ lina: opnud, herbergi, vista, loka }: { lina?: Lina; herberg
       setVilla("");
       // Aðeins það sem er annað en stöðin segir er geymt, svo breyting í IKEA-appinu skili sér áfram.
       const annad = (k: "herbergi" | "rafhlodugerd") => (g[k].trim() === (stod?.[k] ?? "").trim() ? "" : g[k]);
-      try { await vista({ ...g, herbergi: annad("herbergi"), rafhlodugerd: annad("rafhlodugerd"), id, nytt: !lina }); loka(); } catch (x) { setVilla(skilabod(x, "Náði ekki að vista")); setVistar(false); }
+      try {
+        if (stod && nefna && g.nafn.trim() !== stod.nafn) await nefna(id, g.nafn.trim());
+        await vista({ ...g, herbergi: annad("herbergi"), rafhlodugerd: annad("rafhlodugerd"), nafn: stod ? stod.nafn : g.nafn, id, nytt: !lina });
+        loka();
+      } catch (x) { setVilla(skilabod(x, "Náði ekki að vista")); setVistar(false); }
     }}>
+      {(!stod || nefna) && <label className={s.merki}>Nafn<input className={s.reitur} required={!stod} maxLength={stod ? LENGD_NAFNS : LENGD.nafn} value={g.nafn} onChange={setja("nafn")} autoFocus /></label>}
       {!stod && (
         <>
-          <label className={s.merki}>Nafn<input className={s.reitur} required maxLength={LENGD.nafn} value={g.nafn} onChange={setja("nafn")} autoFocus /></label>
           <div className={b.tvo}>
             <label className={s.merki}>Tegund
               <select className={s.reitur} value={g.tegund} onChange={setja("tegund")}>{Object.entries(TEGUNDIR).map(([k, [eitt]]) => <option key={k} value={k}>{eitt}</option>)}</select>
@@ -100,14 +108,17 @@ export function Takkaskipan({ takkar, senur, velja }: { takkar: Takkaval[]; senu
   );
 }
 
-function Rod({ l, herbergi, vista, eyda, senur, velja, innstunga }: { l: Lina; innstunga: Innstunga; senur: Sena[]; velja: Velja; herbergi: string[]; vista: Vista; eyda: (id: string) => Promise<void> }) {
+function Rod({ l, opna, hringrofi, nefna, herbergi, vista, eyda, senur, velja, innstunga }: { l: Lina; opna?: Opna; hringrofi?: ReactNode; nefna?: Nefna; innstunga: Innstunga; senur: Sena[]; velja: Velja; herbergi: string[]; vista: Vista; eyda: (id: string) => Promise<void> }) {
   const [opid, setOpid] = useState(false);
   const [breytir, setBreytir] = useState(false);
   const [villa, setVilla] = useState("");
+  const lina = useRef<HTMLLIElement>(null);
+  // Ýtt var á rofann á teikningunni: línan hans opnast efst í listanum.
+  useEffect(() => { if (opna?.id !== l.id) return; setOpid(true); setBreytir(false); lina.current?.scrollIntoView({ block: "center" }); }, [opna, l.id]);
   const adGera = athygli(l);
   const upplysingar = [
     ["Herbergi", adGera && l.herbergi && herbergisheiti(l.herbergi)],
-    ["Gerð", [l.kerfi, l.gerd].filter(Boolean).join(" ")],
+    ["Gerð", l.gerd?.startsWith(l.kerfi) ? l.gerd : [l.kerfi, l.gerd].filter(Boolean).join(" ")],
     ["Rafhlaða", l.rafhlodugerd],
     ["Stýrir", l.stjornar && (upptalning(l.stjornar) || (l.senur || l.takkar ? "" : "Engu, hún er ekki tengd við neitt ljós"))],
     ["Ræsir", l.takkar ? "" : l.senur?.join("\n")],
@@ -116,7 +127,7 @@ function Rod({ l, herbergi, vista, eyda, senur, velja, innstunga }: { l: Lina; i
   // Viðbót við tæki sem stöðin þekkir er hægt að hreinsa með því að tæma reitina. Annað má taka af skrá.
   const maEyda = l.handskrad || !l.sest;
   return (
-    <li>
+    <li ref={lina}>
       <div className={b.rod}>
         <button type="button" aria-expanded={opid} onClick={() => { setOpid(!opid); setBreytir(false); setVilla(""); }}>
           <span><b>{l.nafn}</b><small data-athygli={Boolean(adGera)}>{adGera || [l.herbergi && herbergisheiti(l.herbergi), l.gerd ?? l.kerfi].filter(Boolean).join(", ")}</small></span>
@@ -127,13 +138,14 @@ function Rod({ l, herbergi, vista, eyda, senur, velja, innstunga }: { l: Lina; i
       </div>
       {opid && (
         <div className={b.nanar}>
-          {breytir ? <Skraning lina={l} herbergi={herbergi} vista={vista} loka={() => setBreytir(false)} /> : (
+          {breytir ? <Skraning lina={l} herbergi={herbergi} vista={vista} nefna={nefna} loka={() => setBreytir(false)} /> : (
             <>
               <dl>{upplysingar.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
+              {l.hringrofi && hringrofi}
               {l.takkar && <Takkaskipan takkar={l.takkar} senur={senur} velja={velja} />}
               <Villa texti={villa} />
               <div className={s.takkarod}>
-                {l.sest && <button type="button" className={s.takki} onClick={() => setBreytir(true)}>{l.handskrad || l.athugasemd ? "Breyta" : "Bæta við upplýsingum"}</button>}
+                {l.sest && <button type="button" className={s.takki} onClick={() => setBreytir(true)}>{l.handskrad || l.athugasemd ? "Breyta" : nefna ? "Breyta nafni og upplýsingum" : "Bæta við upplýsingum"}</button>}
                 {maEyda && (
                   <button type="button" className={s.takki} onClick={async () => {
                     if (!confirm(`Taka „${l.nafn}“ af skrá?`)) return;
@@ -151,7 +163,7 @@ function Rod({ l, herbergi, vista, eyda, senur, velja, innstunga }: { l: Lina; i
 }
 
 /** Það sem stöðvarnar þekkja og það sem er handskráð, í einum þéttum lista. */
-export function Bunadarflipi({ taeki, skrad, olaesileg, senur, velja, innstunga, herbergiLjosa, vista, eyda }: { taeki: Taeki[]; skrad: Skrad[]; olaesileg: boolean; senur: Sena[]; velja: Velja; innstunga: Innstunga; herbergiLjosa: (string | undefined)[]; vista: Vista; eyda: (id: string) => Promise<void> }) {
+export function Bunadarflipi({ taeki, skrad, olaesileg, senur, velja, innstunga, herbergiLjosa, vista, eyda, opna, hringrofi, nefna }: { opna?: Opna; /** stillingar Hue-rofans */ hringrofi?: ReactNode; /** vantar ef brúin kann ekki að geyma nöfn */ nefna?: Nefna; taeki: Taeki[]; skrad: Skrad[]; olaesileg: boolean; senur: Sena[]; velja: Velja; innstunga: Innstunga; herbergiLjosa: (string | undefined)[]; vista: Vista; eyda: (id: string) => Promise<void> }) {
   const [nytt, setNytt] = useState(false);
   const linur = sameina(taeki, skrad);
   const herbergi = [...new Set([...herbergiLjosa, ...linur.map((l) => l.herbergi)].map((h) => h?.trim()).filter((h): h is string => Boolean(h)))].sort((x, y) => x.localeCompare(y, "is"));
@@ -161,7 +173,7 @@ export function Bunadarflipi({ taeki, skrad, olaesileg, senur, velja, innstunga,
       {flokka(linur).map((f) => (
         <div key={f.tegund}>
           <h3>{TEGUNDIR[f.tegund][1]}</h3>
-          <ul>{f.linur.map((l) => <Rod key={l.id} l={l} herbergi={herbergi} vista={vista} eyda={eyda} senur={senur} velja={velja} innstunga={innstunga} />)}</ul>
+          <ul>{f.linur.map((l) => <Rod key={l.id} l={l} opna={opna} hringrofi={hringrofi} nefna={nefna} herbergi={herbergi} vista={vista} eyda={eyda} senur={senur} velja={velja} innstunga={innstunga} />)}</ul>
         </div>
       ))}
       {nytt ? <div><h3>Nýtt tæki</h3><Skraning herbergi={herbergi} vista={vista} loka={() => setNytt(false)} /></div> : <button type="button" className={s.takki} onClick={() => setNytt(true)}>Skrá nýtt tæki</button>}

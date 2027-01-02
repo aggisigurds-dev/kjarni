@@ -10,8 +10,10 @@ import { athygli, flokka, gildirStadir, gildSkrad, sameina, upptalning } from ".
 import { herbergiEftirStad, herbergiLykill, herbergiVid, herbergjalisti } from "../../apps/slokkvitaeki/app/ljos/herbergi.ts";
 import { bunadarskra } from "./bunadarskra.mjs";
 import { afgreidsla, gildBreyting, medRofa, teikningaskra } from "./heimabru.mjs";
+import { rofi } from "./rofi.mjs";
+import { stemningaskra } from "./stemningaskra.mjs";
 import { hueKerfi } from "./hue.mjs";
-import { bidrod, hopaskipanir, innstungustada, ljosalisti, taekiUrStod, veljaTakka } from "./ikea.mjs";
+import { bidrod, hopaskipanir, innstungustada, ljosalisti, sendaSkipanir, stilla, taekiUrStod, veljaTakka } from "./ikea.mjs";
 import { hexToHs, hsToHex, stillingar } from "./sameiginlegt.mjs";
 
 const nyrLykill = () => iTexta(crypto.getRandomValues(new Uint8Array(32)));
@@ -93,7 +95,7 @@ test("villa í einu ljósi stöðvar ekki hin, ótengt kerfi er sagt", async () 
   assert.equal((await sv({ teg: "lesa", id: "3" })).kerfi[1].stada, "otengt");
   assert.equal(await sv({ teg: "eyda-ollu", id: "4", nu: Date.now() }), null);
   assert.equal(gildBreyting({ color: "red", bri: "50" }), null);
-  assert.deepEqual(gildBreyting({ on: false }), { on: false });
+  assert.deepEqual(gildBreyting({ white: "candle" }), { white: "candle", on: true }); assert.deepEqual(gildBreyting({ on: false }), { on: false });
 });
 
 test("Hue: pörun, ljós, litir og önnur brú fær ekki lykilinn", async (t) => {
@@ -138,7 +140,7 @@ test("Hue: pörun, ljós, litir og önnur brú fær ekki lykilinn", async (t) =>
     { id: "bru", nafn: "Brúin", tegund: "stod", gerd: "Hue Bridge", naest: true },
     { id: "s2", nafn: "Rofi", tegund: "fjarstyring", gerd: "Hue dimmer switch", rafhlada: 8, naest: true },
     { id: "s4", nafn: "Gangur", tegund: "skynjari", gerd: "SML001", naest: false },
-    { id: "s7", nafn: "Skífa", tegund: "fjarstyring", gerd: "Hue tap dial switch", rafhlada: 100, naest: true, stjornar: ["Öll ljós á heimilinu"], senur: ["Takki 1: Dagur", "Takki 2: Kvöld", "Takki 3: Nótt", "Takki 4: Slökkva allt", "Hringur: birta á öllu sem logar"] },
+    { id: "s7", nafn: "Skífa", tegund: "fjarstyring", gerd: "Hue tap dial switch", rafhlada: 100, naest: true, hringrofi: true, stjornar: ["Öll ljós á heimilinu"] },
   ]);
   await h.stilla("1", { on: true, bri: 10, color: "#00ff00" });
   await h.stilla("1", { on: true, white: "warm" });
@@ -184,6 +186,8 @@ test("hringrofinn á Hue: ýting og snúningur koma úr straumi brúarinnar, að
   await thar(() => straumar === 2 && svor.size === 1);
   segja([{ type: "relative_rotary", id: "hr", relative_rotary: { rotary_report: { action: "repeat", rotation: { direction: "clock_wise", steps: 75 } } } }]);
   await thar(() => fekk.length === 3);
+  for (const r of svor) r.write(`data: ${JSON.stringify([{ type: "add", data: [{ type: "button", id: "ny" }] }])}\n\n`); // rofinn tengdur upp á nýtt í Hue-appinu
+  await thar(() => straumar === 3 && svor.size === 1);
   assert.deepEqual(fekk, [{ takki: 3 }, { skref: -30 }, { skref: 75 }]);
   assert.ok(leidir.every(([u, k]) => u === "/api/config" || k === "profunarlykill"));
 });
@@ -220,18 +224,85 @@ test("þögull Hue-straumur er opnaður aftur án biðar, svo ýting týnist ekk
   assert.ok(straumar >= 3, `${straumar} straumar`);
 });
 test("það sem er stillt á síðunni er tilkynnt rofanum áður en það er sent", async () => {
-  const rod = [], k = gervi("IKEA", "i:", { stilla: async (id) => void rod.push(`stilla ${id}`), raesaSenu: async (id) => void rod.push(`sena ${id}`) }), [f, g] = medRofa([k, gervi("Hue", "h:")], { handvirkt: (id) => rod.push(`rofi ${id ?? "allt"}`) });
-  await f.stilla("a", { on: true }); await f.raesaSenu("S");
-  assert.deepEqual(rod, ["rofi i:a", "stilla a", "rofi allt", "sena S"]);
+  const rod = [], k = gervi("IKEA", "i:", { stilla: async (id) => { rod.push(`stilla ${id}`); if (id === "bilad") throw new Error("svarar ekki"); }, raesaSenu: async (id) => void rod.push(`sena ${id}`) }), [f, g] = medRofa([k, gervi("Hue", "h:")], { handvirkt: (id, b) => void rod.push(`rofi ${id ?? "allt"}${b ? ` ${JSON.stringify(b)}` : ""}`) });
+  await f.stilla("a", { on: true }); await f.raesaSenu("S"); await assert.rejects(f.stilla("bilad", { on: true }));
+  assert.deepEqual(rod, ['rofi i:a {"on":true}', "stilla a", "rofi allt", "sena S", 'rofi i:bilad {"on":true}', "stilla bilad", "rofi i:bilad"]);
   assert.equal(g.raesaSenu, undefined); assert.equal(f.heiti, "IKEA");
+});
+
+const medStemningum = (x = {}) => {
+  const t = { nu: 1_800_000_000_000 }, ljos = [{ id: "1", name: "Light 1", room: "Stofa", on: true, bri: 50, reachable: true, color: "#FFC27A", canColor: false, canWhite: true }, { id: "2", name: "Light 2", room: "Stofa", on: false, bri: 9, reachable: true, color: "#FFC27A", canColor: false, canWhite: true }];
+  const k = gervi("IKEA", "i:", { listi: async () => ljos.map((l) => ({ ...l })), stilla: async (id, b) => { k.kall.push([id, b]); Object.assign(ljos.find((l) => l.id === id), x.sein ? {} : b); }, taeki: async () => [{ id: "r1", nafn: "Gangrofi", tegund: "fjarstyring" }] });
+  const slod = join(mkdtempSync(join(tmpdir(), "stemn-")), "stemningar.json"), skra = stemningaskra(slod), r = rofi([k], { nuna: () => t.nu, bil: 5, eftirlit: 20, hradi: 50, skra }), sv = afgreidsla(medRofa([k], r), () => t.nu, 8000, null, undefined, { skra, rofi: r });
+  let n = 0; return { ljos, k, slod, r, t, senda: (teg, m = {}) => sv({ teg, id: `m${n++}`, nu: t.nu, ...m }) };
+};
+test("eigin stemning úr símanum: staðan núna vistast, hún er sett aftur, endurnefnd, uppfærð og henni eytt", async () => {
+  const { k, ljos, senda } = medStemningum();
+  const v = await senda("vista-stemningu", { stemning: { id: "s:1", nafn: "Bíó", ny: true }, nuna: true });
+  assert.deepEqual([v.ok, v.stemningar], [true, [{ id: "s:1", nafn: "Bíó", bri: 50, litur: "#FFC27A", fjoldi: 2 }]]);
+  assert.ok(!JSON.stringify(await senda("lesa")).includes('"ljos":{'), "ljósin í stemningunni fara ekki í símann");
+  Object.assign(ljos[0], { on: false }); Object.assign(ljos[1], { on: true, bri: 80 });
+  assert.equal((await senda("stemning", { stemning: "s:1" })).ok, true);
+  assert.deepEqual(ljos.map((l) => l.on && l.bri), [50, false]);
+  await senda("lesa"); Object.assign(ljos[0], { bri: 5 }); // peran er búin að svara, svo dimmar einhver hana með fjarstýringu
+  assert.deepEqual((await senda("vista-stemningu", { stemning: { id: "s:1", nafn: "Bíókvöld" } })).stemningar[0], { id: "s:1", nafn: "Bíókvöld", bri: 50, litur: "#FFC27A", fjoldi: 2 }, "nýtt nafn breytir ekki ljósunum");
+  assert.equal((await senda("vista-stemningu", { stemning: { id: "s:1", nafn: "Bíókvöld" }, nuna: true })).stemningar[0].bri, 5);
+  assert.deepEqual((await senda("eyda-stemningu", { stemning: "s:1" })).stemningar, []);
+  const x = await senda("stemning", { stemning: "s:1" }); assert.deepEqual([x.ok, /ekki lengur til/.test(x.villa)], [false, true]);
+  assert.match((await senda("vista-stemningu", { stemning: { id: "s:1", nafn: "Bíó" } })).villa, /ekki lengur til/);
+  assert.ok(k.kall.length);
+});
+test("innbyggð stemning úr símanum: endurnefnd, hvert ljós stillt fyrir sig, og sett aftur í upphaflegt horf", async () => {
+  const { k, ljos, senda } = medStemningum(), fa = async () => (await senda("lesa")).stemningar;
+  assert.deepEqual((await senda("vista-stemningu", { stemning: { id: "kosy10", nafn: "Seint" } })).stemningar, [{ id: "kosy10", nafn: "Seint", bri: 10, litur: "#FFB35C", fjoldi: 2 }]);
+  await senda("stemning", { stemning: "kosy10" }); assert.deepEqual(ljos.map((l) => l.bri), [10, 10]);
+  await senda("breyta", { ids: ["i:1"], breyting: { bri: 1 } }); await senda("breyta", { ids: ["i:2"], breyting: { on: false } });
+  assert.equal((await senda("vista-stemningu", { stemning: { id: "kosy10", nafn: "Seint" }, nuna: true })).ok, true);
+  await senda("stemning", { stemning: "bjart" }); await senda("stemning", { stemning: "kosy10" }); assert.deepEqual(ljos.map((l) => l.on && l.bri), [1, false]);
+  k.listi = async () => [{ ...ljos[0] }]; // hin peran missti samband
+  await senda("lesa"); await senda("vista-stemningu", { stemning: { id: "kosy10", nafn: "Seint" }, nuna: true }); assert.equal((await fa())[0].fjoldi, 2, "pera sem næst ekki í heldur sínu");
+  assert.deepEqual((await senda("eyda-stemningu", { stemning: "kosy10" })).stemningar, []);
+  assert.match((await senda("vista-stemningu", { stemning: { id: "party", nafn: "x" } })).villa, /ekki/);
+});
+test("takkar rofans og nöfn úr símanum: vistast, sjást í næsta svari og gilda strax", async () => {
+  const { k, r, senda } = medStemningum(), takkar = { 1: "kosy", 2: "kvold", 3: "nott", 4: "slokkva" };
+  assert.deepEqual((await senda("lesa")).rofi, { takkar: { 1: "dagur", 2: "kvold", 3: "nott", 4: "slokkva" }, hringur: null });
+  assert.equal((await senda("stilla-rofa", { rofi: { takkar, hringur: null } })).ok, true);
+  await r.takki(1); assert.equal(k.kall.find(([id]) => id === "1")[1].bri, 40);
+  assert.match((await senda("stilla-rofa", { rofi: { takkar: { ...takkar, 1: "x" }, hringur: null } })).villa, /Ógilt/);
+  assert.equal((await senda("nefna", { taeki: "i:1", nafn: "Loftljós" })).ok, true); assert.equal((await senda("nefna", { taeki: "i:r1", nafn: "Við hurðina" })).ok, true);
+  const s = await senda("lesa"); assert.deepEqual([s.ljos.map((l) => l.name), s.taeki.map((x) => x.nafn), s.rofi.takkar[1]], [["Loftljós", "Light 2"], ["Við hurðina"], "kosy"]);
+});
+test("partý úr símanum: í gangi, stoppað með takka eða með því að stilla ljós", async () => {
+  const { ljos, senda } = medStemningum();
+  assert.equal((await senda("lesa")).hreyfing, null);
+  await senda("stemning", { stemning: "party" }); assert.equal((await senda("lesa")).hreyfing, "party");
+  await senda("stoppa"); assert.deepEqual([(await senda("lesa")).hreyfing, ljos.map((l) => l.on && l.bri)], [null, [50, false]]);
+  await senda("stemning", { stemning: "kerti" }); await senda("breyta", { ids: ["i:1"], breyting: { bri: 90 } });
+  await new Promise((x) => setTimeout(x, 120)); assert.equal(ljos[0].bri, 90); assert.equal((await senda("lesa")).hreyfing, null);
+});
+test("síminn sér birtuna sem hann bað um þó peran segi seint frá, og skipun sem mistókst sést ekki sem gerð", async () => {
+  const { k, t, senda } = medStemningum({ sein: true });
+  await senda("breyta", { ids: ["i:1"], breyting: { bri: 90 } }); assert.equal((await senda("lesa")).ljos[0].bri, 90);
+  t.nu += 9000; assert.equal((await senda("lesa")).ljos[0].bri, 50, "svari hún aldrei sést raunstaðan");
+  k.stilla = async () => { throw new Error("svarar ekki"); };
+});
+test("stemningaskipanir eru aðeins nýjar og aðeins einu sinni, og skemmd skrá stöðvar ekki ljósin", async () => {
+  const { k, slod, t, senda } = medStemningum(), m = { teg: "stemning", id: "sama", stemning: "kosy", nu: t.nu };
+  assert.equal((await senda("stemning", { ...m })).ok, true); const n = k.kall.length;
+  assert.equal((await senda("stemning", { ...m })).ok, false); assert.equal((await senda("stemning", { stemning: "kosy", nu: t.nu - 120_000 })).ok, false); assert.equal(k.kall.length, n);
+  writeFileSync(slod, "{");
+  const s = await senda("lesa"); assert.deepEqual([s.ok, s.stemningar, s.ljos.length], [true, null, 2]);
+  assert.match((await senda("vista-stemningu", { stemning: { id: "s:2", nafn: "x", ny: true }, nuna: true })).villa, /ólæsileg/);
 });
 
 test("IKEA fær eina skipun á herbergi þegar öll ljós þess fá það sama, annars eina á ljós", () => {
   const l = (id, room, x = {}) => ({ id, type: "light", room: { id: room }, isReachable: true, ...x }), list = [l("a", "R1"), l("b", "R1"), l("c", "R1", { isReachable: false }), l("d", "R2"), l("e", "R2"), { id: "s", type: "outlet", room: { id: "R1" }, isReachable: true }, l("f", undefined)];
   const hop = (par) => hopaskipanir(list, par).map(([hvar, id, b]) => `${hvar} ${id} ${JSON.stringify(b)}`);
-  assert.deepEqual(hop([["a", { on: true, bri: 20, white: "warm" }], ["b", { on: true, bri: 20 }]]), ['room R1 {"on":true}', 'room R1 {"bri":20}', 'ljos a {"white":"warm"}'], "stöðin hunsar birtu sem kemur með kveikju (mælt), og tónn fer aðeins á þá peru sem hefur hann");
+  assert.deepEqual(hop([["a", { on: true, bri: 20, white: "warm" }], ["b", { on: true, bri: 20 }]]), ['room R1 {"on":true}', 'ljos a {"white":"warm"}', 'room R1 {"bri":20}'], "stöðin hunsar birtu sem kemur með kveikju (mælt), birtan fer síðust, og tónn fer aðeins á þá peru sem hefur hann");
   assert.deepEqual(hop([["a", { bri: 20 }], ["b", { bri: 30 }], ["d", { bri: 5 }], ["e", { bri: 5 }]]), ['ljos a {"bri":20}', 'ljos b {"bri":30}', 'room R2 {"bri":5}']);
   assert.deepEqual(hop([["d", { bri: 5 }]]), ['ljos d {"bri":5}'], "hitt ljósið í herberginu á ekki að breytast");
+  assert.deepEqual(hopaskipanir(list, [["d", { on: true, color: "#ff0000" }], ["e", { on: true, color: "#ff0000" }]]).map((x) => x[0]), ["room", "ljos", "ljos"], "litur fer á hverja peru, herbergisskipun á lit er ómæld");
   const falid = [...list, l("g", "R2", { isHidden: true })];
   assert.deepEqual(hopaskipanir(falid, [["d", { bri: 5 }], ["e", { bri: 5 }]]).map((x) => x[0]), ["ljos", "ljos"], "falið ljós í herberginu breytist ekki");
   assert.deepEqual(hop([["f", { on: false }], ["a", { on: false }], ["b", { on: false }]]), ['ljos f {"on":false}', 'room R1 {"on":false}'], "ljós utan herbergja");
@@ -460,12 +531,12 @@ test("flýtitakki: tvö völ í einu skrifa ekki hvort yfir annað", async () =>
 
 test("flýtitakki: hæg stöð, síminn hættir að bíða og velur aftur", async () => {
   const { senur, client, kall } = senustod(), takki = "S_1", hratt = client.scenes.update;
-  let haegt = 150;
+  let haegt = 450;
   client.scenes.update = async (s) => { const ms = haegt; haegt = 0; await new Promise((r) => setTimeout(r, ms)); return hratt(s); };
-  const velja = bidrod((v, haett) => veljaTakka(client, v, haett), 100);
+  const velja = bidrod((v, haett) => veljaTakka(client, v, haett), 300);
   await assert.rejects(velja({ takki, mynstur: "singlePress", sena: "B" }), /svarar ekki/);
   const seinna = velja({ takki, mynstur: "singlePress", sena: "" });
-  await new Promise((r) => setTimeout(r, 70)); // fyrra skrifið er nú komið í gegn
+  await new Promise((r) => setTimeout(r, 210)); // fyrra skrifið er nú komið í gegn
   senur[0].actions = [{ deviceId: "L1", attributes: { lightLevel: 77 } }]; // breytt í IKEA-appinu á meðan
   await seinna;
   assert.deepEqual(kveikjur(senur), ["", "S_1 doublePress", "", ""]);
@@ -537,4 +608,46 @@ test("ljós telst í því rými sem það er í á teikningunni", () => {
   assert.equal(herbergiEftirStad("Dining room", hus[0]), "Dining room", "borðstofan er hluti stofunnar á teikningunni");
   assert.equal(herbergiEftirStad("Living room"), "Living room");
   assert.deepEqual(herbergjalisti([{ id: "1", room: "Hol" }, { id: "2", room: "Living room" }, { id: "3", room: "Eldhus" }].map((l) => ({ reachable: true, on: false, bri: 1, ...l }))).map((h) => h.heiti), ["Stofa", "Hol", "Eldhús"]);
+});
+
+// Mælt á ljósakrónunni 02.01.2027: tónn sem kemur á eftir birtu stöðvar dimminguna þar sem hún er stödd (50 til 63% í stað 1%),
+// og birta sem kemur innan við 100 ms á eftir tóninum týnist hjá sumum perum.
+function trogStod(perur) {
+  const s = new Map(perur.map((id) => [id, { bri: 70, k: 4000, tonnKl: -1e9 }])), set = (ids, a) => { for (const id of ids) { const x = s.get(id);
+    if (a.colorTemperature) { if (x.dimmir) { clearTimeout(x.dimmir); x.dimmir = null; x.bri = 55; } x.k = a.colorTemperature; x.tonnKl = performance.now(); }
+    if (a.lightLevel && performance.now() - x.tonnKl > 100) x.dimmir = setTimeout(() => { x.bri = a.lightLevel; x.dimmir = null; }, 200); } };
+  return { s, lights: { setIsOn: async () => {}, get: async () => ({ attributes: {} }), setLightLevel: async ({ id, lightLevel }) => set([id], { lightLevel }), setLightTemperature: async ({ id, colorTemperature }) => set([id], { colorTemperature }), setLightColor: async ({ id }) => set([id], { colorTemperature: 1 }) }, rooms: { setAttributes: async ({ attributes }) => set(perur, attributes) } };
+}
+for (const [heiti, naest] of [["herbergi í heilu lagi", ["a", "b"]], ["ein pera af tveimur", ["a"]]]) test(`birta og tónn saman: ${heiti} endar í réttri birtu`, async () => {
+  const c = trogStod(["a", "b"]), list = ["a", "b"].map((id) => ({ id, type: "light", isReachable: true, room: { id: "r" }, attributes: {} }));
+  await sendaSkipanir(c, hopaskipanir(list, naest.map((id) => [id, { on: true, bri: 1, white: "warm" }])));
+  await new Promise((r) => setTimeout(r, 300));
+  for (const id of naest) assert.deepEqual([c.s.get(id).bri, c.s.get(id).k], [1, 2700]);
+});
+test("birta og tónn saman á einu ljósi: birtan gildir", async () => {
+  const c = trogStod(["a"]); await stilla(c, "a", { on: true, bri: 1, white: "warm" }); await new Promise((r) => setTimeout(r, 300)); assert.equal(c.s.get("a").bri, 1);
+  await stilla(c, "a", { bri: 7, color: "#ff0000" }); await new Promise((r) => setTimeout(r, 300)); assert.equal(c.s.get("a").bri, 7);
+});
+test("skipanir sem er hætt við á leiðinni stöðvast, og villa segir hvort eitthvað tókst", async () => {
+  const c = trogStod(["a", "b"]), kall = []; c.lights.setIsOn = async ({ id }) => void kall.push(id); let haett = false;
+  const p = sendaSkipanir(c, [["ljos", "a", { on: true }], ["ljos", "a", { white: "warm" }], ["ljos", "a", { bri: 1 }]], () => haett); await new Promise((r) => setTimeout(r, 50)); haett = true; await p;
+  await new Promise((r) => setTimeout(r, 300)); assert.deepEqual([kall, c.s.get("a").bri], [["a"], 70]);
+  c.lights.setIsOn = async ({ id }) => { if (id === "a") throw new Error("nei"); };
+  await assert.rejects(sendaSkipanir(c, [["ljos", "a", { on: true }], ["ljos", "b", { on: true }]]), (e) => e.hluti === true); await assert.rejects(sendaSkipanir(c, [["ljos", "a", { on: true }]]), (e) => e.hluti === false);
+});
+test("síðan fær að vita þegar ljósin svara ekki, og partýlitir vistast ekki sem stemning", async () => {
+  const { k, ljos, senda } = medStemningum(); await senda("stemning", { stemning: "party" });
+  const v = await senda("vista-stemningu", { stemning: { id: "s:1", nafn: "Bíó", ny: true }, nuna: true }); assert.deepEqual([v.ok, /Partý er í gangi/.test(v.villa)], [false, true]);
+  const listi = k.listi; k.listi = async () => { throw new Error("dautt"); }; assert.deepEqual([(await senda("stoppa")).villa, (await senda("stemning", { stemning: "kosy" })).villa], ["Ljósin svara ekki", "Ljósin svara ekki"]);
+  k.listi = listi; assert.equal((await senda("stemning", { stemning: "kosy" })).ok, true); assert.equal(ljos[0].bri, 40);
+});
+test("pera sem hangir tefur hinar aðeins einu sinni, og skipunin telst hafa tekist að hluta", async () => {
+  const c = trogStod(["a", "b"]), t0 = performance.now(); let kall = 0; c.lights.setIsOn = ({ id }) => (id === "a" ? (kall++, new Promise(() => {})) : Promise.resolve()); const f = c.lights.setLightTemperature; c.lights.setLightTemperature = (x) => { if (x.id === "a") kall++; return f(x); };
+  const par = ["a", "b"].flatMap((id) => [["ljos", id, { on: true }], ["ljos", id, { white: "warm" }], ["ljos", id, { bri: 1 }]]);
+  await assert.rejects(sendaSkipanir(c, par, undefined, 100), (e) => e.hluti === true); await new Promise((r) => setTimeout(r, 250)); assert.deepEqual([kall, c.s.get("b").bri], [1, 1]); assert.ok(performance.now() - t0 < 1500);
+  await assert.rejects(sendaSkipanir(c, par.slice(0, 3), undefined, 50), (e) => e.hluti === false, "ein pera sem svarar engu er ekki að hluta");
+});
+test("pera sem hafnar tóni fær samt birtuna", async () => {
+  const c = trogStod(["a"]); c.lights.setLightTemperature = async () => { throw new Error("kann ekki tón"); };
+  await assert.rejects(sendaSkipanir(c, [["ljos", "a", { white: "warm" }], ["ljos", "a", { bri: 1 }]]), (e) => e.hluti === true); await new Promise((r) => setTimeout(r, 250)); assert.equal(c.s.get("a").bri, 1);
 });

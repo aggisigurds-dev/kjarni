@@ -21,6 +21,8 @@ import { ikeaKerfi } from "./ikea.mjs";
 import { luminusKerfi } from "./luminus.mjs";
 import { rofi } from "./rofi.mjs";
 import { innanTima, stillingar } from "./sameiginlegt.mjs";
+import { stemningaskra } from "./stemningaskra.mjs";
+import { INNBYGGDAR, SJALFGEFINN_ROFI, yfirlit } from "../../apps/slokkvitaeki/app/ljos/stemning.ts";
 
 const MAPPA = fileURLToPath(new URL(".", import.meta.url));
 const bida = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -47,12 +49,12 @@ export function gildBreyting(b) {
   if (typeof b?.on === "boolean") s.on = b.on;
   if (typeof b?.bri === "number" && Number.isFinite(b.bri)) { s.bri = Math.min(100, Math.max(1, Math.round(b.bri))); s.on ??= true; }
   if (typeof b?.color === "string" && /^#[0-9a-fA-F]{6}$/.test(b.color)) { s.color = b.color; s.on = true; }
-  if (["warm", "neutral", "cool"].includes(b?.white)) { s.white = b.white; s.on = true; }
+  if (["candle", "warm", "neutral", "cool"].includes(b?.white)) { s.white = b.white; s.on = true; }
   return Object.keys(s).length ? s : null;
 }
 
 // Svarar skeytum. Aðskilið frá netinu svo hægt sé að prófa það eitt og sér.
-export function afgreidsla(kerfi, nuna = Date.now, hamark = 8000, skra = null, teikning = () => null) { // síminn bíður í 12 s
+export function afgreidsla(kerfi, nuna = Date.now, hamark = 8000, skra = null, teikning = () => null, stemn = null) { // síminn bíður í 12 s
   const sed = new Map(), tk = new Map();
   let geymt = null, parar = false;
   const saekja = async () => {
@@ -61,7 +63,7 @@ export function afgreidsla(kerfi, nuna = Date.now, hamark = 8000, skra = null, t
       if (!k.tengt()) return { heiti: k.heiti, stada: "otengt", fjoldi: 0 };
       try {
         const l = await innanTima(k.listi(), hamark);
-        ljos.push(...l.map((x) => ({ ...x, id: k.forskeyti + x.id, room: x.room ?? undefined })));
+        ljos.push(...l.map((x) => ({ ...x, id: k.forskeyti + x.id, room: x.room ?? undefined })).map((x) => stemn?.rofi.yfir(x) ?? x));
         return { heiti: k.heiti, stada: "tengt", fjoldi: l.length };
       } catch (e) {
         console.error(`${k.heiti}: ${e?.message ?? e}`);
@@ -100,6 +102,30 @@ export function afgreidsla(kerfi, nuna = Date.now, hamark = 8000, skra = null, t
     return kveikt === undefined ? x : { ...x, kveikt };
   };
   const skrad = () => { try { return { skrad: skra.listi(), stadir: skra.stadir() }; } catch (e) { console.error(`búnaðarskrá: ${e?.message ?? e}`); return { skrad: null }; } };
+  const stemningar = ({ stemningar: l, rofi }) => ({ stemningar: l.map(yfirlit), rofi });
+  // Stemningar, val á rofanum og nöfn sem voru gefin á síðunni. Sé skráin ólæsileg virka ljósin samt.
+  const medStemningum = (s) => {
+    if (!stemn) return s;
+    let x = null;
+    try { x = stemn.skra.lesa(); } catch (e) { console.error(`stemningar: ${e?.message ?? e}`); }
+    const nafn = (id, annars) => x?.nofn[id] ?? annars;
+    return { ...s, ljos: s.ljos.map((l) => ({ ...l, name: nafn(l.id, l.name) })), taeki: s.taeki.map((y) => ({ ...y, nafn: nafn(y.id, y.nafn) })), ...(x ? stemningar(x) : { stemningar: null, rofi: SJALFGEFINN_ROFI }), hreyfing: stemn.rofi.hreyfing() };
+  };
+  const STEMNINGASKEYTI = {
+    stemning: async (m) => { const r = await stemn.rofi.stemning(m.stemning); return r ? {} : { villa: r === false ? "Stemningin er ekki lengur til" : "Ljósin svara ekki" }; },
+    stoppa: async () => ((await stemn.rofi.stoppa()) ? {} : { villa: "Ljósin svara ekki" }),
+    // Ljósin koma héðan en ekki úr símanum: `nuna` tekur þau eins og þau eru, annars halda þau sér og aðeins nafnið breytist.
+    // Ljós sem næst ekki í núna heldur því sem stemningin sagði um það.
+    "vista-stemningu": async ({ stemning: s, nuna: takaNuna }) => {
+      const hreyfing = takaNuna === true && INNBYGGDAR.find((x) => x.id === stemn.rofi.hreyfing());
+      if (hreyfing) return { villa: `${hreyfing.nafn} er í gangi. Stoppaðu það fyrst.` };
+      const gomul = stemn.skra.lesa().stemningar.find((x) => x.id === s?.id)?.ljos, ljos = takaNuna === true ? { ...gomul, ...(await stemn.rofi.nuverandi()) } : gomul ?? (await stemn.rofi.innihald(s?.id));
+      return ljos ? stemn.skra.vista({ id: s?.id, nafn: s?.nafn, ny: s?.ny, ljos }) : { villa: "Stemningin er ekki lengur til" };
+    },
+    "eyda-stemningu": async (m) => stemn.skra.eyda(m.stemning),
+    "stilla-rofa": async (m) => stemn.skra.rofi(m.rofi),
+    nefna: async (m) => stemn.skra.nefna(m.taeki, m.nafn),
+  };
   // Margir símar í einu deila sama svari í tæpa sekúndu, svo stöðvarnar fái ekki of margar fyrirspurnir.
   const stada = () => {
     if (!geymt || nuna() - geymt.t > 900) geymt = { t: nuna(), p: Promise.all([saekja(), taekjalisti()]).then(([s, b]) => ({ ...s, ...b, taeki: b.taeki.map(medRofa) })) };
@@ -107,7 +133,7 @@ export function afgreidsla(kerfi, nuna = Date.now, hamark = 8000, skra = null, t
   };
   return async function svara(m) {
     if (!m || typeof m.id !== "string" || m.id.length > 64) return null;
-    if (m.teg === "lesa") return { teg: "svar", id: m.id, nu: nuna(), ok: true, ...(await stada()), ...(skra ? skrad() : {}), teikning: teikning()?.utgafa };
+    if (m.teg === "lesa") return { teg: "svar", id: m.id, nu: nuna(), ok: true, ...medStemningum(await stada()), ...(skra ? skrad() : {}), teikning: teikning()?.utgafa };
     if (m.teg === "teikning") {
       const t = teikning(), n = m.hluti;
       if (!t || t.utgafa !== m.utgafa || !Number.isInteger(n) || n < 0 || n * HLUTI >= t.texti.length) return { teg: "svar", id: m.id, nu: nuna(), ok: false, villa: "Teikningin fannst ekki" };
@@ -130,6 +156,17 @@ export function afgreidsla(kerfi, nuna = Date.now, hamark = 8000, skra = null, t
       r.forEach((x, n) => x.status === "rejected" && console.error(`${ids[n].slice(0, 8)}…: ${x.reason?.message ?? x.reason}`));
       geymt = null;
       return { teg: "svar", id: m.id, nu: nuna(), ok: mistokst.length < ids.length, mistokst, ...(mistokst.length === ids.length ? { villa: "Ljósin svara ekki" } : {}) };
+    }
+    if (stemn && Object.hasOwn(STEMNINGASKEYTI, m.teg)) {
+      try {
+        const r = (await STEMNINGASKEYTI[m.teg](m)) ?? {};
+        return { teg: "svar", id: m.id, nu: nuna(), ok: !r.villa, ...(r.villa ? { villa: r.villa } : r.stemningar ? stemningar(r) : {}) };
+      } catch (e) {
+        console.error(`${m.teg}: ${e?.message ?? e}`);
+        return { teg: "svar", id: m.id, nu: nuna(), ok: false, villa: "Stemningaskráin í heimatölvunni er ólæsileg. Ekkert var vistað." };
+      } finally {
+        geymt = null;
+      }
     }
     if (skra && ["skra-taeki", "eyda-taeki", "stadir"].includes(m.teg)) {
       try {
@@ -192,15 +229,18 @@ export function afgreidsla(kerfi, nuna = Date.now, hamark = 8000, skra = null, t
 /** Kerfin eins og síðan notar þau: það sem er stillt þar gildir framar því sem rofinn bað um rétt á undan. */
 export const medRofa = (kerfi, r) => kerfi.map((k) => ({
   ...k,
-  stilla: (id, b) => { r.handvirkt(k.forskeyti + id); return k.stilla(id, b); },
-  ...(k.raesaSenu ? { raesaSenu: (id) => { r.handvirkt(); return k.raesaSenu(id); } } : {}),
+  async stilla(id, b) {
+    await r.handvirkt(k.forskeyti + id, b); // partý sem er í gangi klárar skrefið sitt fyrst
+    try { return await k.stilla(id, b); } catch (e) { r.handvirkt(k.forskeyti + id); throw e; }
+  },
+  ...(k.raesaSenu ? { raesaSenu: async (id) => { await r.handvirkt(); return k.raesaSenu(id); } } : {}),
 }));
 
 const tenging = () => createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
 
-export async function keyra(heimilislykill, kerfi, skra = null, teikning = undefined) {
+export async function keyra(heimilislykill, kerfi, skra = null, teikning = undefined, stemn = null) {
   const { ras, aes } = await lyklarUr(heimilislykill);
-  const svara = afgreidsla(kerfi, Date.now, 8000, skra, teikning);
+  const svara = afgreidsla(kerfi, Date.now, 8000, skra, teikning, stemn);
   const c = tenging().channel(ras, { config: { broadcast: { ack: true, self: false } } });
   let tengd = 0;
   c.on("broadcast", { event: "simi" }, async ({ payload }) => {
@@ -283,9 +323,9 @@ async function adal() {
   await new Promise((ok) => createServer().on("error", () => { console.log("Brúin er þegar í gangi."); process.exit(3); }).listen(8788, "127.0.0.1", ok));
   const kerfi = [ikeaKerfi(still), hueKerfi(still), luminusKerfi(join(homedir(), ".kjarni-ljos", "luminus"))];
   for (const k of kerfi) console.log(`${k.heiti}: ${k.tengt() ? await k.listi().then((l) => `${l.length} ljós`, (e) => `næst ekki (${e.message})`) : "ótengt"}`);
-  const r = rofi(kerfi);
+  const skra = stemningaskra(MAPPA + "stemningar.json"), r = rofi(kerfi, { skra });
   kerfi.find((k) => k.heiti === "Hue").hlusta(({ takki, skref }) => void (takki ? r.takki(takki) : r.snua(skref)));
-  await keyra(lykill, medRofa(kerfi, r), bunadarskra(MAPPA + "bunadur.json"), teikningaskra(MAPPA + "teikning.json"));
+  await keyra(lykill, medRofa(kerfi, r), bunadarskra(MAPPA + "bunadur.json"), teikningaskra(MAPPA + "teikning.json"), { skra, rofi: r });
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

@@ -20,6 +20,18 @@
 .ljos[data-valid="true"] span { outline: 2px solid var(--stal); outline-offset: 1px; }
 .ljos:focus-visible { outline: 3px solid var(--fokus); outline-offset: -1px; }
 
+/* Fjarstýringar og rofar: hvítur kubbur á veggnum, aldrei kringlóttur eins og ljósin og aldrei í lit. Ljósin liggja ofar. */
+.rofi { position: absolute; left: var(--x); top: var(--y); translate: -50% -50%; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 10px; background: none; display: grid; place-items: center; cursor: pointer; touch-action: pan-y; }
+.rofi span, .merki { box-sizing: border-box; flex: none; width: 15px; height: 25px; border: 2px solid var(--stal); border-radius: 5px; background: radial-gradient(circle at 50% 30%, var(--stal) 2px, transparent 2.6px), radial-gradient(circle at 50% 70%, var(--stal) 2px, transparent 2.6px), #fff; }
+.rofi span { box-shadow: 0 1px 3px rgb(29 41 64 / 0.35); }
+.rofi[data-hringrofi="true"] span, .midinn[data-hringrofi="true"] .merki { width: 24px; height: 24px; border-radius: 6px; background: radial-gradient(circle, #fff 3px, var(--stal) 3.6px 7px, transparent 7.6px), #fff; }
+.rofi[data-valid="true"] { z-index: 3; }
+.rofi[data-valid="true"] span { outline: 3px solid var(--stal); outline-offset: 1px; }
+.rofi:focus-visible, .midinn:focus-visible { outline: 3px solid var(--fokus); outline-offset: -1px; }
+/* Rofi sem er ekki kominn á teikninguna: miði í bakkanum við hlið hennar. */
+.midinn { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; max-width: 100%; padding: 4px 14px 4px 10px; border: 1.5px solid var(--jadar); border-radius: 12px; background: #fff; color: var(--texti); font: inherit; font-weight: 600; line-height: 1.2; text-align: left; overflow-wrap: anywhere; cursor: grab; touch-action: none; user-select: none; }
+.midinn[aria-pressed="true"] { border-color: var(--stal); background: var(--stal); color: #fff; }
+
 /* Heitin standa á hvítum miðum við hlið ljóssins, svo þau séu læsileg á hvaða gólfi sem er. */
 .heiti, .midi { position: absolute; left: var(--x); top: var(--y); padding: 2px 8px; border-radius: 7px; background: #fff; color: var(--texti); font-size: var(--s-smatt); font-weight: 600; line-height: 1.4; white-space: nowrap; pointer-events: none; box-shadow: 0 1px 2px rgb(29 41 64 / 0.28); }
 .heiti { translate: 20px -50%; }
@@ -35,10 +47,10 @@
 .midi i { margin-left: 6px; font-style: normal; font-weight: 500; color: var(--daufur); }
 
 /* Ljósum raðað: hringurinn verður grip sem má draga. Skugginn víkur svo húsið sjáist vel. */
-.hus[data-radar="true"] svg, .hus[data-radar="true"] .ljos { touch-action: none; }
+.hus[data-radar="true"] svg, .hus[data-radar="true"] :is(.ljos, .rofi) { touch-action: none; }
 .hus[data-radar="true"] .hula { opacity: 0.4; }
-.hus[data-radar="true"] .ljos { cursor: grab; }
-.hus[data-radar="true"] .ljos:active { cursor: grabbing; }
+.hus[data-radar="true"] :is(.ljos, .rofi) { cursor: grab; }
+.hus[data-radar="true"] :is(.ljos, .rofi):active, .midinn:active { cursor: grabbing; }
 .hus[data-radar="true"] .ljos span { width: 24px; height: 24px; border: 2px solid var(--stal); background: #fff; box-shadow: none; }
 .hus[data-radar="true"] .ljos[data-krona="true"] span { width: 34px; height: 34px; }
 .hus[data-radar="true"] .ljos[data-valid="true"] { z-index: 3; }

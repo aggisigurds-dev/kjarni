@@ -1,5 +1,7 @@
 /* Stjórnspjaldið, línurnar og senurnar. Stjórntækin eru dökkblá og hvít. Liturinn í ljósstikunni er litur ljóssins sjálfs og sést aðeins þegar það logar. */
-.senur { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+/* Í síma er röðin ein lína sem rennur til hliðar. Fimmta spjaldið er skorið, svo það sjáist að fleira sé til. */
+.senur { display: grid; grid-auto-flow: column; grid-auto-columns: max(68px, calc((100% - 32px) / 4.55)); gap: 8px; margin-inline: -12px; padding-inline: 12px; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+.senur::-webkit-scrollbar { display: none; }
 .senur button { min-width: 0; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font-family: inherit; font-size: var(--s-smatt); font-weight: 600; line-height: 1.3; text-align: center; cursor: pointer; display: flex; flex-direction: column; gap: 5px; }
 /* Hver sena er sami lampinn við sama vegg, með þeirri birtu og þeim lit sem senan gefur. */
 .lampi { display: block; height: clamp(38px, calc(20svh - 110px), 76px); /* lægri á stuttum skjá, svo birtan sjáist undir húsinu */ border-radius: 12px; overflow: hidden; background: var(--skuggi); transition: scale 0.12s; }
@@ -7,6 +9,18 @@
 .lampi svg { display: block; width: auto; height: 50%; margin: 0 auto; fill: var(--stal); stroke: var(--stal); stroke-width: 1.4px; }
 .lampi ellipse { fill: #fff; stroke: none; }
 .lampi[data-logar="false"] ellipse { display: none; }
+.lampi { position: relative; }
+.heitid { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.senur button[aria-pressed="true"] .lampi { box-shadow: inset 0 0 0 3px var(--stal); }
+/* Stemningar á hreyfingu sýna litina sem þær fara í gegnum. */
+.lampi[data-hreyfing="party"] { background: linear-gradient(100deg, #ff7a7a, #ffd84a 26%, #7ce07c 48%, #5cc8ff 72%, #b07cff); }
+.lampi[data-hreyfing="litir"] { background: linear-gradient(100deg, #5cc8ff, #8c8dff 45%, #ff8fd2); }
+.lampi[data-hreyfing="kerti"] { background: radial-gradient(ellipse at 50% 60%, #ffd9a0, #ff9a3c 32%, #a9744c 70%, #7c6a68); }
+.lampi[data-ny="true"] { display: grid; place-items: center; box-sizing: border-box; border: 2px dashed var(--jadar); background: none; color: var(--stal); }
+.lampi[data-ny="true"] svg { width: 22px; height: 22px; margin: 0; fill: none; stroke-width: 2.4px; }
+/* Breytingahamur: blýanturinn segir að spjaldið opni stillingar í stað þess að kveikja. */
+.lampi i { position: absolute; right: 4px; bottom: 4px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; background: #fff; }
+.lampi i svg { width: 14px; height: 14px; margin: 0; fill: none; stroke-width: 2.2px; }
 .senur button:active .lampi { scale: 0.96; }
 
 .spjald { display: flex; flex-direction: column; gap: 6px 24px; padding: 8px 16px 16px; border-radius: 20px; background: #fff; }
@@ -38,8 +52,13 @@
 
 .tonar { display: flex; flex-wrap: wrap; gap: 8px; }
 /* Ein ræma frá heitu í kalt. Takkarnir þrír sitja þar sem tónninn er. */
-.tonar > div { flex: 1 1 200px; display: grid; grid-template-columns: repeat(3, 1fr); border-radius: 12px; background: linear-gradient(90deg, #ffe2c0, #fffaf3 42%, #fdfdff 58%, #dce8ff); box-shadow: inset 0 0 0 1px rgb(29 41 64 / 0.12); }
+.tonar > div { flex: 1 1 200px; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; border-radius: 12px; background: linear-gradient(90deg, #ffe2c0, #fffaf3 42%, #fdfdff 58%, #dce8ff); box-shadow: inset 0 0 0 1px rgb(29 41 64 / 0.12); }
 .tonar button { min-height: 44px; border: 0; border-radius: 12px; background: none; color: var(--texti); font: inherit; font-weight: 600; cursor: pointer; }
+/* Hve margar perur loga í sama ljósi. Færri perur komast neðar en 1% á þeim öllum. */
+.fjoldi { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.fjoldi span { margin-right: 4px; color: var(--daufur); }
+.fjoldi button { min-width: 48px; min-height: 44px; border: 1.5px solid var(--jadar); border-radius: 12px; background: #fff; color: var(--texti); font: inherit; font-weight: 600; font-variant-numeric: tabular-nums; cursor: pointer; }
+.fjoldi button[aria-pressed="true"] { border-color: var(--stal); background: var(--stal); color: #fff; }
 .meira { display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; }
 .meira[aria-expanded="true"] svg:last-child { rotate: 180deg; }
 .litir { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -63,9 +82,9 @@ button.heiti { cursor: pointer; border-radius: 8px; }
 
 /* Nóg breidd: herbergin í tveimur dálkum með ljósunum sínum. Línur valda herbergisins undir spjaldinu eru þá óþarfar. */
 @container ljos (min-width: 640px) {
-  .senur { gap: 14px; }
-  .senur button { font-size: var(--s-texti); gap: 8px; }
-  .lampi { height: clamp(46px, calc(48svh - 290px), 210px); border-radius: 16px; }
+  .senur { grid-auto-flow: row; grid-template-columns: repeat(var(--dalkar), minmax(0, 1fr)); gap: 8px 14px; margin-inline: 0; padding-inline: 0; overflow: visible; }
+  .senur button { gap: 5px; }
+  .lampi { height: clamp(38px, calc(24svh - 156px), 104px); border-radius: 14px; }
   .lina > div { min-height: clamp(46px, 5.8svh, 58px); }
   .spjald { padding: 12px 20px 20px; }
   .herbergin, .herbergin[data-falid="true"] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 10px; }
@@ -77,7 +96,7 @@ button.heiti { cursor: pointer; border-radius: 8px; }
 }
 @container ljos (min-width: 700px) {
   .spjald { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
-  .titill, .litir, .perur { grid-column: 1 / -1; }
+  .titill, .litir, .perur, .fjoldi { grid-column: 1 / -1; }
   .tonar > div { flex: 0 0 250px; }
 }
 @container ljos (min-width: 900px) {
@@ -90,6 +109,8 @@ button.heiti { cursor: pointer; border-radius: 8px; }
 /* Lág fartölva: línurnar þéttast svo allt sjáist án þess að skruna. */
 @media (max-height: 740px) and (min-aspect-ratio: 1/1) {
   @container ljos (min-width: 640px) {
+    /* Stemningarnar í einni línu sem rennur til hliðar, eins og í síma. */
+    .senur { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: minmax(84px, 1fr); overflow-x: auto; scrollbar-width: thin; }
     .spjald { padding-block: 6px 12px; }
     .herbergin, .herbergin[data-falid="true"] { row-gap: 2px; }
   }
