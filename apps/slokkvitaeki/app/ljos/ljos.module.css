@@ -74,7 +74,7 @@
   .heiti p { font-size: var(--s-texti); }
   .slokkva { padding: 0 14px 0 10px; }
   .slokkva span { display: inline; }
-  .stjorn { gap: clamp(12px, 2.4svh, 24px); min-height: 100%; }
+  .stjorn { gap: clamp(8px, calc(6svh - 34px), 24px); min-height: 100%; }
   .nedst { margin-top: auto; }
   .radarbord { position: sticky; top: 16px; bottom: auto; inset-inline: 0; }
   .gluggi { width: min(520px, 100%); margin-left: auto; }

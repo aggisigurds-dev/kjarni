@@ -65,7 +65,7 @@ button.heiti { cursor: pointer; border-radius: 8px; }
 @container ljos (min-width: 640px) {
   .senur { gap: 14px; }
   .senur button { font-size: var(--s-texti); gap: 8px; }
-  .lampi { height: clamp(72px, calc(36svh - 165px), 210px); border-radius: 16px; }
+  .lampi { height: clamp(46px, calc(48svh - 290px), 210px); border-radius: 16px; }
   .lina > div { min-height: clamp(46px, 5.8svh, 58px); }
   .spjald { padding: 12px 20px 20px; }
   .herbergin, .herbergin[data-falid="true"] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 10px; }
@@ -86,6 +86,13 @@ button.heiti { cursor: pointer; border-radius: 8px; }
   .lina > div { grid-template-columns: 128px minmax(0, 1fr) 54px; gap: 16px; }
   .perur { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .perur .lina > div { grid-template-columns: 76px minmax(0, 1fr) 54px; gap: 10px; }
+}
+/* Lág fartölva: línurnar þéttast svo allt sjáist án þess að skruna. */
+@media (max-height: 740px) and (min-aspect-ratio: 1/1) {
+  @container ljos (min-width: 640px) {
+    .spjald { padding-block: 6px 12px; }
+    .herbergin, .herbergin[data-falid="true"] { row-gap: 2px; }
+  }
 }
 /* Á snertiskjá situr :hover eftir smellinn og liti þá út eins og val. */
 @media (hover: hover) {
