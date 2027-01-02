@@ -56,6 +56,18 @@ const NAFN: Record<string, string> = {
 const BREITT = "(min-width: 1360px) and (min-height: 560px)";
 const fylgjast = (f: () => void) => { const m = matchMedia(BREITT); m.addEventListener("change", f); return () => m.removeEventListener("change", f); };
 
+// Táknið á skjáborðinu opnar síðuna í eigin glugga með #bord. Chrome man síðustu stærð, svo gluggi sem er of lítill
+// fyrir stjórnborðið er stækkaður. Í venjulegum flipa gerir vafrinn ekkert við þessu.
+function staekkaGlugga() {
+  const b = Math.min(screen.availWidth, 1760), h = Math.min(screen.availHeight, 1040);
+  if (b < 1360 || matchMedia(BREITT).matches) return;
+  const { availLeft = 0, availTop = 0 } = screen as Screen & { availLeft?: number; availTop?: number }; // annar skjár eða verkstika til hliðar
+  try {
+    window.moveTo(availLeft + Math.round((screen.availWidth - b) / 2), availTop + Math.round((screen.availHeight - h) / 2));
+    window.resizeTo(b, h);
+  } catch {}
+}
+
 export default function LjosClient() {
   const [ljos, setLjos] = useState<Ljos[]>([]);
   const [demo, setDemo] = useState(false);
@@ -147,7 +159,8 @@ export default function LjosClient() {
     try {
       setPin(sessionStorage.getItem("ljos-pin") ?? "");
       setStadir(JSON.parse(localStorage.getItem("ljos-stadir") ?? "{}"));
-      const einnota = hreinnKodi(new URLSearchParams(location.hash.slice(1)).get("p") ?? "");
+      const merki = new URLSearchParams(location.hash.slice(1)), einnota = hreinnKodi(merki.get("p") ?? "");
+      if (merki.has("bord")) staekkaGlugga();
       if (location.hash) history.replaceState(null, "", location.pathname);
       const l = localStorage.getItem(LYKILL_LS);
       if (einnota) setEinnotaKodi(einnota);
@@ -263,8 +276,9 @@ export default function LjosClient() {
   const nåanleg = ljos.filter((l) => l.reachable).map((l) => l.id);
   const breitt = useSyncExternalStore(fylgjast, () => matchMedia(BREITT).matches, () => false);
   // Opið form heldur útlitinu sem það var opnað í, svo innslátturinn tapist ekki þó glugganum sé breytt.
-  const [formOpid, setFormOpid] = useState(false), [bord, setBord] = useState(false);
-  useEffect(() => { if (!formOpid) setBord(breitt); }, [breitt, formOpid]);
+  const [form, setForm] = useState(0), [bord, setBord] = useState(false); // fjöldi opinna forma
+  const formOpid = useCallback((opid: boolean) => setForm((n) => n + (opid ? 1 : -1)), []);
+  useEffect(() => { if (!form) setBord(breitt); }, [breitt, form]);
   const synaBunad = Boolean(lykill && taeki && flipi === "bunadur");
   const tharfAthygli = sameina(taeki ?? [], skrad).filter((l) => athygli(l)).length;
   const synd = val ? ljos.filter((l) => rymiLjoss(l.id) === val) : ljos;
@@ -316,7 +330,7 @@ export default function LjosClient() {
         )}
     </>
   );
-  const bunadur = taeki && <Bunadarflipi taeki={taeki} skrad={skrad} olaesileg={olaesileg} formOpid={setFormOpid} herbergiLjosa={ljos.map((l) => l.room)} vista={(x) => breytaSkra((h) => h.skraTaeki(x))} eyda={(id) => breytaSkra((h) => h.eydaTaeki(id))} />;
+  const bunadur = taeki && <Bunadarflipi taeki={taeki} skrad={skrad} olaesileg={olaesileg} formOpid={formOpid} herbergiLjosa={ljos.map((l) => l.room)} vista={(x) => breytaSkra((h) => h.skraTaeki(x))} eyda={(id) => breytaSkra((h) => h.eydaTaeki(id))} />;
   const kerfastada = kerfi.length > 0 && <Kerfalisti kerfi={kerfi} paraHue={async () => { await heima.current?.paraHue(); await lesa(); }} />;
   const tengingar = lykill && (synaQr ? <TengjaAnnad lykill={lykill} kodi={synaQr} loka={() => setSynaQr("")} /> : (
     <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
