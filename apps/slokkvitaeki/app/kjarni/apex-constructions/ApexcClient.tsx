@@ -14,7 +14,9 @@ import Birgjar from "./Birgjar";
 import Efnislisti from "./Efnislisti";
 import Husid from "./Husid";
 import Thrividd from "./Thrividd";
+import Utgafa from "./Utgafa";
 import Verklidir from "./Verklidir";
+import { ovistudDrog } from "./Voruform";
 import Yfirlit from "./Yfirlit";
 
 const GAMLA_LENID = "slokkvitaeki.vercel.app", GEYMSLA = "apexc-lykill", FLUTT = "apexc-flutt", LYKILL_I_SLOD = /[#&]k=([A-Za-z0-9_-]{32,128})/;
@@ -38,7 +40,7 @@ function lesaSlod(): { flipi: Flipi; verk: string | null } {
   return { flipi: FLIPAR.find((x) => x.id === f)?.id ?? "yfirlit", verk: q.get("verk") };
 }
 
-export default function ApexcClient() {
+export default function ApexcClient({ utgafa = "" }: { utgafa?: string }) {
   const [lykill, setLykill] = useState<string | null | undefined>(undefined), [opnunarvilla, setOpnunarvilla] = useState("");
   const [slod, setSlod] = useState<{ flipi: Flipi; verk: string | null }>({ flipi: "yfirlit", verk: null });
   const [hluti, setHluti] = useState<string | null>(null);
@@ -96,7 +98,7 @@ export default function ApexcClient() {
     }
     void opna();
     setSlod(lesaSlod());
-    const til = () => setSlod(lesaSlod());
+    const til = () => { setHluti(null); setSlod(lesaSlod()); };
     // Hlekkur límdur í flipa sem er þegar opinn: síðan hleðst ekki aftur, svo lykillinn er tekinn úr slóðinni hér.
     const nyrHlekkur = () => {
       const k = location.hash.match(LYKILL_I_SLOD)?.[1];
@@ -125,7 +127,8 @@ export default function ApexcClient() {
       if (!document.hidden && !geymir.stada.vistar && Date.now() - geymir.stada.sott > 15000) void geymir.saekja();
     };
     const naSambandi = () => void geymir.saekja();
-    const loka = (e: BeforeUnloadEvent) => { if (geymir.stada.vistar) e.preventDefault(); };
+    // Vistun á leiðinni eða hálfklárað form: vafrinn spyr áður en síðan er yfirgefin eða sótt aftur
+    const loka = (e: BeforeUnloadEvent) => { if (geymir.stada.vistar || ovistudDrog() || document.querySelector("[data-ovistad]")) e.preventDefault(); };
     document.addEventListener("visibilitychange", fram);
     window.addEventListener("focus", fram);
     window.addEventListener("online", naSambandi);
@@ -152,6 +155,7 @@ export default function ApexcClient() {
   const veljaVerk = (id: string) => {
     const f: Flipi = geymir.stada.allt?.verk.find((v) => v.id === id)?.hus3d ? "thrividd" : "yfirlit";
     history.pushState(null, "", `${location.pathname}?verk=${encodeURIComponent(id)}${f === "yfirlit" ? "" : `&flipi=${f}`}`);
+    setHluti(null);
     setSlod({ flipi: f, verk: id });
   };
 
@@ -162,16 +166,17 @@ export default function ApexcClient() {
   }, [geymir, vistad]);
   const baeta = useCallback(async <T extends Tafla>(t: T, rod: Partial<Toflur[T]>): Promise<Toflur[T] | null> => {
     const { rod: r, villa: v } = await geymir.baeta(t, rod);
-    vistad(`ny:${t}`, v, `${v}. Reyndu aftur.`);
+    vistad(rod.id ? `${t}:${rod.id}` : `ny:${t}`, v, `${v}. Reyndu aftur.`);
     return r;
   }, [geymir, vistad]);
 
+  const endurlesa = useCallback(() => geymir.ferskt(), [geymir]);
   const samhengi = useMemo((): Samhengi | null => {
     if (!lykill || !allt || !verk) return null;
     const lidir = allt.lidir.filter((l) => l.verk_id === verk.id).sort((a, b) => a.radnr - b.radnr);
     const gogn: Gogn = { verk, lidir, uppskriftir: allt.uppskriftir, efni: allt.efni, birgjar: allt.birgjar, verd: allt.verd };
-    return { lykill, idag: dagur, allt, verk, lidir, gogn, n: reikna(gogn, dagur), breyta, baeta, fara, hluti, segja };
-  }, [lykill, allt, verk, dagur, breyta, baeta, fara, hluti, segja]);
+    return { lykill, idag: dagur, allt, verk, lidir, gogn, n: reikna(gogn, dagur), breyta, baeta, endurlesa, fara, hluti, segja };
+  }, [lykill, allt, verk, dagur, breyta, baeta, endurlesa, fara, hluti, segja]);
 
   // Þrívíddin er aðeins til í verkum sem eiga teiknað hús.
   const flipar = FLIPAR.filter((f) => f.id !== "thrividd" || !!verk?.hus3d), flipi = flipar.some((f) => f.id === slod.flipi) ? slod.flipi : "yfirlit";
@@ -195,6 +200,7 @@ export default function ApexcClient() {
   if (!samhengi || nytt) {
     return (
       <div className={s.sida}>
+        <Utgafa min={utgafa} vistar={vistar} />
         <div className={s.fletta} />
         <main className={`${s.kort} ${s.inngangur}`}>
           <Merki staerd={64} />
@@ -222,7 +228,7 @@ export default function ApexcClient() {
 
   return (
     <ApexcSamhengi.Provider value={samhengi}>
-      <div className={`${s.sida} ${flipi === "thrividd" ? s.breitt : flipi === "husid" ? s.vitt : ""}`}>
+      <div className={`${s.sida} ${flipi === "thrividd" ? s.breitt : s.vitt}`}>
         <aside className={s.hlid}>
           <div className={s.vorumerki}>
             <Merki staerd={56} />
@@ -261,6 +267,7 @@ export default function ApexcClient() {
             <button type="button" className={`${s.takki} ${s.litill}`} onClick={() => setNytt(true)}><Plus size={17} aria-hidden="true" />Nýtt verk</button>
           </header>
           <div className={s.fletta} />
+          <Utgafa min={utgafa} vistar={vistar || !!villubod} />
           {sambandslaust ? (
             <div className={s.sambandslaust} role="alert">
               <span>Ekkert samband. Tölurnar eru frá kl. {new Date(sott).toLocaleTimeString("is-IS", { hour: "2-digit", minute: "2-digit" })}.</span>

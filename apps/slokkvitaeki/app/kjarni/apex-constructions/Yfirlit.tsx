@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, Plus, X } from "lucide-react";
+import { ChevronRight, FilePlus2, ListPlus, Plus, Ruler, X } from "lucide-react";
 import { useState } from "react";
 import { Kafli, Reitur, TalaReitur } from "./hlutar";
 import { ekkiITolu } from "./lib/reikna";
@@ -37,6 +37,14 @@ export default function Yfirlit() {
 
   return (
     <>
+      <div className={`${s.rod} ${s.flyti}`}>
+        <button type="button" className={`${s.takki} ${s.blar}`} onClick={() => fara("efni", "+")}><Plus size={18} aria-hidden="true" />Bæta við vöru</button>
+        <button type="button" className={s.takki} onClick={() => fara("lidir", "+")}><ListPlus size={18} aria-hidden="true" />Nýr verkliður</button>
+        <button type="button" className={s.takki} onClick={() => fara("husid")}><FilePlus2 size={18} aria-hidden="true" />Bæta við skjali</button>
+        {verk.hus3d ? <button type="button" className={s.takki} onClick={() => fara("husid")}><Ruler size={18} aria-hidden="true" />Setja inn mál</button> : null}
+      </div>
+      <div className={s.yfirlit}>
+      <div className={s.stafli}>
       <section className={s.hetja}>
         <Landslag />
         <div className={s.heild}>
@@ -95,6 +103,8 @@ export default function Yfirlit() {
         <div className={s.skyring}><span><i className={s.sEfni} />Efni</span><span><i className={s.sVinna} />Vinna</span><span><i className={s.sFost} />Fast verð</span></div>
       </Kafli>
 
+      </div>
+      <div className={s.stafli}>
       <Kafli titill="Ekki í tölunni" id="vantar">
         <ul className={s.listi}>
           {ovist.map((x) =>
@@ -115,7 +125,7 @@ export default function Yfirlit() {
                 <span className={s.sterkt}>{x.lidur.hluti}: {x.lidur.heiti}</span>
                 {x.lidur.stada === "bidur" ? <span className={s.mjukt}>{x.hvad}</span> : <>
                   <span className={`${s.merkimidi} ${s.mGult}`}>{x.hvad}</span>
-                  <button type="button" className={`${s.takki} ${s.litill} ${s.enda}`} onClick={() => fara("lidir", x.lidur.hluti)}>Opna<ChevronRight size={16} aria-hidden="true" /></button>
+                  <button type="button" className={`${s.takki} ${s.litill} ${s.enda}`} onClick={() => fara("lidir", x.lidur.id)}>Opna<ChevronRight size={16} aria-hidden="true" /></button>
                 </>}
               </li>
             ))}
@@ -148,6 +158,8 @@ export default function Yfirlit() {
         </div>
         <p className={`${s.mjukt} ${s.smatt} ${s.undirtexti}`}>Taxtinn er án VSK. Settu lægri tölu ef þú vilt sjá eigin kostnað í stað útselds taxta. Efnið er nú {kr(Math.round(n.efniskostnadur))} án VSK, keypt í heilum pakkningum.</p>
       </Kafli>
+      </div>
+      </div>
     </>
   );
 }

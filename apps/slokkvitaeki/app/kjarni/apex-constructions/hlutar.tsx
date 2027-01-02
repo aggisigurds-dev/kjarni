@@ -36,7 +36,8 @@ export function TalaReitur({ gildi, vista, merki, eining, aukastafir = 2, autt =
   );
 }
 
-export function Texti({ id, gildi, vista, merki }: { id?: string; gildi: string; vista: (t: string) => unknown; merki?: string }) {
+export function Texti({ id, gildi, vista, merki, tillogur, mest }: { id?: string; gildi: string; vista: (t: string) => unknown; merki?: string; tillogur?: string[]; mest?: number }) {
+  const listi = useId();
   const [t, setT] = useState(gildi);
   const ovistad = useRef<string | null>(null);
   useEffect(() => { ovistad.current = null; setT(gildi); }, [gildi]);
@@ -46,7 +47,7 @@ export function Texti({ id, gildi, vista, merki }: { id?: string; gildi: string;
     if (x != null && x !== gildi && vista(x) === false) setT(gildi);
   };
   useVistaVidBrottfor(ljuka);
-  return <input id={id} aria-label={merki} value={t} onChange={(e) => { ovistad.current = e.target.value; setT(e.target.value); }} onBlur={ljuka} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") { ovistad.current = null; setT(gildi); } }} />;
+  return <><input id={id} aria-label={merki} maxLength={mest} list={tillogur ? listi : undefined} value={t} onChange={(e) => { ovistad.current = e.target.value; setT(e.target.value); }} onBlur={ljuka} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); if (e.key === "Escape") { ovistad.current = null; setT(gildi); } }} />{tillogur ? <datalist id={listi}>{tillogur.map((x) => <option key={x} value={x} />)}</datalist> : null}</>;
 }
 
 export function Reitur({ heiti, id: fast, children }: { heiti: string; id?: string; children: (id: string) => ReactNode }) {

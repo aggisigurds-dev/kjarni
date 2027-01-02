@@ -8,6 +8,7 @@ import type { Birgir, Efni, Lidur, Skjal, Uppskrift, Verd, Verk } from "./gerdir
 import { breytaRod, type Rodbreyting } from "./listar";
 import { magntaka, type Maeling } from "./magntaka";
 import { EFNI, LIDIR, UPPSKRIFTIR } from "./snidmat";
+import type { Vorulestur } from "./vorulestur";
 
 export const LYKILL_MYNSTUR = /^[A-Za-z0-9_-]{32,128}$/;
 /** Í stað lykils þegar síðan opnast án hans. Of stutt til að geta verið lykill. */
@@ -45,6 +46,7 @@ async function kalla<R>(hvad: string, slod: string, init: RequestInit = {}, sek 
   if (r.ok) return (t ? JSON.parse(t) : null) as R;
   let m = t.slice(0, 200);
   try { m = (JSON.parse(t) as { message?: string }).message ?? m; } catch { /* ekki JSON */ }
+  if (r.status === 409) throw new Error(`${hvad}: þetta breyttist á öðru tæki eða er þegar komið inn. Reyndu aftur`);
   throw new Error(`${hvad} (${r.status}${m ? `: ${m}` : ""})`);
 }
 
@@ -72,9 +74,9 @@ export async function breyta<T extends Tafla>(lykill: string, t: T, id: string, 
     breyting[rod.listi] = l;
   }
   const r = hus3d_breyting ? await kalla<unknown[]>("Vistaðist ekki", "/rest/v1/rpc/apexc_hus3d_breyta", { method: "POST", headers: hausar(lykill, { "Content-Type": "application/json" }), body: JSON.stringify({ verk: id, breyting: hus3d_breyting }) })
-    : await kalla<unknown[]>("Vistaðist ekki", `/rest/v1/apexc_${t}?id=eq.${encodeURIComponent(id)}&select=id`, { method: "PATCH", headers: hausar(lykill, { "Content-Type": "application/json", Prefer: "return=representation" }), body: JSON.stringify(breyting) });
+    : await kalla<unknown[]>("Vistaðist ekki", `/rest/v1/apexc_${t}?id=eq.${encodeURIComponent(id)}${"eytt" in breyting ? "" : "&eytt=eq.false"}&select=id`, { method: "PATCH", headers: hausar(lykill, { "Content-Type": "application/json", Prefer: "return=representation" }), body: JSON.stringify(breyting) });
   // PostgREST svarar 200 með tómum lista þegar engin röð passaði: það er ekki vistun
-  if (!r.length) throw new Error("Vistaðist ekki: röðin fannst ekki");
+  if (!r.length) throw new Error("Vistaðist ekki: þetta var tekið út á öðru tæki");
 }
 export async function baeta<T extends Tafla>(lykill: string, t: T, rodir: Partial<Toflur[T]>[], sleppaTil = false): Promise<Toflur[T][]> {
   if (!rodir.length) return [];
@@ -120,6 +122,23 @@ export async function hladaUpp(lykill: string, verkId: string, skra: Blob): Prom
   const slod = `${verkId}/${crypto.randomUUID()}.${ending}`;
   await kalla("Skjalið hlóðst ekki upp", `/storage/v1/object/apexc/${await skuffa(lykill)}/${slod}`, { method: "POST", headers: hausar(lykill, { "Content-Type": skra.type }), body: skra }, 180);
   return slod;
+}
+
+/* ── Vara lesin úr hlekk ────────────────────────────────────────────────────────────────────────────────────────────── */
+
+/** Á þjóninum: sést verk með þessum haus? Reglur taflnanna svara. */
+export async function maOpna(lykill: string | null): Promise<boolean> {
+  if (lykill && !LYKILL_MYNSTUR.test(lykill)) return false;
+  return (await kalla<unknown[]>("Gat ekki opnað", "/rest/v1/apexc_verk?select=id&limit=1", { headers: hausar(lykill ?? OPID) }, 5)).length > 0;
+}
+/** Heiti, mynd og verð af vörusíðu. null = lesturinn brást. */
+export async function lesaHlekk(lykill: string, slod: string): Promise<Vorulestur | null> {
+  try {
+    const r = await fetch(`/api/apexc/vara?url=${encodeURIComponent(slod)}`, { cache: "no-store", headers: lykill === OPID ? {} : { "x-apexc-key": lykill }, signal: AbortSignal.timeout(20000) });
+    return r.ok ? ((await r.json()) as Vorulestur) : null;
+  } catch {
+    return null;
+  }
 }
 
 /* ── TurboPaint-borðið ─────────────────────────────────────────────────────────────────────────────────────────────── */

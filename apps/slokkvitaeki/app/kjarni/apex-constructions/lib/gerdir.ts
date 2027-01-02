@@ -13,6 +13,8 @@ export interface Efni {
   eining: Eining;
   flokkur: string;
   ath?: string | null;
+  /** Myndin sem notandinn valdi: https-slóð eða slóð í geymslunni (<verk>/<skrá>). */
+  mynd?: string | null;
 }
 
 export interface Birgir {
@@ -47,6 +49,8 @@ export interface Verd {
   url?: string | null;
   dags: string | null;
   ath?: string | null;
+  /** Mynd af vörunni hjá þessum birgi, lesin úr hlekknum. */
+  mynd?: string | null;
 }
 
 export interface UppskriftLina {
@@ -75,7 +79,7 @@ export interface Uppskrift {
 
 export type LidStada = "virkur" | "bidur" | "slokktur";
 
-/** Einn verkliður. Annaðhvort uppskrift × magn eða föst upphæð. */
+/** Einn verkliður: uppskrift × magn, ein vara beint á listann (`efni_id` án uppskriftar) eða föst upphæð. */
 export interface Lidur {
   id: string;
   hluti: string;
@@ -88,6 +92,8 @@ export interface Lidur {
   /** Tala sem slegin var inn í höndunum. Hún ræður og „Uppfæra úr teikningu" snertir hana aldrei. */
   magn_hand: number | null;
   uppskrift_id: string | null;
+  /** Vara sem var sett beint á efnislistann. Gildir aðeins í lið án uppskriftar. */
+  efni_id?: string | null;
   /** Aðrar uppskriftir sem koma til greina í sama lið (parket eða flísar). */
   valkostir: string[];
   /** Föst upphæð án VSK fyrir allan liðinn (tilboð verktaka). Kemur í stað uppskriftar. */

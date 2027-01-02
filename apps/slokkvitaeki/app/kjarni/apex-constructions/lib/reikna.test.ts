@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Birgir, Efni, Lidur, Uppskrift, Verd, Verk } from "./gerdir";
-import { beraSamanValkosti, ekkiITolu, reikna, type Gogn } from "./reikna";
+import { beraSamanValkosti, ekkiITolu, erVara, reikna, type Gogn } from "./reikna";
 import { fjoldiPakka, gildandiVerd, rada, serverdUtrunnid, valid } from "./verd";
 
 // Tilbúin verð og heiti: raunveruleg verð eiga ekki heima í opinberu repói.
@@ -151,4 +151,58 @@ test("ekki í tölunni: liður án verðs, taxti sem vantar og liður sem bíðu
   assert.deepEqual(l.map((x) => (x.gerd === "lidur" ? `${x.lidur.id}: ${x.hvad}` : x.gerd === "taxti" ? `taxti ${x.klst}` : x.efni.id)), ["taxti 50", "Raflagnir: vantar verð", "Burður: bíður hönnuðar"]);
   assert.deepEqual(ekkiITolu(reikna({ ...g, verk: VERK, lidir: [lidir[0], lidir[4]] }, IDAG)), [], "heil tala: ekkert eftir");
   assert.equal(ekkiITolu(reikna({ ...g, verk: VERK, lidir: [lidir[0]], verd: [] }, IDAG))[0].gerd, "efni");
+});
+
+/* ── Vara beint á listann: liður með efni_id og enga uppskrift ── */
+const vara = (id: string, efni_id: string, magn_hand: number | null, a: Partial<Lidur> = {}): Lidur => lidur(id, { eining: "stk", hluti: "Stakar vörur", efni_id, magn_hand, ...a });
+const PERA: Partial<Gogn> = { efni: [efni("pera", "stk")], verd: [verd("p", "pera", "A", 800, 1)] };
+
+test("vara beint á listann: fjöldi × verð, engin vinna og ekkert sem vantar", () => {
+  const r = reikna(gogn({ ...PERA, lidir: [vara("P", "pera", 6)] }), IDAG);
+  assert.deepEqual([r.efni.length, r.efni[0].magn, r.efni[0].valid?.pakkar, r.alls, r.klst, r.vantar.length], [1, 6, 6, 4800, 0, 0]);
+  assert.deepEqual([r.lidir[0].uppskrift, r.lidir[0].alls, r.lidir[0].efni.length], [null, 4800, 1]);
+  assert.deepEqual(ekkiITolu(r), []);
+});
+
+test("vara beint á listann er keypt í heilum pakkningum", () => {
+  const r = reikna(gogn({ ...PERA, verd: [verd("p", "pera", "A", 2000, 4)], lidir: [vara("P", "pera", 6)] }), IDAG);
+  assert.deepEqual([r.efni[0].valid?.pakkar, r.alls], [2, 4000]);
+});
+
+test("vara beint á listann og sama efni úr uppskrift: ein röð, rúnnað einu sinni", () => {
+  const r = reikna(gogn({ lidir: [lidur("L1", { magn_teikning: 10, uppskrift_id: "U" }), vara("V", "gifs", 3, { eining: "m2" })] }), IDAG);
+  // 10 m² × 2 × 1,1 = 22 m² og 3 m² til: 25 m² → 9 plötur × 5.000 = 45.000
+  assert.equal(r.efni.length, 1);
+  assert.equal(Math.round(r.efni[0].magn * 100) / 100, 25);
+  assert.deepEqual(r.efni[0].notkun.map((x) => x.lidur.id), ["L1", "V"]);
+  assert.equal(r.alls, 45000);
+  assert.ok(Math.abs(r.lidir.reduce((s, l) => s + (l.alls ?? 0), 0) - r.alls) < 1e-6);
+});
+
+test("vara beint á listann án verðs, án fjölda eða án efnis er nefnd, aldrei núll í hljóði", () => {
+  const anVerds = reikna(gogn({ ...PERA, verd: [], lidir: [vara("P", "pera", 2)] }), IDAG);
+  assert.deepEqual(anVerds.vantar, [{ lidur: "P", hvad: "vantar verð á pera" }]);
+  assert.deepEqual(ekkiITolu(anVerds).map((x) => x.gerd), ["efni"]);
+  assert.deepEqual(reikna(gogn({ ...PERA, lidir: [vara("P", "pera", null)] }), IDAG).vantar, [{ lidur: "P", hvad: "vantar magn" }]);
+  const anEfnis = reikna(gogn({ ...PERA, lidir: [vara("P", "horfid", 2)] }), IDAG);
+  assert.equal(anEfnis.lidir[0].alls, null);
+  assert.deepEqual(anEfnis.vantar, [{ lidur: "P", hvad: "vantar verð" }]);
+});
+
+test("vara beint á listann: slökkt, bíður eða með fast verð kaupir ekkert efni", () => {
+  const r = reikna(gogn({ ...PERA, lidir: [vara("S", "pera", 2, { stada: "slokktur" }), vara("B", "pera", 2, { stada: "bidur" }), vara("F", "pera", 2, { fost_upphaed: 5000 })] }), IDAG);
+  assert.deepEqual([r.efni.length, r.alls], [0, 5000]);
+});
+
+test("sé bæði uppskrift og efni_id á liðnum ræður uppskriftin", () => {
+  const l = vara("P", "pera", 10, { eining: "m2", uppskrift_id: "U" });
+  const r = reikna(gogn({ efni: [efni("gifs"), efni("pera", "stk")], lidir: [l] }), IDAG);
+  assert.deepEqual(r.efni.map((x) => x.efni.id), ["gifs"]);
+  assert.equal(erVara(l), false);
+});
+
+test("tóm útfærsla er nefnd þar til efni eða stundir koma í hana", () => {
+  const r = reikna(gogn({ uppskriftir: [uppskrift("U", [])], lidir: [lidur("L1", { magn_teikning: 10, uppskrift_id: "U" })] }), IDAG);
+  assert.equal(r.lidir[0].alls, null);
+  assert.deepEqual(ekkiITolu(r).map((x) => x.gerd === "lidur" && x.hvad), ["vantar verð"]);
 });

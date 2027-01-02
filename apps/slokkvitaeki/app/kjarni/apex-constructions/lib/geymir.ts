@@ -45,6 +45,7 @@ export class Geymir {
   private hreyfing = 0;
   private lestur = 0;
   private aftur = false;
+  private lesnar = 0;
 
   constructor(private adgangur: Adgangur, private nuna: () => number = Date.now) {}
 
@@ -71,11 +72,21 @@ export class Geymir {
       if (this.iGangi) { this.aftur = true; return; }
       if (h !== this.hreyfing) return this.saekja();
       this.grunnur = a;
+      this.lesnar++;
       this.senda({ villa: null, sott: this.nuna(), sambandslaust: false });
     } catch (e) {
       if (nr !== this.lestur) return;
       this.senda(this.grunnur ? { sambandslaust: true } : { villa: bodin(e) });
     }
+  }
+
+  /** Það sem stendur í grunninum núna. null náist það ekki í tíma: þá má ekki reikna með því sem er á skjánum. */
+  ferskt(ms = 6000): Promise<Allt | null> {
+    return new Promise((skila) => {
+      const fyrir = this.lesnar, ljuka = (a: Allt | null) => { clearTimeout(t); af(); skila(a); }, af = this.hlusta(() => { if (this.lesnar > fyrir) ljuka(this.stada.allt); }), t = setTimeout(() => ljuka(null), ms);
+      // Lestur sem nýrri lestur eða vistun tók fram úr skilar sér í þeim næsta
+      void this.saekja().then(() => { if (this.lesnar === fyrir && this.stada.sambandslaust) ljuka(null); });
+    });
   }
 
   /** null = vistað, annars skýringin á því sem brást. */

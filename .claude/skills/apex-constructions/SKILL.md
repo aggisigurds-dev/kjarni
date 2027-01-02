@@ -73,6 +73,18 @@ Skjal er röð í `apexc_skjol` og skrá í lokuðu geymslunni `apexc`. Heiti me
 Myndir sjást í myndasafninu, PDF í listanum „Skjöl“. Kaupsamningur, myndir af fólki og annað persónulegt fer ekki inn. Blað af öðru húsi í sömu lengju
 er merkt með sínu númeri.
 
+## Vörur á Efnislistanum
+- **Vara beint á listann** er liður með `efni_id` og enga uppskrift, í verkþættinum „Stakar vörur“. Agnar bætir við, breytir og tekur út sjálfur.
+- **Hlekkur** fyllir út heiti, verð, verslun og mynd (`/api/apexc/vara`), aldrei ofan í það sem var slegið inn. Myndin kemur ekki alltaf úr
+  hlekknum: BYKO, Húsasmiðjan, Parki og Álfaborg gáfu enga 02.01.2027. Þá er hún tekin eða límd inn.
+- **Myndin sem sést:** eigin mynd (`apexc_efni.mynd`), annars myndin á verðinu sem listinn notar (`apexc_verd.mynd`).
+- **Pakkningin ræður kostnaðinum.** Búðin verðleggur pakkann, en magnið er í stk, m² eða lítrum. Ný röð í `apexc_verd` þarf rétta `pakkning`: skrúfur í
+  1000 stk kassa með `pakkning = 1` verða þúsundfalt of dýrar. Formið spyr þegar hún er óþekkt.
+- **Skrif sem reikna ofan á stöðuna** (leggja við fjölda, færa vegg, afturkalla) lesa grunninn fyrst með `endurlesa()` og hætta við náist það ekki.
+  Tala af gömlum skjá skrifar annars yfir það sem gert var í hinu tækinu.
+- Síðan sækir nýja útgáfu sjálf þegar ekkert er óvistað. Merktu hálfklárað verk með `data-ovistad` (spurt er áður en síðunni er lokað) eða
+  `data-upptekid` (aðeins beðið með uppfærsluna).
+
 ## Gögnin beint
 Með Supabase-tólinu, alltaf bundið við skúffu verksins:
 `update apexc_verd set listaverd = …, dags = current_date where id = '…' and skuffa = (select skuffa from apexc_verk where id = '<verk>');`

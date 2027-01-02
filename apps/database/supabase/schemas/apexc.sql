@@ -64,6 +64,8 @@ create table if not exists public.apexc_efni (
   eining   text        not null check (eining in ('m2', 'm', 'stk', 'kg', 'l', 'heild')),
   flokkur  text        not null default 'Annað',
   ath      text,
+  -- Myndin sem notandinn valdi: https-slóð eða slóð í geymslunni apexc, án skúffunnar fremst: <verk>/<skrá>
+  mynd     text        check (length(mynd) <= 1000 and (mynd ~ '^https://[^\s"<>]+$' or mynd ~ '^[A-Za-z0-9_-]{1,64}/[A-Za-z0-9_-]{1,64}\.(png|jpg|webp)$')),
   eytt     boolean     not null default false,
   uppfaert timestamptz not null default now(),
   primary key (skuffa, id)
@@ -98,6 +100,8 @@ create table if not exists public.apexc_lidir (
   magn_teikning numeric     check (magn_teikning >= 0),
   magn_hand     numeric     check (magn_hand >= 0),
   uppskrift_id  text,
+  -- Vara sett beint á efnislistann. Gildir aðeins í lið án uppskriftar
+  efni_id       text,
   valkostir     jsonb       not null default '[]',
   fost_upphaed  numeric     check (fost_upphaed >= 0),
   fost_heimild  text,
@@ -107,10 +111,12 @@ create table if not exists public.apexc_lidir (
   uppfaert      timestamptz not null default now(),
   primary key (skuffa, id),
   foreign key (skuffa, verk_id) references public.apexc_verk (skuffa, id) deferrable initially immediate,
-  foreign key (skuffa, uppskrift_id) references public.apexc_uppskriftir (skuffa, id) deferrable initially immediate
+  foreign key (skuffa, uppskrift_id) references public.apexc_uppskriftir (skuffa, id) deferrable initially immediate,
+  foreign key (skuffa, efni_id) references public.apexc_efni (skuffa, id) deferrable initially immediate
 );
 create index if not exists apexc_lidir_verk on public.apexc_lidir (skuffa, verk_id);
 create index if not exists apexc_lidir_uppskrift on public.apexc_lidir (skuffa, uppskrift_id);
+create index if not exists apexc_lidir_efni on public.apexc_lidir (skuffa, efni_id);
 
 create table if not exists public.apexc_birgjar (
   skuffa     text        not null default public.apexc_skuffa() check (skuffa ~ '^[0-9a-f]{64}$'),
@@ -144,6 +150,8 @@ create table if not exists public.apexc_verd (
   url             text        check (url is null or url ~ '^https?://'),
   dags            date,
   ath             text,
+  -- Mynd af vörunni hjá þessum birgi, sama snið og í apexc_efni
+  mynd            text        check (length(mynd) <= 1000 and (mynd ~ '^https://[^\s"<>]+$' or mynd ~ '^[A-Za-z0-9_-]{1,64}/[A-Za-z0-9_-]{1,64}\.(png|jpg|webp)$')),
   saga            jsonb       not null default '[]' check (jsonb_typeof(saga) = 'array' and octet_length(saga::text) < 100000),
   eytt            boolean     not null default false,
   uppfaert        timestamptz not null default now(),

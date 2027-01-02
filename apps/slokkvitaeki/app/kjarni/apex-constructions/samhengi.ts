@@ -25,6 +25,8 @@ export interface Samhengi {
   /** Breytir strax á skjánum og vistar. Bregðist vistunin fer gamla gildið aftur í þann reit, boð koma upp og svarið er false. */
   breyta: <T extends Tafla>(t: T, id: string, b: Breyting<T>) => Promise<boolean>;
   baeta: <T extends Tafla>(t: T, rod: Partial<Toflur[T]>) => Promise<Toflur[T] | null>;
+  /** Les allt aftur úr grunninum og skilar því sem stendur þar, eða því sem er á skjánum náist ekki samband. */
+  endurlesa: () => Promise<Allt | null>;
   fara: (f: Flipi, hluti?: string) => void;
   /** Kaflinn sem opnast fyrst í Verkliðum. */
   hluti: string | null;

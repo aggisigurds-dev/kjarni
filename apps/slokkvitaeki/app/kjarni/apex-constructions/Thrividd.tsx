@@ -205,7 +205,7 @@ function Husmynd() {
     <div className={h3.grind}>
       <div className={`${s.kort} ${h3.svid}`} ref={svid}>
         <canvas ref={strigi} tabIndex={0} role="application" aria-label="Húsið í þrívídd. Dragðu til að snúa, skrunaðu til að stækka." onKeyDown={lyklar} onKeyUp={(e) => { if (e.key.startsWith("Arrow")) ljukaYtu(); }} onBlur={ljukaYtu} />
-        <div ref={merki} className={h3.merki} aria-hidden="true" />
+        <div ref={merki} data-upptekid={maelt || punktar ? "" : undefined} className={h3.merki} aria-hidden="true" />
         {villa ? <p className={h3.bida} role="alert">{villa}</p> : sena ? null : <p className={h3.bida} role="status">Opna þrívíddina …</p>}
         <div className={h3.efri}>
           <div className={h3.rofi} role="group" aria-label="Sjónarhorn">{HAMIR.map(([h, t]) => <button key={h} type="button" aria-pressed={hamur === h} onClick={() => skiptaHam(h)}>{t}</button>)}</div>
