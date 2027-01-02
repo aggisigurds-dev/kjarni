@@ -318,7 +318,7 @@ export default function LjosClient() {
                 onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); haettaHerbergi(h.key); } }}
                 style={{ cursor: "pointer", outline: "none" }}>
                 <rect x={h.x} y={h.y} width={h.w} height={h.h} rx={8} fill={fill} fillOpacity={op}
-                  style={{ stroke: merkt ? "var(--kveikt)" : "none" }} strokeWidth={merkt ? 8 : 0} />
+                  style={{ stroke: merkt || lit.length ? "var(--kveikt)" : "none" }} strokeWidth={merkt ? 8 : 3} />
               </g>
             );
           })}
@@ -390,7 +390,7 @@ export default function LjosClient() {
           <div className={s.flipar} style={{ display: "flex", padding: 4, boxSizing: "border-box", gap: 4, borderRadius: 28, background: "var(--flotur)", border: "1px solid var(--lina)" }}>
             {([["ljos", "Ljós"], ["bunadur", "Búnaður"]] as const).map(([k, t]) => (
               <button key={k} aria-pressed={flipi === k} onClick={() => { setFlipi(k); setStadsetja(null); }}
-                style={{ flex: 1, minHeight: 48, borderRadius: 24, border: 0, background: flipi === k ? "var(--gult)" : "transparent", color: "var(--texti)", fontSize: 16, fontWeight: 700, cursor: "pointer" }}>
+                style={{ flex: 1, minHeight: 48, borderRadius: 24, border: `1px solid ${flipi === k ? "var(--kveikt)" : "transparent"}`, background: flipi === k ? "var(--gult)" : "transparent", color: "var(--texti)", fontSize: 16, fontWeight: 700, cursor: "pointer" }}>
                 {t}
                 {k === "bunadur" && tharfAthygli > 0 && <span aria-label={`, ${tharfAthygli} þurfa athygli`} style={{ display: "inline-block", marginLeft: 8, minWidth: 22, padding: "0 6px", boxSizing: "border-box", borderRadius: 11, background: "var(--gulurtexti)", color: "var(--flotur)", fontSize: 14, lineHeight: "22px" }}>{tharfAthygli}</span>}
               </button>
@@ -483,7 +483,7 @@ export default function LjosClient() {
                 <div style={{ paddingLeft: 52, display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "var(--daufur)" }}>
                   <span style={{ flex: 1 }}>{rymiLjoss(l.id) ? NAFN[rymiLjoss(l.id)!] : "Óstaðsett"}</span>
                   <button onClick={() => setStadsetja(stadsetja === l.id ? null : l.id)}
-                    style={{ minHeight: 44, padding: "0 14px", borderRadius: 22, border: "1px solid var(--lina)", background: stadsetja === l.id ? "var(--gult)" : "var(--flotur)", color: "var(--texti)", fontSize: 14, fontWeight: 700, cursor: "pointer" }}>
+                    style={{ minHeight: 44, padding: "0 14px", borderRadius: 22, border: `1px solid ${stadsetja === l.id ? "var(--kveikt)" : "var(--lina)"}`, background: stadsetja === l.id ? "var(--gult)" : "var(--flotur)", color: "var(--texti)", fontSize: 14, fontWeight: 700, cursor: "pointer" }}>
                     {stadurLjoss(l) ? "Færa á teikningu" : "Staðsetja á teikningu"}
                   </button>
                 </div>

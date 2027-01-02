@@ -127,7 +127,7 @@ function Rod({ l, herbergi, vista, eyda, formOpid, senur, velja }: { l: Lina; se
           <span style={{ display: "block", fontSize: 14, color: adGera ? "var(--gulurtexti)" : "var(--daufur)" }}>{adGera || [l.herbergi && herbergisheiti(l.herbergi), l.gerd ?? l.kerfi].filter(Boolean).join(", ")}</span>
         </span>
         {l.rafhlada !== undefined && <span aria-label={`Rafhlaða ${l.rafhlada} prósent`} style={{ fontSize: 14, fontWeight: 700, color: l.rafhlada <= 10 ? "var(--gulurtexti)" : "var(--daufur)", whiteSpace: "nowrap" }}>{l.rafhlada}%</span>}
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--daufur)" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true" style={{ flexShrink: 0, transform: opid ? "rotate(180deg)" : undefined }}><path d="M5 9l7 7 7-7" /></svg>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true" style={{ stroke: "var(--daufur)", flexShrink: 0, transform: opid ? "rotate(180deg)" : undefined }}><path d="M5 9l7 7 7-7" /></svg>
       </button>
       {opid && (
         <div style={{ padding: "4px 16px 16px", display: "flex", flexDirection: "column", gap: 12 }}>

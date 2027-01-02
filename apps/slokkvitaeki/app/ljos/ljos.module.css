@@ -29,6 +29,6 @@
   .senur { gap: 10px; }
   .ljosalisti { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
   /* Nóg pláss: birtan sést líka á slökktum ljósum, svo spjöldin eru jafnhá og hoppa ekki þegar kveikt er. */
-  .stillirSlokkt { display: flex; opacity: 0.65; }
+  .stillirSlokkt { display: flex; opacity: 0.85; }
   .flokkar { grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 24px; }
 }
