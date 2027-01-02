@@ -172,11 +172,13 @@ export function ikeaKerfi(still) {
       const d = await c.devices.list();
       innstungur = innstungustada(d);
       return ljosalisti(c, d);
-    }),
+    }).catch((e) => { innstungur = new Map(); throw e; }), // náist stöðin ekki er staða innstungnanna óþekkt
     innstungur: () => innstungur,
     innstunga: async (id, on) => {
       if (!innstungur.has(id)) throw new Error("Innstungan fannst ekki á stöðinni");
-      await innanTima((await tengjast()).outlets.setIsOn({ id, isOn: on }), 7000);
+      // Saman styttra en síminn bíður, svo innstungan skipti ekki um stöðu eftir að síðan segir „svarar ekki“.
+      const c = await innanTima(tengjast(), 4000);
+      await innanTima(c.outlets.setIsOn({ id, isOn: on }), 7000);
     },
     senur: () => senur,
     veljaTakka: bidrod(async (v, haett) => veljaTakka(await tengjast(), v, haett)),

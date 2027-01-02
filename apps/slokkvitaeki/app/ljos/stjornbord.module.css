@@ -74,6 +74,7 @@
   .opid { padding-left: 16px; }
   .opid .rod { flex-wrap: wrap; gap: 4px 12px; padding-block: 8px; }
   .opid .birta { flex: 1 1 calc(100% - 90px); max-width: none; }
+  .opid .rofi::after { inset: -2px 0 -7px; } /* takkarnir eru 4 px fyrir ofan */
 }
 
 @media (prefers-reduced-motion: reduce) { .rofi, .rofi span { transition: none; } }
