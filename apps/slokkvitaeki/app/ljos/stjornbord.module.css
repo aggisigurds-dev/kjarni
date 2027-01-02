@@ -1,80 +1,97 @@
-/* Stjórnborðið fyllir gluggann. Hver dálkur skrunast sér ef efnið er hærra en glugginn. */
-.bord {
-  --mjott: none;
-  box-sizing: border-box; height: 100vh; height: 100dvh; overflow: hidden; padding: 16px 24px 24px; gap: 16px 24px; display: grid;
-  grid-template: "haus haus haus" auto "mynd midja haegri" minmax(0, 1fr) / auto minmax(0, 1.35fr) minmax(0, 1fr);
-  background: var(--grunnur); color: var(--texti); font: 15px/1.4 system-ui, sans-serif;
-}
-.bord button { font: inherit; color: inherit; cursor: pointer; }
-.bord button:disabled { cursor: default; }
-.bord :is(button, input, select, textarea):focus-visible { outline: 3px solid var(--fokus); outline-offset: 2px; }
-.bord input[type="range"] { accent-color: var(--kveikt); }
-.bord [data-logar="false"] { color: var(--daufur); }
-.bord [data-logar="false"] input { accent-color: var(--daufur); }
+/* Stjórnspjaldið, línurnar og senurnar. Stjórntækin eru dökkblá og hvít. Liturinn í ljósstikunni er litur ljóssins sjálfs og sést aðeins þegar það logar. */
+.senur { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.senur button { min-width: 0; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font-family: inherit; font-size: var(--s-smatt); font-weight: 600; line-height: 1.3; text-align: center; cursor: pointer; display: flex; flex-direction: column; gap: 5px; }
+/* Hver sena er sami lampinn við sama vegg, með þeirri birtu og þeim lit sem senan gefur. */
+.lampi { display: block; height: clamp(48px, 7.5svh, 76px); border-radius: 12px; overflow: hidden; background: var(--skuggi); transition: scale 0.12s; }
+.lampi[data-logar="true"] { background: radial-gradient(ellipse at 50% 44%, color-mix(in srgb, var(--litur) 55%, white), color-mix(in srgb, var(--litur) 92%, white) calc(var(--r) * 0.45), color-mix(in srgb, var(--litur) 45%, transparent) calc(var(--r) * 0.72), transparent var(--r)), var(--skuggi); }
+.lampi svg { display: block; width: auto; height: 50%; margin: 0 auto; fill: var(--stal); stroke: var(--stal); stroke-width: 1.4px; }
+.lampi ellipse { fill: #fff; stroke: none; }
+.lampi[data-logar="false"] ellipse { display: none; }
+.senur button:active .lampi { scale: 0.96; }
 
-.haus { grid-area: haus; display: flex; align-items: center; gap: 8px 28px; min-height: 48px; }
-.haus h1 { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -0.01em; }
-.haus p { margin: 0; color: var(--daufur); }
-.haus .villa { color: var(--villa); margin-left: auto; }
-.stada section { flex-direction: row !important; align-items: center; gap: 16px !important; }
+.spjald { display: flex; flex-direction: column; gap: 6px 24px; padding: 8px 16px 16px; border-radius: 20px; background: #fff; }
+.titill { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.titill h2 { margin: 0; min-width: 0; font-size: var(--s-titill); font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; overflow-wrap: anywhere; }
+.titill > span { margin-right: auto; padding-top: 5px; color: var(--daufur); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tilbaka { flex: none; width: 44px; height: 44px; margin-left: -10px; margin-right: -8px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--stal); display: grid; place-items: center; cursor: pointer; }
+.tilbaka svg { rotate: 90deg; width: 24px; height: 24px; }
 
-.mynd { grid-area: mynd; position: relative; min-height: 0; display: flex; }
-/* Eins stór og hæðin leyfir (850×1170), en skilur eftir 800 px fyrir hina dálkana. */
-.mynd > svg { width: min(100vw - 96px - 800px, (100vh - 104px) * 0.7265); height: auto; align-self: flex-start; }
-.mynd > p { position: absolute; inset: auto 12px 12px; margin: 0; }
-
-.midja, .haegri { min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--slokkt) transparent; display: flex; flex-direction: column; gap: 14px; }
-.midja { grid-area: midja; container-type: inline-size; }
-.haegri { grid-area: haegri; }
-
-.senur { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; flex: none; }
-.senur button { min-height: 52px; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 0 8px; border: 1px solid var(--lina); border-radius: 16px; background: var(--flotur); font-weight: 700; }
-.senur button:hover, .tonar button:hover, .smatt:hover { border-color: var(--daufur); }
-.senur i, .tonar i { width: 20px; height: 20px; border-radius: 50%; flex: none; box-shadow: inset 0 0 0 1px #1b243338; }
-
-.midja h2 { margin: 4px 0 8px; font-size: 16px; font-weight: 700; }
-.ikeaSenur { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; }
-.ikeaSenur button { min-height: 48px; padding: 0 12px; border: 1px solid var(--lina); border-radius: 16px; background: var(--flotur); font-weight: 700; overflow-wrap: anywhere; }
-.ikeaSenur button:hover { border-color: var(--daufur); }
-
-.herbergi, .opid ul { list-style: none; margin: 0; padding: 0; }
-.herbergi { border: 1px solid var(--lina); border-radius: 20px; background: var(--flotur); flex: none; overflow: hidden; }
-.herbergi > li + li { border-top: 1px solid var(--lina); }
-.allt { background: var(--flotur2); }
-.rod { display: flex; align-items: center; gap: 16px; min-height: 60px; padding: 0 18px; }
-.heiti { flex: 1.3 1 200px; min-width: 0; align-self: stretch; display: flex; align-items: center; gap: 14px; padding: 8px 0; border: 0; background: none; text-align: left; }
-.heiti i { width: 30px; height: 30px; border-radius: 50%; flex: none; background: var(--slokkt); }
-.heiti b, .ljos b { display: block; font-size: 16px; overflow-wrap: anywhere; }
-.heiti small, .ljos small { display: block; font-size: 13.5px; color: var(--daufur); }
-.heiti .gult, .ljos .gult { color: var(--gulurtexti); }
-.birta { flex: 1 1 180px; max-width: 420px; display: flex; align-items: center; gap: 10px; }
-.birta input { flex: 1; min-width: 60px; height: 32px; }
+/* Birtustikan: mjó dökkblá braut með hvítu haldi. Snertiflöturinn er öll hæðin. */
+.birta { --hae: 44px; --hald: 20px; --thykkt: 6px; --fylling: var(--stal); display: block; min-width: 0; height: var(--hae); }
+.birta[data-stor="true"] { --hae: 52px; --hald: 30px; --thykkt: 12px; }
+.birta[data-logar="false"] { --fylling: var(--braut); }
+.birta input { appearance: none; display: block; width: 100%; height: 100%; margin: 0; border-radius: 10px; cursor: pointer; touch-action: pan-y; background: linear-gradient(90deg, var(--fylling) calc(var(--hald) / 2 + var(--v) * (100% - var(--hald))), var(--braut) 0) center / 100% var(--thykkt) no-repeat; }
+.birta input::-webkit-slider-runnable-track { height: var(--hae); background: none; }
+.birta input::-webkit-slider-thumb { appearance: none; box-sizing: border-box; width: var(--hald); height: var(--hald); margin-top: calc((var(--hae) - var(--hald)) / 2); border: 2px solid var(--stal); border-radius: 50%; background: #fff; }
+.birta input::-moz-range-track { height: var(--hae); background: none; }
+.birta input::-moz-range-thumb { box-sizing: border-box; width: var(--hald); height: var(--hald); border: 2px solid var(--stal); border-radius: 50%; background: #fff; }
+.birta[data-logar="false"] input::-webkit-slider-thumb { border-color: var(--jadar); }
+.birta[data-logar="false"] input::-moz-range-thumb { border-color: var(--jadar); }
 .birta input:disabled { visibility: hidden; }
-.prosent { width: 42px; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
-.rofi { position: relative; flex: none; width: 52px; height: 32px; border: 0; border-radius: 16px; padding: 3px; background: var(--jadar); transition: background 0.15s; }
-/* Snertiflöturinn er hærri en rofinn sýnist. */
-.rofi::after { content: ""; position: absolute; inset: -7px 0; }
-.rofi span { display: block; width: 26px; height: 26px; border-radius: 50%; background: #fff; transition: transform 0.15s; }
-.rofi[aria-checked="true"] { background: var(--kveikt); }
-.rofi[aria-checked="true"] span { transform: translateX(20px); }
-.rofi:disabled { opacity: 0.35; }
 
-.opid { padding: 0 0 12px 44px; background: var(--flotur2); }
-.opid .rod { min-height: 48px; }
-.ljos { flex: 1.3 1 120px; min-width: 90px; }
-.ljos b { font-weight: 600; font-size: 15px; }
-.tonar { display: flex; gap: 8px; padding: 12px 18px 4px; }
-.tonar button, .smatt { min-height: 36px; display: inline-flex; align-items: center; gap: 8px; padding: 0 14px; border: 1px solid var(--lina); border-radius: 18px; background: var(--flotur); font-size: 14px; white-space: nowrap; }
-.tonar i { width: 16px; height: 16px; }
-.litir { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 18px 12px; }
-.litir button { width: 36px; height: 36px; border-radius: 50%; border: 1px solid #1b243338; }
+.rofi { position: relative; flex: none; width: 54px; height: 44px; padding: 0; border: 0; border-radius: 12px; background: none; cursor: pointer; }
+.rofi::before { content: ""; position: absolute; inset: 7px 1px; box-sizing: border-box; border-radius: 15px; border: 2px solid var(--jadar); background: #fff; transition: background 0.15s; }
+.rofi span { position: absolute; top: 13px; left: 7px; width: 18px; height: 18px; border-radius: 50%; background: var(--jadar); transition: translate 0.15s; }
+.rofi[aria-checked="true"]::before { background: var(--stal); border-color: var(--stal); }
+.rofi[aria-checked="true"] span { background: #fff; translate: 22px 0; }
+.rofi:disabled { opacity: 0.45; cursor: default; }
 
-/* Þröngur miðjudálkur: nafn og takkar í efri línu, birta og rofi í þeirri neðri. */
-@container (max-width: 620px) {
-  .opid { padding-left: 16px; }
-  .opid .rod { flex-wrap: wrap; gap: 4px 12px; padding-block: 8px; }
-  .opid .birta { flex: 1 1 calc(100% - 90px); max-width: none; }
-  .opid .rofi::after { inset: -2px 0 -7px; } /* takkarnir eru 4 px fyrir ofan */
+.tonar { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Ein ræma frá heitu í kalt. Takkarnir þrír sitja þar sem tónninn er. */
+.tonar > div { flex: 1 1 200px; display: grid; grid-template-columns: repeat(3, 1fr); border-radius: 12px; background: linear-gradient(90deg, #ffe2c0, #fffaf3 42%, #fdfdff 58%, #dce8ff); box-shadow: inset 0 0 0 1px rgb(29 41 64 / 0.12); }
+.tonar button { min-height: 44px; border: 0; border-radius: 12px; background: none; color: var(--texti); font: inherit; font-weight: 600; cursor: pointer; }
+.meira { display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; }
+.meira[aria-expanded="true"] svg:last-child { rotate: 180deg; }
+.litir { display: flex; flex-wrap: wrap; gap: 8px; }
+.litir button { width: 44px; height: 44px; border: 2px solid #fff; border-radius: 50%; box-shadow: 0 0 0 1px var(--jadar); cursor: pointer; }
+
+.herbergin, .ljosin, .perur, .undir { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px 36px; align-items: start; }
+.lina > div { display: grid; grid-template-columns: 116px minmax(0, 1fr) 54px; align-items: center; gap: 12px; min-height: 48px; }
+.heiti { min-width: 0; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; display: flex; flex-direction: column; justify-content: center; line-height: 1.2; }
+button.heiti { cursor: pointer; border-radius: 8px; }
+.heiti b { font-weight: 600; overflow-wrap: anywhere; }
+.heiti small { color: var(--daufur); font-size: var(--s-smatt); font-variant-numeric: tabular-nums; }
+/* Valda línan er hvít eins og stjórnspjaldið sem stýrir henni. */
+.lina[data-valin="true"] > div { border-radius: 12px; background: #fff; box-shadow: 0 0 0 8px #fff; }
+.undir { display: none; }
+.herbergin[data-falid="true"] { display: none; }
+
+/* Senurnar úr IKEA-appinu víkja fyrir hinum: aðeins orð, með heitunum sem þar standa. */
+.ikea { display: flex; flex-wrap: wrap; align-items: center; }
+.ikea span { margin-right: 4px; color: var(--daufur); font-size: var(--s-smatt); }
+.ikea button { min-width: 44px; min-height: 44px; padding: 0 10px; border: 0; border-radius: 10px; background: none; color: var(--stal); font: inherit; font-weight: 600; cursor: pointer; }
+
+/* Nóg breidd: herbergin í tveimur dálkum með ljósunum sínum. Línur valda herbergisins undir spjaldinu eru þá óþarfar. */
+@container ljos (min-width: 640px) {
+  .senur { gap: 14px; }
+  .senur button { font-size: var(--s-texti); gap: 8px; }
+  .lampi { height: clamp(72px, calc(36svh - 165px), 210px); border-radius: 16px; }
+  .lina > div { min-height: clamp(46px, 5.8svh, 58px); }
+  .spjald { padding: 12px 20px 20px; }
+  .herbergin, .herbergin[data-falid="true"] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 10px; }
+  .perur { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ljosin { display: none; }
+  .undir { display: grid; gap: 0; }
+  .undir .heiti b { font-weight: 400; }
+  .tonar > div { flex: 0 1 380px; }
 }
-
-@media (prefers-reduced-motion: reduce) { .rofi, .rofi span { transition: none; } }
+@container ljos (min-width: 700px) {
+  .spjald { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .titill, .litir, .perur { grid-column: 1 / -1; }
+  .tonar > div { flex: 0 0 250px; }
+}
+@container ljos (min-width: 900px) {
+  .tonar > div { flex: 0 0 300px; }
+  .herbergin, .herbergin[data-falid="true"] { column-gap: 56px; }
+  .lina > div { grid-template-columns: 128px minmax(0, 1fr) 54px; gap: 16px; }
+  .perur { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .perur .lina > div { grid-template-columns: 76px minmax(0, 1fr) 54px; gap: 10px; }
+}
+/* Á snertiskjá situr :hover eftir smellinn og liti þá út eins og val. */
+@media (hover: hover) {
+  .senur button:hover .lampi { box-shadow: inset 0 0 0 2px var(--stal); }
+  .tonar > div button:hover { background: rgb(255 255 255 / 0.5); }
+  .ikea button:hover { background: #fff; }
+  button.heiti:hover b { text-decoration: underline; text-decoration-thickness: 1.5px; text-underline-offset: 2px; }
+}
+@media (prefers-reduced-motion: reduce) { .lampi, .rofi::before, .rofi span { transition: none; } }

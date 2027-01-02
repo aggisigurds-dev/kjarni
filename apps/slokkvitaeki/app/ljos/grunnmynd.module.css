@@ -1,0 +1,64 @@
+/* Húsið. Litir húss og skugga koma úr litir.module.css, litir ljósanna eru gögn. */
+.hus { position: relative; width: 100%; isolation: isolate; -webkit-tap-highlight-color: transparent; }
+.hus svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
+
+.hula { fill: var(--hula); }
+.glod { mix-blend-mode: soft-light; opacity: 0.85; }
+.pollur { transition: opacity 0.25s ease-out; }
+.rymi { fill: transparent; stroke: transparent; stroke-width: 2.5px; vector-effect: non-scaling-stroke; }
+.rymi[data-virkt="true"] { cursor: pointer; }
+.rymi[data-virkt="true"][data-bent="true"] { stroke: #fff; }
+
+/* Hvert ljós er hringur: birtutala þegar það logar, hvítur með blárri útlínu þegar það er slökkt. */
+.ljos { position: absolute; z-index: 1; left: var(--x); top: var(--y); translate: -50% -50%; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; display: grid; place-items: center; cursor: pointer; touch-action: pan-y; }
+.ljos span { box-sizing: border-box; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: #fff; border: 2px solid var(--jadar); color: var(--texti); font-size: var(--s-smatt); font-weight: 700; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.ljos[data-krona="true"] span { width: 28px; height: 28px; }
+.ljos[data-on="true"] span { width: 31px; height: 31px; background: color-mix(in srgb, var(--litur) 82%, white); border: 3px solid #fff; box-shadow: 0 0 16px 2px var(--litur); transition: box-shadow 0.25s ease-out, background 0.25s ease-out; }
+.ljos[data-on="true"][data-krona="true"] span { width: 38px; height: 38px; }
+.ljos[data-samband="false"] { cursor: default; }
+.ljos[data-samband="false"] span { background: none; border-style: dashed; border-color: var(--stal); }
+.ljos[data-valid="true"] span { outline: 2px solid var(--stal); outline-offset: 1px; }
+.ljos:focus-visible { outline: 3px solid var(--fokus); outline-offset: -1px; }
+
+/* Heitin standa á hvítum miðum við hlið ljóssins, svo þau séu læsileg á hvaða gólfi sem er. */
+.heiti, .midi { position: absolute; left: var(--x); top: var(--y); padding: 2px 8px; border-radius: 7px; background: #fff; color: var(--texti); font-size: var(--s-smatt); font-weight: 600; line-height: 1.4; white-space: nowrap; pointer-events: none; box-shadow: 0 1px 2px rgb(29 41 64 / 0.28); }
+.heiti { translate: 20px -50%; }
+.heiti[data-vinstri="true"] { translate: calc(-100% - 20px) -50%; }
+.heiti[data-krona="true"] { translate: 25px -50%; }
+.heiti[data-krona="true"][data-vinstri="true"] { translate: calc(-100% - 25px) -50%; }
+.heiti[data-framar="true"] { z-index: 2; }
+.midi { translate: calc(-1 * var(--x)) -50%; } /* helst innan myndarinnar við báða jaðra */
+.midi i { margin-left: 6px; font-style: normal; font-weight: 500; color: var(--daufur); }
+
+/* Ljósum raðað: hringurinn verður grip sem má draga. Skugginn víkur svo húsið sjáist vel. */
+.hus[data-radar="true"] svg, .hus[data-radar="true"] .ljos { touch-action: none; }
+.hus[data-radar="true"] .hula { opacity: 0.4; }
+.hus[data-radar="true"] .ljos { cursor: grab; }
+.hus[data-radar="true"] .ljos:active { cursor: grabbing; }
+.hus[data-radar="true"] .ljos span { width: 24px; height: 24px; border: 2px solid var(--stal); background: #fff; box-shadow: none; }
+.hus[data-radar="true"] .ljos[data-krona="true"] span { width: 34px; height: 34px; }
+.hus[data-radar="true"] .ljos[data-valid="true"] { z-index: 3; }
+.hus[data-radar="true"] .ljos[data-valid="true"] span { background: var(--stal); border-color: #fff; outline: 2px solid var(--stal); }
+.hus[data-radar="true"] .heiti { translate: 15px -50%; padding-inline: 6px; line-height: 1.25; }
+.hus[data-radar="true"] .heiti[data-vinstri="true"] { translate: calc(-100% - 15px) -50%; }
+
+/* Sléttur flötur þar til teikningin er komin */
+.hus[data-slett="true"] svg { border-radius: 20px; }
+.flotur { fill: #e6ecf5; }
+
+/* Á mjóum skjá er bilið milli ljósa um 34 px. Snertiflöturinn er hringurinn sjálfur, gólfið í kring velur herbergið
+   og sömu ljós eru í fullri stærð í stjórnspjaldinu. */
+@media (max-width: 639px), (max-aspect-ratio: 1/1) {
+  .hus[data-radar="false"] .ljos { width: 34px; height: 34px; }
+  .hus[data-radar="false"] .ljos span { width: 18px; height: 18px; }
+  .hus[data-radar="false"] .ljos[data-on="true"] span { width: 27px; height: 27px; border-width: 2px; }
+  .hus[data-radar="false"] .ljos[data-krona="true"] { width: 40px; height: 40px; }
+  .hus[data-radar="false"] .ljos[data-krona="true"] span { width: 24px; height: 24px; }
+  .hus[data-radar="false"] .ljos[data-on="true"][data-krona="true"] span { width: 33px; height: 33px; }
+}
+/* Heitin standa undir ljósunum þegar raðað er á mjóum skjá, annars skyggja þau á næsta ljós. */
+@media (max-width: 639px), (max-aspect-ratio: 11/20) {
+  .hus[data-radar="true"] .heiti, .hus[data-radar="true"] .heiti[data-vinstri="true"] { translate: -50% 13px; padding-inline: 5px; line-height: 1.15; }
+  .hus[data-radar="true"] .heiti[data-krona="true"] { translate: -50% 18px; }
+}
+@media (prefers-reduced-motion: reduce) { .pollur, .ljos[data-on="true"] span { transition: none; } }

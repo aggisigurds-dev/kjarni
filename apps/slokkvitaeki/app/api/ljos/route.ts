@@ -1,4 +1,4 @@
-// Ljósastýring Langamýri 22.
+// Ljósastýring heimilisins.
 //  - Philips Hue: Remote API (skýið). Env: HUE_REMOTE_TOKEN, HUE_USERNAME.
 //  - IKEA Dirigera: aðeins á staðarneti → litla brúin í tools/ljos-bridge keyrir heima
 //    og er gerð aðgengileg með t.d. Cloudflare Tunnel. Env: LJOS_BRIDGE_URL, LJOS_BRIDGE_TOKEN.

@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import LjosClient from "./LjosClient";
 
 export const metadata: Metadata = {
-  title: "Ljós — Langamýri 22",
+  title: "Ljósin heima",
   description: "Ljósastýring heimilisins.",
   robots: { index: false, follow: false },
   manifest: "/ljos/manifest.webmanifest",

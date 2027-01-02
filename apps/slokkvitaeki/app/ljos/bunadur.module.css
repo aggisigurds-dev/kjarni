@@ -1,0 +1,25 @@
+/* Búnaðarlistinn: þéttar línur á hvítu, skildar að með hárlínu. */
+.listinn { display: flex; flex-direction: column; gap: 20px; align-items: stretch; }
+.listinn h3 { margin: 0 0 4px; font-size: var(--s-texti); font-weight: 700; }
+.listinn ul { list-style: none; margin: 0 -8px; padding: 0 8px; border-radius: 14px; background: #fff; }
+.listinn li + li { border-top: 1px solid var(--lina); }
+.rod { display: flex; align-items: center; gap: 4px; }
+.rod > button:first-child { flex: 1; min-width: 0; min-height: 56px; padding: 6px 4px; border: 0; border-radius: 10px; background: none; color: inherit; font-size: var(--s-texti); text-align: left; display: flex; align-items: center; gap: 10px; line-height: 1.25; cursor: pointer; }
+.rod > button:first-child > span:first-child { flex: 1; min-width: 0; }
+.rod b { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.rod small { color: var(--daufur); font-size: var(--s-smatt); }
+.rafhlada { color: var(--daufur); font-variant-numeric: tabular-nums; }
+.rod [data-athygli="true"] { color: var(--adgat); font-weight: 600; }
+.rod svg { flex: none; color: var(--jadar); }
+.rod [aria-expanded="true"] svg { rotate: 180deg; }
+.nanar { padding: 2px 4px 16px; display: flex; flex-direction: column; gap: 14px; }
+.nanar dl { margin: 0; display: grid; gap: 4px; }
+.nanar dl div { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 12px; }
+.nanar dt { color: var(--daufur); }
+.nanar dd { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
+.form { display: flex; flex-direction: column; gap: 12px; }
+.form textarea { min-height: 76px; padding: 10px 12px; resize: vertical; }
+.tvo { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 10px; }
+.hnappur { min-width: 0; margin: 0; padding: 0; border: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.hnappur legend { padding: 0; margin-bottom: 4px; font-weight: 700; }
+.hnappur select { padding-inline: 6px; }

@@ -1,111 +1,136 @@
 "use client";
 
-// Stjórnborðið á breiðum skjá: grunnmynd, senur, herbergi og búnaður sjást í einu og glugginn skrunast ekki.
-import { useEffect, useState, type ReactNode } from "react";
+// Stjórnspjaldið: eitt spjald sem stýrir öllu húsinu, einu herbergi eða einu ljósi, eftir því hvað er valið.
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { Sena } from "./bunadur";
-import { herbergi, herbergjalisti, type Herbergi } from "./herbergi";
+import type { Eining, Hus } from "./einingar";
+import { herbergi, type Herbergi } from "./herbergi";
 import type { Breyting, HeimaLjos } from "./ras";
-import t from "./litir.module.css";
+import { Takn } from "./Takn";
 import s from "./stjornbord.module.css";
 
-type Senda = (ids: string[], b: Breyting) => void;
-const HVITT = [["warm", "Heitt", "#FFC27A"], ["neutral", "Hvítt", "#FFF1DE"], ["cool", "Kalt", "#E2ECFF"]] as const;
+/** forskoda sýnir birtuna strax á teikningunni á meðan dregið er. senda skilar henni til ljósanna. */
+export type Styring = { senda: (ids: string[], b: Breyting) => void; forskoda: (ids: string[], bri: number | null) => void };
+export type Senuval = { key: string; label: string; litur: string; bri: number; breyting: Breyting };
 
-/** Birtan er send þegar sleðanum er sleppt. Á meðan dregið er ræður fingurinn en ekki staðan frá stöðinni. */
-function Birta({ gildi, heiti, logar, ovirkt, senda }: { gildi: number; heiti: string; logar: boolean; ovirkt?: boolean; senda: (bri: number) => void }) {
+const HVITT = [["warm", "Heitt"], ["neutral", "Hvítt"], ["cool", "Kalt"]] as const;
+const LITIR = [["Rauður", "#FF5A5A"], ["Appelsínugulur", "#FF9A3C"], ["Gulur", "#FFD84A"], ["Grænn", "#7CE07C"], ["Blágrænn", "#3FD6C8"], ["Ljósblár", "#5CC8FF"], ["Blár", "#4C7DFF"], ["Fjólublár", "#B07CFF"], ["Bleikur", "#FF6FC8"], ["Hlýr", "#FFC27A"]] as const;
+
+// Birta og tónn breyta þeim ljósum sem loga. Logi ekkert kviknar á öllum. Annars kveikti stikan á sofandi ljósum.
+const loga = (h: Herbergi) => (h.kveikt.length ? h.kveikt : h.naest).map((l) => l.id);
+const stada = (h: Herbergi, allt?: boolean) => (!h.kveikt.length ? "Slökkt" : `${h.bri}%${!allt && h.kveikt.length < h.naest.length ? `, ${h.kveikt.length} af ${h.naest.length}` : ""}`);
+const ein = (l: HeimaLjos) => herbergi(l.name.trim(), [l]);
+
+/** Birtan er send þegar stikunni er sleppt. Á meðan dregið er ræður fingurinn en ekki staðan frá stöðinni. */
+function Birta({ h, stor, styring: { senda, forskoda } }: { h: Herbergi; stor?: boolean; styring: Styring }) {
   const [drag, setDrag] = useState<number | null>(null);
-  // Óvirkur sleði fær hvorki að vita að honum sé sleppt né að fókusinn fari, svo drátturinn er felldur niður hér.
-  useEffect(() => { if (ovirkt) setDrag(null); }, [ovirkt]);
-  const sleppa = () => { if (drag !== null) senda(drag); setDrag(null); };
-  const v = drag ?? gildi;
+  const ids = useRef<string[]>([]), iDraetti = useRef(false), ovirkt = !h.naest.length;
+  const haetta = () => { if (iDraetti.current) forskoda(ids.current, null); iDraetti.current = false; setDrag(null); };
+  const sleppa = () => { if (drag === null) return; senda(ids.current, { bri: drag }); haetta(); };
+  // Óvirk stika fær hvorki að vita að henni sé sleppt né að fókusinn fari, svo drátturinn er felldur niður hér.
+  const nyjast = useRef(haetta);
+  useEffect(() => { nyjast.current = haetta; });
+  useEffect(() => { if (ovirkt) nyjast.current(); }, [ovirkt]);
+  useEffect(() => () => nyjast.current(), []);
+  const v = Math.max(1, drag ?? h.bri);
   return (
-    <span className={s.birta} data-logar={logar}>
-      <input type="range" min={1} max={100} value={Math.max(1, v)} disabled={ovirkt} aria-label={`Birta, ${heiti}`}
-        onChange={(e) => setDrag(Number(e.target.value))} onPointerUp={sleppa} onPointerCancel={() => setDrag(null)} onBlur={sleppa}
-        onKeyUp={(e) => { if (/^(Arrow|Page|Home|End)/.test(e.key)) sleppa(); }} />
-      <span className={s.prosent}>{ovirkt ? "" : `${v}%`}</span>
+    <span className={s.birta} data-stor={stor} data-logar={h.kveikt.length > 0} style={{ "--v": (v - 1) / 99 } as CSSProperties}>
+      <input type="range" min={1} max={100} value={v} disabled={ovirkt} aria-label={`Birta, ${h.heiti}`} aria-valuetext={`${v}%`}
+        onChange={(e) => { const n = Number(e.target.value); if (!iDraetti.current) ids.current = loga(h); iDraetti.current = true; setDrag(n); forskoda(ids.current, n); }}
+        onPointerUp={sleppa} onPointerCancel={haetta} onBlur={sleppa} onKeyUp={(e) => { if (/^(Arrow|Page|Home|End)/.test(e.key)) sleppa(); }} />
     </span>
   );
 }
 
 export function Rofi({ on, heiti, ovirkt, smella }: { on: boolean; heiti: string; ovirkt?: boolean; smella: () => void }) {
-  return <button role="switch" aria-checked={on} aria-label={heiti} disabled={ovirkt} className={s.rofi} onClick={smella}><span /></button>;
+  return <button type="button" role="switch" aria-checked={on} aria-label={`${on ? "Slökkva" : "Kveikja"}, ${heiti}`} disabled={ovirkt} className={s.rofi} onClick={smella}><span /></button>;
 }
+const Ljosarofi = ({ h, styring }: { h: Herbergi; styring: Styring }) => <Rofi on={h.kveikt.length > 0} heiti={h.heiti} ovirkt={!h.naest.length} smella={() => styring.senda(h.naest.map((l) => l.id), { on: !h.kveikt.length })} />;
 
-function Herbergisrod({ h, opid, opna, senda, litir, stadsetja, allt }: { h: Herbergi; opid: boolean; opna?: () => void; senda: Senda; litir: readonly string[]; stadsetja?: (id: string) => void; allt?: boolean }) {
-  const ids = h.naest.map((l) => l.id), on = h.kveikt.length > 0, ovirkt = !ids.length, an = h.ljos.length - h.naest.length;
-  // Birta og tónn breyta þeim ljósum sem loga. Logi ekkert kviknar á öllum. Annars kveikti sleðinn á sofandi herbergjum.
-  const loga = (h.kveikt.length ? h.kveikt : h.naest).map((l) => l.id);
-  const [litaval, setLitaval] = useState<string | null>(null);
-  const texti = ovirkt ? "Ekkert í sambandi" : `${h.kveikt.length} af ${h.naest.length} kveikt${an ? `, ${an} án sambands` : ""}`;
+/** Ein lína: heiti, birta og rofi. Sama línan fyrir herbergi, ljós og peru. */
+function Lina({ h, valin = false, velja, styring, children }: { h: Herbergi; valin?: boolean; velja?: () => void; styring: Styring; children?: ReactNode }) {
+  const texti = <><b>{h.heiti}</b>{h.kveikt.length > 0 && <small>{stada(h)}</small>}</>;
   return (
-    <li className={allt ? s.allt : undefined}>
-      <div className={s.rod}>
-        <button className={s.heiti} aria-expanded={opna ? opid : undefined} disabled={!opna} onClick={opna}>
-          <i style={on ? { background: h.kveikt[0].color, boxShadow: `0 0 0 2px var(--kveikt), 0 0 14px ${h.kveikt[0].color}` } : undefined} />
-          <span><b>{h.heiti}</b><small className={ovirkt ? s.gult : undefined}>{texti}</small></span>
-        </button>
-        <Birta gildi={h.bri} heiti={h.heiti} logar={on} ovirkt={ovirkt} senda={(bri) => senda(loga, { bri })} />
-        <Rofi on={on} ovirkt={ovirkt} heiti={`${on ? "Slökkva" : "Kveikja"}, ${h.heiti}`} smella={() => senda(ids, { on: !on })} />
+    <li className={s.lina} data-valin={valin}>
+      <div>
+        {velja ? <button type="button" className={s.heiti} aria-pressed={valin} onClick={velja}>{texti}</button> : <span className={s.heiti}>{texti}</span>}
+        <Birta h={h} styring={styring} />
+        <Ljosarofi h={h} styring={styring} />
       </div>
-      {opid && (
-        <div className={s.opid}>
-          {!ovirkt && (
-            <div className={s.tonar}>
-              {HVITT.map(([k, t, c]) => <button key={k} onClick={() => senda(loga, { white: k })}><i style={{ background: c }} />{t}</button>)}
-            </div>
-          )}
-          <ul>
-            {h.ljos.map((l: HeimaLjos) => (
-              <li key={l.id}>
-                <div className={s.rod}>
-                  <span className={s.ljos}><b>{l.name}</b>{!l.reachable && <small className={s.gult}>Ekki í sambandi</small>}</span>
-                  {stadsetja && <button className={s.smatt} aria-label={`Færa ${l.name} á teikningu`} onClick={() => stadsetja(l.id)}>Færa</button>}
-                  {l.canColor && l.reachable && <button className={s.smatt} aria-label={`Litur á ${l.name}`} aria-expanded={litaval === l.id} onClick={() => setLitaval(litaval === l.id ? null : l.id)}>Litur</button>}
-                  <Birta gildi={l.bri} heiti={l.name} logar={l.on && l.reachable} ovirkt={!l.reachable} senda={(bri) => senda([l.id], { bri })} />
-                  <Rofi on={l.on && l.reachable} ovirkt={!l.reachable} heiti={`${l.on ? "Slökkva" : "Kveikja"}, ${l.name}`} smella={() => senda([l.id], { on: !l.on })} />
-                </div>
-                {litaval === l.id && <div className={s.litir}>{litir.map((c) => <button key={c} aria-label={`Litur ${c}`} style={{ background: c }} onClick={() => senda([l.id], { color: c })} />)}</div>}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      {children}
     </li>
   );
 }
 
-export function Stjornbord({ ljos, stada, grunnmynd, bunadur, tengingar, villa, senda, senur, ikeaSenur, raesaSenu, litir, stadsetja }: {
-  ljos: HeimaLjos[]; stada: ReactNode; grunnmynd: ReactNode; bunadur: ReactNode; tengingar: ReactNode; villa: string; senda: Senda;
-  senur: readonly { key: string; label: string; swatch: string; breyting: Breyting }[]; ikeaSenur: Sena[]; raesaSenu: (id: string) => void; litir: readonly string[]; stadsetja: (id: string) => void;
-}) {
-  const [opid, setOpid] = useState<string | null>(null);
-  const allt = herbergi("Allt húsið", ljos), listi = herbergjalisti(ljos), ids = allt.naest.map((l) => l.id);
+export function Senur({ senur, velja }: { senur: Senuval[]; velja: (b: Breyting) => void }) {
   return (
-    <main className={`${s.bord} ${t.thema}`}>
-      <header className={s.haus}>
-        <h1>Langamýri 22</h1>
-        <p>{ljos.length ? `${allt.kveikt.length} af ${ljos.length} ljósum kveikt` : "Sæki stöðuna"}</p>
-        <div className={s.stada}>{stada}</div>
-        {villa && <p role="alert" className={s.villa}>{villa}</p>}
-      </header>
-      <section className={s.mynd} aria-label="Grunnmynd">{grunnmynd}</section>
-      <section className={s.midja} aria-label="Ljós">
-        <div className={s.senur}>
-          {senur.map((x) => <button key={x.key} onClick={() => senda(ids, x.breyting)}><i style={{ background: x.swatch }} />{x.label}</button>)}
+    <div className={s.senur} role="group" aria-label="Senur">
+      {senur.map((x) => (
+        <button key={x.key} type="button" onClick={() => velja(x.breyting)}>
+          <span aria-hidden="true" className={s.lampi} data-logar={x.bri > 0} style={{ "--litur": x.litur, "--r": `${38 + x.bri}%` } as CSSProperties}>
+            <svg viewBox="0 0 40 28"><path d="M20 0v11" /><ellipse cx="20" cy="23" rx="5" ry="3" /><path d="M9 23a11 11 0 0 1 22 0z" /></svg>
+          </span>
+          {x.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Tómt val stýrir öllu húsinu. Annars er valið heiti herbergis, eða lykill ljóss með forskeytinu „ljos:“. */
+export const ljosval = (e: Eining) => `ljos:${e.lykill}`;
+
+export function Stjornbord({ hus, val, velja, styring, ikeaSenur, raesaSenu }: { hus: Hus; val: string; velja: (v: string) => void; styring: Styring; ikeaSenur: Sena[]; raesaSenu: (id: string) => void }) {
+  const [opid, setOpid] = useState(""); // „perur“ eða „litir“ undir spjaldinu, bundið við það sem er valið
+  const rod = hus.rodir.find((r) => r.heiti === val || r.einingar.some((e) => ljosval(e) === val)), ljosid = rod?.heiti === val ? undefined : rod?.einingar.find((e) => ljosval(e) === val);
+  const h = ljosid ? herbergi(ljosid.heiti, ljosid.ljos) : rod ?? herbergi("Allt húsið", hus.rodir.flatMap((r) => r.ljos));
+  const stok = ljosid ?? (rod?.einingar.length === 1 ? rod.einingar[0] : undefined), perur = stok && stok.ljos.length > 1 ? stok.ljos : [], upp = ljosid && rod && rod.einingar.length > 1 ? rod.heiti : "";
+  const litanleg = h.naest.filter((l) => l.canColor).map((l) => l.id), synir = (k: string) => opid === `${k} ${val}`, skipta = (k: string) => setOpid(synir(k) ? "" : `${k} ${val}`);
+  return (
+    <>
+      <div className={s.spjald} role="group" aria-label={`Stjórnspjald, ${h.heiti}`}>
+        <div className={s.titill}>
+          {rod && <button type="button" className={s.tilbaka} aria-label={`Til baka, ${upp || "Allt húsið"}`} onClick={() => velja(upp)}><Takn n="or" /></button>}
+          <h2>{h.heiti}</h2>
+          <span>{stada(h, !rod)}</span>
+          <Ljosarofi h={h} styring={styring} />
         </div>
-        <ul className={s.herbergi}>
-          <Herbergisrod h={allt} opid={false} senda={senda} litir={litir} allt />
-          {listi.map((h) => <Herbergisrod key={h.heiti} h={h} opid={opid === h.heiti} opna={() => setOpid(opid === h.heiti ? null : h.heiti)} senda={senda} litir={litir} stadsetja={stadsetja} />)}
-        </ul>
-        {ikeaSenur.length > 0 && (
-          <div>
-            <h2>Senur úr IKEA-appinu</h2>
-            <div className={s.ikeaSenur}>{ikeaSenur.map((x) => <button key={x.id} onClick={() => raesaSenu(x.id)}>{x.nafn}</button>)}</div>
+        <Birta h={h} stor styring={styring} />
+        <div className={s.tonar}>
+          <div role="group" aria-label={`Tónn, ${h.heiti}`}>
+            {HVITT.map(([k, t]) => <button key={k} type="button" disabled={!h.naest.length} onClick={() => styring.senda(loga(h), { white: k })}>{t}</button>)}
           </div>
-        )}
-      </section>
-      <section className={s.haegri} aria-label="Fjarstýringar og búnaður">{bunadur}{tengingar}</section>
-    </main>
+          {litanleg.length > 0 && <button type="button" className={s.meira} aria-expanded={synir("litir")} aria-label={`Litur á ${h.heiti}`} onClick={() => skipta("litir")}><Takn n="litur" />Litur</button>}
+          {perur.length > 0 && <button type="button" className={s.meira} aria-expanded={synir("perur")} onClick={() => skipta("perur")}>{perur.length} perur<Takn n="or" /></button>}
+        </div>
+        {synir("litir") && <div className={s.litir}>{LITIR.map(([n, c]) => <button key={c} type="button" aria-label={n} style={{ background: c }} onClick={() => styring.senda(litanleg, { color: c })} />)}</div>}
+        {synir("perur") && <ul className={s.perur} aria-label="Perur">{perur.map((l) => <Lina key={l.id} h={ein(l)} styring={styring} />)}</ul>}
+      </div>
+
+      {/* Þröngt: línurnar undir spjaldinu eru ljósin í valda herberginu. Breitt: herbergin standa alltaf, með ljósunum sínum. */}
+      {rod && !ljosid && rod.einingar.length > 1 && (
+        <ul className={s.ljosin} aria-label={`Ljós, ${rod.heiti}`}>
+          {rod.einingar.map((e) => <Lina key={e.lykill} h={herbergi(e.heiti, e.ljos)} velja={() => velja(ljosval(e))} styring={styring} />)}
+        </ul>
+      )}
+      <ul className={s.herbergin} data-falid={Boolean(rod)} aria-label="Herbergi">
+        {hus.rodir.map((r) => (
+          <Lina key={r.heiti} h={r} valin={r.heiti === val || (rod === r && r.einingar.length === 1)} velja={() => velja(r.heiti === val ? "" : r.heiti)} styring={styring}>
+            {r.einingar.length > 1 && (
+              <ul className={s.undir}>
+                {r.einingar.map((e) => <Lina key={e.lykill} h={herbergi(e.heiti, e.ljos)} valin={ljosval(e) === val} velja={() => velja(ljosval(e) === val ? "" : ljosval(e))} styring={styring} />)}
+              </ul>
+            )}
+          </Lina>
+        ))}
+      </ul>
+
+      {ikeaSenur.length > 0 && (
+        <div className={s.ikea} role="group" aria-label="Senur úr IKEA-appinu">
+          <span>Úr IKEA</span>
+          {ikeaSenur.map((x) => <button key={x.id} type="button" onClick={() => raesaSenu(x.id)}>{x.nafn}</button>)}
+        </div>
+      )}
+    </>
   );
 }
