@@ -34,7 +34,7 @@
 .rofi span { position: absolute; top: 13px; left: 7px; width: 18px; height: 18px; border-radius: 50%; background: var(--jadar); transition: translate 0.15s; }
 .rofi[aria-checked="true"]::before { background: var(--stal); border-color: var(--stal); }
 .rofi[aria-checked="true"] span { background: #fff; translate: 22px 0; }
-.rofi:disabled { opacity: 0.45; cursor: default; }
+.rofi:disabled, .tonar > div button:disabled { opacity: 0.45; cursor: default; }
 
 .tonar { display: flex; flex-wrap: wrap; gap: 8px; }
 /* Ein ræma frá heitu í kalt. Takkarnir þrír sitja þar sem tónninn er. */
