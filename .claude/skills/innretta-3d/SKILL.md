@@ -55,7 +55,7 @@ hvert þeirra: `references/forrit-skodud.md`. Lestu þá skrá áður en þú le
 
 1. **Flyttu húsið út:** `scripts/flytja-ut.js` á þróunarþjóni, í hamnum „Ganga inn“. Svarið er `hus.json` í `C:/projects/3d-safn/verk/<verk>/raun/`.
 2. **Uppsetningin** er `uppsetning.json` í sömu möppu:
-   `sjonarhorn` `{"eldhus": [x, z, snúningur, augnhæð, brennivídd]}` · `hlutir` `[heiti, x, y, z, hæð, snúningur]` (skraut af Poly Haven) ·
+   `sjonarhorn` `{"eldhus": [x, z, snúningur, augnhæð, brennivídd, birta]}` (birta má vanta) · `hlutir` `[heiti, x, y, z, hæð, snúningur]` (skraut af Poly Haven) ·
    `gardinur` `[x frá, x til, z, hæð]` · `lampar` `[x, y, z, vött, þvermál]` (kvöldmynd) · `sol` `[x, y, z]` · `birta` (1,9 er sjálfgefið).
    **Skrifturnar eru afritaðar í þessa sömu möppu og keyrðar þar**, aldrei úr repóinu: þær lesa `hus.json` og skrifa myndirnar í sína eigin möppu, og
    það eru mál heimilis. `.gitignore` í kjarna ver þær skrár líka.
@@ -67,5 +67,9 @@ hvert þeirra: `references/forrit-skodud.md`. Lestu þá skrá áður en þú le
 5. **Prufur fyrst** (560 px, um ein mínúta á mynd), skoðaðu hverja, og svo lokamynd (1280 px, `--sm 40`). Ein keyrsla í einu á tölvunni, og gáðu fyrst hvort
    önnur lota er að teikna. Lægsti forgangur virkar ekki á fullri vél: þá fær keyrslan engan tíma. Fækkaðu þráðum í staðinn.
 6. **Svarið:** húsið og stóru hlutirnir eru í réttum málum; gardínur, skál, vasi og plantan eru skraut og útsýnið er tilbúið.
+
+**Tími og gildrur:** lokamynd í 1120 px (`--sm 28 --thr 2`) tekur um 9 mínútur á fullri vél. Lokamyndir ein í hverri keyrslu (prufur mega vera saman), svo stöðvun kosti aðeins þá mynd.
+Ekki ræsa þróunarþjón á meðan, hann étur minnið og vörnin stöðvar teikninguna. Tveir hlutir sem deila sama fleti verða svartir (skriftan færir þá um brot úr
+millimetra; komi blettur aftur lentu tveir á sama skrefi, breyttu þá `nr % 7` í `raun.py`), og ljósbrúnt tau í sól verður appelsínugult nema liturinn sé dempaður. Ljós litur í appinu er því ekki sami kóði og hér.
 
 Það sem gerði muninn: birta inn um gluggana frá himni, örlítið ávalar brúnir á öllu, og gljái sem er ólíkur á háglans, gleri, taui og við.

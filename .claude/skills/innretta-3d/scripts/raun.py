@@ -61,7 +61,7 @@ E = {
     'birki': (efni('birki', 'dcbd8e', .55, mynd_='oak_veneer_01', st=1, hsv=(.8, 1.15), bump=.15), .002), 'bambus': (efni('bambus', 'd8bb8c', .5, mynd_='oak_veneer_01', st=.5, hsv=(.85, 1.15), bump=.1), .003), 'bordplata': (efni('bordplata', 'd3b183', .5, mynd_='oak_veneer_01', st=.9, snu=P / 2, hsv=(.9, 1.15), bump=.15), .002),
     'pallur': (efni('tre', 'a9805a', .8, mynd_='oak_wood_planks', st=.9, hsv=(.6, .8), bump=.5), .003), 'gler': (gler(), 0), 'stal': (efni('stal', 'b9bec2', .28, malmur=1), .002), 'krom': (efni('krom', 'e6e9ec', .06, malmur=1), .002), 'gull': (efni('gull', 'c79a4b', .22, malmur=1), .0008), 'loftstong': (efni('stong', 'c79a4b', .22, malmur=1), 0),
     'skjar': (efni('skjar', '07080a', .09, lakk=1), .002), 'dokkt': (efni('dokkt', '17191c', .35), .002), 'svartgler': (efni('svartgler', '050607', .03, lakk=1), .002), 'hvittgler': (efni('hvittgler', 'f3f7f6', .03, lakk=1), .002),
-    'tau': (efni('tau', 'c3a581', 1, mynd_='rough_linen', st=.35, hsv=(0, 1.5), lita=True, bump=.6, spec=.2), .035), 'taupudi': (efni('taupudi', 'cfb492', 1, mynd_='rough_linen', st=.35, hsv=(0, 1.5), lita=True, bump=.6, spec=.2), .045),
+    'tau': (efni('tau', 'b9a78f', 1, mynd_='rough_linen', st=.35, hsv=(0, 1.5), lita=True, bump=.6, spec=.2), .035), 'taupudi': (efni('taupudi', 'c6b6a0', 1, mynd_='rough_linen', st=.35, hsv=(0, 1.5), lita=True, bump=.6, spec=.2), .045),
     'lin': (efni('lin', 'f2f0ea', 1, mynd_='rough_linen', st=.4, hsv=(0, 1.55), lita=True, bump=.5, spec=.2), .03), 'ull': (efni('ull', '7e9bb0', 1, mynd_='rough_linen', st=.3, hsv=(0, 1.5), lita=True, bump=.9, spec=.1), .02), 'pudi': (efni('pudi', 'eef0f1', 1, mynd_='rough_linen', st=.35, hsv=(0, 1.5), lita=True, bump=.5, spec=.2), .05),
     'spegill': (efni('spegill', 'f2f4f4', .01, malmur=1), 0), 'flis': (efni('flis', 'b8ada0', .3), .002), 'ljos': (efni('ljos', 'ffdcae', .5, ljos=14 if KVOLD else 4), 0), 'grodur': (efni('grodur', '4f8757', .6), 0),
 }
@@ -79,12 +79,12 @@ for k, e in d['ut'].items():
     if k not in E: # annar litur en í fyrsta húsinu: sléttur flötur í sama lit
         lt = str(e.get('litur') or 'cccccc').lstrip('#'); print('EFNI VANTAR', k); E[k] = (efni(k, lt, .6), 0)
     hn, fl = [], []; kulur = []
-    for c in bita(e['p']):
-        s = {}
+    for nr, c in enumerate(bita(e['p'])):
+        s = {}; mi = [(min(q[i] for q in c) + max(q[i] for q in c)) / 2 for i in range(3)]; ey = (nr % 7) * .00012 if E[k][1] and len(c) > 3 else 0 # hlutir sem liggja hvor ofan í öðrum mega ekki deila fleti, annars verður hann svartur
         for a in range(0, len(c), 3):
             f = []
             for q in c[a:a + 3]:
-                if q not in s: s[q] = len(hn); hn.append(B(*q))
+                if q not in s: s[q] = len(hn); hn.append(B(*(w - ey * ((w > o) - (w < o)) for w, o in zip(q, mi))))
                 f.append(s[q])
             if len(set(f)) == 3: fl.append(f)
         if k == 'gler' and len(s) == 8:
@@ -150,9 +150,9 @@ if KVOLD:
 S.render.engine = 'CYCLES'; C = S.cycles; C.device = 'CPU'; C.samples = SM; C.use_adaptive_sampling = True; C.adaptive_threshold = .02; C.use_denoising = True; C.denoiser = 'OPENIMAGEDENOISE'; C.max_bounces = 10; C.diffuse_bounces = 5; C.glossy_bounces = 5; C.transparent_max_bounces = 16; C.caustics_reflective = C.caustics_refractive = False; C.sample_clamp_indirect = 6; C.blur_glossy = .5
 S.render.threads_mode = 'FIXED'; S.render.threads = int(g('--thr', 3)) # einn kjarni eftir fyrir Plex
 S.render.resolution_x = BR; S.render.resolution_y = int(BR * .625); S.render.image_settings.file_format = 'PNG'
-S.view_settings.view_transform = 'AgX'; S.view_settings.look = 'AgX - Medium High Contrast'; S.view_settings.exposure = 1.1 if KVOLD else U.get('birta', 1.9)
+S.view_settings.view_transform = 'AgX'; S.view_settings.look = 'AgX - Medium High Contrast'
 S.render.use_persistent_data = True
 c = bpy.data.cameras.new('c'); c.clip_start = .05; co = bpy.data.objects.new('c', c); S.collection.objects.link(co); S.camera = co
 for m in MYNDIR:
-    x, z, snu, h, mm = U['sjonarhorn'][m]; c.lens = mm; co.matrix_world = Matrix.Translation(B(x, h, z)) @ (Matrix.Rotation(P / 2, 4, 'X') @ Matrix.Rotation(snu, 4, 'Y') @ Matrix.Rotation(-.04, 4, 'X'))
+    x, z, snu, h, mm, *ev = U['sjonarhorn'][m]; c.lens = mm; S.view_settings.exposure = 1.1 if KVOLD else ev[0] if ev else U.get('birta', 1.9); co.matrix_world = Matrix.Translation(B(x, h, z)) @ (Matrix.Rotation(P / 2, 4, 'X') @ Matrix.Rotation(snu, 4, 'Y') @ Matrix.Rotation(-.04, 4, 'X'))
     S.render.filepath = os.path.join(H, 'ut', f"{m}{'-kvold' if KVOLD else ''}-{BR}.png"); bpy.ops.render.render(write_still=True); print('BÚIÐ', S.render.filepath)
