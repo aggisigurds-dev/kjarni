@@ -5,11 +5,11 @@ import { athygli, flokka, KERFI, LENGD, MYNSTUR, sameina, TEGUNDIR, upptalning, 
 import { herbergisheiti } from "./herbergi";
 import s from "./ljos.module.css";
 
-const LINA = "1px solid #2E323D";
-const TAKKI = { minHeight: 48, padding: "0 18px", borderRadius: 24, border: LINA, background: "#101217", color: "#F2F2EE", fontSize: 15, fontWeight: 700, cursor: "pointer" } as const;
-const ADAL = { ...TAKKI, background: "#F5B544", border: "1px solid #F5B544", color: "#101217" } as const;
-const REITUR = { width: "100%", boxSizing: "border-box", minHeight: 48, borderRadius: 12, border: LINA, background: "#101217", color: "#F2F2EE", padding: "0 12px", fontSize: 16, fontFamily: "inherit" } as const;
-const MERKI = { display: "flex", flexDirection: "column", gap: 6, fontSize: 14, color: "#A3A8B4", minWidth: 0 } as const;
+const LINA = "1px solid var(--lina)";
+const TAKKI = { minHeight: 48, padding: "0 18px", borderRadius: 24, border: LINA, background: "var(--flotur)", color: "var(--texti)", fontSize: 15, fontWeight: 700, cursor: "pointer" } as const;
+const ADAL = { ...TAKKI, background: "var(--gult)", border: "1px solid var(--kveikt)" } as const;
+const REITUR = { width: "100%", boxSizing: "border-box", minHeight: 48, borderRadius: 12, border: "1px solid var(--jadar)", background: "var(--flotur)", color: "var(--texti)", padding: "0 12px", fontSize: 16, fontFamily: "inherit" } as const;
+const MERKI = { display: "flex", flexDirection: "column", gap: 6, fontSize: 14, color: "var(--daufur)", minWidth: 0 } as const;
 type Velja = (t: Takkaval, sena: string) => Promise<void>;
 type Vista = (x: Skrad & { nytt?: boolean }) => Promise<void>;
 
@@ -57,7 +57,7 @@ function Skraning({ lina: opnud, herbergi, vista, loka, formOpid }: { lina?: Lin
       <label style={MERKI}>Athugasemd
         <textarea style={{ ...REITUR, padding: 12, minHeight: 76, resize: "vertical" }} maxLength={LENGD.athugasemd} value={g.athugasemd} onChange={setja("athugasemd")} />
       </label>
-      {villa && <p role="alert" style={{ margin: 0, color: "#FF8A8A", fontSize: 14 }}>{villa}</p>}
+      {villa && <p role="alert" style={{ margin: 0, color: "var(--villa)", fontSize: 14 }}>{villa}</p>}
       <div style={{ display: "flex", gap: 8 }}>
         <button type="submit" disabled={vistar} style={{ ...ADAL, flex: 1, opacity: vistar ? 0.7 : 1 }}>{vistar ? "Vista…" : "Vista"}</button>
         <button type="button" style={TAKKI} onClick={loka}>Hætta við</button>
@@ -99,7 +99,7 @@ export function Takkaskipan({ takkar, senur, velja }: { takkar: Takkaval[]; senu
           </div>
         </fieldset>
       ))}
-      {villa && <p role="alert" style={{ margin: 0, color: "#FF8A8A", fontSize: 14 }}>{villa}</p>}
+      {villa && <p role="alert" style={{ margin: 0, color: "var(--villa)", fontSize: 14 }}>{villa}</p>}
     </div>
   );
 }
@@ -121,13 +121,13 @@ function Rod({ l, herbergi, vista, eyda, formOpid, senur, velja }: { l: Lina; se
   return (
     <li style={{ borderTop: LINA }}>
       <button aria-expanded={opid} onClick={() => { setOpid(!opid); setBreytir(false); setVilla(""); }}
-        style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", minHeight: 56, padding: "8px 16px", border: 0, background: "transparent", color: "#F2F2EE", textAlign: "left", font: "inherit", cursor: "pointer" }}>
+        style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", minHeight: 56, padding: "8px 16px", border: 0, background: "transparent", color: "var(--texti)", textAlign: "left", font: "inherit", cursor: "pointer" }}>
         <span style={{ flex: 1, minWidth: 0 }}>
           <span style={{ display: "block", fontSize: 16, fontWeight: 700, overflowWrap: "anywhere" }}>{l.nafn}</span>
-          <span style={{ display: "block", fontSize: 14, color: adGera ? "#F5B544" : "#A3A8B4" }}>{adGera || [l.herbergi && herbergisheiti(l.herbergi), l.gerd ?? l.kerfi].filter(Boolean).join(", ")}</span>
+          <span style={{ display: "block", fontSize: 14, color: adGera ? "var(--gulurtexti)" : "var(--daufur)" }}>{adGera || [l.herbergi && herbergisheiti(l.herbergi), l.gerd ?? l.kerfi].filter(Boolean).join(", ")}</span>
         </span>
-        {l.rafhlada !== undefined && <span aria-label={`Rafhlaða ${l.rafhlada} prósent`} style={{ fontSize: 14, fontWeight: 700, color: l.rafhlada <= 10 ? "#F5B544" : "#A3A8B4", whiteSpace: "nowrap" }}>{l.rafhlada}%</span>}
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#A3A8B4" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true" style={{ flexShrink: 0, transform: opid ? "rotate(180deg)" : undefined }}><path d="M5 9l7 7 7-7" /></svg>
+        {l.rafhlada !== undefined && <span aria-label={`Rafhlaða ${l.rafhlada} prósent`} style={{ fontSize: 14, fontWeight: 700, color: l.rafhlada <= 10 ? "var(--gulurtexti)" : "var(--daufur)", whiteSpace: "nowrap" }}>{l.rafhlada}%</span>}
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true" style={{ stroke: "var(--daufur)", flexShrink: 0, transform: opid ? "rotate(180deg)" : undefined }}><path d="M5 9l7 7 7-7" /></svg>
       </button>
       {opid && (
         <div style={{ padding: "4px 16px 16px", display: "flex", flexDirection: "column", gap: 12 }}>
@@ -135,15 +135,15 @@ function Rod({ l, herbergi, vista, eyda, formOpid, senur, velja }: { l: Lina; se
             <>
               <dl style={{ margin: 0, display: "grid", gridTemplateColumns: "auto minmax(0,1fr)", gap: "6px 14px", fontSize: 14, lineHeight: 1.45 }}>
                 {[...(adGera && l.herbergi ? [["Herbergi", herbergisheiti(l.herbergi)]] : []), ...upplysingar].map(([k, v]) => (
-                  <div key={k as string} style={{ display: "contents" }}><dt style={{ color: "#A3A8B4" }}>{k}</dt><dd style={{ margin: 0, overflowWrap: "anywhere", whiteSpace: "pre-line" }}>{v}</dd></div>
+                  <div key={k as string} style={{ display: "contents" }}><dt style={{ color: "var(--daufur)" }}>{k}</dt><dd style={{ margin: 0, overflowWrap: "anywhere", whiteSpace: "pre-line" }}>{v}</dd></div>
                 ))}
               </dl>
               {l.takkar && <Takkaskipan takkar={l.takkar} senur={senur} velja={velja} />}
-              {villa && <p role="alert" style={{ margin: 0, color: "#FF8A8A", fontSize: 14 }}>{villa}</p>}
+              {villa && <p role="alert" style={{ margin: 0, color: "var(--villa)", fontSize: 14 }}>{villa}</p>}
               <div style={{ display: "flex", gap: 8 }}>
                   {l.sest && <button style={{ ...TAKKI, flex: 1 }} onClick={() => setBreytir(true)}>{l.handskrad || l.athugasemd ? "Breyta" : "Bæta við upplýsingum"}</button>}
                   {maEyda && (
-                    <button style={{ ...TAKKI, color: "#FF8A8A" }} onClick={async () => {
+                    <button style={{ ...TAKKI, color: "var(--villa)" }} onClick={async () => {
                       if (!confirm(`Taka „${l.nafn}“ af skrá?`)) return;
                       setVilla("");
                       try { await eyda(l.id); } catch (x) { setVilla(x instanceof Error ? x.message : "Náði ekki að eyða"); }
@@ -165,23 +165,23 @@ export function Bunadarflipi({ taeki, skrad, olaesileg, formOpid, senur, velja, 
   const herbergi = [...new Set([...herbergiLjosa, ...linur.map((l) => l.herbergi)].map((h) => h?.trim()).filter((h): h is string => Boolean(h)))].sort((a, b) => a.localeCompare(b, "is"));
   return (
     <section aria-label="Búnaður" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-      {olaesileg && <p role="alert" style={{ margin: 0, color: "#FF8A8A", fontSize: 14 }}>Búnaðarskráin í heimatölvunni er ólæsileg, svo ekkert vistast fyrr en hún er löguð.</p>}
+      {olaesileg && <p role="alert" style={{ margin: 0, color: "var(--villa)", fontSize: 14 }}>Búnaðarskráin í heimatölvunni er ólæsileg, svo ekkert vistast fyrr en hún er löguð.</p>}
       {nytt ? (
-        <div className={s.mjott} style={{ padding: 16, borderRadius: 20, background: "#1A1D24", border: LINA }}><Skraning herbergi={herbergi} vista={vista} formOpid={formOpid} loka={() => setNytt(false)} /></div>
+        <div className={s.mjott} style={{ padding: 16, borderRadius: 20, background: "var(--flotur)", border: LINA }}><Skraning herbergi={herbergi} vista={vista} formOpid={formOpid} loka={() => setNytt(false)} /></div>
       ) : (
         <button className={s.mjott} style={TAKKI} onClick={() => setNytt(true)}>Skrá nýtt tæki</button>
       )}
       <div className={s.flokkar}>
       {flokka(linur).map((f) => (
         <div key={f.tegund}>
-          <h2 style={{ margin: "0 0 8px", fontSize: 16, fontWeight: 700 }}>{TEGUNDIR[f.tegund][1]} <span style={{ color: "#A3A8B4", fontWeight: 400 }}>{f.linur.length}</span></h2>
-          <ul style={{ listStyle: "none", margin: 0, padding: 0, borderRadius: 20, background: "#1A1D24", border: LINA, borderTop: 0, overflow: "hidden" }}>
+          <h2 style={{ margin: "0 0 8px", fontSize: 16, fontWeight: 700 }}>{TEGUNDIR[f.tegund][1]} <span style={{ color: "var(--daufur)", fontWeight: 400 }}>{f.linur.length}</span></h2>
+          <ul style={{ listStyle: "none", margin: 0, padding: 0, borderRadius: 20, background: "var(--flotur)", border: LINA, borderTop: 0, overflow: "hidden" }}>
             {f.linur.map((l) => <Rod key={l.id} l={l} herbergi={herbergi} vista={vista} eyda={eyda} formOpid={formOpid} senur={senur} velja={velja} />)}
           </ul>
         </div>
       ))}
       </div>
-      <p style={{ margin: 0, fontSize: 13, color: "#A3A8B4" }}>Fjarstýringar og innstungur koma sjálfar frá stöðvunum. Það sem þú skráir er geymt í heimatölvunni og sést í öllum tengdum símum.</p>
+      <p style={{ margin: 0, fontSize: 13, color: "var(--daufur)" }}>Fjarstýringar og innstungur koma sjálfar frá stöðvunum. Það sem þú skráir er geymt í heimatölvunni og sést í öllum tengdum símum.</p>
     </section>
   );
 }

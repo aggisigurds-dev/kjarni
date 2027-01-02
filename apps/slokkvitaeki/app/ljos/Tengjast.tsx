@@ -4,8 +4,8 @@ import { useEffect, useState } from "react";
 import type { Kerfi } from "./ras";
 import { bidjaUmTengingu, hleypaInn } from "./heimatenging";
 
-const SPJALD = { margin: 0, padding: 16, borderRadius: 20, background: "#1A1D24", border: "1px solid #2E323D", display: "flex", flexDirection: "column", gap: 12, fontSize: 15, lineHeight: 1.5 } as const;
-const TAKKI = { minHeight: 48, padding: "0 18px", borderRadius: 24, border: "1px solid #2E323D", background: "#101217", color: "#F2F2EE", fontSize: 15, fontWeight: 700, cursor: "pointer" } as const;
+const SPJALD = { margin: 0, padding: 16, borderRadius: 20, background: "var(--flotur)", border: "1px solid var(--lina)", display: "flex", flexDirection: "column", gap: 12, fontSize: 15, lineHeight: 1.5 } as const;
+const TAKKI = { minHeight: 48, padding: "0 18px", borderRadius: 24, border: "1px solid var(--lina)", background: "var(--flotur)", color: "var(--texti)", fontSize: 15, fontWeight: 700, cursor: "pointer" } as const;
 
 /** Tækið er ótengt: sýnir kóðann sem er samþykktur í heimatölvunni, eða tengist sjálft ef það skannaði QR-kóða. */
 export function TengjaThennanSima({ aLykil, einnotaKodi, haetta }: { aLykil: (l: string) => void; einnotaKodi?: string; haetta: (sjalfvirkt: boolean) => void }) {
@@ -32,7 +32,7 @@ export function TengjaThennanSima({ aLykil, einnotaKodi, haetta }: { aLykil: (l:
       <button style={TAKKI} disabled={!kodi} onClick={async () => {
         try { await navigator.clipboard.writeText(`Tengdu þetta tæki við ljósin: ${kodi}`); setAfritad("Afritað. Límdu það í spjallið við Claude."); } catch { setAfritad("Náði ekki að afrita. Skrifaðu kóðann."); }
       }}>Afrita kóðann</button>
-      <span role="status" style={{ fontSize: 14, color: "#A3A8B4" }}>{afritad}</span>
+      <span role="status" style={{ fontSize: 14, color: "var(--daufur)" }}>{afritad}</span>
     </section>
   );
 }
@@ -63,7 +63,7 @@ export function TengjaAnnad({ lykill, kodi, loka }: { lykill: string; kodi: stri
           )}
           <p style={{ margin: 0 }}>Beindu myndavélinni í hinum símanum að kóðanum og hafðu þessa síðu opna þar til hann er tengdur. Kóðinn virkar fyrir eitt tæki.</p>
           <button style={TAKKI} onClick={async () => { try { await navigator.clipboard.writeText(slod); setAfritad("Tengillinn er afritaður"); } catch { setAfritad("Náði ekki að afrita"); } }}>Afrita tengil í staðinn</button>
-          <span role="status" style={{ fontSize: 14, color: "#A3A8B4" }}>{afritad}</span>
+          <span role="status" style={{ fontSize: 14, color: "var(--daufur)" }}>{afritad}</span>
         </>
       )}
       <button style={TAKKI} onClick={loka}>Loka</button>
@@ -80,7 +80,7 @@ export function Kerfalisti({ kerfi, paraHue }: { kerfi: Kerfi[]; paraHue: () => 
   const hue = kerfi.find((k) => k.heiti === "Hue");
   return (
     <section aria-label="Ljósakerfi" style={{ display: "flex", flexDirection: "column", gap: 10, fontSize: 14 }}>
-      <p style={{ margin: 0, color: "#A3A8B4" }}>
+      <p style={{ margin: 0, color: "var(--daufur)" }}>
         {kerfi.map((k) => `${k.heiti}: ${k.stada === "tengt" ? `${k.fjoldi} ljós` : STADA[k.stada]}`).join(", ")}
       </p>
       {hue?.stada === "otengt" && (
@@ -91,7 +91,7 @@ export function Kerfalisti({ kerfi, paraHue }: { kerfi: Kerfi[]; paraHue: () => 
           setParar(false);
         }}>{parar ? "Bíð eftir takkanum á Hue-brúnni" : "Tengja Hue"}</button>
       )}
-      {skilabod && <p role="status" style={{ margin: 0, color: "#F5B544" }}>{skilabod}</p>}
+      {skilabod && <p role="status" style={{ margin: 0, color: "var(--gulurtexti)" }}>{skilabod}</p>}
     </section>
   );
 }
