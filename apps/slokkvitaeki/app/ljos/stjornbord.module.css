@@ -1,19 +1,21 @@
 /* Stjórnborðið fyllir gluggann. Hver dálkur skrunast sér ef efnið er hærra en glugginn. */
 .bord {
-  --mjott: none; --flotur: #1a1d24; --lina: #2e323d; --texti: #f2f2ee; --daufur: #a3a8b4; --gult: #f5b544; --dokkt: #101217;
+  --mjott: none;
   box-sizing: border-box; height: 100vh; height: 100dvh; overflow: hidden; padding: 16px 24px 24px; gap: 16px 24px; display: grid;
   grid-template: "haus haus haus" auto "mynd midja haegri" minmax(0, 1fr) / auto minmax(0, 1.35fr) minmax(0, 1fr);
-  background: var(--dokkt); color: var(--texti); font: 15px/1.4 system-ui, sans-serif;
+  background: var(--grunnur); color: var(--texti); font: 15px/1.4 system-ui, sans-serif;
 }
 .bord button { font: inherit; color: inherit; cursor: pointer; }
 .bord button:disabled { cursor: default; }
-.bord :is(button, input, select, textarea):focus-visible { outline: 3px solid var(--gult); outline-offset: 2px; }
-.bord input[type="range"] { accent-color: var(--gult); }
+.bord :is(button, input, select, textarea):focus-visible { outline: 3px solid var(--fokus); outline-offset: 2px; }
+.bord input[type="range"] { accent-color: var(--kveikt); }
+.bord [data-logar="false"] { color: var(--daufur); }
+.bord [data-logar="false"] input { accent-color: var(--daufur); }
 
 .haus { grid-area: haus; display: flex; align-items: center; gap: 8px 28px; min-height: 48px; }
 .haus h1 { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -0.01em; }
 .haus p { margin: 0; color: var(--daufur); }
-.haus .villa { color: #ff8a8a; margin-left: auto; }
+.haus .villa { color: var(--villa); margin-left: auto; }
 .stada section { flex-direction: row !important; align-items: center; gap: 16px !important; }
 
 .mynd { grid-area: mynd; position: relative; min-height: 0; display: flex; }
@@ -21,14 +23,14 @@
 .mynd > svg { width: min(100vw - 96px - 800px, (100vh - 104px) * 0.7265); height: auto; align-self: flex-start; }
 .mynd > p { position: absolute; inset: auto 12px 12px; margin: 0; }
 
-.midja, .haegri { min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--lina) transparent; display: flex; flex-direction: column; gap: 14px; }
+.midja, .haegri { min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--slokkt) transparent; display: flex; flex-direction: column; gap: 14px; }
 .midja { grid-area: midja; container-type: inline-size; }
 .haegri { grid-area: haegri; }
 
 .senur { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; flex: none; }
 .senur button { min-height: 52px; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 0 8px; border: 1px solid var(--lina); border-radius: 16px; background: var(--flotur); font-weight: 700; }
 .senur button:hover, .tonar button:hover, .smatt:hover { border-color: var(--daufur); }
-.senur i, .tonar i { width: 20px; height: 20px; border-radius: 50%; flex: none; }
+.senur i, .tonar i { width: 20px; height: 20px; border-radius: 50%; flex: none; box-shadow: inset 0 0 0 1px #1b243338; }
 
 .midja h2 { margin: 4px 0 8px; font-size: 16px; font-weight: 700; }
 .ikeaSenur { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; }
@@ -38,32 +40,32 @@
 .herbergi, .opid ul { list-style: none; margin: 0; padding: 0; }
 .herbergi { border: 1px solid var(--lina); border-radius: 20px; background: var(--flotur); flex: none; overflow: hidden; }
 .herbergi > li + li { border-top: 1px solid var(--lina); }
-.allt { background: #20242d; }
+.allt { background: var(--flotur2); }
 .rod { display: flex; align-items: center; gap: 16px; min-height: 60px; padding: 0 18px; }
 .heiti { flex: 1.3 1 200px; min-width: 0; align-self: stretch; display: flex; align-items: center; gap: 14px; padding: 8px 0; border: 0; background: none; text-align: left; }
-.heiti i { width: 30px; height: 30px; border-radius: 50%; flex: none; background: #2a2e38; }
+.heiti i { width: 30px; height: 30px; border-radius: 50%; flex: none; background: var(--slokkt); }
 .heiti b, .ljos b { display: block; font-size: 16px; overflow-wrap: anywhere; }
 .heiti small, .ljos small { display: block; font-size: 13.5px; color: var(--daufur); }
-.heiti .gult, .ljos .gult { color: var(--gult); }
+.heiti .gult, .ljos .gult { color: var(--gulurtexti); }
 .birta { flex: 1 1 180px; max-width: 420px; display: flex; align-items: center; gap: 10px; }
 .birta input { flex: 1; min-width: 60px; height: 32px; }
 .birta input:disabled { visibility: hidden; }
 .prosent { width: 42px; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
-.rofi { flex: none; width: 52px; height: 32px; border: 0; border-radius: 16px; padding: 3px; background: #3a3f4c; transition: background 0.15s; }
+.rofi { flex: none; width: 52px; height: 32px; border: 0; border-radius: 16px; padding: 3px; background: var(--jadar); transition: background 0.15s; }
 .rofi span { display: block; width: 26px; height: 26px; border-radius: 50%; background: #fff; transition: transform 0.15s; }
-.rofi[aria-checked="true"] { background: var(--gult); }
+.rofi[aria-checked="true"] { background: var(--kveikt); }
 .rofi[aria-checked="true"] span { transform: translateX(20px); }
 .rofi:disabled { opacity: 0.35; }
 
-.opid { padding: 0 0 12px 44px; background: #15181e; }
+.opid { padding: 0 0 12px 44px; background: var(--flotur2); }
 .opid .rod { min-height: 48px; }
 .ljos { flex: 1.3 1 120px; min-width: 90px; }
 .ljos b { font-weight: 600; font-size: 15px; }
 .tonar { display: flex; gap: 8px; padding: 12px 18px 4px; }
-.tonar button, .smatt { min-height: 36px; display: inline-flex; align-items: center; gap: 8px; padding: 0 14px; border: 1px solid var(--lina); border-radius: 18px; background: var(--dokkt); font-size: 14px; white-space: nowrap; }
+.tonar button, .smatt { min-height: 36px; display: inline-flex; align-items: center; gap: 8px; padding: 0 14px; border: 1px solid var(--lina); border-radius: 18px; background: var(--flotur); font-size: 14px; white-space: nowrap; }
 .tonar i { width: 16px; height: 16px; }
 .litir { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 18px 12px; }
-.litir button { width: 36px; height: 36px; border-radius: 50%; border: 0; }
+.litir button { width: 36px; height: 36px; border-radius: 50%; border: 1px solid #1b243338; }
 
 /* Þröngur miðjudálkur: nafn og takkar í efri línu, birta og rofi í þeirri neðri. */
 @container (max-width: 620px) {

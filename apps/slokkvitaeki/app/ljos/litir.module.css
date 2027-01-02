@@ -1,0 +1,18 @@
+/* Allir litir ljósasíðunnar á einum stað, bæði stjórnborðið og síminn. Litir ljósanna sjálfra eru gögn og eru ekki hér. */
+.thema {
+  color-scheme: light;
+  --grunnur: #f4f7fb;
+  --flotur: #ffffff;
+  --flotur2: #f9fbfd;
+  --lina: #dbe2ec;
+  --jadar: #8791a3; /* rammi á innsláttarreitum og slökktur rofi, 3:1 á hvítu */
+  --texti: #1b2433;
+  --daufur: #56617a;
+  --slokkt: #cfd6e2;
+  --gult: #f7bd55; /* fylling undir dökkum texta */
+  --kveikt: #c47600; /* rofi, sleði og hringur um ljós sem logar. Ljósari litur gerir sleðabrautina svarta í Chrome */
+  --gulurtexti: #875000;
+  --gulurgrunnur: #fff2d6;
+  --villa: #b3261e;
+  --fokus: #1f5fd1;
+}
