@@ -231,7 +231,7 @@ export default function Voruform({ e, buid, haetta, limir = true }: { e?: EfnisT
       if (d.valin && !d.valin.slod) {
         try { d.valin.slod = await hladaUpp(C().lykill, V.id, d.valin.b); } catch (x) { return setVilla({ um: "", texti: `Myndin fór ekki inn: ${(x as Error).message}. Ýttu aftur á hnappinn, ekkert tapaðist.` }); }
       }
-      const brast = () => setVilla({ um: "", texti: "Þetta vistaðist ekki allt. Ýttu aftur á hnappinn, ekkert tapaðist." });
+      const brast = () => { limt.current = null; setVilla({ um: "", texti: "Þetta vistaðist ekki allt. Ýttu aftur á hnappinn, ekkert tapaðist." }); }; // það sem var límt á meðan má ekki fara ofan í vöruna sem eftir er að vista
       const lesin = d.svar?.mynd ?? null, efniId = nuEfni?.id ?? d.nyr.efni;
       const gamalt = C().allt.verd.find((v) => v.id === d.verdId);
       const verdBreytt = e ? breytt("verd") || (!gamalt && upphaed != null) : upphaed != null;
