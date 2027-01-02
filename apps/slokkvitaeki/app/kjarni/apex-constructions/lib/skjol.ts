@@ -9,6 +9,12 @@ export function flokkurSkjals(x: Pick<Skjal, "heiti" | "tegund">): { flokkur: st
   return fyrir && eftir ? { flokkur: fyrir, heiti: eftir } : { flokkur: SJALFGEFID[x.tegund] ?? "Skjöl", heiti: x.heiti };
 }
 
+/** Heitið eins og það er geymt: flokkurinn fremst, nema hann sé sá sem tegundin gefur sjálf. Hann stendur þó alltaf sé „ · “ í heitinu sjálfu. */
+export function heitiSkjals(tegund: Skjal["tegund"], flokkur: string, heiti: string): string {
+  const f = flokkur.split(SKIL).join(", ").trim() || SJALFGEFID[tegund], h = heiti.trim();
+  return f !== SJALFGEFID[tegund] || h.includes(SKIL) ? f + SKIL + h : h;
+}
+
 /** Skjöl verks í flokkum. Röð flokkanna fylgir fyrsta skjalinu í hverjum þeirra. */
 export function flokkaSkjol<T extends Skjal>(skjol: T[]): { flokkur: string; skjol: (T & { stutt: string })[] }[] {
   const m = new Map<string, (T & { stutt: string })[]>();

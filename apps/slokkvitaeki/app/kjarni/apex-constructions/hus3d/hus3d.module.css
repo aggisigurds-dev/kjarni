@@ -9,6 +9,7 @@
 .herb small{font-size:13px;font-weight:500;color:var(--mjukt);margin-left:5px}
 .fjoldi{display:inline-block;background:#ffcf3f;color:#3a2600;border-radius:99px;padding:0 7px;margin-left:6px;font-size:13px;font-weight:700}
 .mal{background:#0849b4;color:#fff;border-radius:5px;padding:1px 6px;font-size:13px;font-weight:600}
+.butur{background:#fff;color:#0849b4;border:1px solid #6f9bdc;border-radius:5px;padding:0 4px;font-size:12px;font-weight:600}
 .maeling{background:#ffcf3f;color:#3a2600;border-radius:6px;padding:2px 9px;font-weight:800}
 .eigin{background:#fff;color:#5b2a00;border:2px solid #c45a00;border-radius:7px;padding:0 7px;font-size:13.5px}
 
@@ -24,6 +25,7 @@
 .synt label{display:flex;align-items:center;gap:8px;min-height:38px;padding:0 9px;border-radius:8px;font-weight:600;cursor:pointer;white-space:nowrap}.synt label:hover{background:#eef5ff}
 .synt input{width:19px;height:19px;margin:0;accent-color:#0849b4}
 .tol .adeinsSimi{display:none}.tol button[aria-expanded=true]{background:#0849b4;color:#fff}
+.hak{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 13px;border-radius:11px;background:#fff;font-weight:600;box-shadow:0 1px 5px #0b214633;cursor:pointer;white-space:nowrap}.hak input{width:20px;height:20px;margin:0;accent-color:#0849b4}
 .adhverfing{position:absolute;right:12px;bottom:12px;display:grid;gap:6px}.adhverfing button{width:44px;padding:0}
 .visbending{max-width:430px;padding:6px 12px;border-radius:9px;background:#fffffff0;font-size:14.5px}
 .attaviti{position:absolute;right:12px;top:68px;width:46px;height:46px;border-radius:50%;background:#ffffffe0;display:grid;place-items:center;font-weight:700;font-size:13px}
@@ -44,8 +46,17 @@
 .malbyrjun{display:grid;gap:10px;justify-items:start;padding:14px 16px;border-bottom:1px solid var(--lina)}.malbyrjun p{color:var(--mjukt)}.malbyrjun button{display:inline-flex;align-items:center;gap:7px}
 .listatitill{margin:0;padding:14px 16px 6px;font-size:15px}
 .malalisti{list-style:none;margin:0;padding:0}
-.malalisti li{display:grid;grid-template-columns:minmax(0,1fr) auto 44px;align-items:center;gap:8px;padding:6px 4px 6px 16px;border-bottom:1px solid #dfe9f6}
-.malalisti button{min-height:44px;border:0;background:none;text-align:left;overflow-wrap:anywhere}.malalisti li>button:nth-of-type(2){display:grid;place-items:center;color:var(--mjukt)}
+.malalisti li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;border-bottom:1px solid #dfe9f6}
+.malalisti button{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;min-height:44px;padding:5px 16px;border:0;background:none;text-align:left;overflow-wrap:anywhere}.malalisti button:hover{background:#eef5ff}.malalisti li>button:nth-of-type(2){grid-template-columns:auto;place-items:center;width:44px;padding:0;color:var(--mjukt)}
+.malalisti b{font-weight:650;font-variant-numeric:tabular-nums;white-space:nowrap}
+.herbergismal{border-bottom:1px solid #dfe9f6}.herbergismal summary{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:8px;align-items:center;min-height:46px;padding:0 16px;cursor:pointer;list-style:none;font-weight:650}.herbergismal summary::-webkit-details-marker{display:none}
+.herbergismal summary::before{content:"";border:5px solid transparent;border-left:7px solid #0849b4;border-right:0;width:0}.herbergismal[open] summary::before{transform:rotate(90deg)}
+.herbergismal summary span:last-child{color:var(--mjukt);font-weight:500;font-variant-numeric:tabular-nums}.herbergismal ul{background:#f7faff}.herbergismal li:last-child{border:0}
+.lofthaed{display:flex;flex-wrap:wrap;gap:10px 20px;padding:14px 16px}
+.nyttmal{width:430px;max-width:100%}.malhaus{display:flex;align-items:center;justify-content:space-between;gap:12px}.valinn .malheiti{width:100%;min-height:44px;padding:0 11px;border:1px solid #8ea3c0;border-radius:9px;background:#fff}
+.faerist{display:grid;gap:4px;margin:0;padding:0;border:0;min-width:0}.faerist legend{padding:0 0 3px;font-size:14px;color:var(--mjukt)}
+.faerist label{display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:0 12px;border:1px solid #b0c8e7;border-radius:9px;line-height:1.2;font-weight:600;cursor:pointer}.faerist label:has(:checked){border-color:#0849b4;background:#fff6dc;box-shadow:0 0 0 1px #0849b4}.faerist.faerist input{flex:none;width:18px;height:18px;min-height:0;margin:0;padding:0;accent-color:#0849b4}
+.adgat{margin:0;padding:8px 11px;border-radius:9px;background:#fff1d6;color:#5b2a00;font-weight:600}
 .malalisti strong{display:block;font-weight:650;line-height:1.3}.malalisti small{color:var(--mjukt);font-size:13.5px}.malalisti li>button:first-child:hover strong{color:#0849b4}
 
 .spjald{min-height:calc(100dvh - 118px)}
@@ -88,6 +99,7 @@
  .rofi button{min-height:44px;padding:0 8px;font-size:14px}.tol button{padding:0 10px;font-size:14px}
  .herb{font-size:12.5px;padding:2px 7px;text-align:center}.herb small{display:block;margin:-3px 0 0;font-size:12px;line-height:1.15}.mal{font-size:12px;padding:0 4px}
  .tol .adeinsSimi{display:inline-flex}.synt{display:none}.synt.opid{display:grid;grid-template-columns:1fr 1fr}.synt label{min-height:44px}
+ .butur{font-size:11.5px;padding:0 3px}.hak{padding:0 10px;font-size:14px;gap:7px}.faerist label{min-height:42px;padding:0 10px;font-size:14px}.nedri:has(.nyttmal){right:8px}.nyttmal{width:100%}
  .attaviti{display:none}.adhverfing{right:8px;bottom:8px}
  .visbending{font-size:14px}.valinn{width:100%}
  .valinn{gap:7px;padding:9px 11px}.valinn span{font-size:13.5px}.valinn[role=group] .hnappar{order:1}.valinn[role=group] .reitir{order:2}

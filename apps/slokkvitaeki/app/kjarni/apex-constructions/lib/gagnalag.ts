@@ -5,6 +5,7 @@ import { SUPABASE_KEY, SUPABASE_URL } from "../../../lib/supabase";
 import type { BoardObject } from "../../turbopaint/lib/board/types";
 import type { Husbreyting } from "../hus3d/gerdir";
 import type { Birgir, Efni, Lidur, Skjal, Uppskrift, Verd, Verk } from "./gerdir";
+import { breytaRod, type Rodbreyting } from "./listar";
 import { magntaka, type Maeling } from "./magntaka";
 import { EFNI, LIDIR, UPPSKRIFTIR } from "./snidmat";
 
@@ -62,7 +63,14 @@ export async function saekjaAllt(lykill: string): Promise<Allt> {
   return { verk, lidir, uppskriftir, efni, birgjar, verd, skjol };
 }
 
-export async function breyta<T extends Tafla>(lykill: string, t: T, id: string, { hus3d_breyting, ...breyting }: Partial<Toflur[T]> & { eytt?: boolean; hus3d_breyting?: Husbreyting }): Promise<void> {
+export async function breyta<T extends Tafla>(lykill: string, t: T, id: string, { hus3d_breyting, rod, ...rest }: Partial<Toflur[T]> & { eytt?: boolean; hus3d_breyting?: Husbreyting; rod?: Rodbreyting }): Promise<void> {
+  const breyting: Record<string, unknown> = rest;
+  if (rod) { // listinn er lesinn rétt áður en hann er skrifaður: skjárinn getur verið eldri en það sem annað tæki vistaði
+    const [nu] = await kalla<Record<string, unknown[]>[]>("Vistaðist ekki", `/rest/v1/apexc_${t}?id=eq.${encodeURIComponent(id)}&select=${rod.listi}`, { headers: hausar(lykill) });
+    const l = nu && breytaRod(nu[rod.listi] ?? [], rod);
+    if (!l) throw new Error("Þessu var breytt á öðru tæki. Opnaðu það aftur");
+    breyting[rod.listi] = l;
+  }
   const r = hus3d_breyting ? await kalla<unknown[]>("Vistaðist ekki", "/rest/v1/rpc/apexc_hus3d_breyta", { method: "POST", headers: hausar(lykill, { "Content-Type": "application/json" }), body: JSON.stringify({ verk: id, breyting: hus3d_breyting }) })
     : await kalla<unknown[]>("Vistaðist ekki", `/rest/v1/apexc_${t}?id=eq.${encodeURIComponent(id)}&select=id`, { method: "PATCH", headers: hausar(lykill, { "Content-Type": "application/json", Prefer: "return=representation" }), body: JSON.stringify(breyting) });
   // PostgREST svarar 200 með tómum lista þegar engin röð passaði: það er ekki vistun

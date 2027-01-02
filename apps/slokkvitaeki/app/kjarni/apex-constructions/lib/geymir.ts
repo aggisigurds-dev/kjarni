@@ -6,9 +6,10 @@
 import type { Husbreyting, Husstada } from "../hus3d/gerdir";
 import { sameina } from "../hus3d/rumfraedi";
 import type { Allt, Tafla, Toflur } from "./gagnalag";
+import { breytaRod, type Rodbreyting } from "./listar";
 
-/** `hus3d_breyting`: aðeins lyklarnir sem breytast í `hus3d_stada`, svo tvö tæki skrifi ekki hvort yfir annað. */
-export type Breyting<T extends Tafla = Tafla> = Partial<Toflur[T]> & { eytt?: boolean; hus3d_breyting?: Husbreyting };
+/** `hus3d_breyting`: aðeins lyklarnir sem breytast í `hus3d_stada`, og `rod`: ein röð í lista, svo tvö tæki skrifi ekki hvort yfir annað. */
+export type Breyting<T extends Tafla = Tafla> = Partial<Toflur[T]> & { eytt?: boolean; hus3d_breyting?: Husbreyting; rod?: Rodbreyting };
 export interface Adgangur {
   saekja(): Promise<Allt>;
   breyta<T extends Tafla>(t: T, id: string, b: Breyting<T>): Promise<void>;
@@ -27,9 +28,10 @@ export interface Stada {
 }
 interface Bid { t: Tafla; id: string; b: Breyting }
 
-function leggja(a: Allt, { t, id, b: { hus3d_breyting: h, ...b } }: Bid): Allt {
+function leggja(a: Allt, { t, id, b: { hus3d_breyting: h, rod, ...b } }: Bid): Allt {
   const rodir = a[t] as { id: string; hus3d_stada?: Husstada }[];
-  return { ...a, [t]: b.eytt ? rodir.filter((r) => r.id !== id) : rodir.map((r) => (r.id === id ? { ...r, ...b, ...(h ? { hus3d_stada: sameina(r.hus3d_stada ?? {}, h) } : {}) } : r)) } as Allt;
+  const listinn = (r: object) => { const l = rod && breytaRod((r as Record<string, unknown[]>)[rod.listi] ?? [], rod); return l ? { [rod.listi]: l } : {}; };
+  return { ...a, [t]: b.eytt ? rodir.filter((r) => r.id !== id) : rodir.map((r) => (r.id === id ? { ...r, ...b, ...(h ? { hus3d_stada: sameina(r.hus3d_stada ?? {}, h) } : {}), ...listinn(r) } : r)) } as Allt;
 }
 const bodin = (e: unknown) => (e instanceof Error ? e.message : String(e));
 

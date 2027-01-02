@@ -1,0 +1,34 @@
+/* Grunnmyndin í Húsinu. Myndin heldur hlutföllum hússins og listinn fyllir það sem eftir er við hliðina. */
+.kort{display:grid;scroll-margin-top:8px;overflow-anchor:none}
+.mynd{position:relative;min-width:0;background:#f4f8fd}
+.flotur{width:100%;aspect-ratio:var(--hlutfall);max-height:60dvh;min-height:320px;overflow:hidden;touch-action:pan-y;outline-offset:-4px;user-select:none;-webkit-user-select:none}
+.fast{touch-action:none}.maelir{cursor:crosshair}.flotur svg{display:block}
+.medFormi .flotur{max-height:40dvh;min-height:260px}
+.verkfaeri{display:grid;gap:6px;padding:10px 12px;border-top:1px solid var(--lina);background:#fff}
+.nedst{display:flex;align-items:center;gap:10px}.visbending{flex:1;color:var(--mjukt);font-size:14.5px}
+.staekkun{display:flex;gap:6px;flex:none}.staekkun button{display:grid;place-items:center;min-width:44px;height:44px;padding:0 10px;border:0;border-radius:10px;background:#e8f1fc;font-weight:600}.staekkun button:disabled{opacity:.4}
+.spjald{min-width:0;border-top:1px solid var(--lina)}.spjald>form{width:100%;border-radius:0;box-shadow:none;border-bottom:1px solid var(--lina);background:#fffdf4}
+.listi summary{min-height:46px;padding:11px 16px;cursor:pointer;font-weight:650}.listi>summary{border-bottom:1px solid var(--lina)}
+
+.plata{fill:#fff}.golf{fill:#fdfaf3}.flisar{fill:#eef3f8}.svalir{fill:#f0ece4;stroke:#c9bfae}.handrid{stroke:#8f8674;stroke-width:2}.hnota{fill:#dcc5ab;stroke:#b08d68}.steypa{stroke:#9aa7b6;stroke-linecap:square}
+.veggur{fill:#22324c}.hlutur{fill:#fffffff0;stroke:#a9b8cc}.uppi{fill:none;stroke:#a9b8cc;stroke-dasharray:4 3}
+.gluggi{fill:#d6ecff;stroke:#4b7fb5;stroke-width:1}.hurd{fill:none;stroke:#6b7c95;stroke-width:1.2}
+.ljos{fill:#ffcf3f99;stroke:#b87900;stroke-width:1.5}
+.lina{stroke:#0849b4;stroke-width:1.5;fill:none}.smalina{stroke:#7fa6de;stroke-width:1.2;fill:none}.eiginlina{stroke:#c45a00;stroke-width:2;fill:none}.opinlina{stroke:#b87900;stroke-width:3;fill:none}
+.punktur{fill:#ffcf3f;stroke:#5b3d00;stroke-width:1.5}
+.flotur text{text-anchor:middle;font-size:13px;font-weight:650;font-variant-numeric:tabular-nums;pointer-events:none}
+.lengd rect{fill:#0849b4}.lengd text{fill:#fff}
+.smatt rect{fill:#fff;stroke:#9dbbe6}.smatt text{fill:#0849b4;font-size:12px}
+.eigid rect{fill:#fff;stroke:#c45a00;stroke-width:2}.eigid text{fill:#5b2a00}
+.nafn text{fill:#0b2146;font-size:14px;font-weight:700;paint-order:stroke;stroke:#fdfaf3;stroke-width:4px;stroke-linejoin:round}.nafn .undir{fill:#4d637d;font-size:12.5px;font-weight:550}
+.opid>rect{fill:#ffcf3f;stroke:#5b3d00}.opid>text{fill:#3a2600;font-size:14px;font-weight:800}
+
+@media(min-width:901px){
+ .kort{grid-template-columns:min(calc((100dvh - 210px)*var(--hlutfall)),58%) minmax(0,1fr);grid-template-rows:auto 1fr}
+ .mynd{grid-column:1}.verkfaeri{grid-column:1;align-self:start}
+ .flotur,.medFormi .flotur{max-height:none;min-height:380px}
+ .spjald{grid-column:2;grid-row:1/3;border-top:0;border-left:1px solid var(--lina)}
+ .spjald>form{position:sticky;top:0;z-index:1}
+ .dalkar{columns:300px;column-gap:0}.dalkar>*{break-inside:avoid}
+}
+@media print{.verkfaeri,.spjald{display:none}}

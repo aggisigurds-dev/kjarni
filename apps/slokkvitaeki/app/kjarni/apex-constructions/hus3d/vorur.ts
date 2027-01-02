@@ -345,6 +345,13 @@ export const VORUR: Record<string, Vara> = {
     for (const a of [-1, 1]) s.kassi(0.035, 0.7, 0.006, a * (b / 2 - 0.1), 1.195, -d / 2 + 0.024, "ljos", { linur: false });
   } },
 
+  hurdaskapur: { heiti: "Hár skápur, 2 × 3 hurðir", flokkur: "Skápar", b: 1, d: 0.35, h: 2.2, teygja: true, frjalst: ["d", "h"], ath: "Sex hvítar hurðir. Þú slærð inn breidd, dýpt og hæð", gera: (s, b, h, d) => skapur(s, b, h, d, 0, [[1 / 3, 2], [1 / 3, 2], [1 / 3, 2]], false) },
+  skoskapur: { heiti: "Skóskápur, grunnur", flokkur: "Skápar", b: 1, d: 0.15, h: 1.03, teygja: true, frjalst: ["d", "h"], ath: "50 cm einingar hlið við hlið, þrjú hólf í hverri. Þú slærð inn breidd, dýpt og hæð", gera: (s, b, h, d) => {
+    const fj = Math.max(1, Math.round(b / 0.5)), fb = b / fj;
+    for (let i = 0; i < fj; i++) s.fyrir(-b / 2 + fb * (i + 0.5), 0, 0, () => skapur(s, fb, h - 0.015, d, 0, [[1 / 3, 1], [1 / 3, 1], [1 / 3, 1]], "grip"));
+    s.kassi(b, 0.015, d, 0, h - 0.015, 0, "hvitt");
+  } },
+
   fataskapur: { heiti: "Fataskápur, þín mál", flokkur: "Fyrir í húsinu", b: 1.5, d: 0.6, h: 2.2, teygja: true, frjalst: ["d", "h"], ath: "Þú slærð inn breidd, dýpt og hæð", gera: (s, b, h, d) => skapur(s, b, h, d, 0, [[1, Math.max(1, Math.round(b / 0.5))]]) },
   ofn: { heiti: "Ofn á vegg", flokkur: "Fyrir í húsinu", b: 1, d: 0.1, h: 0.72, hangir: 0.12, teygja: true, frjalst: ["d", "h"], ath: "Þú slærð inn breidd, dýpt og hæð", gera: (s, b, h, d) => {
     const n = Math.max(2, Math.round(b / 0.06));

@@ -20,6 +20,12 @@ export interface Op {
   lom?: "a" | "b";
   inn?: 1 | -1;
   gler?: boolean;
+  /** Gluggasilla sem nær svona marga metra inn fyrir vegginn. */
+  silla?: number;
+  /** Hvítur karmur um op sem engin hurð er í. */
+  karmur?: boolean;
+  /** Settur á í leidretting.ts: heiti opsins þegar kantur þess er færður. */
+  lykill?: string;
 }
 export interface Veggur3d {
   r: Ferningur;
@@ -37,6 +43,10 @@ export interface Veggur3d {
   /** Farinn þegar lengdin í þessum valkosti er undir `m`. */
   farinnUndir?: { val: string; m: number };
   haed?: number;
+  /** Sett á í leidretting.ts: veggir á sömu línu færast saman, og hvað endarnir tveir og ytri hliðin fylgja. */
+  lina?: string;
+  endar?: [string, string];
+  utan?: string;
 }
 export interface Herbergi {
   id: string;
@@ -47,6 +57,8 @@ export interface Herbergi {
   p: Punktur[];
   midja?: Punktur;
   flisar?: boolean;
+  /** Engir gólflistar í þessu herbergi, til dæmis flísalagt bað. */
+  listalaust?: boolean;
   lysing?: string;
 }
 /** Hlutur á gólfi: miðja, snúningur í gráðum (0 = framhliðin snýr niður á teikningunni) og breidd, dýpt og hæð þegar þær eru stilltar. */
@@ -59,11 +71,17 @@ export interface Hlutur {
   d?: number;
   /** Hæð hlutarins sjálfs, án bilsins undir þeim sem hanga á vegg. */
   h?: number;
+  /** Hvað hvert mál hefur flutt hlutinn: x, z og breidd. Hann fer til baka með málinu. Færi notandinn hann sjálfur hverfur þetta. */
+  flutt?: Record<string, [number, number, number]>;
 }
 export interface Svalir {
   r: Ferningur;
   haed?: number;
   handrid: Ferningur[];
+  /** Smellanlegar viðarflísar á gólfinu í stað pallaefnis. */
+  golf?: "hnota";
+  /** Steyptur kantur með hvítri járnstöng efst í stað timburhandriðs. `handrid` er þá miðjan á kantinum. */
+  kantur?: "steypa";
 }
 export interface Valkostur {
   id: string;
@@ -80,6 +98,8 @@ export interface Husgrunnur {
   loft?: { maenir: number; haed: number; herb: string[] };
   /** Litur veggja, og tónn sem leggst yfir parketið og flísarnar. */
   litir?: { veggur?: string; golf?: string; flisar?: string };
+  /** Hæð á hvítum gólflistum með veggjum. Vanti hana eru engir listar. */
+  golflistar?: number;
   plata: Ferningur;
   /** Áttin norður á teikningunni: gráður réttsælis frá „upp". */
   nordur: number;
@@ -104,19 +124,28 @@ export interface Osk {
 }
 /** Mál sem notandinn mældi á staðnum. Talan hans stendur óbreytt þótt myndin segi annað. */
 export interface Eigidmal {
+  /** Endarnir eins og þeir standa á teikningunni. Hvar þeir eru núna ræðst af því sem þeir sitja á (sjá `linaNu` í leidretting.ts). */
   a: Rumpunktur;
   b: Rumpunktur;
+  /** Það sem hvor endi situr á, eftir x og z: lykill að vegg, kanti á opi eða hlið á hlut. null stendur kyrrt. */
+  fest?: Record<"a" | "b", [string | null, string | null]>;
   m: number;
   texti?: string;
   skrad: string;
+  /** Lengd sem húsið átti sjálft og notandinn staðfesti. Á myndinni stendur þá aðeins talan. */
+  afHusi?: boolean;
+  /** Það sem málið færði, í metrum eftir lyklum (sjá leidretting.ts). Færsla veggjar er summan yfir öll málin sem standa. */
+  faerdi?: Record<string, number>;
 }
-/** Lengd sem húsið sjálft segir til um: málsett lína, gluggi, op í innvegg eða veggur sem má lengja. */
+/** Lengd sem húsið sjálft segir til um: herbergi, hurð, gluggi eða op, veggbútur, eða veggur sem má lengja. */
 export interface Mallina {
   a: Rumpunktur;
   b: Rumpunktur;
   m: number;
   heiti: string;
-  tegund: "lengd" | "gluggi" | "op" | "veggur";
+  /** Herbergið sem málið er í. */
+  herb?: string;
+  tegund: "lengd" | "op" | "butur" | "veggur";
   /** Valkosturinn sem ræður lengdinni. Sé hún leiðrétt færist veggurinn sjálfur. */
   val?: { id: string; min: number; max: number };
 }
