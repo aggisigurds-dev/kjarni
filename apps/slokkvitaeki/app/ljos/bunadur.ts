@@ -13,10 +13,14 @@ export const TEGUNDIR = {
 export type Tegund = keyof typeof TEGUNDIR;
 export const KERFI = ["IKEA", "Hue", "Luminus", "Annað"] as const;
 
+export const MYNSTUR = { singlePress: "Smellur", doublePress: "Tvísmellur", longPress: "Haldið inni" } as const;
+/** Einn hnappur og ein tegund ýtingar. `sena` er tóm ef ekkert gerist. */
+export type Takkaval = { takki: string; n: number; mynstur: keyof typeof MYNSTUR; sena: string };
+export type Sena = { id: string; nafn: string };
 /** Tæki eins og stöðin lýsir því. Það sem stöðin veit ekki vantar. */
 export type Taeki = {
   id: string; nafn: string; tegund: Tegund; kerfi: string; gerd?: string; herbergi?: string;
-  rafhlada?: number; rafhlodugerd?: string; naest?: boolean; stjornar?: string[]; senur?: string[];
+  rafhlada?: number; rafhlodugerd?: string; naest?: boolean; stjornar?: string[]; senur?: string[]; takkar?: Takkaval[];
 };
 /** Það sem er skráð í höndunum: heilt tæki (m:) eða viðbót við tæki sem stöðin þekkir (i: og h:). */
 export type Skrad = { id: string; nafn: string; tegund: Tegund; kerfi: string; herbergi: string; rafhlodugerd: string; athugasemd: string };

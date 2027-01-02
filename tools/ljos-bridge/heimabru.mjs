@@ -57,16 +57,17 @@ export function afgreidsla(kerfi, nuna = Date.now, hamark = 8000, skra = null) {
       tk.set(k.forskeyti, g);
       if (!g.p && nuna() - g.t >= 60_000) {
         g.t = nuna();
-        g.p = innanTima(k.taeki(), hamark).then((v) => { g.v = v; }, (e) => {
+        g.p = innanTima(k.taeki(), hamark).then((v) => { g.v = v; g.ferskt = false; }, (e) => {
           console.error(`${k.heiti}, búnaður: ${e?.message ?? e}`);
           g.v = g.v?.map((x) => ({ ...x, naest: undefined })) ?? null; // rafhlaðan stendur, sambandið er óvíst
         }).finally(() => { g.p = null; });
       }
-      return g.v ? undefined : g.p;
+      return g.v && !g.ferskt ? undefined : g.p;
     });
     await innanTima(Promise.all(sott), Math.min(hamark, 1500)).catch(() => {});
     return {
       taeki: kerfi.flatMap((k) => (tk.get(k.forskeyti)?.v ?? []).map((x) => ({ ...x, id: k.forskeyti + x.id, kerfi: k.heiti }))),
+      senur: kerfi.flatMap((k) => (k.senur?.() ?? []).map((x) => ({ ...x, id: k.forskeyti + x.id }))),
       olesid: kerfi.filter((k) => tk.has(k.forskeyti) && !tk.get(k.forskeyti).v).map((k) => k.heiti), // ekki það sama og „engin tæki“
     };
   };
@@ -105,6 +106,23 @@ export function afgreidsla(kerfi, nuna = Date.now, hamark = 8000, skra = null) {
         console.error(`búnaðarskrá: ${e?.message ?? e}`);
         return { teg: "svar", id: m.id, nu: nuna(), ok: false, villa: "Búnaðarskráin í heimatölvunni er ólæsileg. Ekkert var vistað." };
       }
+    }
+    if (m.teg === "velja-takka" || m.teg === "sena") {
+      const k = kerfi.find((x) => x.veljaTakka && x.tengt()), id = (x) => (typeof x === "string" && /^i:[\w-]{1,80}$/.test(x) ? x.slice(2) : null);
+      const takki = id(m.takki), sena = m.sena === "" && m.teg === "velja-takka" ? "" : id(m.sena);
+      if (!k || sena === null || (m.teg === "velja-takka" && (!takki || typeof m.mynstur !== "string"))) return { teg: "svar", id: m.id, nu: nuna(), ok: false, villa: "Ógilt val" };
+      try {
+        if (m.teg === "sena") await k.raesaSenu(sena);
+        else await k.veljaTakka({ takki, mynstur: m.mynstur, sena });
+      } catch (e) {
+        console.error(`${m.teg}: ${e?.message ?? e}`);
+        return { teg: "svar", id: m.id, nu: nuna(), ok: false, villa: m.teg === "sena" ? "Senan fór ekki í gang" : e?.message ?? "Stöðin svarar ekki" };
+      } finally {
+        geymt = null;
+        const g = tk.get(k.forskeyti);
+        if (g && m.teg === "velja-takka") { g.t = -Infinity; g.ferskt = true; }
+      }
+      return { teg: "svar", id: m.id, nu: nuna(), ok: true };
     }
     if (m.teg === "para-hue") {
       const hue = kerfi.find((k) => k.heiti === "Hue");

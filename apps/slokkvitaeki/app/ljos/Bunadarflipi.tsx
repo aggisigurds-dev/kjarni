@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useState } from "react";
-import { athygli, flokka, KERFI, LENGD, sameina, TEGUNDIR, upptalning, type Lina, type Skrad, type Taeki, type Tegund } from "./bunadur";
+import { athygli, flokka, KERFI, LENGD, MYNSTUR, sameina, TEGUNDIR, upptalning, type Lina, type Sena, type Skrad, type Taeki, type Takkaval, type Tegund } from "./bunadur";
 import { herbergisheiti } from "./herbergi";
 import s from "./ljos.module.css";
 
@@ -10,6 +10,7 @@ const TAKKI = { minHeight: 48, padding: "0 18px", borderRadius: 24, border: LINA
 const ADAL = { ...TAKKI, background: "#F5B544", border: "1px solid #F5B544", color: "#101217" } as const;
 const REITUR = { width: "100%", boxSizing: "border-box", minHeight: 48, borderRadius: 12, border: LINA, background: "#101217", color: "#F2F2EE", padding: "0 12px", fontSize: 16, fontFamily: "inherit" } as const;
 const MERKI = { display: "flex", flexDirection: "column", gap: 6, fontSize: 14, color: "#A3A8B4", minWidth: 0 } as const;
+type Velja = (t: Takkaval, sena: string) => Promise<void>;
 type Vista = (x: Skrad & { nytt?: boolean }) => Promise<void>;
 
 /** Nýtt tæki, breyting á handskráðu tæki, eða viðbót við tæki sem stöðin þekkir (nafn og tegund koma þá þaðan). */
@@ -65,7 +66,42 @@ function Skraning({ lina: opnud, herbergi, vista, loka, formOpid }: { lina?: Lin
   );
 }
 
-function Rod({ l, herbergi, vista, eyda, formOpid }: { l: Lina; formOpid: (opid: boolean) => void; herbergi: string[]; vista: Vista; eyda: (id: string) => Promise<void> }) {
+/** Hvað hver hnappur á flýtitakka gerir. Vistast á stöðinni sjálfri, svo hann virkar þó slökkt sé á tölvunni. */
+export function Takkaskipan({ takkar, senur, velja }: { takkar: Takkaval[]; senur: Sena[]; velja: Velja }) {
+  const [vistar, setVistar] = useState("");
+  const [villa, setVilla] = useState("");
+  const hnappar = [...new Set(takkar.map((t) => t.n))];
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+      {hnappar.map((n) => (
+        <fieldset key={n} style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
+          <legend style={{ padding: 0, marginBottom: 6, fontSize: 14, fontWeight: 700 }}>{hnappar.length > 1 ? `Takki ${n}` : "Takkinn"}</legend>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 8 }}>
+            {takkar.filter((t) => t.n === n).map((t) => {
+              const lykill = t.takki + t.mynstur;
+              return (
+                <label key={lykill} style={{ ...MERKI, fontSize: 13.5 }}>{MYNSTUR[t.mynstur]}
+                  <select style={{ ...REITUR, minHeight: 44, padding: "0 8px", opacity: vistar === lykill ? 0.6 : 1 }} disabled={Boolean(vistar)} value={t.sena && `i:${t.sena}`} onChange={async (e) => {
+                    setVistar(lykill);
+                    setVilla("");
+                    try { await velja(t, e.target.value); } catch (x) { setVilla(x instanceof Error ? x.message : "Náði ekki að vista"); }
+                    setVistar("");
+                  }}>
+                    <option value="">Ekkert</option>
+                    {senur.map((s) => <option key={s.id} value={s.id}>{s.nafn}</option>)}
+                  </select>
+                </label>
+              );
+            })}
+          </div>
+        </fieldset>
+      ))}
+      {villa && <p role="alert" style={{ margin: 0, color: "#FF8A8A", fontSize: 14 }}>{villa}</p>}
+    </div>
+  );
+}
+
+function Rod({ l, herbergi, vista, eyda, formOpid, senur, velja }: { l: Lina; senur: Sena[]; velja: Velja; formOpid: (opid: boolean) => void; herbergi: string[]; vista: Vista; eyda: (id: string) => Promise<void> }) {
   const [opid, setOpid] = useState(false);
   const [breytir, setBreytir] = useState(false);
   const [villa, setVilla] = useState("");
@@ -73,8 +109,8 @@ function Rod({ l, herbergi, vista, eyda, formOpid }: { l: Lina; formOpid: (opid:
   const upplysingar = [
     ["Gerð", [l.kerfi, l.gerd].filter(Boolean).join(" ")],
     ["Rafhlaða", l.rafhlodugerd],
-    ["Stýrir", l.stjornar && (upptalning(l.stjornar) || (l.senur ? "" : "Engu, hún er ekki tengd við neitt ljós"))],
-    ["Ræsir", l.senur?.join("\n")],
+    ["Stýrir", l.stjornar && (upptalning(l.stjornar) || (l.senur || l.takkar ? "" : "Engu, hún er ekki tengd við neitt ljós"))],
+    ["Ræsir", l.takkar ? "" : l.senur?.join("\n")],
     ["Athugasemd", l.athugasemd],
   ].filter(([, v]) => v);
   // Viðbót við tæki sem stöðin þekkir er hægt að hreinsa með því að tæma reitina. Annað má taka af skrá.
@@ -99,6 +135,7 @@ function Rod({ l, herbergi, vista, eyda, formOpid }: { l: Lina; formOpid: (opid:
                   <div key={k as string} style={{ display: "contents" }}><dt style={{ color: "#A3A8B4" }}>{k}</dt><dd style={{ margin: 0, overflowWrap: "anywhere", whiteSpace: "pre-line" }}>{v}</dd></div>
                 ))}
               </dl>
+              {l.takkar && <Takkaskipan takkar={l.takkar} senur={senur} velja={velja} />}
               {villa && <p role="alert" style={{ margin: 0, color: "#FF8A8A", fontSize: 14 }}>{villa}</p>}
               <div style={{ display: "flex", gap: 8 }}>
                   {l.sest && <button style={{ ...TAKKI, flex: 1 }} onClick={() => setBreytir(true)}>{l.handskrad || l.athugasemd ? "Breyta" : "Bæta við upplýsingum"}</button>}
@@ -119,7 +156,7 @@ function Rod({ l, herbergi, vista, eyda, formOpid }: { l: Lina; formOpid: (opid:
 }
 
 /** Flipinn Búnaður: það sem stöðvarnar þekkja og það sem er handskráð, í einum þéttum lista. */
-export function Bunadarflipi({ taeki, skrad, olaesileg, formOpid, herbergiLjosa, vista, eyda }: { taeki: Taeki[]; skrad: Skrad[]; olaesileg: boolean; formOpid: (opid: boolean) => void; herbergiLjosa: (string | undefined)[]; vista: Vista; eyda: (id: string) => Promise<void> }) {
+export function Bunadarflipi({ taeki, skrad, olaesileg, formOpid, senur, velja, herbergiLjosa, vista, eyda }: { taeki: Taeki[]; skrad: Skrad[]; olaesileg: boolean; formOpid: (opid: boolean) => void; senur: Sena[]; velja: Velja; herbergiLjosa: (string | undefined)[]; vista: Vista; eyda: (id: string) => Promise<void> }) {
   const [nytt, setNytt] = useState(false);
   const linur = sameina(taeki, skrad);
   const herbergi = [...new Set([...herbergiLjosa, ...linur.map((l) => l.herbergi)].map((h) => h?.trim()).filter((h): h is string => Boolean(h)))].sort((a, b) => a.localeCompare(b, "is"));
@@ -136,7 +173,7 @@ export function Bunadarflipi({ taeki, skrad, olaesileg, formOpid, herbergiLjosa,
         <div key={f.tegund}>
           <h2 style={{ margin: "0 0 8px", fontSize: 16, fontWeight: 700 }}>{TEGUNDIR[f.tegund][1]} <span style={{ color: "#A3A8B4", fontWeight: 400 }}>{f.linur.length}</span></h2>
           <ul style={{ listStyle: "none", margin: 0, padding: 0, borderRadius: 20, background: "#1A1D24", border: LINA, borderTop: 0, overflow: "hidden" }}>
-            {f.linur.map((l) => <Rod key={l.id} l={l} herbergi={herbergi} vista={vista} eyda={eyda} formOpid={formOpid} />)}
+            {f.linur.map((l) => <Rod key={l.id} l={l} herbergi={herbergi} vista={vista} eyda={eyda} formOpid={formOpid} senur={senur} velja={velja} />)}
           </ul>
         </div>
       ))}

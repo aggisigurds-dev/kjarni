@@ -1,10 +1,10 @@
 // Síminn ↔ heimatölvan. Sjá ras.ts um dulkóðunina og tools/ljos-bridge/heimabru.mjs um hinn endann.
 import { createClient, type RealtimeChannel, type SupabaseClient } from "@supabase/supabase-js";
 import { SUPABASE_KEY, SUPABASE_URL } from "../lib/supabase";
-import type { Skrad, Taeki } from "./bunadur";
+import type { Sena, Skrad, Taeki, Takkaval } from "./bunadur";
 import { loka, lyklarUr, nyPorun, opna, opnaPorun, PORUN_RAS, sonnun, svarVidBeidni, type Breyting, type HeimaLjos, type Kerfi, type Lokad, type Lyklar, type Porun, type PorunarSvar } from "./ras";
 
-export type Svar = { teg: "svar"; id: string; nu: number; ok: boolean; villa?: string; mistokst?: string[]; ljos?: HeimaLjos[]; kerfi?: Kerfi[]; taeki?: Taeki[]; olesid?: string[]; skrad?: Skrad[] | null };
+export type Svar = { teg: "svar"; id: string; nu: number; ok: boolean; villa?: string; mistokst?: string[]; ljos?: HeimaLjos[]; kerfi?: Kerfi[]; taeki?: Taeki[]; olesid?: string[]; senur?: Sena[]; skrad?: Skrad[] | null };
 const nyr = () => createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false, storageKey: "ljos-ras" } });
 
 export class Heimatenging {
@@ -54,6 +54,9 @@ export class Heimatenging {
   breyta = (ids: string[], breyting: Breyting) => this.spyrja({ teg: "breyta", ids, breyting }, 20_000);
   skraTaeki = (taeki: Skrad & { nytt?: boolean }) => this.spyrja({ teg: "skra-taeki", taeki }, 12_000);
   eydaTaeki = (taeki: string) => this.spyrja({ teg: "eyda-taeki", taeki }, 12_000);
+  // Brúin notar forskeytið i: á öll auðkenni stöðvarinnar.
+  veljaTakka = (t: Takkaval, sena: string) => this.spyrja({ teg: "velja-takka", takki: `i:${t.takki}`, mynstur: t.mynstur, sena }, 14_000);
+  raesaSenu = (sena: string) => this.spyrja({ teg: "sena", sena }, 12_000);
   paraHue = () => this.spyrja({ teg: "para-hue" }, 105_000);
   loka() { this.lokad = true; void this.c.removeAllChannels(); this.c.realtime.disconnect(); }
 }

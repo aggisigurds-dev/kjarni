@@ -37,6 +37,10 @@ Flipinn „Búnaður“ á /ljos sýnir allt sem er ekki ljós: fjarstýringar, 
 - Annað er handskráð á síðunni og geymt í `bunadur.json` hér (í `.gitignore`, aldrei í repóið). Allir tengdir símar sjá það.
 - Skemmist `bunadur.json` skrifar brúin aldrei yfir hana. Síðan segir þá frá því og skráin er löguð í höndunum.
 - Innstungum er ekki stýrt héðan enn.
+- Flýtitakkar (SOMRIG): á síðunni er valið hvaða senu hver ýting ræsir. Valið er vistað á stöðinni sem kveikja í senunni
+  (`scenes.update`), svo takkinn virkar þó slökkt sé á tölvunni og breytingin sést í IKEA-appinu. Aðgerðum senanna er
+  aldrei breytt. Senur með `commands` (t.d. hljóð) er aðeins hægt að breyta í IKEA-appinu.
+- Aðrar fjarstýringar stýra sínum ljósum beint, án brúarinnar. Hvað stöðin segir þegar ýtt er á þær er ÓMÆLT.
 
 ## Luminus
 

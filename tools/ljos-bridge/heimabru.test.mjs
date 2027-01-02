@@ -10,7 +10,7 @@ import { herbergiLykill, herbergjalisti } from "../../apps/slokkvitaeki/app/ljos
 import { bunadarskra } from "./bunadarskra.mjs";
 import { afgreidsla, gildBreyting } from "./heimabru.mjs";
 import { hueKerfi } from "./hue.mjs";
-import { taekiUrStod } from "./ikea.mjs";
+import { taekiUrStod, veljaTakka } from "./ikea.mjs";
 import { hexToHs, hsToHex, stillingar } from "./sameiginlegt.mjs";
 
 const nyrLykill = () => iTexta(crypto.getRandomValues(new Uint8Array(32)));
@@ -276,4 +276,54 @@ test("herbergi: aðeins nákvæmlega sama herbergið er sameinað", () => {
   assert.deepEqual(h.map((x) => [x.heiti, x.ljos.map((y) => y.id).join()]), [["Stofa", "1,2"], ["Borðstofa", "3"], ["Svefnherbergi", "6"], ["Bað", "8"], ["Gestabað", "7"], ["Sjónvarpsstofa", "4"], ["Svefnherbergi barna", "5"], ["Annað", "9,10"]]);
   assert.deepEqual([h[0].bri, h[0].kveikt.length, h.at(-1).naest.length], [20, 1, 1]);
   assert.deepEqual(["Borðstofa", "Sjónvarpsstofa", "Allt húsid"].map(herbergiLykill), ["dining", "hol", undefined]);
+});
+
+const senustod = () => {
+  const T = (id, deviceId, clickPattern) => ({ id, type: "controller", disabled: false, trigger: { deviceId, clickPattern } });
+  const senur = [
+    { id: "A", type: "userScene", info: { name: "Kvöld" }, actions: [{ deviceId: "L1" }], commands: [], triggers: [T("1", "S_1", "singlePress"), { id: "2", type: "app" }] },
+    { id: "B", type: "userScene", info: { name: "Bjart" }, actions: [], commands: [], triggers: [T("3", "S_1", "doublePress")] },
+    { id: "C", type: "userScene", info: { name: "Með hljóði" }, actions: [], commands: [{ id: "x" }], triggers: [] },
+    { id: "V", type: "wakeUpScene", info: { name: "Vekjari" }, actions: [], commands: [], triggers: [] },
+  ];
+  const kall = [], a = { bilar: false };
+  return { senur, kall, a, client: {
+    devices: { list: async () => [{ id: "S_1", type: "controller", deviceType: "shortcutController" }, { id: "F", type: "controller", deviceType: "lightController" }] },
+    scenes: { list: async () => structuredClone(senur), update: async (s) => { kall.push(s.id); if (a.bilar) throw new Error("500"); Object.assign(senur.find((x) => x.id === s.id), structuredClone(s)); } },
+  } };
+};
+const kveikjur = (senur) => senur.map((s) => s.triggers.filter((g) => g.type === "controller").map((g) => `${g.trigger.deviceId} ${g.trigger.clickPattern}`).join());
+
+test("flýtitakki: ný sena tekur við af þeirri gömlu, annað í senunum er óbreytt", async () => {
+  const { senur, kall, client, a } = senustod(), fyrir = structuredClone(senur), takki = "S_1";
+  await veljaTakka(client, { takki, mynstur: "singlePress", sena: "B" });
+  assert.deepEqual(kall, ["B", "A"], "nýja senan fyrst");
+  assert.deepEqual(kveikjur(senur), ["", "S_1 doublePress,S_1 singlePress", "", ""]);
+  assert.deepEqual(senur[0].triggers, [{ id: "2", type: "app" }], "aðrar kveikjur standa");
+  for (const [n, s] of senur.entries()) assert.deepEqual([s.actions, s.info, s.type, s.commands], [fyrir[n].actions, fyrir[n].info, fyrir[n].type, fyrir[n].commands]);
+  kall.length = 0;
+  await veljaTakka(client, { takki, mynstur: "singlePress", sena: "B" });
+  assert.deepEqual(kall, [], "sama val aftur breytir engu");
+  await veljaTakka(client, { takki, mynstur: "singlePress", sena: "" });
+  assert.deepEqual(kveikjur(senur), ["", "S_1 doublePress", "", ""]);
+  for (const v of [{ takki: "F", mynstur: "singlePress", sena: "A" }, { takki, mynstur: "toString", sena: "A" }, { takki, mynstur: "longPress", sena: "V" }, { takki, mynstur: "longPress", sena: "x" }, { takki, mynstur: "longPress", sena: "C" }]) await assert.rejects(veljaTakka(client, v));
+  a.bilar = true;
+  await assert.rejects(veljaTakka(client, { takki, mynstur: "longPress", sena: "A" }), /500/);
+  assert.deepEqual(kveikjur(senur), ["", "S_1 doublePress", "", ""]);
+});
+
+test("brúin: takkaval og senur fara um sömu vörn og ljósin", async () => {
+  let t = 1_000_000, n = 0, lesid = 0;
+  const gert = [], i = gervi("IKEA", "i:", { taeki: async () => { lesid++; return [{ id: "S_1", nafn: "T", tegund: "fjarstyring" }]; }, senur: () => [{ id: "A", nafn: "Kvöld" }], veljaTakka: async (v) => { if (v.sena === "B") throw new Error("Senan fannst ekki"); gert.push(v); }, raesaSenu: async (s) => { gert.push(s); } });
+  const sv = afgreidsla([gervi("Hue", "h:"), i], () => t, 200), m = (x) => sv({ id: `m${++n}`, nu: t, ...x });
+  assert.deepEqual((await sv({ teg: "lesa", id: "0" })).senur, [{ id: "i:A", nafn: "Kvöld" }]);
+  assert.equal((await m({ teg: "velja-takka", takki: "i:S_1", mynstur: "longPress", sena: "i:A" })).ok, true);
+  assert.equal((await m({ teg: "velja-takka", takki: "i:S_1", mynstur: "longPress", sena: "" })).ok, true);
+  await sv({ teg: "lesa", id: "0" });
+  assert.equal(lesid, 2, "listinn er lesinn strax aftur eftir val");
+  assert.equal((await m({ teg: "sena", sena: "i:A" })).ok, true);
+  assert.deepEqual(gert, [{ takki: "S_1", mynstur: "longPress", sena: "A" }, { takki: "S_1", mynstur: "longPress", sena: "" }, "A"]);
+  for (const x of [{ teg: "sena", sena: "" }, { teg: "sena", sena: "h:A" }, { teg: "sena", sena: "i:../x" }, { teg: "velja-takka", takki: "i:S_1", mynstur: 1, sena: "" }, { teg: "velja-takka", mynstur: "longPress", sena: "" }, { teg: "sena", sena: "i:A", nu: t - 61_000 }, { teg: "sena", sena: "i:A", id: "m1" }]) assert.equal((await m(x)).ok, false, JSON.stringify(x));
+  assert.match((await m({ teg: "velja-takka", takki: "i:S_1", mynstur: "longPress", sena: "i:B" })).villa, /fannst ekki/);
+  assert.equal(gert.length, 3);
 });

@@ -2,6 +2,7 @@
 
 // Stjórnborðið á breiðum skjá: grunnmynd, senur, herbergi og búnaður sjást í einu og glugginn skrunast ekki.
 import { useEffect, useState, type ReactNode } from "react";
+import type { Sena } from "./bunadur";
 import { herbergi, herbergjalisti, type Herbergi } from "./herbergi";
 import type { Breyting, HeimaLjos } from "./ras";
 import s from "./stjornbord.module.css";
@@ -73,9 +74,9 @@ function Herbergisrod({ h, opid, opna, senda, litir, stadsetja, allt }: { h: Her
   );
 }
 
-export function Stjornbord({ ljos, stada, grunnmynd, bunadur, tengingar, villa, senda, senur, litir, stadsetja }: {
+export function Stjornbord({ ljos, stada, grunnmynd, bunadur, tengingar, villa, senda, senur, ikeaSenur, raesaSenu, litir, stadsetja }: {
   ljos: HeimaLjos[]; stada: ReactNode; grunnmynd: ReactNode; bunadur: ReactNode; tengingar: ReactNode; villa: string; senda: Senda;
-  senur: readonly { key: string; label: string; swatch: string; breyting: Breyting }[]; litir: readonly string[]; stadsetja: (id: string) => void;
+  senur: readonly { key: string; label: string; swatch: string; breyting: Breyting }[]; ikeaSenur: Sena[]; raesaSenu: (id: string) => void; litir: readonly string[]; stadsetja: (id: string) => void;
 }) {
   const [opid, setOpid] = useState<string | null>(null);
   const allt = herbergi("Allt húsið", ljos), listi = herbergjalisti(ljos), ids = allt.naest.map((l) => l.id);
@@ -96,6 +97,12 @@ export function Stjornbord({ ljos, stada, grunnmynd, bunadur, tengingar, villa, 
           <Herbergisrod h={allt} opid={false} senda={senda} litir={litir} allt />
           {listi.map((h) => <Herbergisrod key={h.heiti} h={h} opid={opid === h.heiti} opna={() => setOpid(opid === h.heiti ? null : h.heiti)} senda={senda} litir={litir} stadsetja={stadsetja} />)}
         </ul>
+        {ikeaSenur.length > 0 && (
+          <div>
+            <h2>Senur úr IKEA-appinu</h2>
+            <div className={s.ikeaSenur}>{ikeaSenur.map((x) => <button key={x.id} onClick={() => raesaSenu(x.id)}>{x.nafn}</button>)}</div>
+          </div>
+        )}
       </section>
       <section className={s.haegri} aria-label="Fjarstýringar og búnaður">{bunadur}{tengingar}</section>
     </main>
