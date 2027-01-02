@@ -4,7 +4,7 @@ import { ArrowLeft, Box, Building2, LayoutDashboard, Link2, ListChecks, Plus, Sh
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Merki } from "./hlutar";
-import { baeta as baetaRod, breyta as breytaRod, bordId, LYKILL_MYNSTUR, lesaBord, saekjaAllt, stofnaVerk, type Tafla, type Toflur } from "./lib/gagnalag";
+import { baeta as baetaRod, breyta as breytaRod, bordId, LYKILL_MYNSTUR, lesaBord, OPID, opinSkuffa, saekjaAllt, stofnaVerk, type Tafla, type Toflur } from "./lib/gagnalag";
 import { Geymir, type Breyting } from "./lib/geymir";
 import { reikna, type Gogn } from "./lib/reikna";
 import { idag as iDag } from "./lib/tolur";
@@ -39,7 +39,7 @@ function lesaSlod(): { flipi: Flipi; verk: string | null } {
 }
 
 export default function ApexcClient() {
-  const [lykill, setLykill] = useState<string | null | undefined>(undefined);
+  const [lykill, setLykill] = useState<string | null | undefined>(undefined), [opnunarvilla, setOpnunarvilla] = useState("");
   const [slod, setSlod] = useState<{ flipi: Flipi; verk: string | null }>({ flipi: "yfirlit", verk: null });
   const [hluti, setHluti] = useState<string | null>(null);
   const [nytt, setNytt] = useState(false);
@@ -65,6 +65,17 @@ export default function ApexcClient() {
     setVillubod(null);
     setLykill(k);
   }, []);
+  /** Opin síða þarf engan lykil. Annars ræður lykill tækisins, og án hans er beðið um hlekkinn. */
+  const opna = useCallback(async () => {
+    const k = lesaLykil();
+    setOpnunarvilla("");
+    try {
+      const opin = await opinSkuffa();
+      setLykill((x) => x ?? (opin ? OPID : k));
+    } catch (e) {
+      if (k) setLykill((x) => x ?? k); else setOpnunarvilla((e as Error).message);
+    }
+  }, []);
   /** Boð um vistun sem brást standa þar til sama röð vistast eða þeim er lokað. */
   const vistad = useCallback((um: string, v: string | null, texti: string) => setVillubod((x) => (v ? { um, texti } : x?.um === um ? null : x)), []);
 
@@ -77,7 +88,7 @@ export default function ApexcClient() {
       location.replace(`https://kjarni.vercel.app${location.pathname}${location.search}${k ? `#k=${k}` : ""}`);
       return;
     }
-    setLykill(lesaLykil());
+    void opna();
     setSlod(lesaSlod());
     const til = () => setSlod(lesaSlod());
     // Hlekkur límdur í flipa sem er þegar opinn: síðan hleðst ekki aftur, svo lykillinn er tekinn úr slóðinni hér.
@@ -90,7 +101,7 @@ export default function ApexcClient() {
     window.addEventListener("popstate", til);
     window.addEventListener("hashchange", nyrHlekkur);
     return () => { window.removeEventListener("popstate", til); window.removeEventListener("hashchange", nyrHlekkur); };
-  }, [tengjast]);
+  }, [tengjast, opna]);
 
   useEffect(() => {
     if (!lykill) return;
@@ -178,10 +189,10 @@ export default function ApexcClient() {
             <Tengja tengt={tengjast} />
           ) : allt && lykill && (nytt || !verk) ? (
             <NyttVerk lykill={lykill} fyrsta={!verk} haetta={() => setNytt(false)} stofnad={async (id) => { await geymir.saekja(); setNytt(false); veljaVerk(id); }} />
-          ) : villa ? (
+          ) : villa || opnunarvilla ? (
             <>
-              <p role="alert">{villa}</p>
-              <button type="button" className={s.takki} onClick={() => void geymir.saekja()}>Reyna aftur</button>
+              <p role="alert">{villa || opnunarvilla}</p>
+              <button type="button" className={s.takki} onClick={() => void (lykill ? geymir.saekja() : opna())}>Reyna aftur</button>
             </>
           ) : (
             <p className={s.mjukt} role="status">Sæki gögnin …</p>
@@ -211,8 +222,12 @@ export default function ApexcClient() {
             })}
           </nav>
           <div className={s.fotur}>
-            <button type="button" onClick={deila}><Link2 size={17} aria-hidden="true" />Tengja annað tæki</button>
-            <button type="button" onClick={aftengja}><Unplug size={17} aria-hidden="true" />Aftengja þetta tæki</button>
+            {lykill !== OPID ? (
+              <>
+                <button type="button" onClick={deila}><Link2 size={17} aria-hidden="true" />Tengja annað tæki</button>
+                <button type="button" onClick={aftengja}><Unplug size={17} aria-hidden="true" />Aftengja þetta tæki</button>
+              </>
+            ) : null}
             <Link href="/kjarni"><ArrowLeft size={17} aria-hidden="true" />Kjarni</Link>
           </div>
         </aside>
@@ -236,10 +251,12 @@ export default function ApexcClient() {
           ) : null}
           <main className={s.innihald}>
             <Skjar key={verk!.id + flipi} />
-            <div className={`${s.rod} ${s.simafotur}`}>
-              <button type="button" className={s.takki} onClick={deila}><Link2 size={17} aria-hidden="true" />Tengja annað tæki</button>
-              <button type="button" className={`${s.takki} ${s.ber}`} onClick={aftengja}>Aftengja þetta tæki</button>
-            </div>
+            {lykill !== OPID ? (
+              <div className={`${s.rod} ${s.simafotur}`}>
+                <button type="button" className={s.takki} onClick={deila}><Link2 size={17} aria-hidden="true" />Tengja annað tæki</button>
+                <button type="button" className={`${s.takki} ${s.ber}`} onClick={aftengja}>Aftengja þetta tæki</button>
+              </div>
+            ) : null}
           </main>
         </div>
         <nav className={s.botn} aria-label="Flipar" style={{ gridTemplateColumns: `repeat(${flipar.length},1fr)` }}>

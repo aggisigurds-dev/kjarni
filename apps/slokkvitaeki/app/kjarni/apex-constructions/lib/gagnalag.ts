@@ -1,5 +1,6 @@
-// Gagnalagið: PostgREST og Storage með læsta hausnum x-apexc-key. Lykillinn kemur úr hlekknum (#k=…), býr í tækinu og er
-// hvergi skráður. Gagnagrunnurinn (apps/database/supabase/schemas/apexc.sql) skilar aðeins röðum sem lykillinn opnar.
+// Gagnalagið: PostgREST og Storage með hausnum x-apexc-key. Lykillinn kemur úr hlekknum (#k=…), býr í tækinu og er hvergi
+// skráður. Gagnagrunnurinn (apps/database/supabase/schemas/apexc.sql) skilar aðeins röðum skúffunnar sem lykillinn á.
+// Sé rofinn þar á (apexc_opnun) opnast síðan án lykils: þá er OPID í stað hans og enginn haus sendur.
 import { SUPABASE_KEY, SUPABASE_URL } from "../../../lib/supabase";
 import type { BoardObject } from "../../turbopaint/lib/board/types";
 import type { Husbreyting } from "../hus3d/gerdir";
@@ -8,6 +9,8 @@ import { magntaka, type Maeling } from "./magntaka";
 import { EFNI, LIDIR, UPPSKRIFTIR } from "./snidmat";
 
 export const LYKILL_MYNSTUR = /^[A-Za-z0-9_-]{32,128}$/;
+/** Í stað lykils þegar síðan opnast án hans. Of stutt til að geta verið lykill. */
+export const OPID = "opid";
 export type LidurRod = Lidur & { verk_id: string };
 export type SkjalRod = Skjal & { verk_id: string };
 /** Verð með sögu: eldri verð sömu vöru, nýjast síðast. */
@@ -27,7 +30,7 @@ export type Allt = { [T in Tafla]: Toflur[T][] };
 const RODUN: Record<Tafla, string> = { verk: "stofnad.desc", lidir: "radnr", uppskriftir: "heiti", efni: "flokkur,heiti", birgjar: "heiti", verd: "efni_id,id", skjol: "radnr,heiti" };
 
 function hausar(lykill: string, a: Record<string, string> = {}): Record<string, string> {
-  return { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, "x-apexc-key": lykill, ...a };
+  return { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}`, ...(lykill === OPID ? {} : { "x-apexc-key": lykill }), ...a };
 }
 /** Kallar, bíður mest `sek` og skilar JSON-svarinu. Villan segir á íslensku hvað brást. */
 async function kalla<R>(hvad: string, slod: string, init: RequestInit = {}, sek = 15): Promise<R> {
@@ -76,12 +79,18 @@ export async function baeta<T extends Tafla>(lykill: string, t: T, rodir: Partia
 
 /* ── Skjöl ─────────────────────────────────────────────────────────────────────────────────────────────────────────── */
 
+/** Skúffan sem opnast án lykils, eða null þegar lykil þarf. */
+export const opinSkuffa = () => kalla<string | null>("Gat ekki opnað", "/rest/v1/rpc/apexc_skuffa", { headers: hausar(OPID) });
 const moppur = new Map<string, Promise<string>>();
 export function skuffa(lykill: string): Promise<string> {
   let m = moppur.get(lykill);
   if (!m) {
-    m = crypto.subtle.digest("SHA-256", new TextEncoder().encode(lykill)).then((b) => Array.from(new Uint8Array(b), (x) => x.toString(16).padStart(2, "0")).join(""));
+    m = lykill === OPID ? opinSkuffa().then((s) => {
+      if (!s) throw new Error("Síðan er læst. Opnaðu hana með hlekknum");
+      return s;
+    }) : crypto.subtle.digest("SHA-256", new TextEncoder().encode(lykill)).then((b) => Array.from(new Uint8Array(b), (x) => x.toString(16).padStart(2, "0")).join(""));
     moppur.set(lykill, m);
+    m.catch(() => moppur.delete(lykill));
   }
   return m;
 }
