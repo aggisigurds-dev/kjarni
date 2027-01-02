@@ -68,8 +68,8 @@ hvert þeirra: `references/forrit-skodud.md`. Lestu þá skrá áður en þú le
    önnur lota er að teikna. Lægsti forgangur virkar ekki á fullri vél: þá fær keyrslan engan tíma. Fækkaðu þráðum í staðinn.
 6. **Svarið:** húsið og stóru hlutirnir eru í réttum málum; gardínur, skál, vasi og plantan eru skraut og útsýnið er tilbúið.
 
-**Tími og gildrur:** lokamynd í 1120 px (`--sm 28 --thr 2`) tekur um 9 mínútur á fullri vél. Ein mynd í hverri keyrslu, svo stöðvun kosti aðeins þá mynd.
+**Tími og gildrur:** lokamynd í 1120 px (`--sm 28 --thr 2`) tekur um 9 mínútur á fullri vél. Lokamyndir ein í hverri keyrslu (prufur mega vera saman), svo stöðvun kosti aðeins þá mynd.
 Ekki ræsa þróunarþjón á meðan, hann étur minnið og vörnin stöðvar teikninguna. Tveir hlutir sem deila sama fleti verða svartir (skriftan færir þá um brot úr
-millimetra), og ljósbrúnt tau í sól verður appelsínugult nema liturinn sé dempaður. Ljós litur í appinu er því ekki sami kóði og hér.
+millimetra; komi blettur aftur lentu tveir á sama skrefi, breyttu þá `nr % 7` í `raun.py`), og ljósbrúnt tau í sól verður appelsínugult nema liturinn sé dempaður. Ljós litur í appinu er því ekki sami kóði og hér.
 
 Það sem gerði muninn: birta inn um gluggana frá himni, örlítið ávalar brúnir á öllu, og gljái sem er ólíkur á háglans, gleri, taui og við.
