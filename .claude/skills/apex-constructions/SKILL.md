@@ -70,13 +70,14 @@ Fyrri verð fara sjálfkrafa í `saga`. Lestu röðina aftur á eftir.
 ## Lykillinn
 - **Rofinn** `apexc_opnun` ræður hvort síðan opnast án hlekks. Snertu hann aðeins að ósk Agnars og lestu stöðuna fyrst: `select fra from apexc_opnun;`
   (röð = opnast beint, tómt = hlekkinn þarf).
-  Læsa: `delete from apexc_opnun;` Opna: `insert into apexc_opnun (skuffa) select distinct rod->>'skuffa' from innri.apexc_afrit_20270102;`
+  Læsa: `delete from apexc_opnun;` Opna: taktu fyrst nýtt afrit og svo skúffuna úr því:
+  `insert into apexc_opnun (skuffa) select distinct rod->>'skuffa' from innri.apexc_afrit_<dagsetning>;`
   Engin birting fylgir. Tæki sem áttu lykilinn muna hann áfram þegar læst er. Full læsing er ný lykilskipti með skjölunum færðum, sjá hér neðar.
-- **Afrit:** `innri.apexc_afrit_20270102` geymir allar raðir taflnanna sjö 02.01.2027 (`tafla, id, rod`). Taktu nýtt áður en rofanum er breytt, og
-  berðu saman við það þegar læst er.
-- Agnar tengir tæki með hlekknum sínum: „Tengja annað tæki“ afritar hann. Sá sem fær hlekkinn sér öll verð.
+- **Afrit** geyma allar raðir taflnanna sjö (`tafla, id, rod`), eitt fyrir hvert skipti sem rofanum er breytt. Það fyrsta er
+  `innri.apexc_afrit_20270102`. Berðu saman við nýjasta afritið þegar læst er.
+- Þegar læst er tengir Agnar tæki með hlekknum sínum: „Tengja annað tæki“ afritar hann (takkinn sést aðeins í tæki sem á lykil). Sá sem fær hlekkinn sér öll verð.
 - Týnist hann eða leki: nýr lykill úr `crypto.randomBytes(24)`, svo í **einni færslu** `set constraints all deferred;` og `skuffa` uppfærð í
-  öllum sjö töflunum. Skjölin eru **færð** í möppu nýja lykilsins, svo engin eintök standi eftir í þeirri gömlu. Hlekkurinn fer einu sinni til Agnars í spjalli og hvergi annað.
+  öllum sjö töflunum og í `apexc_opnun` sé röð þar. Skjölin eru **færð** í möppu nýja lykilsins, svo engin eintök standi eftir í þeirri gömlu. Hlekkurinn fer einu sinni til Agnars í spjalli og hvergi annað.
 
 ## Þegar kóðanum er breytt
 ```

@@ -47,7 +47,11 @@ export default function ApexcClient() {
   const [dagur, setDagur] = useState(iDag);
   const bodTimi = useRef<ReturnType<typeof setTimeout>>(undefined);
   const geymir = useMemo(() => new Geymir({
-    saekja: () => saekjaAllt(lykill!),
+    saekja: async () => {
+      const a = await saekjaAllt(lykill!);
+      if (lykill === OPID && !a.verk.length && !(await opinSkuffa())) setLykill(null); // læst á meðan síðan stóð opin
+      return a;
+    },
     breyta: (t, id, b) => breytaRod(lykill!, t, id, b),
     baeta: async (t, rod) => (await baetaRod(lykill!, t, [rod]))[0],
   }), [lykill]);
@@ -63,17 +67,19 @@ export default function ApexcClient() {
   const tengjast = useCallback((k: string) => {
     try { localStorage.setItem(GEYMSLA, k); } catch { /* lokuð geymsla */ }
     setVillubod(null);
+    setOpnunarvilla("");
     setLykill(k);
   }, []);
-  /** Opin síða þarf engan lykil. Annars ræður lykill tækisins, og án hans er beðið um hlekkinn. */
+  /** Lykill tækisins ræður. Án hans er spurt hvort síðan sé opin, og sé hún það ekki er beðið um hlekkinn. */
   const opna = useCallback(async () => {
     const k = lesaLykil();
     setOpnunarvilla("");
+    if (k) return setLykill(k);
     try {
       const opin = await opinSkuffa();
-      setLykill((x) => x ?? (opin ? OPID : k));
+      setLykill((x) => x ?? (opin ? OPID : null));
     } catch (e) {
-      if (k) setLykill((x) => x ?? k); else setOpnunarvilla((e as Error).message);
+      setOpnunarvilla((e as Error).message);
     }
   }, []);
   /** Boð um vistun sem brást standa þar til sama röð vistast eða þeim er lokað. */
@@ -102,6 +108,13 @@ export default function ApexcClient() {
     window.addEventListener("hashchange", nyrHlekkur);
     return () => { window.removeEventListener("popstate", til); window.removeEventListener("hashchange", nyrHlekkur); };
   }, [tengjast, opna]);
+
+  useEffect(() => {
+    if (lykill !== null) return;
+    const fram = () => { if (!document.hidden) void opna(); }; // síðan gæti hafa verið opnuð síðan síðast
+    document.addEventListener("visibilitychange", fram);
+    return () => document.removeEventListener("visibilitychange", fram);
+  }, [lykill, opna]);
 
   useEffect(() => {
     if (!lykill) return;
@@ -172,10 +185,11 @@ export default function ApexcClient() {
     }
   };
   const aftengja = () => {
-    if (!window.confirm("Aftengja þetta tæki? Þú þarft hlekkinn til að opna aftur.")) return;
+    if (!window.confirm("Aftengja þetta tæki? Sé síðan læst þarftu hlekkinn til að opna aftur.")) return;
     try { localStorage.removeItem(GEYMSLA); } catch { /* lokuð geymsla */ }
     setVillubod(null);
-    setLykill(null);
+    setLykill(undefined);
+    void opna();
   };
 
   if (!samhengi || nytt) {
@@ -188,11 +202,15 @@ export default function ApexcClient() {
           {lykill === null ? (
             <Tengja tengt={tengjast} />
           ) : allt && lykill && (nytt || !verk) ? (
-            <NyttVerk lykill={lykill} fyrsta={!verk} haetta={() => setNytt(false)} stofnad={async (id) => { await geymir.saekja(); setNytt(false); veljaVerk(id); }} />
+            <>
+              <NyttVerk lykill={lykill} fyrsta={!verk} haetta={() => setNytt(false)} stofnad={async (id) => { await geymir.saekja(); setNytt(false); veljaVerk(id); }} />
+              {!verk && lykill !== OPID ? <button type="button" className={`${s.takki} ${s.ber}`} onClick={aftengja}>Aftengja þetta tæki</button> : null}
+            </>
           ) : villa || opnunarvilla ? (
             <>
               <p role="alert">{villa || opnunarvilla}</p>
               <button type="button" className={s.takki} onClick={() => void (lykill ? geymir.saekja() : opna())}>Reyna aftur</button>
+              {lykill ? null : <Tengja tengt={tengjast} />}
             </>
           ) : (
             <p className={s.mjukt} role="status">Sæki gögnin …</p>

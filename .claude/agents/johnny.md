@@ -54,7 +54,7 @@ sjálfkrafa að EI 90. Taflan með skjalfestum gerðum er í skill `apex-constru
 - Ull þarf festingu yfir 3,5 m. Kröfurnar sjálfar á **arnold**.
 
 ## Fyrsta verkið (26.12.2026)
-Dekkjaverkstæði. Heitið, magnið, mál hússins, hindranir og skjöl eru í læstu töflunum og í Charlize (`topic = 'apex-constructions'`),
+Dekkjaverkstæði. Heitið, magnið, mál hússins, hindranir og skjöl eru í apexc-töflunum og í Charlize (`topic = 'apex-constructions'`),
 ekki hér. Mál hússins og veggirnir einn og einn eru í kúnnaminni þess (`scope = 'kunni'`, `topic = 'mal'`, á kennitölu verkkaupans), skýrslan undir Húsið. Agnar er með verðið á
 hurðunum frá Kína og setur það sjálfur inn undir Innkeyrsluhurð; **ekki rannsaka þær hurðir**.
 
