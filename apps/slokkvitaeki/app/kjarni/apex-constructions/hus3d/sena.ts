@@ -262,7 +262,7 @@ export class Sena {
   private adlaga(s: { g: Three; h: Hlutur }) {
     const ofan = this.hamur === "ofan", uppi = ofan && (VORUR[s.h.t].hangir ?? 0) > 1;
     s.g.scale.y = ofan ? Math.min(1, LAGT / this.haedVoru(s.h)) : 1;
-    s.g.traverse((o: Three) => { if (o.isMesh) { o.material = this.v.efni[uppi ? "gler" : (o.userData.efni as Efni)]; o.castShadow = !o.material.transparent; } });
+    s.g.traverse((o: Three) => { if (o.isMesh) { o.visible = o.userData.efni !== "loftstong" || this.hamur === "inni"; o.material = this.v.efni[uppi ? "gler" : (o.userData.efni as Efni)]; o.castShadow = !o.material.transparent; } });
   }
   velja(id: string | null) { this.valid = id; this.ramma(); this.teikna(); }
   private ramma() {
@@ -276,7 +276,9 @@ export class Sena {
   }
   /** Leggur hlut að veggjum og öðrum hlutum í kring. */
   leggja(h: Hlutur, id: string | null): Hlutur {
-    const adrir = [...this.smidad].filter(([i]) => i !== id).map(([, s]) => stadarkassi(s.h, VORUR[s.h.t]));
+    const bil = (x: Hlutur) => [VORUR[x.t].hangir ?? 0, this.haedVoru(x)], [a, b] = bil(h);
+    // Efri skápur leggst ekki að bekknum undir sér, aðeins að því sem er í sömu hæð.
+    const adrir = [...this.smidad].filter(([i, s]) => { const [c, d] = bil(s.h); return i !== id && c < b && d > a; }).map(([, s]) => stadarkassi(s.h, VORUR[s.h.t]));
     return leggjaAd(h, VORUR[h.t], [...this.butar, ...adrir]);
   }
   /** Staður innan hússins og svalanna, svo hlutur týnist ekki langt úti. */
@@ -354,13 +356,14 @@ export class Sena {
     return [lina(p, q, 0.022), ...[p, q].map((x) => lina(x.clone().sub(thver), x.clone().add(thver), 0.022))];
   }
   private maelipunktur(e: PointerEvent) {
-    const { T } = this, h = this.hitti(e, [this.veggir, this.innbu, this.fast]).find((x) => x.object.isMesh && x.object.userData.efni !== "gler");
+    if (this.punktar.length === 2) return; // beðið er eftir rétta málinu: snerting má ekki henda því sem er slegið inn
+    const { T } = this, h = this.hitti(e, [this.veggir, this.innbu, this.fast]).find((x) => x.object.isMesh && x.object.userData.efni !== "gler" && x.object.material !== this.v.efni.gler);
     if (!h) return;
-    if (this.punktar.length === 2) this.hreinsaMaelingu();
     // Punkturinn grípur í næstu brún: innan um 16 px með mús og 26 px með fingri, en aldrei lengra en 25 cm.
     const metrar = (2 * h.distance * Math.tan((this.auga.fov * Math.PI) / 360)) / (this.strigi.clientHeight || 1), fyrri = this.punktar[0]?.toArray() as Rumpunktur | undefined;
     const hlutir = this.innbu.visible ? [...this.smidad.values()].map((s) => stadarkassi(s.h, { ...VORUR[s.h.t], umgjord: undefined })) : [];
     let stadur = gripa(h.point.toArray(), kantar(veggirNu(this.hus!, this.utgafa, this.val), hlutir), Math.min(0.25, metrar * (e.pointerType === "mouse" ? 16 : 26)));
+    if (fyrri && this.hamur === "ofan") stadur[1] = fyrri[1]; // háir hlutir eru lækkaðir ofan frá, svo hæðin segir ekkert þar
     if (fyrri) stadur = retta(fyrri, stadur);
     if (fyrri && bilMilli(fyrri, stadur) < 0.01) return; // sami staður tvisvar
     this.punktar.push(new T.Vector3(...stadur));
@@ -446,7 +449,7 @@ export class Sena {
     if (!q) return;
     const [x, , z] = [0, 1, 2].map((i) => (q.a[i] + q.b[i]) / 2);
     this.hreyfd = true;
-    this.fljuga({ ...this.syn, x, y: 0, z, fjarl: Math.max(4, q.m * 2.4) / Math.min(1, this.hlutfall()) });
+    this.fljuga({ ...(this.mark ?? this.syn), x, y: 0, z, fjarl: Math.max(4, q.m * 2.4) / Math.min(1, this.hlutfall()) });
   }
   private hlutfall() { return (this.strigi.clientWidth || 1) / (this.strigi.clientHeight || 1); }
   /** Allt húsið með svölum í mynd, séð frá horninu eða beint ofan frá. */
@@ -552,9 +555,22 @@ export class Sena {
     return this.geisli(e).intersectObjects(listi, true).filter((h: Three) => h.object.isMesh && sest(h.object));
   }
   private hlutur(e: PointerEvent): string | null {
-    let o = this.hitti(e, [this.innbu, this.veggir])[0]?.object;
-    while (o && !o.userData.id) o = o.parent;
-    return o?.userData.id ?? null;
+    const idar = this.hlutirUndir(e);
+    if (this.hamur !== "ofan" || idar.length < 2) return idar[0] ?? null;
+    // Ofan frá er efri skápur glær: fyrst er það sem stendur á gólfinu valið, og næsta snerting á sama stað tekur þann efri.
+    const uppi = (id: string) => (VORUR[this.smidad.get(id)!.h.t].hangir ?? 0) > 1, rod = [...idar.filter((i) => !uppi(i)).slice(0, 1), ...idar.filter(uppi)];
+    return rod[(rod.indexOf(this.valid ?? "") + 1) % rod.length];
+  }
+  /** Hlutirnir undir fingrinum, næsti fyrst, þar til veggur skyggir á. */
+  private hlutirUndir(e: PointerEvent): string[] {
+    const ut: string[] = [];
+    for (const h of this.hitti(e, [this.innbu, this.veggir])) {
+      let o = h.object;
+      while (o && !o.userData.id) o = o.parent;
+      if (!o) break;
+      if (!ut.includes(o.userData.id)) ut.push(o.userData.id);
+    }
+    return ut;
   }
   private aGolfi(e: PointerEvent): Punktur | null {
     const { T } = this, p = this.geisli(e).ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), 0), new T.Vector3());
@@ -598,14 +614,16 @@ export class Sena {
     if (this.fingur.size > 1) { if (this.snerting) this.snerting.hreyft = true; this.haettaDragi(); return; }
     this.ljukaFlugi();
     this.snerting = { x0: e.clientX, y0: e.clientY, hreyft: false, takki: e.button, skift: e.shiftKey };
-    if (!this.valid || this.maelir || this.hamur === "inni" || e.button || this.hlutur(e) !== this.valid) return;
+    if (!this.valid || this.maelir || this.hamur === "inni" || e.button) return;
+    const undir = this.hlutirUndir(e);
+    if (!(this.hamur === "ofan" ? undir : undir.slice(0, 1)).includes(this.valid)) return;
     const p = this.aGolfi(e), s = this.smidad.get(this.valid);
     if (p && s) this.drag = { id: this.valid, dx: s.h.x - p[0], dz: s.h.z - p[1], h: s.h, fyrir: s.h };
   }
   private haettaDragi() {
     if (!this.drag) return;
     const s = this.smidad.get(this.drag.id);
-    if (s) { s.h = this.drag.fyrir; this.stadsetja(s); }
+    if (s) { s.h = { ...s.h, x: this.drag.fyrir.x, z: this.drag.fyrir.z }; this.stadsetja(s); }
     this.drag = null;
     this.bod.dregid(null);
     this.ramma();
@@ -630,7 +648,7 @@ export class Sena {
       if (!p || !s) return;
       const rada = (n: number) => Math.round(n * 50) / 50;
       const [x, z] = this.innan(rada(p[0] + this.drag.dx), rada(p[1] + this.drag.dz));
-      s.h = this.drag.h = this.leggja({ ...this.drag.fyrir, x, z }, this.drag.id);
+      s.h = this.drag.h = this.leggja({ ...s.h, x, z }, this.drag.id);
       this.stadsetja(s);
       this.bod.dregid(s.h);
       this.ramma();
@@ -652,8 +670,7 @@ export class Sena {
       if (e.type !== "pointerup") return this.haettaDragi();
       this.drag = null;
       this.bod.dregid(null);
-      if (sn?.hreyft) this.bod.faerdur(d.id, d.h);
-      return;
+      if (sn?.hreyft) return this.bod.faerdur(d.id, d.h);
     }
     if (!sn || sn.hreyft || e.type !== "pointerup" || sn.takki) return;
     if (this.maelir) return this.maelipunktur(e);

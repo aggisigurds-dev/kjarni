@@ -109,7 +109,7 @@ test("mælipunktur grípur í brún og málið réttist eftir veggnum", () => {
   nalaegt(bilMilli([0, 0.5, 0], retta([0, 0.5, 0], [3, 0.5, 4])), 5); // á ská helst á ská
 });
 test("slegin mál: sentimetrar, og metrar þegar komma er í lágri tölu", () => {
-  for (const [t, m] of [["84", 0.84], ["84,5", 0.845], ["1,25", 1.25], ["1.25", 1.25], ["2,4 m", 2.4], ["3m", 3], ["300", 3], [" 45 cm ", 0.45], ["455 mm", 0.455]] as const) assert.equal(lesaMal(t), m, t);
+  for (const [t, m] of [["84", 0.84], ["84,5", 0.845], ["1,25", 1.25], ["1.25", 1.25], ["2,4 m", 2.4], ["8,7", 0.087], ["9,5", 0.095], ["3m", 3], ["300", 3], [" 45 cm ", 0.45], ["455 mm", 0.455]] as const) assert.equal(lesaMal(t), m, t);
   for (const t of ["", "abc", "-5", "0", "9999", "1,2,3"]) assert.equal(lesaMal(t), null, t);
 });
 test("vegglengd sem er slegin inn: fasti endinn stendur, og ógild lengd víkur", () => {

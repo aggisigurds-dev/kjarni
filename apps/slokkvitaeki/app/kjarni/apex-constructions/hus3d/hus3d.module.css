@@ -34,7 +34,7 @@
 .reitir{display:flex;flex-wrap:wrap;gap:8px 12px}.reitir:empty{display:none}
 .malreitur{display:grid;gap:2px;font-size:14px;color:var(--mjukt)}
 .malreitur>span:last-child{display:flex;align-items:center;gap:5px;color:var(--mjukt)}
-.malreitur input{width:74px;min-height:42px;padding:0 9px;border:1px solid #8ea3c0;border-radius:9px;background:#fff;color:#0b2146;font-size:16px;font-weight:650;font-variant-numeric:tabular-nums}
+.malreitur.malreitur input[inputmode]{width:74px;min-height:42px;padding:0 9px;border:1px solid #8ea3c0;border-radius:9px;background:#fff;color:#0b2146;font-size:16px;font-weight:650;font-variant-numeric:tabular-nums}
 .malreitur input[aria-invalid=true]{border-color:#b3261e;box-shadow:0 0 0 1px #b3261e}
 .breidur{flex:1 1 170px}.breidur input{width:100%;font-weight:500}
 .malbyrjun{display:grid;gap:10px;justify-items:start;padding:14px 16px;border-bottom:1px solid var(--lina)}.malbyrjun p{color:var(--mjukt)}.malbyrjun button{display:inline-flex;align-items:center;gap:7px}
@@ -79,12 +79,12 @@
  .grind{grid-template-columns:minmax(0,1fr);gap:12px}
  .svid{position:relative;top:0;height:min(62dvh,560px);min-height:380px}
  .spjald{min-height:0}
- .efri{left:8px;right:8px;top:8px;gap:6px}.nedri{left:8px;right:60px;bottom:8px}.nedri:has(.valinn){right:8px}.tol{gap:6px}
+ .efri{left:8px;right:8px;top:8px;gap:6px}.nedri{left:8px;right:60px;bottom:8px}.tol{gap:6px}
  .rofi button{padding:0 10px;font-size:14px}.tol button{padding:0 10px;font-size:14px}
  .herb{font-size:12.5px;padding:2px 7px}.herb small{display:none}.mal{font-size:12px;padding:0 4px}
  .attaviti{display:none}.adhverfing{right:8px;bottom:8px}
  .visbending{font-size:14px}.valinn{width:100%}
- .valinn{gap:7px;padding:9px 11px}.valinn span{font-size:13.5px}
+ .valinn{gap:7px;padding:9px 11px}.valinn span{font-size:13.5px}.valinn[role=group] .hnappar{order:1}.valinn[role=group] .reitir{order:2}
  .hnappar{flex-wrap:nowrap}.hnappar button{padding:0 11px;font-size:14.5px}.hnappar button:not([aria-label])>svg{display:none}
 }
 @media(max-width:389px){.hnappar{flex-wrap:wrap}}

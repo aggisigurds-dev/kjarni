@@ -169,11 +169,11 @@ export function retta(a: Rumpunktur, b: Rumpunktur): Rumpunktur {
 }
 export const bilMilli = (a: Rumpunktur, b: Rumpunktur) => Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
 export const erMal = (q: Eigidmal) => tolur(q?.a, 3) && tolur(q?.b, 3) && Number.isFinite(q.m);
-/** Slegið mál í metrum. Talan er í sentimetrum, en „1,25", „2.4 m" og annað undir 10 með kommu er lesið sem metrar. */
+/** Slegið mál í metrum. Talan er í sentimetrum. Metrar eru „2,4 m", og „1,25" með tveimur aukastöfum undir 10: reitirnir sýna aldrei nema einn, svo „8,7" eru alltaf sentimetrar. */
 export function lesaMal(t: string): number | null {
   const q = t.trim().toLowerCase().replace(",", ".").match(/^(\d+(?:\.\d+)?|\.\d+)\s*(mm|cm|m)?$/);
   if (!q) return null;
-  const n = Number(q[1]), eining = q[2] ?? (q[1].includes(".") && n < 10 ? "m" : "cm"), m = n / { mm: 1000, cm: 100, m: 1 }[eining as "mm" | "cm" | "m"];
+  const n = Number(q[1]), eining = q[2] ?? (/\.\d{2,}$/.test(q[1]) && n < 10 ? "m" : "cm"), m = n / { mm: 1000, cm: 100, m: 1 }[eining as "mm" | "cm" | "m"];
   return m >= 0.005 && m <= 30 ? Math.round(m * 10000) / 10000 : null;
 }
 /** Hluturinn eins og hann er vistaður: millimetrar og snúningur á bilinu 0 til 359. */

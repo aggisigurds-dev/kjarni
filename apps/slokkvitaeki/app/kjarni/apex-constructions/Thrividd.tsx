@@ -1,7 +1,7 @@
 "use client";
 
 import { Armchair, Check, Copy, Minus, Plus, RotateCw, Ruler, Trash2, Undo2, X } from "lucide-react";
-import { Component, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Component, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { saekjaThree } from "../turbopaint/lib/board/three-hleda";
 import type { Eigidmal, Hlutur, Husbreyting, Husgrunnur, Husstada, Osk, Rumpunktur, Utgafa } from "./hus3d/gerdir";
 import { andhverfa, bilMilli, bilTilHlida, breidd, dypt, erMal, faeraBil, flatarmal, innan, lesaMal, radad, snyrta, stadarkassi, valNu, veggirNu } from "./hus3d/rumfraedi";
@@ -10,6 +10,9 @@ import { VORUR } from "./hus3d/vorur";
 import { useApexc } from "./samhengi";
 import h3 from "./hus3d/hus3d.module.css";
 import s from "./apexc.module.css";
+
+const THRONGT = "(max-width:900px)"; // sama breidd og í hus3d.module.css
+const hlustaThrongt = (f: () => void) => { const m = matchMedia(THRONGT); m.addEventListener("change", f); return () => m.removeEventListener("change", f); };
 
 const HAMIR: [Hamur, string][] = [["yfirlit", "Yfirlit"], ["ofan", "Ofan frá"], ["inni", "Ganga inn"]];
 const FLIPAR3D = [["herbergi", "Herbergi"], ["rada", "Raða inn"], ["mal", "Mál"], ["oskir", "Óskir"]] as const;
@@ -36,6 +39,7 @@ function Husmynd() {
   const stada: Husstada = useMemo(() => verk.hus3d_stada ?? {}, [verk.hus3d_stada]);
   const strigi = useRef<HTMLCanvasElement>(null), merki = useRef<HTMLDivElement>(null), attaviti = useRef<HTMLDivElement>(null), svid = useRef<HTMLDivElement>(null), oskreitur = useRef<HTMLTextAreaElement>(null);
   const [sena, setSena] = useState<Sena | null>(null), [villa, setVilla] = useState("");
+  const throngt = useSyncExternalStore(hlustaThrongt, () => matchMedia(THRONGT).matches, () => false);
   const [hamur, setHamur] = useState<Hamur>("yfirlit"), [utgafa, setUtgafa] = useState<Utgafa>("idag");
   const [mal, setMal] = useState(false), [husgogn, setHusgogn] = useState(true), [maelir, setMaelir] = useState(false), [punktar, setPunktar] = useState(0), [maelt, setMaelt] = useState<{ a: Rumpunktur; b: Rumpunktur; m: number } | undefined>();
   const [valid, setValid] = useState<string | null>(null), [dregid, setDregid] = useState<Hlutur | null>(null);
@@ -188,6 +192,27 @@ function Husmynd() {
     document.getElementById(`h3f-${f}`)?.focus();
   };
 
+  // Í síma stendur spjaldið undir myndinni: ofan á henni huldi það hlutinn sem á að draga
+  const valinn = hlutur && vara ? (
+    <div className={h3.valinn} role="group" aria-label={`Valið: ${vara.heiti}`}>
+      <div>
+        <strong>{vara.heiti}</strong>
+        {vara.frjalst ? null : <span>{cm(breidd(hlutur, vara))} × {cm(dypt(hlutur, vara))} × {cm(vara.h)} cm</span>}
+      </div>
+      <div className={h3.reitir}>
+        {vara.teygja ? <Malreitur key={`b${valid}`} heiti="Breidd" min={0.05} max={8} m={breidd(hlutur, vara)} setja={(m) => staerd("b", m)} /> : null}
+        {vara.frjalst?.includes("d") ? <Malreitur key={`d${valid}`} heiti="Dýpt" min={0.05} max={8} m={dypt(hlutur, vara)} setja={(m) => staerd("d", m)} /> : null}
+        {vara.frjalst?.includes("h") ? <Malreitur key={`h${valid}`} heiti="Hæð" min={0.05} max={8} m={hlutur.h ?? vara.h - (vara.hangir ?? 0)} setja={(m) => staerd("h", m)} /> : null}
+        {bil?.map((q, i) => q ? <Malreitur key={`${i}${valid}`} heiti={`${i ? "Hægri" : "Vinstri"}: að ${q.ad === "op" ? "opi" : q.ad}`} m={q.m} setja={(m) => stilla((x) => faeraBil(x, vara, veggir, i as 0 | 1, m))} /> : null)}
+      </div>
+      <div className={h3.hnappar}>
+        <button type="button" onClick={snua}><RotateCw size={17} aria-hidden="true" />Snúa</button>
+        <button type="button" onClick={afrita}><Copy size={16} aria-hidden="true" />Afrita</button>
+        <button type="button" onClick={fjarlaegja}><Trash2 size={16} aria-hidden="true" />Taka út</button>
+        <button type="button" className={h3.buid} onClick={() => setValid(null)}><Check size={17} aria-hidden="true" />Búið</button>
+      </div>
+    </div>
+  ) : null;
   return (
     <div className={h3.grind}>
       <div className={`${s.kort} ${h3.svid}`} ref={svid}>
@@ -200,37 +225,20 @@ function Husmynd() {
         </div>
         <div className={h3.nedri}>
           {visbending && !hlutur && !maelt ? <p className={h3.visbending} role="status">{visbending}</p> : null}
-          {hlutur && vara ? (
-            <div className={h3.valinn} role="group" aria-label={`Valið: ${vara.heiti}`}>
-              <div>
-                <strong>{vara.heiti}</strong>
-                {vara.frjalst ? null : <span>{cm(breidd(hlutur, vara))} × {cm(dypt(hlutur, vara))} × {cm(vara.h)} cm</span>}
-              </div>
-              <div className={h3.reitir}>
-                {vara.teygja ? <Malreitur key={`b${valid}`} heiti="Breidd" m={breidd(hlutur, vara)} setja={(m) => staerd("b", m)} /> : null}
-                {vara.frjalst?.includes("d") ? <Malreitur key={`d${valid}`} heiti="Dýpt" m={dypt(hlutur, vara)} setja={(m) => staerd("d", m)} /> : null}
-                {vara.frjalst?.includes("h") ? <Malreitur key={`h${valid}`} heiti="Hæð" m={hlutur.h ?? vara.h - (vara.hangir ?? 0)} setja={(m) => staerd("h", m)} /> : null}
-                {bil?.map((q, i) => q ? <Malreitur key={`${i}${valid}`} heiti={`${i ? "Hægri" : "Vinstri"}: að ${q.ad === "op" ? "opi" : q.ad}`} m={q.m} setja={(m) => stilla((x) => faeraBil(x, vara, veggir, i as 0 | 1, m))} /> : null)}
-              </div>
-              <div className={h3.hnappar}>
-                <button type="button" onClick={snua}><RotateCw size={17} aria-hidden="true" />Snúa</button>
-                <button type="button" onClick={afrita}><Copy size={16} aria-hidden="true" />Afrita</button>
-                <button type="button" onClick={fjarlaegja}><Trash2 size={16} aria-hidden="true" />Taka út</button>
-                <button type="button" className={h3.buid} onClick={() => setValid(null)}><Check size={17} aria-hidden="true" />Búið</button>
-              </div>
-            </div>
-          ) : maelt ? <Nyttmal key={maelt.a.concat(maelt.b).join()} m={maelt.m} vista={vistaMal} haetta={() => sena?.hreinsaMaelingu()} /> : (
+          {hlutur && vara && !throngt ? valinn : maelt ? <Nyttmal key={maelt.a.concat(maelt.b).join()} m={maelt.m} vista={vistaMal} haetta={() => sena?.hreinsaMaelingu()} /> : (
             <div className={h3.tol} role="group" aria-label="Verkfæri">
               <button type="button" aria-pressed={mal} onClick={() => setMal(!mal)}>Sýna mál</button>
               <button type="button" aria-pressed={maelir} onClick={() => (maelir ? setMaelir(false) : byrjaAdMaela())}><Ruler size={17} aria-hidden="true" />Mæla</button>
-              <button type="button" aria-pressed={husgogn} onClick={() => setHusgogn(!husgogn)}><Armchair size={17} aria-hidden="true" />Húsgögn</button>
+              <button type="button" aria-pressed={husgogn} onClick={() => { setValid(null); setHusgogn(!husgogn); }}><Armchair size={17} aria-hidden="true" />Húsgögn</button>
               {saga.length ? <button type="button" onClick={afturkalla}><Undo2 size={17} aria-hidden="true" />Afturkalla</button> : null}
             </div>
           )}
         </div>
-        {hamur === "inni" || hlutur || maelt ? null : <div className={h3.adhverfing} role="group" aria-label="Stækkun"><button type="button" aria-label="Stækka" onClick={() => sena?.staekkaUmTakka(true)}><Plus size={19} aria-hidden="true" /></button><button type="button" aria-label="Minnka" onClick={() => sena?.staekkaUmTakka(false)}><Minus size={19} aria-hidden="true" /></button></div>}
+        {hamur === "inni" || (hlutur && !throngt) || maelt ? null : <div className={h3.adhverfing} role="group" aria-label="Stækkun"><button type="button" aria-label="Stækka" onClick={() => sena?.staekkaUmTakka(true)}><Plus size={19} aria-hidden="true" /></button><button type="button" aria-label="Minnka" onClick={() => sena?.staekkaUmTakka(false)}><Minus size={19} aria-hidden="true" /></button></div>}
         <div className={h3.attaviti} ref={attaviti} aria-hidden="true"><i /><span>N</span></div>
       </div>
+
+      {throngt ? valinn : null}
 
       <section className={`${s.kort} ${h3.spjald}`} aria-label="Herbergi, húsgögn og óskir">
         <div className={h3.flipar} role="tablist" onKeyDown={flettaFlipum}>

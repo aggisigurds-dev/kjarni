@@ -213,7 +213,7 @@ export const VORUR: Record<string, Vara> = {
   } },
   ljosasol: { heiti: "Gyllt geislaljós í loft", flokkur: "Stofa", b: 0.72, d: 0.72, h: 2.4, hangir: 1.66, gera: (s) => {
     const y = 2.02, n = 70;
-    s.kassi(0.012, 1.9, 0.012, 0, y, 0, "gull", { linur: false });
+    s.kassi(0.012, 1.9, 0.012, 0, y, 0, "loftstong", { linur: false });
     s.kassi(0.09, 0.09, 0.09, 0, y - 0.045, 0, "ljos", { kringlott: true });
     for (let i = 0; i < n; i++) { // geislarnir dreifast jafnt á kúlu
       const dy = 1 - (2 * (i + 0.5)) / n, r = Math.sqrt(1 - dy * dy), v = i * 2.39996, dx = r * Math.cos(v), dz = r * Math.sin(v), L = i % 2 ? 0.34 : 0.28, m = 0.03 + L / 2;
@@ -309,7 +309,7 @@ export const VORUR: Record<string, Vara> = {
     s.kassi(0.03, 1.1, 0.03, 0, 0.95, -d / 2 + 0.05, "stal");
     s.kassi(0.22, 0.02, 0.22, 0, 2, -d / 2 + 0.22, "stal", { kringlott: true });
   } },
-  sturtaGler: { heiti: "Sturta með gleri fyrir framan", flokkur: "Bað og þvottur", b: 1.7, d: 0.85, h: 2, teygja: true, ath: "Jafn breið og herbergið, glerið er 90 cm", gera: (s, b, h, d) => {
+  sturtaGler: { heiti: "Sturta með gleri fyrir framan", flokkur: "Bað og þvottur", b: 1.6, d: 0.85, h: 2, teygja: true, ath: "Glerið er 90 cm", gera: (s, b, h, d) => {
     const g = Math.min(0.9, b - 0.5);
     s.kassi(0.07, 0.008, d - 0.1, b / 2 - 0.08, 0.004, 0, "krom"); // niðurfallsrenna
     s.kassi(0.02, 0.02, d, b / 2 - g + 0.02, h - 0.04, 0, "krom");
