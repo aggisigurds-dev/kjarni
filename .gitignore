@@ -29,5 +29,10 @@ playwright/.auth/
 # Legacy ascii/one CLI ignore file
 .oneignore
 
+# Raunsæ mynd af heimili (skill innretta-3d): málin og myndirnar fara aldrei í repó
+hus.json
+uppsetning.json
+.claude/skills/innretta-3d/scripts/ut/
+
 # Turbo cache
 .turbo/

@@ -44,13 +44,23 @@ Agentinn **Johnny** (`.claude/agents/johnny.md`) á verkið og reglurnar. Lestu 
 - Ullin og hæðin ráða jafn miklu og plöturnar. Spurðu um hvort tveggja áður en þú berð saman verð.
 
 ## Húsið í þrívídd
+Að innrétta hús, smíða húsgagn eftir mynd og gera raunsæja mynd er skill **`innretta-3d`**. Hér er aðeins það sem snýr að gögnunum.
 Flipinn „Þrívídd“ birtist í verki sem á teiknað hús. Þar er húsið skoðað, mælt, húsgögnum og IKEA-skápum raðað inn og óskir skráðar á herbergi.
 - **Húsið** er í `apexc_verk.hus3d` (gerðin `Husgrunnur` í `hus3d/gerdir.ts`): metrar, x til hægri og z niður á teikningunni, núll í efra vinstra
   ytra horni. Skrifað með SQL af teikningum hússins. **Það fer aldrei í repóið**, heldur ekki í próf.
 - **Það sem notandinn raðar, óskar og velur** er í `hus3d_stada`. Skrifaðu aldrei yfir það; lestu óskirnar þaðan.
 - Berðu m² hvers herbergis saman við tölurnar á teikningunni áður en húsið fer inn. Stangist heimildir á fer hvort tveggja í `valkostir` og notandinn velur.
 - Málið upp í þaksperru er ekki lofthæð. Lestu sniðið að loftaplötunni.
+- **Hökin** (fermetrar, lengdir, húsgögn, háir veggir, nöfn) vistast í `hus3d_stada.val` sem `syna.…`. Sjálfgefið gildi er tekið út, ekki skrifað.
+- **Leiðrétt lengd** fer í `hus3d_stada.mal` og stendur óbreytt, en færir ekki vegg. Aðeins veggur sem á `lengd` í `valkostir` færist. Þegar Agnar
+  hefur leiðrétt nokkrar lengdir: lestu `mal`, færðu veggina í `hus3d` og segðu honum hvað breyttist. Gamla málið
+  situr þá eftir á gamla staðnum og lotan snertir ekki `hus3d_stada`: biddu hann að taka leiðréttinguna út í flipanum „Mál“.
 - Ný vara í `hus3d/vorur.ts`: mál af vörusíðu framleiðanda, aldrei verð.
+
+## Myndir og skjöl á „Húsið“
+Skjal er röð í `apexc_skjol` og skrá í lokuðu geymslunni `apexc`. Heiti með „ · “ flokkast sjálft: „Þrívídd · Eldhúsið“ fer í flokkinn Þrívídd.
+Myndir sjást í myndasafninu, PDF í listanum „Skjöl“. Kaupsamningur, myndir af fólki og annað persónulegt fer ekki inn. Blað af öðru húsi í sömu lengju
+er merkt með sínu númeri.
 
 ## Gögnin beint
 Með Supabase-tólinu, alltaf bundið við skúffu verksins:
@@ -65,7 +75,7 @@ Fyrri verð fara sjálfkrafa í `saga`. Lestu röðina aftur á eftir.
 ## Þegar kóðanum er breytt
 ```
 cd apps/slokkvitaeki
-npx tsx --test app/kjarni/apex-constructions/lib/*.test.ts
+npx tsx --test app/kjarni/apex-constructions/lib/*.test.ts app/kjarni/apex-constructions/hus3d/*.test.ts
 ```
 Prófin nota tilbúið hús og tilbúin verð. Skoðaðu svo síðuna í 390 px og á tölvu. Prófaðu skrif í eigin prufuskúffu (hvaða 32+ stafa
 lykill sem er opnar nýja, tóma skúffu) og hreinsaðu hana á eftir; aldrei í skúffu Agnars.
