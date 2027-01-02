@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Husgrunnur, Husstada } from "./gerdir";
-import { andhverfa, bilMilli, bilTilHlida, erHus, faeraBil, flatarmal, gripa, kantar, leggjaAd, lesaMal, midja, radad, retta, sameina, snyrta, stadarkassi, valNu, veggbutar, veggirNu } from "./rumfraedi";
+import { andhverfa, bilMilli, bilTilHlida, erHus, faeraBil, flatarmal, gripa, kantar, leggjaAd, lesaMal, malHussins, midja, radad, retta, samaLina, sameina, snyrta, stadarkassi, valNu, veggbutar, veggirNu } from "./rumfraedi";
 import { VORUR } from "./vorur";
 
 const HUS: Husgrunnur = {
@@ -133,4 +133,25 @@ test("vöruskráin: stærðir eru raunhæfar og flokkur á öllu", () => {
     assert.ok(v.b > 0.2 && v.b <= 4 && v.d >= 0.1 && v.d <= 2.6 && v.h > 0.2 && v.h <= 2.6, t);
     assert.ok(v.heiti && v.flokkur, t);
   }
+});
+test("lengdir hússins: hver málsett lína, gluggi, op og veggur sem má lengja kemur einu sinni", () => {
+  const hus: Husgrunnur = {
+    ...HUS, mallinur: [[0.2, 1, 2.9, 1], [1, 0.2, 1, 3.8]],
+    veggir: [...HUS.veggir, { r: [3, 2, 5, 2.1], op: [{ t: "op", a: 3.5, b: 4.5, n: 0, e: 2.1 }], lengd: { val: "lengja", endi: "b" } } as Husgrunnur["veggir"][number]],
+    valkostir: [...HUS.valkostir!, { id: "lengja", heiti: "Veggurinn", kostir: [], lengd: { min: 1, max: 3, sjalf: 2 } }],
+  };
+  const l = malHussins(hus, hus.veggir), fa = (t: string) => l.filter((q) => q.tegund === t);
+  assert.deepEqual(fa("lengd").map((q) => [q.heiti, Math.round(q.m * 100)]), [["A, breidd", 270], ["A, lengd", 360]]);
+  assert.deepEqual(fa("gluggi").map((q) => [q.heiti, q.m]), [["Gluggi, A", 1]]);
+  assert.deepEqual(fa("op").map((q) => q.m), [1]);
+  assert.deepEqual(fa("veggur").map((q) => [q.heiti, q.m, q.val]), [["Veggurinn", 2, { id: "lengja", min: 1, max: 3 }]]);
+  // Strikið á myndinni er jafn langt og talan segir. Hurðir eru ekki með.
+  for (const q of l) nalaegt(bilMilli(q.a, q.b), q.m);
+  assert.equal(l.length, 5);
+});
+test("sama línan þekkist í báðar áttir, en ekki nálæg lína", () => {
+  const p = { a: [0, 0.03, 0] as [number, number, number], b: [2, 0.03, 0] as [number, number, number] };
+  assert.ok(samaLina(p, { a: [2, 1, 0.01], b: [0, 1, 0] }));
+  assert.ok(!samaLina(p, { a: [0, 0.03, 0.1], b: [2, 0.03, 0.1] }));
+  assert.ok(!samaLina(p, { a: [0, 0.03, 0], b: [2.5, 0.03, 0] }));
 });

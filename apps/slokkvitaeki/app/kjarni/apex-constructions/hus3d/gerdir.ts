@@ -110,6 +110,16 @@ export interface Eigidmal {
   texti?: string;
   skrad: string;
 }
+/** Lengd sem húsið sjálft segir til um: málsett lína, gluggi, op í innvegg eða veggur sem má lengja. */
+export interface Mallina {
+  a: Rumpunktur;
+  b: Rumpunktur;
+  m: number;
+  heiti: string;
+  tegund: "lengd" | "gluggi" | "op" | "veggur";
+  /** Valkosturinn sem ræður lengdinni. Sé hún leiðrétt færist veggurinn sjálfur. */
+  val?: { id: string; min: number; max: number };
+}
 export interface Husstada {
   innbu?: Record<string, Hlutur | { burt: true }>;
   oskir?: Record<string, Osk>;

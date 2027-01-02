@@ -1,11 +1,11 @@
 "use client";
 
-import { Armchair, Check, Copy, Minus, Plus, RotateCw, Ruler, Trash2, Undo2, X } from "lucide-react";
+import { Check, Copy, Layers, Minus, Plus, RotateCw, Ruler, Trash2, Undo2, X } from "lucide-react";
 import { Component, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { saekjaThree } from "../turbopaint/lib/board/three-hleda";
-import type { Eigidmal, Hlutur, Husbreyting, Husgrunnur, Husstada, Osk, Rumpunktur, Utgafa } from "./hus3d/gerdir";
-import { andhverfa, bilMilli, bilTilHlida, breidd, dypt, erMal, faeraBil, flatarmal, innan, lesaMal, radad, snyrta, stadarkassi, valNu, veggirNu } from "./hus3d/rumfraedi";
-import { Sena, type Hamur } from "./hus3d/sena";
+import type { Eigidmal, Hlutur, Husbreyting, Husgrunnur, Husstada, Osk, Utgafa } from "./hus3d/gerdir";
+import { andhverfa, bilMilli, bilTilHlida, breidd, dypt, erHus, erMal, faeraBil, flatarmal, innan, lesaMal, malHussins, radad, samaLina, snyrta, stadarkassi, valNu, veggirNu } from "./hus3d/rumfraedi";
+import { Sena, type Hamur, type Opidmal, type Synt } from "./hus3d/sena";
 import { VORUR } from "./hus3d/vorur";
 import { useApexc } from "./samhengi";
 import h3 from "./hus3d/hus3d.module.css";
@@ -17,6 +17,9 @@ const hlustaThrongt = (f: () => void) => { const m = matchMedia(THRONGT); m.addE
 const HAMIR: [Hamur, string][] = [["yfirlit", "Yfirlit"], ["ofan", "Ofan frá"], ["inni", "Ganga inn"]];
 const FLIPAR3D = [["herbergi", "Herbergi"], ["rada", "Raða inn"], ["mal", "Mál"], ["oskir", "Óskir"]] as const;
 const ALLT_HUSID = "annad";
+/** Hökin sem ráða því hvað sést. Þau geymast með verkinu, svo þau standi eins í öllum tækjum. */
+const SYNT: [keyof Synt, string][] = [["m2", "Fermetrar"], ["mal", "Lengdir"], ["husgogn", "Húsgögn"], ["hair", "Háir veggir"], ["nofn", "Nöfn"]];
+const SJALFGEFID: Synt = { nofn: true, m2: true, mal: false, husgogn: true, hair: false };
 const cm = (n: number) => Math.round(n * 100);
 /** Sentimetrar með einum aukastaf þegar hann skiptir máli: 84 eða 84,5. */
 const cmTexti = (n: number) => String(Math.round(n * 1000) / 10).replace(".", ",");
@@ -30,7 +33,17 @@ class Villumork extends Component<{ children: ReactNode }, { fell: boolean }> {
   static getDerivedStateFromError() { return { fell: true }; }
   render() { return this.state.fell ? <p className={`${s.kort} ${s.kortEfni}`} role="alert">Þrívíddin af þessu húsi opnaðist ekki. Hinir fliparnir virka áfram.</p> : this.props.children; }
 }
-export default function Thrividd() { return <Villumork><Husmynd /></Villumork>; }
+export default function Thrividd() {
+  const { verk } = useApexc();
+  // Síða sem hefur staðið opin kann ekki endilega á nýrri gögn. Flipinn hvarf þá þegjandi.
+  if (!erHus(verk.hus3d)) return (
+    <div className={`${s.kort} ${s.kortEfni}`} role="alert">
+      <p>Húsið hefur verið uppfært síðan þessi síða var opnuð. Sjáist þetta aftur eftir að hún er sótt er galli í gögnum hússins.</p>
+      <div className={s.rod} style={{ marginTop: 12 }}><button type="button" className={`${s.takki} ${s.blar}`} onClick={() => location.reload()}>Sækja nýju útgáfuna</button></div>
+    </div>
+  );
+  return <Villumork><Husmynd /></Villumork>;
+}
 
 function Husmynd() {
   const { verk, breyta, segja } = useApexc();
@@ -41,7 +54,7 @@ function Husmynd() {
   const [sena, setSena] = useState<Sena | null>(null), [villa, setVilla] = useState("");
   const throngt = useSyncExternalStore(hlustaThrongt, () => matchMedia(THRONGT).matches, () => false);
   const [hamur, setHamur] = useState<Hamur>("yfirlit"), [utgafa, setUtgafa] = useState<Utgafa>("idag");
-  const [mal, setMal] = useState(false), [husgogn, setHusgogn] = useState(true), [maelir, setMaelir] = useState(false), [punktar, setPunktar] = useState(0), [maelt, setMaelt] = useState<{ a: Rumpunktur; b: Rumpunktur; m: number } | undefined>();
+  const [maelir, setMaelir] = useState(false), [punktar, setPunktar] = useState(0), [maelt, setMaelt] = useState<Opidmal | undefined>(), [synaOpid, setSynaOpid] = useState(false);
   const [valid, setValid] = useState<string | null>(null), [dregid, setDregid] = useState<Hlutur | null>(null);
   const [flipi, setFlipi] = useState<(typeof FLIPAR3D)[number][0]>("herbergi"), [opid, setOpid] = useState<string | null>(null);
   const [osk, setOsk] = useState(""), [oskHerb, setOskHerb] = useState(hus.herbergi[0]?.id ?? ALLT_HUSID);
@@ -52,9 +65,13 @@ function Husmynd() {
   const val = useMemo(() => valNu(hus, stada), [hus, stada]);
   const innbu = useMemo(() => { const i = radad(hus, stada, thekkt); return yta && i[yta.id] ? { ...i, [yta.id]: yta.h } : i; }, [hus, stada, yta]);
   const veggir = useMemo(() => veggirNu(hus, utgafa, val), [hus, utgafa, val]);
+  const syntLykill = SYNT.map(([k]) => stada.val?.[`syna.${k}`] ?? "").join();
+  const synt = useMemo(() => Object.fromEntries(SYNT.map(([k], i) => { const g = syntLykill.split(",")[i]; return [k, g ? g === "ja" : SJALFGEFID[k]]; })) as unknown as Synt, [syntLykill]);
   const eigin = useMemo(() => Object.fromEntries(Object.entries(stada.mal ?? {}).filter(([, q]) => erMal(q)).sort((a, b) => String(a[1].skrad).localeCompare(String(b[1].skrad)))), [stada]);
   const oskir = useMemo(() => Object.entries(stada.oskir ?? {}).sort((a, b) => String(a[1].skrad).localeCompare(String(b[1].skrad))), [stada]);
   const fjoldi = useMemo(() => oskir.reduce<Record<string, number>>((f, [, o]) => (o.gert ? f : { ...f, [o.herb]: (f[o.herb] ?? 0) + 1 }), {}), [oskir]);
+  /** Lengdir hússins sem eru ekki þegar leiðréttar, til að lagfæra í listanum. */
+  const lengdir = useMemo(() => { const e = Object.values(eigin); return malHussins(hus, veggirNu(hus, "idag", val)).filter((q) => !e.some((x) => samaLina(x, q))); }, [hus, val, eigin]);
   const tvaerUtgafur = hus.veggir.some((v) => v.utgafa);
 
   /** Ein breyting á stöðunni. Breytingin til baka geymist svo hægt sé að afturkalla. Svarið er false þegar hún vistaðist ekki. */
@@ -65,6 +82,7 @@ function Husmynd() {
     if (!ok) setSaga((x) => (rekja ? x.filter((y) => y !== til) : [...x, b]));
     return ok;
   }, [stada, breyta, verk.id]);
+  const synaEda = (k: keyof Synt, a: boolean) => { if (k === "husgogn") setValid(null); if (synt[k] !== a) void breyta("verk", verk.id, { hus3d_breyting: { val: { [`syna.${k}`]: a === SJALFGEFID[k] ? null : a ? "ja" : "nei" } } }); }; // fer ekki í „Afturkalla“
   const vistaHlut = (id: string, x: Hlutur | null) => {
     setYta(null);
     void vista({ innbu: { [id]: x ? snyrta(x) : hus.innbu?.[id] ? { burt: true } : null } });
@@ -100,7 +118,7 @@ function Husmynd() {
   useEffect(() => { sena?.setjaInnbu(innbu); }, [sena, innbu]);
   useEffect(() => { sena?.setjaOskir(fjoldi); }, [sena, fjoldi]);
   useEffect(() => { sena?.setjaEiginMal(eigin); }, [sena, eigin]);
-  useEffect(() => { sena?.setjaSyna(mal, husgogn); }, [sena, mal, husgogn]);
+  useEffect(() => { sena?.setjaSyna(synt); }, [sena, synt]);
   useEffect(() => { sena?.setjaMaeli(maelir); }, [sena, maelir]);
   useEffect(() => { sena?.velja(valid); }, [sena, valid]);
 
@@ -109,8 +127,9 @@ function Husmynd() {
     if (!sena) return;
     const [x, z] = sena.lending(), id = nyttId("h"), v = VORUR[t];
     setUtgafa("idag");
-    setHusgogn(true);
+    synaEda("husgogn", true);
     setMaelir(false);
+    sena.hreinsaMaelingu();
     vistaHlut(id, { t, x, z, r: 0, ...(v.teygja ? { b: v.b } : {}) });
     if (hamur === "inni") skiptaHam("ofan");
     setValid(id);
@@ -138,7 +157,7 @@ function Husmynd() {
   const lyklar = (e: React.KeyboardEvent) => {
     const k = e.key, att: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
     if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === "z") { e.preventDefault(); return yta ? setYta(null) : afturkalla(); }
-    if (k === "Escape") { setValid(null); setMaelir(false); return; }
+    if (k === "Escape") { setValid(null); setMaelir(false); if (maelt) sena?.hreinsaMaelingu(); return; }
     if (att[k] && (valid || hamur === "inni")) {
       e.preventDefault();
       if (sena?.skref(...att[k]) || !valid || !hlutur) return;
@@ -151,22 +170,24 @@ function Husmynd() {
 
   const byrjaAdMaela = () => {
     setValid(null);
+    setSynaOpid(false);
     setUtgafa("idag");
     setMaelir(true);
     if (innerWidth <= 900) svid.current?.scrollIntoView({ block: "start" });
   };
   const vistaMal = async (m: number, texti: string) => {
     if (!maelt) return;
-    const q: Eigidmal = { a: maelt.a, b: maelt.b, m, ...(texti ? { texti } : {}), skrad: new Date().toISOString() };
-    if (!(await vista({ mal: { [nyttId("m")]: q } }))) return;
-    segja("Málið er vistað");
+    if (!(await vista(maelt.val ? { val: { [maelt.val.id]: String(m) } } : { mal: { [maelt.eigid?.id ?? nyttId("m")]: { a: maelt.a, b: maelt.b, m, ...(texti ? { texti } : {}), skrad: maelt.eigid?.q.skrad ?? new Date().toISOString() } } }))) return;
+    setUtgafa("idag");
+    segja(maelt.val ? "Veggurinn er færður" : "Málið er vistað");
     sena?.hreinsaMaelingu();
   };
+  const takaUtMal = async () => { if (maelt?.eigid && (await vista({ mal: { [maelt.eigid.id]: null } }))) sena?.hreinsaMaelingu(); };
   const breytaMali = (id: string, q: Eigidmal | null) => void vista({ mal: { [id]: q } });
-  const skodaMal = (id: string) => {
+  const skodaMal = (q: Opidmal) => {
     if (hamur === "inni") skiptaHam("ofan");
     setUtgafa("idag");
-    sena?.skodaMal(id);
+    sena?.skodaMal(q);
     if (innerWidth <= 900) svid.current?.scrollIntoView({ block: "start" });
   };
   const skraOsk = async (e: React.FormEvent) => {
@@ -180,6 +201,7 @@ function Husmynd() {
   const breytaOsk = (id: string, o: Osk | null) => void vista({ oskir: { [id]: o } });
   const visbending = maelir ? (punktar === 1 ? "Smelltu á hinn endann." : "Smelltu á tvo staði, til dæmis brún á ofni og hurðarkant. Punkturinn grípur í næstu brún.")
     : utgafa === "teikning" ? "Gult er á teikningunni en ekki í húsinu í dag."
+    : synt.mal && !synaOpid ? "Lengdir í cm. Ýttu á lengd til að leiðrétta."
     : hamur === "inni" ? "Dragðu til að horfa í kringum þig. Smelltu á gólfið til að ganga þangað." : "";
   const stadir = [...hus.herbergi.map((x) => ({ id: x.id, heiti: x.heiti })), { id: ALLT_HUSID, heiti: "Allt húsið" }];
   /** Ósk á herbergi sem er ekki lengur til stendur undir „Allt húsið". */
@@ -225,14 +247,16 @@ function Husmynd() {
         </div>
         <div className={h3.nedri}>
           {visbending && !hlutur && !maelt ? <p className={h3.visbending} role="status">{visbending}</p> : null}
-          {hlutur && vara && !throngt ? valinn : maelt ? <Nyttmal key={maelt.a.concat(maelt.b).join()} m={maelt.m} vista={vistaMal} haetta={() => sena?.hreinsaMaelingu()} /> : (
+          {maelt ? <Nyttmal key={`${maelt.eigid?.id}${maelt.a}${maelt.b}`} mal={maelt} vista={vistaMal} takaUt={maelt.eigid && takaUtMal} haetta={() => sena?.hreinsaMaelingu()} /> : hlutur && vara && !throngt ? valinn : (<>
+            <div className={`${h3.synt} ${synaOpid ? h3.opid : ""}`} id="h3-synt" role="group" aria-label="Hvað á að sjást?">
+              {SYNT.filter(([k]) => (hamur === "inni" ? k === "mal" || k === "husgogn" : true) && (k !== "husgogn" || utgafa === "idag")).map(([k, t]) => <label key={k}><input type="checkbox" checked={synt[k]} onChange={(e) => synaEda(k, e.target.checked)} />{t}</label>)}
+            </div>
             <div className={h3.tol} role="group" aria-label="Verkfæri">
-              <button type="button" aria-pressed={mal} onClick={() => setMal(!mal)}>Sýna mál</button>
+              <button type="button" className={h3.adeinsSimi} aria-expanded={synaOpid} aria-controls="h3-synt" onClick={() => setSynaOpid(!synaOpid)}><Layers size={17} aria-hidden="true" />Sýna</button>
               <button type="button" aria-pressed={maelir} onClick={() => (maelir ? setMaelir(false) : byrjaAdMaela())}><Ruler size={17} aria-hidden="true" />Mæla</button>
-              <button type="button" aria-pressed={husgogn} onClick={() => { setValid(null); setHusgogn(!husgogn); }}><Armchair size={17} aria-hidden="true" />Húsgögn</button>
               {saga.length ? <button type="button" onClick={afturkalla}><Undo2 size={17} aria-hidden="true" />Afturkalla</button> : null}
             </div>
-          )}
+          </>)}
         </div>
         {hamur === "inni" || (hlutur && !throngt) || maelt ? null : <div className={h3.adhverfing} role="group" aria-label="Stækkun"><button type="button" aria-label="Stækka" onClick={() => sena?.staekkaUmTakka(true)}><Plus size={19} aria-hidden="true" /></button><button type="button" aria-label="Minnka" onClick={() => sena?.staekkaUmTakka(false)}><Minus size={19} aria-hidden="true" /></button></div>}
         <div className={h3.attaviti} ref={attaviti} aria-hidden="true"><i /><span>N</span></div>
@@ -297,23 +321,34 @@ function Husmynd() {
         ) : flipi === "mal" ? (
           <div role="tabpanel" id="h3s-mal" aria-labelledby="h3f-mal">
             <div className={h3.malbyrjun}>
-              <p>Veldu tvo staði á myndinni og sláðu inn það sem þú mældir. Talan þín stendur, þótt myndin segi annað.</p>
+              <p>Veldu tvo staði á myndinni og sláðu inn það sem þú mældir, eða leiðréttu lengd í listanum. Talan þín stendur, þótt myndin segi annað.</p>
               <button type="button" className={`${s.takki} ${s.blar}`} disabled={!sena} onClick={byrjaAdMaela}><Ruler size={17} aria-hidden="true" />Mæla nýtt mál</button>
             </div>
-            {Object.keys(eigin).length ? (
+            {Object.keys(eigin).length ? <>
+              <h3 className={h3.listatitill}>Þín mál</h3>
               <ul className={h3.malalisti}>
                 {Object.entries(eigin).map(([id, q], i) => {
                   const mynd = bilMilli(q.a, q.b), heiti = q.texti || `Mál ${i + 1}`;
                   return (
                     <li key={id}>
-                      <button type="button" onClick={() => skodaMal(id)}><strong>{heiti}</strong>{Math.abs(mynd - q.m) >= 0.02 ? <small>Myndin segir {cmTexti(mynd)} cm</small> : null}</button>
-                      <Malreitur heiti={heiti} falid m={q.m} setja={(m) => breytaMali(id, { ...q, m })} />
+                      <button type="button" onClick={() => skodaMal(q)}><strong>{heiti}</strong>{Math.abs(mynd - q.m) >= 0.02 ? <small>Myndin segir {cmTexti(mynd)} cm</small> : null}</button>
+                      <Malreitur heiti={heiti} falid m={q.m} min={MINNST} setja={(m) => breytaMali(id, { ...q, m })} />
                       <button type="button" aria-label={`Taka út: ${heiti}`} onClick={() => breytaMali(id, null)}><X size={18} aria-hidden="true" /></button>
                     </li>
                   );
                 })}
               </ul>
-            ) : <p className={h3.skyring}>Ofnar og fataskápar eru undir „Raða inn“, í flokknum „Fyrir í húsinu“. Þar slærðu inn stærðina og bilið að hurð, horni eða vegg.</p>}
+            </> : null}
+            <h3 className={h3.listatitill}>Lengdir hússins</h3>
+            <ul className={h3.malalisti}>
+              {lengdir.map((q) => (
+                <li key={q.a.concat(q.b).join()}>
+                  <button type="button" onClick={() => skodaMal(q)}><strong>{q.heiti}</strong></button>
+                  <Malreitur heiti={q.heiti} falid m={q.m} min={q.val?.min ?? MINNST} max={q.val?.max} setja={(m) => void vista(q.val ? { val: { [q.val.id]: String(m) } } : { mal: { [nyttId("m")]: { a: q.a, b: q.b, m, texti: q.heiti, skrad: new Date().toISOString() } } })} />
+                </li>
+              ))}
+            </ul>
+            <p className={h3.skyring}>Ofnar og fataskápar eru undir „Raða inn“, í flokknum „Fyrir í húsinu“. Þar slærðu inn stærðina og bilið að hurð, horni eða vegg.</p>
           </div>
         ) : (
           <div role="tabpanel" id="h3s-oskir" aria-labelledby="h3f-oskir">
@@ -340,6 +375,8 @@ function Husmynd() {
   );
 }
 
+/** Mæld lengd er aldrei núll, en bil að vegg getur verið það. */
+const MINNST = 0.005;
 /** Reitur fyrir eitt mál í sentimetrum. Vistast þegar farið er úr honum eða ýtt á Enter, og Esc hættir við. */
 function Malreitur({ heiti, falid, m, min = 0, max = 30, setja }: { heiti: string; falid?: boolean; m: number; min?: number; max?: number; setja: (m: number) => void }) {
   const [t, setT] = useState<string | null>(null), nu = cmTexti(m), lesid = t === null ? m : t.trim() === "0" && !min ? 0 : lesaMal(t), ogilt = lesid === null || lesid < min || lesid > max;
@@ -352,17 +389,18 @@ function Malreitur({ heiti, falid, m, min = 0, max = 30, setja }: { heiti: strin
     </label>
   );
 }
-/** Tveir punktar eru komnir: hér er rétta málið slegið inn. */
-function Nyttmal({ m, vista, haetta }: { m: number; vista: (m: number, texti: string) => Promise<void>; haetta: () => void }) {
-  const [t, setT] = useState(cmTexti(m)), [texti, setTexti] = useState(""), [vistar, setVistar] = useState(false), lesid = lesaMal(t);
+/** Tveir punktar eru komnir, eða ýtt var á mál sem er á myndinni: hér er rétta málið slegið inn. */
+function Nyttmal({ mal, vista, takaUt, haetta }: { mal: Opidmal; vista: (m: number, texti: string) => Promise<void>; takaUt?: () => void; haetta: () => void }) {
+  const { m, val } = mal, [t, setT] = useState(cmTexti(mal.eigid?.q.m ?? m)), [texti, setTexti] = useState(mal.heiti ?? ""), [vistar, setVistar] = useState(false);
+  const slegid = lesaMal(t), lesid = slegid !== null && val && (slegid < val.min || slegid > val.max) ? null : slegid;
   return (
-    <form className={h3.valinn} aria-label="Nýtt mál" onSubmit={async (e) => { e.preventDefault(); if (lesid === null || vistar) return; setVistar(true); await vista(lesid, texti.trim()); setVistar(false); }}>
-      <div><strong>Hvað mældist?</strong><span>Myndin segir {cmTexti(m)} cm.</span></div>
+    <form className={h3.valinn} aria-label="Nýtt mál" onKeyDown={(e) => { if (e.key === "Escape") haetta(); }} onSubmit={async (e) => { e.preventDefault(); if (lesid === null || vistar) return; setVistar(true); await vista(lesid, texti.trim()); setVistar(false); }}>
+      <div><strong>{val ? mal.heiti : "Hvað mældist?"}</strong><span>Myndin segir {cmTexti(m)} cm.</span></div>
       <div className={h3.reitir}>
         <label className={h3.malreitur}><span>Rétt mál</span><span><input inputMode="decimal" autoComplete="off" aria-label="Rétt mál, sentimetrar" aria-invalid={lesid === null} value={t} autoFocus={typeof matchMedia === "function" && matchMedia("(pointer: fine)").matches} onFocus={(e) => e.target.select()} onChange={(e) => setT(e.target.value)} />cm</span></label>
-        <label className={`${h3.malreitur} ${h3.breidur}`}><span>Heiti, má sleppa</span><input maxLength={60} placeholder="Ofn að hurð" value={texti} onChange={(e) => setTexti(e.target.value)} /></label>
+        {val ? null : <label className={`${h3.malreitur} ${h3.breidur}`}><span>Heiti, má sleppa</span><input maxLength={60} placeholder="Ofn að hurð" value={texti} onChange={(e) => setTexti(e.target.value)} /></label>}
       </div>
-      <div className={h3.hnappar}><button type="submit" className={h3.buid} disabled={lesid === null || vistar}><Check size={17} aria-hidden="true" />Vista mál</button><button type="button" onClick={haetta}>Hætta við</button></div>
+      <div className={h3.hnappar}><button type="submit" className={h3.buid} disabled={lesid === null || vistar}><Check size={17} aria-hidden="true" />Vista mál</button>{takaUt ? <button type="button" onClick={takaUt}><Trash2 size={16} aria-hidden="true" />Taka út</button> : null}<button type="button" onClick={haetta}>Hætta við</button></div>
     </form>
   );
 }
