@@ -52,9 +52,11 @@ Flipinn „Þrívídd“ birtist í verki sem á teiknað hús. Þar er húsið 
 - Berðu m² hvers herbergis saman við tölurnar á teikningunni áður en húsið fer inn. Stangist heimildir á fer hvort tveggja í `valkostir` og notandinn velur.
 - Málið upp í þaksperru er ekki lofthæð. Lestu sniðið að loftaplötunni.
 - **Hökin** (fermetrar, lengdir, húsgögn, háir veggir, nöfn) vistast í `hus3d_stada.val` sem `syna.…`. Sjálfgefið gildi er tekið út, ekki skrifað.
-- **Leiðrétt lengd** fer í `hus3d_stada.mal` og stendur óbreytt, en færir ekki vegg. Aðeins veggur sem á `lengd` í `valkostir` færist. Þegar Agnar
-  hefur leiðrétt nokkrar lengdir: lestu `mal`, færðu veggina í `hus3d` og segðu honum hvað breyttist. Gamla málið
-  situr þá eftir á gamla staðnum og lotan snertir ekki `hus3d_stada`: biddu hann að taka leiðréttinguna út í flipanum „Mál“.
+- **Leiðrétt mál færir húsið** (`hus3d/leidretting.ts`). Agnar ýtir á tölu, slær inn það sem mældist og velur hvað færist. Færslan fer í
+  `hus3d_stada.val` undir `vegg.…`, `op.…` eða `haed.…` og málið sjálft í `mal`, sem man hvað það færði svo það gangi til baka sé það tekið út.
+  `hus3d` stendur óbreytt. Lykillinn er staður veggjarins í `hus3d`: breytir þú vegg þar fellur færsla á honum dauð niður. Lestu því
+  `val` og `mal` áður en þú breytir húsinu sjálfu, og segðu honum hvaða mál þarf að slá inn aftur. Lotan skrifar aldrei í `hus3d_stada`.
+- **„Öll mál“** á myndinni sýnir eða felur allar tölur, líka þær sem hann setti inn (`val["syna.mal"]`).
 - Ný vara í `hus3d/vorur.ts`: mál af vörusíðu framleiðanda, aldrei verð.
 
 ## Myndir og skjöl á „Húsið“

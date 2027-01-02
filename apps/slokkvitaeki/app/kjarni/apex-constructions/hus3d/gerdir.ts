@@ -20,6 +20,8 @@ export interface Op {
   lom?: "a" | "b";
   inn?: 1 | -1;
   gler?: boolean;
+  /** Settur á í leidretting.ts: heiti opsins þegar kantur þess er færður. */
+  lykill?: string;
 }
 export interface Veggur3d {
   r: Ferningur;
@@ -37,6 +39,8 @@ export interface Veggur3d {
   /** Farinn þegar lengdin í þessum valkosti er undir `m`. */
   farinnUndir?: { val: string; m: number };
   haed?: number;
+  /** Settur á í leidretting.ts: veggir á sömu línu færast saman. */
+  lina?: string;
 }
 export interface Herbergi {
   id: string;
@@ -109,14 +113,22 @@ export interface Eigidmal {
   m: number;
   texti?: string;
   skrad: string;
+  /** Lengd sem húsið átti sjálft og notandinn staðfesti. Á myndinni stendur þá aðeins talan. */
+  afHusi?: boolean;
+  /** Færslurnar sem málið olli, í metrum eftir lyklum í `val`. Þær ganga til baka sé málið tekið út. */
+  faerdi?: Record<string, number>;
+  /** Hlutirnir sem fylgdu með: x, z og breidd. */
+  flutt?: Record<string, [number, number, number]>;
 }
-/** Lengd sem húsið sjálft segir til um: málsett lína, gluggi, op í innvegg eða veggur sem má lengja. */
+/** Lengd sem húsið sjálft segir til um: herbergi, hurð, gluggi eða op, veggbútur, eða veggur sem má lengja. */
 export interface Mallina {
   a: Rumpunktur;
   b: Rumpunktur;
   m: number;
   heiti: string;
-  tegund: "lengd" | "gluggi" | "op" | "veggur";
+  /** Herbergið sem málið er í. */
+  herb?: string;
+  tegund: "lengd" | "op" | "butur" | "veggur";
   /** Valkosturinn sem ræður lengdinni. Sé hún leiðrétt færist veggurinn sjálfur. */
   val?: { id: string; min: number; max: number };
 }

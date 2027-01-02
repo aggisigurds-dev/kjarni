@@ -1,5 +1,5 @@
 // Reikningurinn á bak við þrívíddina, án three.js svo hægt sé að prófa hann.
-import type { Eigidmal, Ferningur, Herbergi, Hlutur, Husbreyting, Husgrunnur, Husstada, Mallina, Punktur, Rumpunktur, Utgafa, Veggur3d } from "./gerdir";
+import type { Eigidmal, Ferningur, Herbergi, Hlutur, Husbreyting, Husgrunnur, Husstada, Punktur, Rumpunktur, Utgafa, Veggur3d } from "./gerdir";
 
 /** Stærð vöru á gólfi. `umgjord` = dýptin með stólunum í kring. */
 export interface Staerd {
@@ -168,29 +168,7 @@ export function retta(a: Rumpunktur, b: Rumpunktur): Rumpunktur {
   return [x < z * 0.35 ? a[0] : b[0], a[1], z < x * 0.35 ? a[2] : b[2]];
 }
 export const bilMilli = (a: Rumpunktur, b: Rumpunktur) => Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
-const inniI = ([x, z]: Punktur, p: Punktur[]) => p.reduce((inni, [ax, az], i) => { const [bx, bz] = p[(i + p.length - 1) % p.length]; return az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax ? !inni : inni; }, false);
-/** Lengdirnar sem húsið á sjálft. Hver um sig er leiðréttanleg, í myndinni og í listanum undir „Mál". */
-export function malHussins(hus: Husgrunnur, veggir: Veggur3d[]): Mallina[] {
-  const ut: Mallina[] = [], herb = (x: number, z: number) => hus.herbergi.find((h) => inniI([x, z], h.p))?.heiti ?? "Húsið", G = 0.03;
-  const linur = (hus.mallinur ?? []).map(([a, b, c, d]): Mallina => ({ a: [a, G, b], b: [c, G, d], m: Math.hypot(c - a, d - b), heiti: herb((a + c) / 2, (b + d) / 2), tegund: "lengd" }));
-  for (const heiti of new Set(linur.map((l) => l.heiti))) {
-    const l = linur.filter((x) => x.heiti === heiti).sort((p, q) => p.m - q.m);
-    l.forEach((x, i) => ut.push({ ...x, heiti: l.length === 1 ? heiti : l.length === 2 ? `${heiti}, ${i ? "lengd" : "breidd"}` : `${heiti}, mál ${i + 1}` }));
-  }
-  for (const v of veggir) {
-    if (v.farinn) continue;
-    const [x0, z0, x1, z1] = v.r, langsX = x1 - x0 >= z1 - z0, mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, k = v.lengd && hus.valkostir?.find((q) => q.id === v.lengd!.val);
-    const punktur = (t: number, y: number, hlid: number): Rumpunktur => (langsX ? [t, y, hlid] : [hlid, y, t]), ytri = langsX ? (v.ytri === "nidur" ? z1 : z0) : v.ytri === "haegri" ? x1 : x0;
-    for (const o of v.op ?? []) {
-      if (v.ytri ? o.n <= 0 || o.t !== "gluggi" : o.t !== "op") continue;
-      const y = v.ytri ? 1 : G, hlid = v.ytri ? ytri : langsX ? mz : mx, t = (o.a + o.b) / 2, inn = 0.5;
-      const nafn = v.ytri ? herb(...((langsX ? [t, v.ytri === "nidur" ? z0 - inn : z1 + inn] : [v.ytri === "haegri" ? x0 - inn : x1 + inn, t]) as Punktur)) : herb(mx + (langsX ? 0 : inn), mz + (langsX ? inn : 0));
-      ut.push({ a: punktur(o.a, y, hlid), b: punktur(o.b, y, hlid), m: o.b - o.a, heiti: `${v.ytri ? "Gluggi" : "Op"}, ${nafn}`, tegund: v.ytri ? "gluggi" : "op" });
-    }
-    if (k?.lengd) { const hlid = (langsX ? z0 : x0) - 0.14; ut.push({ a: punktur(langsX ? x0 : z0, G, hlid), b: punktur(langsX ? x1 : z1, G, hlid), m: langsX ? x1 - x0 : z1 - z0, heiti: k.heiti, tegund: "veggur", val: { id: k.id, min: k.lengd.min, max: k.lengd.max } }); }
-  }
-  return ut;
-}
+export const inniI = ([x, z]: Punktur, p: Punktur[]) => p.reduce((inni, [ax, az], i) => { const [bx, bz] = p[(i + p.length - 1) % p.length]; return az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax ? !inni : inni; }, false);
 /** Er þetta mál sama línan, sama í hvora áttina hún var mæld? Hæðin skiptir ekki máli ofan frá. */
 export function samaLina(p: { a: Rumpunktur; b: Rumpunktur }, q: { a: Rumpunktur; b: Rumpunktur }): boolean {
   const nalaegt = (x: Rumpunktur, y: Rumpunktur) => Math.hypot(x[0] - y[0], x[2] - y[2]) < 0.02;
