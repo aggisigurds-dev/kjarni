@@ -153,7 +153,7 @@ export const Grunnmynd = memo(function Grunnmynd({ rammi, teikning, einingar, sy
         return (
           <button key={e.lykill} type="button" className={s.ljos} style={{ ...stadur(e.x, e.y), "--litur": litur(e) } as CSSProperties}
             data-on={on} data-samband={e.samband} data-krona={e.ids.length > 2} data-valid={radar ? bidur === e.lykill || dreg?.lykill === e.lykill : valid(e)}
-            aria-pressed={radar ? bidur === e.lykill : eittOgSer(e)} aria-label={`${e.heiti}: ${radar ? "færa" : !e.samband ? "nær ekki sambandi" : on ? `kveikt, ${medalbirta(e.ljos)}%` : "slökkt"}`}
+            aria-pressed={radar ? bidur === e.lykill : undefined} aria-current={(!radar && eittOgSer(e)) || undefined} aria-label={`${e.heiti}: ${!radar && eittOgSer(e) ? "valið, " : ""}${radar ? "færa" : !e.samband ? "nær ekki sambandi" : on ? `kveikt, ${medalbirta(e.ljos)}%` : "slökkt"}`}
             onClick={(ev) => { if (!radar) { if (e.samband) smellaLjos(e, eittOgSer(e)); } else if (!ev.detail) setBidur(bidur === e.lykill ? "" : e.lykill); }}
             onKeyDown={orvar(e)} onKeyUp={(ev) => { if (ev.key.startsWith("Arrow")) ljuka(e); }} onBlur={() => { ljuka(e); setYfir(""); }} onFocus={(ev) => { if (ev.currentTarget.matches(":focus-visible")) benda(e.lykill); }}
             onPointerEnter={(ev) => { if (ev.pointerType === "mouse") benda(e.lykill); }} onPointerLeave={() => setYfir("")} {...drattur(e)}>

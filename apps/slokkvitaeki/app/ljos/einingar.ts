@@ -47,7 +47,8 @@ export function husid(ljos: HeimaLjos[], stadir: Stadir, teikning?: Teikning): H
   }
   const einingar: Eining[] = [...hopar.values()].map((h) => {
     const perur = h.map((a) => a.l), naest = perur.filter((l) => l.reachable), n = perur.length;
-    return { lykill: perur[0].id, heiti: n >= KRONA ? "Ljósakróna" : perur.map((l) => l.name.trim()).join(" og "), ljos: naest.length ? naest : perur, ids: perur.map((l) => l.id), x: h[0].s?.x ?? 0, y: h[0].s?.y ?? 0, rymi: h[0].rymi, samband: naest.length > 0, stadsett: Boolean(h[0].s) };
+    // Lykillinn má ekki ráðast af því hvort ljósakerfið svarar fyrst, annars dettur valið út.
+    return { lykill: perur.map((l) => l.id).sort()[0], heiti: n >= KRONA ? "Ljósakróna" : perur.map((l) => l.name.trim()).join(" og "), ljos: naest.length ? naest : perur, ids: perur.map((l) => l.id), x: h[0].s?.x ?? 0, y: h[0].s?.y ?? 0, rymi: h[0].rymi, samband: naest.length > 0, stadsett: Boolean(h[0].s) };
   });
   const naest = allt.filter((a) => a.l.reachable).map((a) => a.l);
   const rodir = herbergjalisti(naest).map((h) => ({ ...h, einingar: einingar.filter((e) => e.samband && h.ljos.some((l) => e.ids.includes(l.id))) }));
