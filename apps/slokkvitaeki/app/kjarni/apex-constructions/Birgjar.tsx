@@ -12,13 +12,17 @@ import s from "./apexc.module.css";
 
 const UPPRUNI: Record<Uppruni, string> = { vefverd: "vefverð", reikningur: "af reikningi", tilbod: "tilboð", handvirkt: "slegið inn" };
 
+const OLL = "*";
+
 export default function Birgjar() {
   const { allt, n, hluti } = useApexc();
-  const [nyr, setNyr] = useState(false), [oll, setOll] = useState(false), [nyttEfni, setNyttEfni] = useState(false);
+  const [nyr, setNyr] = useState(false), [val, setVal] = useState(""), [nyttEfni, setNyttEfni] = useState(false);
   const [leit, setLeit] = useState("");
   const thorf = useMemo(() => new Map(n.efni.map((e) => [e.efni.id, e])), [n.efni]);
   const q = leit.trim().toLowerCase();
-  const synd = allt.efni.filter((e) => (oll || q || thorf.has(e.id) || e.id === hluti) && (!q || `${e.heiti} ${e.flokkur} ${allt.verd.filter((v) => v.efni_id === e.id).map((v) => `${v.heiti} ${v.vnr ?? ""}`).join(" ")}`.toLowerCase().includes(q)));
+  const flokkar = useMemo(() => [...new Set(allt.efni.map((e) => e.flokkur))].sort((a, b) => a.localeCompare(b, "is")).map((f) => [f, allt.efni.filter((e) => e.flokkur === f).length] as const), [allt.efni]);
+  // Tómt val = efni í verkinu, og leitin nær þá til allra. Valinn flokkur þrengir leitina.
+  const synd = allt.efni.filter((e) => (val === OLL || (val ? e.flokkur === val : q || thorf.has(e.id) || e.id === hluti)) && (!q || `${e.heiti} ${e.flokkur} ${allt.verd.filter((v) => v.efni_id === e.id).map((v) => `${v.heiti} ${v.vnr ?? ""}`).join(" ")}`.toLowerCase().includes(q)));
   synd.sort((a, b) => Number(b.id === hluti) - Number(a.id === hluti) || Number(thorf.get(a.id)?.alls != null) - Number(thorf.get(b.id)?.alls != null) || a.flokkur.localeCompare(b.flokkur, "is"));
 
   return (
@@ -31,10 +35,14 @@ export default function Birgjar() {
         <div className={s.kortEfni}>
           <div className={s.rod}>
             <input type="search" aria-label="Leita að efni" placeholder="Leita að efni eða vörunúmeri" value={leit} onChange={(e) => setLeit(e.target.value)} style={{ flex: "1 1 220px", width: "auto" }} />
-            <label className={s.hak}><input type="checkbox" checked={oll} onChange={(e) => setOll(e.target.checked)} />Líka efni sem er ekki í verkinu</label>
+            <select aria-label="Hvaða efni á að sýna" value={val} onChange={(e) => setVal(e.target.value)} style={{ flex: "0 1 260px", width: "auto" }}>
+              <option value="">Efni í verkinu ({thorf.size})</option>
+              <option value={OLL}>Öll efni ({allt.efni.length})</option>
+              <optgroup label="Einn flokkur">{flokkar.map(([f, fj]) => <option key={f} value={f}>{f} ({fj})</option>)}</optgroup>
+            </select>
           </div>
           <p className={`${s.mjukt} ${s.smatt}`}>Öll verð eru sýnd án VSK. Ýttu á efni til að bera birgjana saman og breyta verði.</p>
-          {nyttEfni ? <NyttEfni buid={() => { setNyttEfni(false); setOll(true); }} /> : null}
+          {nyttEfni ? <NyttEfni buid={() => { setNyttEfni(false); setVal(OLL); }} /> : null}
         </div>
         {synd.length ? synd.map((e) => <EfniVerd key={e.id} e={e} magn={thorf.get(e.id)?.magn ?? 0} synt={e.id === hluti} />) : <p className={s.tomt}>Ekkert efni fannst</p>}
       </Kafli>
