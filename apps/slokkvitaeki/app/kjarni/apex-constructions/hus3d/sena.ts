@@ -1,7 +1,8 @@
 // Sviðið sjálft: húsið, húsgögnin, myndavélin og fingurnir. Veit ekkert um React eða vistun: Thrividd.tsx ræður því.
 import type { Three } from "../../turbopaint/lib/board/three-hleda";
-import type { Eigidmal, Ferningur, Hlutur, Husgrunnur, Mallina, Op, Punktur, Rumpunktur, Utgafa, Veggur3d } from "./gerdir";
-import { bilMilli, breidd, dypt, erMal, flatarmal, gripa, inniI, kantar, leggjaAd, midja, retta, samaLina, stadarkassi, veggbutar, veggirNu } from "./rumfraedi";
+import type { Eigidmal, Ferningur, Hlutur, Husgrunnur, Op, Punktur, Rumpunktur, Utgafa, Veggur3d } from "./gerdir";
+import { bilMilli, breidd, dreginLina, dypt, erMal, flatarmal, inniI, leggjaAd, malpunktur, midja, samaLina, stadarkassi, veggbutar, veggirNu } from "./rumfraedi";
+import type { Opidmal } from "./malin";
 import { malHussins } from "./leidretting";
 import { losa, Smidur, verkfaeri, type Efni, type Verkfaeri } from "./smidur";
 import { VORUR } from "./vorur";
@@ -9,8 +10,6 @@ import { VORUR } from "./vorur";
 export type Hamur = "yfirlit" | "ofan" | "inni";
 /** Hvað sést á myndinni. Haldið er utan um það í Thrividd.tsx. */
 export interface Synt { nofn: boolean; m2: boolean; mal: boolean; husgogn: boolean; hair: boolean }
-/** Mál á myndinni sem er opið til leiðréttingar: línan, og eigið mál hafi það verið skráð. */
-export interface Opidmal { a: Rumpunktur; b: Rumpunktur; m: number; heiti?: string; tegund?: Mallina["tegund"]; herb?: string; val?: Mallina["val"]; eigid?: { id: string; q: Eigidmal } }
 /** Það sem sviðið lætur vita af. */
 export interface Bod {
   valid: (id: string | null) => void;
@@ -83,7 +82,10 @@ export class Sena {
   private hreyfing = 0;
   private dautt = false;
   private fingur = new Map<number, { x: number; y: number }>();
-  private snerting: { x0: number; y0: number; hreyft: boolean; takki: number; skift: boolean } | null = null;
+  private snerting: { x0: number; y0: number; hreyft: boolean; takki: number; skift: boolean; lina?: Rumpunktur } | null = null;
+  /** Staðurinn sem málið byrjar á, óréttur. */
+  private fyrri: Rumpunktur | null = null;
+  private linurammi = 0;
   private drag: { dx: number; dz: number; id: string; h: Hlutur; fyrir: Hlutur } | null = null;
   private vakt: ResizeObserver;
   private haett = new AbortController();
@@ -374,27 +376,39 @@ export class Sena {
     const p = new T.Vector3(...a), q = new T.Vector3(...b), att = q.clone().sub(p).normalize(), thver = Math.abs(att.y) > 0.7 ? new T.Vector3(0.06, 0, 0) : br < 0.02 ? new T.Vector3(att.z * 0.06, 0, -att.x * 0.06) : new T.Vector3(0, 0.06, 0);
     return [lina(p, q), ...[p, q].map((x) => lina(x.clone().sub(thver), x.clone().add(thver)))];
   }
+  /** Staðurinn undir fingrinum og hve langt hann grípur í næstu brún: 16 px með mús, 26 px með fingri, aldrei meira en 25 cm. */
+  private undirFingri(e: PointerEvent): { p: Rumpunktur; grip: number } | null {
+    const h = this.hitti(e, [this.veggir, this.innbu, this.fast]).find((x) => x.object.isMesh && x.object.userData.efni !== "gler" && x.object.material !== this.v.efni.gler);
+    if (!h) return null;
+    const metrar = (2 * h.distance * Math.tan((this.auga.fov * Math.PI) / 360)) / (this.strigi.clientHeight || 1);
+    return { p: h.point.toArray(), grip: Math.min(0.25, metrar * (e.pointerType === "mouse" ? 16 : 26)) };
+  }
+  private gripid(): [Veggur3d[], Ferningur[]] {
+    return [veggirNu(this.hus!, this.utgafa, this.val), this.innbu.visible ? [...this.smidad.values()].map((s) => stadarkassi(s.h, { ...VORUR[s.h.t], umgjord: undefined })) : []];
+  }
+  /** Línan frá fyrri staðnum að fingrinum. Svarið er null þegar hún er engin. */
+  private linaAd(e: PointerEvent, fra: Rumpunktur): [Rumpunktur, Rumpunktur] | null {
+    const f = this.undirFingri(e);
+    if (!f) return null;
+    if (this.hamur === "ofan") f.p[1] = fra[1]; // háir hlutir eru lækkaðir ofan frá, svo hæðin segir ekkert þar
+    const l = dreginLina(fra, f.p, ...this.gripid(), f.grip).map((p) => p.map((n) => Math.round(n * 1000) / 1000)) as [Rumpunktur, Rumpunktur];
+    return bilMilli(...l) < 0.01 ? null : l;
+  }
   private maelipunktur(e: PointerEvent) {
     if (this.punktar.length === 2) return; // beðið er eftir rétta málinu: snerting má ekki henda því sem er slegið inn
-    const { T } = this, h = this.hitti(e, [this.veggir, this.innbu, this.fast]).find((x) => x.object.isMesh && x.object.userData.efni !== "gler" && x.object.material !== this.v.efni.gler);
-    if (!h) return;
-    // Punkturinn grípur í næstu brún: innan um 16 px með mús og 26 px með fingri, en aldrei lengra en 25 cm.
-    const metrar = (2 * h.distance * Math.tan((this.auga.fov * Math.PI) / 360)) / (this.strigi.clientHeight || 1), fyrri = this.punktar[0]?.toArray() as Rumpunktur | undefined;
-    const hlutir = this.innbu.visible ? [...this.smidad.values()].map((s) => stadarkassi(s.h, { ...VORUR[s.h.t], umgjord: undefined })) : [];
-    let stadur = gripa(h.point.toArray(), kantar(veggirNu(this.hus!, this.utgafa, this.val), hlutir), Math.min(0.25, metrar * (e.pointerType === "mouse" ? 16 : 26)));
-    if (fyrri && this.hamur === "ofan") stadur[1] = fyrri[1]; // háir hlutir eru lækkaðir ofan frá, svo hæðin segir ekkert þar
-    if (fyrri) stadur = retta(fyrri, stadur);
-    if (fyrri && bilMilli(fyrri, stadur) < 0.01) return; // sami staður tvisvar
-    this.punktar.push(new T.Vector3(...stadur));
-    this.synaMaelingu();
-    const [a, b] = this.punktar.map((p) => p.toArray().map((n: number) => Math.round(n * 1000) / 1000) as Rumpunktur);
-    this.bod.maelt(this.punktar.length, b && { a, b, m: bilMilli(a, b) });
-    this.teikna();
+    if (this.fyrri && this.punktar.length) { const l = this.linaAd(e, this.fyrri); if (l) this.ljukaLinu(l); return; }
+    const f = this.undirFingri(e);
+    if (!f) return;
+    this.fyrri = f.p;
+    this.synaLinu([malpunktur(f.p, ...this.gripid(), f.grip)]);
+    this.bod.maelt(1);
   }
+  private synaLinu(p: Rumpunktur[]) { this.punktar = p.map((q) => new this.T.Vector3(...q)); this.synaMaelingu(); this.teikna(); }
+  private ljukaLinu([a, b]: [Rumpunktur, Rumpunktur]) { this.synaLinu([a, b]); this.bod.maelt(2, { a, b, m: bilMilli(a, b) }); }
   /** Gulu punktarnir, og strikið og talan á milli þeirra þegar báðir eru komnir. */
   private synaMaelingu() {
     const { T } = this, [a, b] = this.punktar, gult = new T.MeshBasicMaterial({ color: "#f2a900", depthTest: false });
-    losa(this.maeling);
+    this.hreinsaStrik();
     for (const p of this.punktar) {
       const k = new T.Mesh(new T.SphereGeometry(0.045, 14, 10), gult);
       k.position.copy(p);
@@ -438,11 +452,15 @@ export class Sena {
     }
     this.teikna();
   }
-  hreinsaMaelingu() {
-    this.punktar = [];
+  private hreinsaStrik() {
     losa(this.maeling);
     for (const m of this.merki) if (m.tegund === "maeling") m.el.remove();
     this.merki = this.merki.filter((m) => m.tegund !== "maeling");
+  }
+  hreinsaMaelingu() {
+    this.punktar = [];
+    this.fyrri = null;
+    this.hreinsaStrik();
     this.bod.maelt(0);
     this.teikna();
   }
@@ -680,14 +698,24 @@ export class Sena {
     this.strigi.focus({ preventScroll: true });
     this.strigi.setPointerCapture(e.pointerId);
     this.fingur.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (this.fingur.size > 1) { if (this.snerting) this.snerting.hreyft = true; this.haettaDragi(); return; }
+    if (this.fingur.size > 1) { this.haettaLinu(); if (this.snerting) this.snerting.hreyft = true; this.haettaDragi(); return; } // tveir fingur stækka og hliðra, líka þegar mælt er
     this.ljukaFlugi();
     this.snerting = { x0: e.clientX, y0: e.clientY, hreyft: false, takki: e.button, skift: e.shiftKey };
+    if (this.maelir && this.punktar.length < 2 && !e.button && !e.shiftKey) this.snerting.lina = this.undirFingri(e)?.p;
     if (!this.valid || this.maelir || this.hamur === "inni" || e.button) return;
     const undir = this.hlutirUndir(e);
     if (!(this.hamur === "ofan" ? undir : undir.slice(0, 1)).includes(this.valid)) return;
     const p = this.aGolfi(e), s = this.smidad.get(this.valid);
     if (p && s) this.drag = { id: this.valid, dx: s.h.x - p[0], dz: s.h.z - p[1], h: s.h, fyrir: s.h };
+  }
+  /** Lína sem var verið að draga hverfur. */
+  private haettaLinu() {
+    cancelAnimationFrame(this.linurammi);
+    this.linurammi = 0;
+    if (!this.snerting?.lina) return;
+    const dregin = this.snerting.hreyft;
+    this.snerting.lina = undefined;
+    if (dregin) this.hreinsaMaelingu();
   }
   private haettaDragi() {
     if (!this.drag) return;
@@ -713,7 +741,10 @@ export class Sena {
     if (!sn.hreyft && Math.hypot(e.clientX - sn.x0, e.clientY - sn.y0) < 7) return;
     sn.hreyft = true;
     this.fingur.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    if (this.drag) {
+    if (sn.lina) { // línan eltir fingurinn, einu sinni í hverjum ramma
+      cancelAnimationFrame(this.linurammi);
+      this.linurammi = requestAnimationFrame(() => { const l = sn.lina && !this.dautt && this.linaAd(e, sn.lina); if (l) this.synaLinu(l); });
+    } else if (this.drag) {
       const p = this.aGolfi(e), s = this.smidad.get(this.drag.id);
       if (!p || !s) return;
       const rada = (n: number) => Math.round(n * 50) / 50;
@@ -735,6 +766,11 @@ export class Sena {
     this.fingur.delete(e.pointerId);
     if (this.fingur.size) return;
     this.snerting = null;
+    cancelAnimationFrame(this.linurammi);
+    if (sn?.lina && sn.hreyft) {
+      const l = e.type === "pointerup" ? this.linaAd(e, sn.lina) : null;
+      return l ? this.ljukaLinu(l) : this.hreinsaMaelingu();
+    }
     if (this.drag) {
       const d = this.drag;
       if (e.type !== "pointerup") return this.haettaDragi();

@@ -52,11 +52,15 @@ Flipinn „Þrívídd“ birtist í verki sem á teiknað hús. Þar er húsið 
 - Berðu m² hvers herbergis saman við tölurnar á teikningunni áður en húsið fer inn. Stangist heimildir á fer hvort tveggja í `valkostir` og notandinn velur.
 - Málið upp í þaksperru er ekki lofthæð. Lestu sniðið að loftaplötunni.
 - **Hökin** (fermetrar, lengdir, húsgögn, háir veggir, nöfn) vistast í `hus3d_stada.val` sem `syna.…`. Sjálfgefið gildi er tekið út, ekki skrifað.
-- **Leiðrétt mál færir húsið** (`hus3d/leidretting.ts`). Agnar ýtir á tölu, slær inn það sem mældist og velur hvað færist. Færslan fer í
-  `hus3d_stada.val` undir `vegg.…`, `op.…` eða `haed.…` og málið sjálft í `mal`, sem man hvað það færði svo það gangi til baka sé það tekið út.
+- **Leiðrétt mál færir húsið** (`hus3d/leidretting.ts`). Agnar ýtir á tölu eða dregur línu, slær inn það sem mældist og velur hvað færist.
+  Hvert mál í `hus3d_stada.mal` man í `faerdi` hvað það færði, og veggurinn stendur þar sem **summan yfir málin** setur hann. Summan er hvergi
+  geymd: safnist hún upp á tveimur stöðum verður veggur eftir skakkur sem ekkert mál á. Í `val` er aðeins lofthæðin (`haed.…`).
+- **Sama form á báðum stöðum** (`hus3d/malin.tsx`): grunnmyndin efst á „Húsinu“ (`Grunnmynd.tsx`) og Þrívíddin. Grunnmyndin teiknast af sömu
+  gögnum; vistuð mynd af teikningunni er aldrei notuð þar, hún yrði röng um leið og veggur færist. Dregin lína fer um `dreginLina` í `rumfraedi.ts`.
   `hus3d` stendur óbreytt. Lykillinn er staður veggjarins í `hus3d`: breytir þú vegg þar fellur færsla á honum dauð niður. Lestu því
   `val` og `mal` áður en þú breytir húsinu sjálfu, og segðu honum hvaða mál þarf að slá inn aftur. Lotan skrifar aldrei í `hus3d_stada`.
-- **„Öll mál“** á myndinni sýnir eða felur allar tölur, líka þær sem hann setti inn (`val["syna.mal"]`).
+- **„Öll mál“** sýnir eða felur allar tölur, líka þær sem hann setti inn (`val["syna.mal"]` í þrívíddinni, `val["syna.grunnmal"]` á grunnmyndinni).
+- **Allt á „Húsinu“ má bæta við, breyta og taka út**: upplýsingar, hindranir, tengla, skjöl og lýsingu. Nýr reitur þar fer um `Breytiform` í `Husid.tsx`.
 - Ný vara í `hus3d/vorur.ts`: mál af vörusíðu framleiðanda, aldrei verð.
 
 ## Myndir og skjöl á „Húsið“

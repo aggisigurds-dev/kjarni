@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Husgrunnur, Husstada } from "./gerdir";
-import { andhverfa, bilMilli, bilTilHlida, erHus, faeraBil, flatarmal, gripa, kantar, leggjaAd, lesaMal, midja, radad, retta, samaLina, sameina, snyrta, stadarkassi, valNu, veggbutar, veggirNu } from "./rumfraedi";
+import { andhverfa, bilMilli, bilTilHlida, dreginLina, erHus, faeraBil, flatarmal, gripa, kantar, leggjaAd, lesaMal, malpunktur, midja, radad, retta, samaLina, sameina, snyrta, stadarkassi, valNu, veggbutar, veggirNu } from "./rumfraedi";
 import { VORUR } from "./vorur";
 
 const HUS: Husgrunnur = {
@@ -139,4 +139,24 @@ test("sama línan þekkist í báðar áttir, en ekki nálæg lína", () => {
   assert.ok(samaLina(p, { a: [2, 1, 0.01], b: [0, 1, 0] }));
   assert.ok(!samaLina(p, { a: [0, 0.03, 0.1], b: [2, 0.03, 0.1] }));
   assert.ok(!samaLina(p, { a: [0, 0.03, 0], b: [2.5, 0.03, 0] }));
+});
+
+test("dregin lína: endinn nemur við vegginn sem hún stefnir á, horn og hurðarkantur ráða séu þau nær", () => {
+  const v = [{ r: [0, 0, 0.2, 4] }, { r: [3, 0, 3.1, 4] }, { r: [0.2, 0, 3, 0.1], op: [{ t: "hurd", a: 1, b: 1.9, n: 0, e: 2.1 }] }] as Veggur3d[], skapur: [number, number, number, number][] = [[2.4, 2, 3, 3]];
+  const lina = (a: [number, number], b: [number, number], hl = skapur) => dreginLina([a[0], 0.03, a[1]], [b[0], 0.03, b[1]], v, hl, 0.25).map((q) => [q[0], q[2]]);
+  assert.deepEqual(lina([0.28, 1.5], [2.9, 1.62]), [[0.2, 1.5], [3, 1.5]]); // á milli veggja, réttuð
+  assert.deepEqual(lina([0.1, 1.5], [3.02, 1.5]), [[0.2, 1.5], [3, 1.5]]); // endarnir inni í veggjunum
+  assert.deepEqual(lina([0.3, 2.5], [2.3, 2.5]), [[0.2, 2.5], [2.4, 2.5]]); // að skápnum
+  assert.deepEqual(lina([0.3, 2.5], [2.3, 2.5], []), [[0.2, 2.5], [2.3, 2.5]]); // húsgögnin falin: ekkert til að nema við
+  assert.deepEqual(lina([0.25, 0.15], [0.95, 0.2]), [[0.2, 0.1], [1, 0.1]]); // úr horni að hurðarkanti
+  assert.deepEqual(lina([1.5, 1], [1.55, 1.9]), [[1.5, 1], [1.5, 1.9]]); // úti á gólfi: bein lína og ekkert grip
+  assert.deepEqual(lina([0.3, 2.5], [2.6, 2.5]), [[0.2, 2.5], [2.4, 2.5]]); // endinn rétt inni í skápnum
+  assert.deepEqual(lina([0.3, 2.5], [2.9, 2.5]), [[0.2, 2.5], [3, 2.5]]); // þvert yfir hann að veggnum
+  assert.deepEqual(lina([0.28, 1.5], [2.9, 1.5], [[0.205, 1, 1.2, 2]]), [[0.2, 1.5], [3, 1.5]]); // rúm 5 mm frá veggnum: veggurinn er mældur
+  assert.deepEqual(lina([0.28, 1.9], [2.9, 1.9], [[0.205, 1, 1.2, 2]]), [[0.2, 2], [3, 2]]); // líka við hornið á því
+  assert.deepEqual(lina([2.9, 1.5], [0.02, 1.5]), [[3, 1.5], [0.2, 1.5]]); // langt inn í útvegginn: hliðin sem snýr inn
+  assert.deepEqual(lina([1.4, 1.6], [1.4, 0.05]), [[1.4, 1.6], [1.4, 0.05]]); // út um dyrnar: enginn veggur þar
+  assert.deepEqual(malpunktur([0.28, 0.03, 1.5], v, [], 0.25), [0.2, 0.03, 1.5]);
+  const [a, b] = dreginLina([0.2, 0, 2], [0.2, 2.1, 2.03], v, [], 0.25); // upp eftir vegg
+  assert.deepEqual([a, b], [[0.2, 0, 2], [0.2, 2.1, 2]]);
 });

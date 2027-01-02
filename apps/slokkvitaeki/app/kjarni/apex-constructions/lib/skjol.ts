@@ -9,6 +9,9 @@ export function flokkurSkjals(x: Pick<Skjal, "heiti" | "tegund">): { flokkur: st
   return fyrir && eftir ? { flokkur: fyrir, heiti: eftir } : { flokkur: SJALFGEFID[x.tegund] ?? "Skjöl", heiti: x.heiti };
 }
 
+/** Heitið eins og það er geymt: flokkurinn fremst nema hann sé sá sem tegundin gefur sjálf. */
+export const heitiSkjals = (tegund: Skjal["tegund"], flokkur: string, heiti: string) => (flokkur.trim() && flokkur.trim() !== SJALFGEFID[tegund] ? flokkur.trim() + SKIL : "") + heiti.trim();
+
 /** Skjöl verks í flokkum. Röð flokkanna fylgir fyrsta skjalinu í hverjum þeirra. */
 export function flokkaSkjol<T extends Skjal>(skjol: T[]): { flokkur: string; skjol: (T & { stutt: string })[] }[] {
   const m = new Map<string, (T & { stutt: string })[]>();

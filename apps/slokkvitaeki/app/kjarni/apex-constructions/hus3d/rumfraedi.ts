@@ -167,6 +167,47 @@ export function retta(a: Rumpunktur, b: Rumpunktur): Rumpunktur {
   if (y > Math.hypot(x, z) * 2) return [a[0], b[1], a[2]];
   return [x < z * 0.35 ? a[0] : b[0], a[1], z < x * 0.35 ? a[2] : b[2]];
 }
+/** Húsgagn stendur sjaldan alveg þétt að vegg. Sé hvort tveggja á sama stað er það veggurinn sem er mældur. */
+const VEGGUR_FYRST = 0.03;
+/** Næsta horn eða kantur innan `grip` metra, annars null. */
+function horn(p: Rumpunktur, veggir: Veggur3d[], hlutir: Ferningur[], grip: number): Rumpunktur | null {
+  const [v, h] = [kantar(veggir, []), kantar([], hlutir)].map((b) => gripa(p, b, grip)), bil = (q: Rumpunktur) => (q[0] === p[0] && q[2] === p[2] ? Infinity : Math.hypot(q[0] - p[0], q[2] - p[2])), [a, b] = [bil(v), bil(h)];
+  return Math.min(a, b) === Infinity ? null : a <= b + VEGGUR_FYRST ? v : h;
+}
+/** Næsti flötur þvert á ásinn `i`, þar sem hinn ásinn er við `t`. */
+function flotur(veggir: Veggur3d[], hlutir: Ferningur[], i: 0 | 1, x: number, t: number, grip: number): number | null {
+  let best = Infinity, ut: number | null = null;
+  for (const [listi, vik] of [[veggbutar(veggir), 0], [hlutir, VEGGUR_FYRST]] as const) for (const r of listi) if (t > r[1 - i] - 0.02 && t < r[3 - i] + 0.02) for (const c of [r[i], r[i + 2]]) {
+    const d = Math.abs(c - x);
+    if (d < grip && d + vik < best) { best = d + vik; ut = c; }
+  }
+  return ut;
+}
+/** Fyrri endi á máli: hornið eða kanturinn innan `grip` metra, annars flöturinn sem er næstur, annars staðurinn sjálfur. */
+export function malpunktur(p: Rumpunktur, veggir: Veggur3d[], hlutir: Ferningur[], grip: number): Rumpunktur {
+  const h = horn(p, veggir, hlutir, grip);
+  if (h) return h;
+  const x = flotur(veggir, hlutir, 0, p[0], p[2], grip), z = flotur(veggir, hlutir, 1, p[2], p[0], grip);
+  return x !== null && (z === null || Math.abs(x - p[0]) <= Math.abs(z - p[2])) ? [x, p[1], p[2]] : z !== null ? [p[0], p[1], z] : p;
+}
+/**
+ * Mál á milli tveggja staða sem bent var á. Línan réttist eftir veggjunum og hvor endi nemur við það sem hún stefnir á. Lendi endinn inni í
+ * vegg ræður hliðin sem snýr að línunni, svo mál á milli tveggja veggja er alltaf nákvæmlega bilið á milli þeirra.
+ */
+export function dreginLina(pa: Rumpunktur, pb: Rumpunktur, veggir: Veggur3d[], hlutir: Ferningur[], grip: number): [Rumpunktur, Rumpunktur] {
+  const a = malpunktur(pa, veggir, hlutir, grip), ha = horn(pa, veggir, hlutir, grip), hb = horn(pb, veggir, hlutir, grip), b = retta(a, hb ?? pb);
+  if (b[1] !== a[1]) return [a, b]; // lóðrétt: hæð
+  const ut: [Rumpunktur, Rumpunktur] = [[...a], b], i = b[2] === a[2] ? 0 : b[0] === a[0] ? 1 : null;
+  if (i === null) return ut;
+  const thver = veggbutar(veggir).filter((r) => r[i + 2] - r[i] <= r[3 - i] - r[1 - i]), t = a[2 - i * 2];
+  ([[pa, ha, pb], [pb, hb, pa]] as const).forEach(([p, h, hinn], n) => {
+    const inni = thver.find((r) => p[0] > r[0] + 0.001 && p[0] < r[2] - 0.001 && p[2] > r[1] + 0.001 && p[2] < r[3] - 0.001);
+    if (inni) ut[n][i * 2] = hinn[i * 2] > p[i * 2] ? inni[i + 2] : inni[i];
+    else if (!h) ut[n][i * 2] = flotur(veggir, hlutir, i, p[i * 2], t, grip) ?? p[i * 2];
+    ut[n][i * 2] = flotur(veggir, [], i, ut[n][i * 2], t, VEGGUR_FYRST) ?? ut[n][i * 2]; // greip í hornið á húsgagni við vegginn
+  });
+  return ut;
+}
 export const bilMilli = (a: Rumpunktur, b: Rumpunktur) => Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
 export const inniI = ([x, z]: Punktur, p: Punktur[]) => p.reduce((inni, [ax, az], i) => { const [bx, bz] = p[(i + p.length - 1) % p.length]; return az > z !== bz > z && x < ((bx - ax) * (z - az)) / (bz - az) + ax ? !inni : inni; }, false);
 /** Er þetta mál sama línan, sama í hvora áttina hún var mæld? Hæðin skiptir ekki máli ofan frá. */

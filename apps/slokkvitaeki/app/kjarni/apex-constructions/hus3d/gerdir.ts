@@ -115,9 +115,9 @@ export interface Eigidmal {
   skrad: string;
   /** Lengd sem húsið átti sjálft og notandinn staðfesti. Á myndinni stendur þá aðeins talan. */
   afHusi?: boolean;
-  /** Færslurnar sem málið olli, í metrum eftir lyklum í `val`. Þær ganga til baka sé málið tekið út. */
+  /** Það sem málið færði, í metrum eftir lyklum (sjá leidretting.ts). Færsla veggjar er summan yfir öll málin sem standa. */
   faerdi?: Record<string, number>;
-  /** Hlutirnir sem fylgdu með: x, z og breidd. */
+  /** Hlutirnir sem fylgdu með: x, z og breidd. Þeir fara til baka með málinu, nema notandinn hafi fært þá síðan. */
   flutt?: Record<string, [number, number, number]>;
 }
 /** Lengd sem húsið sjálft segir til um: herbergi, hurð, gluggi eða op, veggbútur, eða veggur sem má lengja. */
