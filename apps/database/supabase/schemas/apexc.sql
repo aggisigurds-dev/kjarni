@@ -35,6 +35,9 @@ create table if not exists public.apexc_verk (
   hindranir   jsonb       not null default '[]',
   ekki_i_tolu jsonb       not null default '[]',
   val_birgja  jsonb       not null default '{}',
+  -- Húsið í þrívídd (mál, veggir, herbergi) og sér það sem notandinn raðar inn, óskar og velur
+  hus3d       jsonb       check (jsonb_typeof(hus3d) = 'object' and octet_length(hus3d::text) < 300000),
+  hus3d_stada jsonb       not null default '{}' check (jsonb_typeof(hus3d_stada) = 'object' and octet_length(hus3d_stada::text) < 300000),
   eytt        boolean     not null default false,
   stofnad     timestamptz not null default now(),
   uppfaert    timestamptz not null default now(),

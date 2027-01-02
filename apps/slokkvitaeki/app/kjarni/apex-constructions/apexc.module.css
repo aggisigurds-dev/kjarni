@@ -137,6 +137,8 @@ button.tolu:hover{background:#edf5ff}
  .vara{grid-template-columns:minmax(0,1fr) auto 18px;padding:10px 13px}.vara .birgirinn{grid-column:1/-1;grid-row:2}.vara>svg{grid-column:3;grid-row:1}
  .flokkur,.listi>li,.skyring{padding-left:13px;padding-right:13px}.birgjar,.myndir{padding:12px 13px}.myndir{grid-template-columns:1fr 1fr;gap:10px}
  .reitir{grid-template-columns:1fr 1fr;gap:10px}.valkostir{grid-template-columns:1fr}
+ /* Listinn yfir verkin sýnir heitið: fyrirsögnin er þá aðeins fyrir skjálesara */
+ .efst:has(.verkval) h1{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.efst .verkval{flex:1;min-width:0;max-width:none}
  /* Verðtöflur verða að spjöldum: hver röð ein vara */
  .stafla thead{display:none}.stafla,.stafla tbody,.stafla tfoot{display:block}.stafla tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:10px 13px;border-top:1px solid #dfe9f6}.stafla td{display:block;border:0;padding:0!important}.stafla td:first-child,.stafla td:last-child{grid-column:1/-1}.stafla td[data-h]{text-align:left}.stafla td[data-h]::before{content:attr(data-h) " ";color:var(--mjukt);font-size:13px}.stafla td.breitt{grid-column:1/-1}
 }

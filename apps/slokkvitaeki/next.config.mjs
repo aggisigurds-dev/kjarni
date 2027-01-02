@@ -12,7 +12,7 @@ const nextConfig = {
       { source: "/teikna", destination: "/cool-drawings/index.html", permanent: false },
       { source: "/marks", destination: "https://kjarni-3dwork.vercel.app/marks", permanent: false },
       // Bíó og Ljós geyma tenginguna í vafranum og hún gildir aðeins á einu léni. Gamla lénið vísar því á það rétta.
-      ...["/bio", "/ljos"].map((source) => ({
+      ...["/bio", "/ljos", "/kjarni/apex-constructions"].map((source) => ({
         source,
         has: [{ type: "host", value: "slokkvitaeki.vercel.app" }],
         destination: `https://kjarni.vercel.app${source}`,

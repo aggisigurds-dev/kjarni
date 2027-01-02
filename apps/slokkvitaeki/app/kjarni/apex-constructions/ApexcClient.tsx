@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeft, Building2, LayoutDashboard, Link2, ListChecks, Plus, ShoppingCart, Tags, Unplug, X } from "lucide-react";
+import { ArrowLeft, Box, Building2, LayoutDashboard, Link2, ListChecks, Plus, ShoppingCart, Tags, Unplug, X } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Merki } from "./hlutar";
@@ -13,12 +13,13 @@ import s from "./apexc.module.css";
 import Birgjar from "./Birgjar";
 import Efnislisti from "./Efnislisti";
 import Husid from "./Husid";
+import Thrividd from "./Thrividd";
 import Verklidir from "./Verklidir";
 import Yfirlit from "./Yfirlit";
 
 const GEYMSLA = "apexc-lykill", LYKILL_I_SLOD = /[#&]k=([A-Za-z0-9_-]{32,128})/;
-const TAKN = { yfirlit: LayoutDashboard, lidir: ListChecks, efni: ShoppingCart, birgjar: Tags, husid: Building2 } as const;
-const SKJAR = { yfirlit: Yfirlit, lidir: Verklidir, efni: Efnislisti, birgjar: Birgjar, husid: Husid } as const;
+const TAKN = { yfirlit: LayoutDashboard, lidir: ListChecks, efni: ShoppingCart, birgjar: Tags, husid: Building2, thrividd: Box } as const;
+const SKJAR = { yfirlit: Yfirlit, lidir: Verklidir, efni: Efnislisti, birgjar: Birgjar, husid: Husid, thrividd: Thrividd } as const;
 
 function lesaLykil(): string | null {
   const w = window as unknown as { __apexc?: string };
@@ -117,8 +118,9 @@ export default function ApexcClient() {
     window.scrollTo(0, 0);
   }, []);
   const veljaVerk = (id: string) => {
-    history.pushState(null, "", `${location.pathname}?verk=${encodeURIComponent(id)}`);
-    setSlod({ flipi: "yfirlit", verk: id });
+    const f: Flipi = geymir.stada.allt?.verk.find((v) => v.id === id)?.hus3d ? "thrividd" : "yfirlit";
+    history.pushState(null, "", `${location.pathname}?verk=${encodeURIComponent(id)}${f === "yfirlit" ? "" : `&flipi=${f}`}`);
+    setSlod({ flipi: f, verk: id });
   };
 
   const breyta = useCallback(async <T extends Tafla>(t: T, id: string, b: Partial<Toflur[T]> & { eytt?: boolean }): Promise<boolean> => {
@@ -139,7 +141,9 @@ export default function ApexcClient() {
     return { lykill, idag: dagur, allt, verk, lidir, gogn, n: reikna(gogn, dagur), breyta, baeta, fara, hluti, segja };
   }, [lykill, allt, verk, dagur, breyta, baeta, fara, hluti, segja]);
 
-  const Skjar = SKJAR[slod.flipi];
+  // Þrívíddin er aðeins til í verkum sem eiga teiknað hús.
+  const flipar = FLIPAR.filter((f) => f.id !== "thrividd" || verk?.hus3d), flipi = flipar.some((f) => f.id === slod.flipi) ? slod.flipi : "yfirlit";
+  const Skjar = SKJAR[flipi];
   const deila = async () => {
     try {
       await navigator.clipboard.writeText(`${location.origin}${location.pathname}#k=${lykill}`);
@@ -189,10 +193,10 @@ export default function ApexcClient() {
           </div>
           <div className={s.fletta} />
           <nav aria-label="Flipar">
-            {FLIPAR.map((f) => {
+            {flipar.map((f) => {
               const T = TAKN[f.id];
               return (
-                <button key={f.id} type="button" className={s.flipi} aria-current={slod.flipi === f.id ? "page" : undefined} onClick={() => fara(f.id)}>
+                <button key={f.id} type="button" className={s.flipi} aria-current={flipi === f.id ? "page" : undefined} onClick={() => fara(f.id)}>
                   <T size={20} aria-hidden="true" />{f.heiti}
                 </button>
               );
@@ -223,18 +227,18 @@ export default function ApexcClient() {
             </div>
           ) : null}
           <main className={s.innihald}>
-            <Skjar key={verk!.id + slod.flipi} />
+            <Skjar key={verk!.id + flipi} />
             <div className={`${s.rod} ${s.simafotur}`}>
               <button type="button" className={s.takki} onClick={deila}><Link2 size={17} aria-hidden="true" />Tengja annað tæki</button>
               <button type="button" className={`${s.takki} ${s.ber}`} onClick={aftengja}>Aftengja þetta tæki</button>
             </div>
           </main>
         </div>
-        <nav className={s.botn} aria-label="Flipar">
-          {FLIPAR.map((f) => {
+        <nav className={s.botn} aria-label="Flipar" style={{ gridTemplateColumns: `repeat(${flipar.length},1fr)` }}>
+          {flipar.map((f) => {
             const T = TAKN[f.id];
             return (
-              <button key={f.id} type="button" aria-current={slod.flipi === f.id ? "page" : undefined} onClick={() => fara(f.id)}>
+              <button key={f.id} type="button" aria-current={flipi === f.id ? "page" : undefined} onClick={() => fara(f.id)}>
                 <T size={21} aria-hidden="true" />{"stutt" in f ? f.stutt : f.heiti}
               </button>
             );

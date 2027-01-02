@@ -9,6 +9,7 @@ export const FLIPAR = [
   { id: "efni", heiti: "Efnislisti" },
   { id: "birgjar", heiti: "Birgjar og verð", stutt: "Verð" },
   { id: "husid", heiti: "Húsið" },
+  { id: "thrividd", heiti: "Þrívídd" },
 ] as const;
 export type Flipi = (typeof FLIPAR)[number]["id"];
 

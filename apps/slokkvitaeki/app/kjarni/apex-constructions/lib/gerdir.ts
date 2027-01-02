@@ -2,6 +2,8 @@
 // Allar upphæðir eru geymdar ÁN VSK og `vsk` er þrepið í prósentum. Verð, birgjakjör og mál húsa búa aðeins í læstu
 // töflunum (apexc_*), aldrei hér: repóið er opinbert.
 
+import type { Husgrunnur, Husstada } from "../hus3d/gerdir";
+
 export type Eining = "m2" | "m" | "stk" | "kg" | "l" | "heild";
 
 /** Efni sem uppskrift kallar eftir, óháð birgi. */
@@ -125,6 +127,10 @@ export interface Verk {
   ekki_i_tolu: string[];
   /** Fastvalinn birgir á efni: efni_id → verd_id. */
   val_birgja: Record<string, string>;
+  /** Húsið í þrívídd: mál og veggir. Vanti það er flipinn „Þrívídd" ekki sýndur. */
+  hus3d?: Husgrunnur | null;
+  /** Það sem raðað er inn, óskir og val. */
+  hus3d_stada?: Husstada;
 }
 
 export interface Skjal {

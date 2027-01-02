@@ -1,0 +1,93 @@
+// Þrívíddin af húsi verksins: gerðir gagnanna. Húsið sjálft (mál, veggir, herbergi) er í læsta dálkinum apexc_verk.hus3d og
+// það sem notandinn raðar, óskar og velur í apexc_verk.hus3d_stada. Hvorugt á heima í kóðanum: repóið er opinbert.
+//
+// Mál í metrum. x til hægri á teikningunni, z niður á teikningunni, y upp frá gólfi. Núllið er efra vinstra ytra horn hússins.
+
+export type Utgafa = "idag" | "teikning";
+export type Punktur = [number, number];
+export type Ferningur = [number, number, number, number];
+
+/** Op í vegg frá `a` til `b` eftir lengdinni, neðri brún `n` og efri brún `e`. */
+export interface Op {
+  t: "gluggi" | "renni" | "hurd" | "op";
+  a: number;
+  b: number;
+  n: number;
+  e: number;
+  /** Hvorum megin lamirnar eru og til hvorrar hliðar hurðin opnast. */
+  lom?: "a" | "b";
+  inn?: 1 | -1;
+  gler?: boolean;
+}
+export interface Veggur3d {
+  r: Ferningur;
+  /** Útveggur: hliðin sem snýr út á teikningunni. */
+  ytri?: "upp" | "nidur" | "haegri" | "vinstri";
+  op?: Op[];
+  /** Veggurinn er aðeins til í þessari útgáfu hússins. */
+  utgafa?: Utgafa;
+  /** Veggurinn er aðeins til þegar þessir valkostir eru valdir. */
+  ef?: Record<string, string>;
+  /** Á teikningunni en ekki lengur í húsinu. */
+  farinn?: boolean;
+  haed?: number;
+}
+export interface Herbergi {
+  id: string;
+  heiti: string;
+  /** Talan sem stendur á teikningunni. Vanti hana er flatarmálið reiknað. */
+  m2?: number | null;
+  mal?: string;
+  p: Punktur[];
+  midja?: Punktur;
+  flisar?: boolean;
+  lysing?: string;
+}
+/** Hlutur á gólfi: miðja, snúningur í gráðum (0 = framhliðin snýr niður á teikningunni) og breidd þegar hún er stillt. */
+export interface Hlutur {
+  t: string;
+  x: number;
+  z: number;
+  r: number;
+  b?: number;
+}
+export interface Svalir {
+  r: Ferningur;
+  haed?: number;
+  handrid: Ferningur[];
+}
+export interface Valkostur {
+  id: string;
+  heiti: string;
+  kostir: { gildi: string; heiti: string }[];
+}
+export interface Husgrunnur {
+  lysing?: string;
+  lofthaed: number;
+  plata: Ferningur;
+  /** Áttin norður á teikningunni: gráður réttsælis frá „upp". */
+  nordur: number;
+  veggir: Veggur3d[];
+  herbergi: Herbergi[];
+  svalir?: Svalir[];
+  stigi?: { x: number; z: number; breidd: number; threp: number; dz: number; dy: number };
+  /** Málsettar línur á gólfi. */
+  mallinur?: Ferningur[];
+  innbu?: Record<string, Hlutur>;
+  valkostir?: Valkostur[];
+  /** Hvar er staðið þegar gengið er inn: x, z og stefna í radíönum. */
+  inngangur?: [number, number, number];
+  ath?: string;
+}
+export interface Osk {
+  texti: string;
+  /** Auðkenni herbergis, eða „annad" fyrir allt húsið. */
+  herb: string;
+  gert?: boolean;
+  skrad: string;
+}
+export interface Husstada {
+  innbu?: Record<string, Hlutur | { burt: true }>;
+  oskir?: Record<string, Osk>;
+  val?: Record<string, string>;
+}

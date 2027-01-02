@@ -43,6 +43,15 @@ Agentinn **Johnny** (`.claude/agents/johnny.md`) á verkið og reglurnar. Lestu 
 - Tvöfalt venjulegt gifs er EI 60. Þriðja venjulega platan breytir því ekki skjalfest á einfaldri grind, eldvarnarplata utan á gerir það nærri því.
 - Ullin og hæðin ráða jafn miklu og plöturnar. Spurðu um hvort tveggja áður en þú berð saman verð.
 
+## Húsið í þrívídd
+Flipinn „Þrívídd“ birtist í verki sem á teiknað hús. Þar er húsið skoðað, mælt, húsgögnum og IKEA-skápum raðað inn og óskir skráðar á herbergi.
+- **Húsið** er í `apexc_verk.hus3d` (gerðin `Husgrunnur` í `hus3d/gerdir.ts`): metrar, x til hægri og z niður á teikningunni, núll í efra vinstra
+  ytra horni. Skrifað með SQL af teikningum hússins. **Það fer aldrei í repóið**, heldur ekki í próf.
+- **Það sem notandinn raðar, óskar og velur** er í `hus3d_stada`. Skrifaðu aldrei yfir það; lestu óskirnar þaðan.
+- Berðu m² hvers herbergis saman við tölurnar á teikningunni áður en húsið fer inn. Stangist heimildir á fer hvort tveggja í `valkostir` og notandinn velur.
+- Málið upp í þaksperru er ekki lofthæð. Lestu sniðið að loftaplötunni.
+- Ný vara í `hus3d/vorur.ts`: mál af vörusíðu framleiðanda, aldrei verð.
+
 ## Gögnin beint
 Með Supabase-tólinu, alltaf bundið við skúffu verksins:
 `update apexc_verd set listaverd = …, dags = current_date where id = '…' and skuffa = (select skuffa from apexc_verk where id = '<verk>');`
