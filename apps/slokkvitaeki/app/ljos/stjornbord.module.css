@@ -2,7 +2,7 @@
 .senur { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
 .senur button { min-width: 0; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font-family: inherit; font-size: var(--s-smatt); font-weight: 600; line-height: 1.3; text-align: center; cursor: pointer; display: flex; flex-direction: column; gap: 5px; }
 /* Hver sena er sami lampinn við sama vegg, með þeirri birtu og þeim lit sem senan gefur. */
-.lampi { display: block; height: clamp(48px, 7.5svh, 76px); border-radius: 12px; overflow: hidden; background: var(--skuggi); transition: scale 0.12s; }
+.lampi { display: block; height: clamp(38px, calc(20svh - 110px), 76px); /* lægri á stuttum skjá, svo birtan sjáist undir húsinu */ border-radius: 12px; overflow: hidden; background: var(--skuggi); transition: scale 0.12s; }
 .lampi[data-logar="true"] { background: radial-gradient(ellipse at 50% 44%, color-mix(in srgb, var(--litur) 55%, white), color-mix(in srgb, var(--litur) 92%, white) calc(var(--r) * 0.45), color-mix(in srgb, var(--litur) 45%, transparent) calc(var(--r) * 0.72), transparent var(--r)), var(--skuggi); }
 .lampi svg { display: block; width: auto; height: 50%; margin: 0 auto; fill: var(--stal); stroke: var(--stal); stroke-width: 1.4px; }
 .lampi ellipse { fill: #fff; stroke: none; }

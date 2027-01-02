@@ -263,12 +263,12 @@ export default function LjosClient() {
   const nyjast = useRef<Adgerdir>(null!);
   useEffect(() => {
     nyjast.current = {
-      smellaLjos: (e) => { setVal(ljosval(e)); void senda(e.ljos.filter((l) => l.reachable).map((l) => l.id), { on: !e.ljos.some((l) => l.on) }); },
+      smellaLjos: (e, valid) => { if (!valid) setVal(ljosval(e)); else void senda(e.ljos.filter((l) => l.reachable).map((l) => l.id), { on: !e.ljos.some((l) => l.on) }); },
       smellaGolf: (e) => { const r = h.rodir.find((x) => x.einingar.includes(e))?.heiti ?? ""; setVal(r === val ? "" : r); },
       faera: (e, x, y) => { setAftur((a) => [...a, Object.fromEntries(e.ids.map((id) => [id, stadir[id] ?? null]))]); void vistaStadi(Object.fromEntries(e.ids.map((id) => [id, { x, y }]))); },
     };
   });
-  const adgerdir = useMemo<Adgerdir>(() => ({ smellaLjos: (e: Eining) => nyjast.current.smellaLjos(e), smellaGolf: (e: Eining) => nyjast.current.smellaGolf(e), faera: (e: Eining, x: number, y: number) => nyjast.current.faera(e, x, y) }), []);
+  const adgerdir = useMemo<Adgerdir>(() => ({ smellaLjos: (e: Eining, valid: boolean) => nyjast.current.smellaLjos(e, valid), smellaGolf: (e: Eining) => nyjast.current.smellaGolf(e), faera: (e: Eining, x: number, y: number) => nyjast.current.faera(e, x, y) }), []);
 
   function rada(a: boolean) {
     setRadar(a);

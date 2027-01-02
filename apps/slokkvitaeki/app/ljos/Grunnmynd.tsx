@@ -32,8 +32,19 @@ const litur = (e: Eining) => (e.ljos.find((l) => l.on) ?? e.ljos[0]).color;
 // Ljósið er flötur en ekki punktur: þrír upphafspunktar gefa mýkri skil þar sem horn skyggir á.
 const JADRAR = [[0, 0], [-15, 11], [15, -11]];
 
+const PX = 2.4; // einingar teikningarinnar á hvern punkt á mjóasta skjá, þar er þrengst um heitin
+/** Hvar heitið stendur við ljósið svo það lendi hvorki á næsta ljósi né út af myndinni. */
+function hlid(e: Eining, onnur: Eining[], [x0, y0, b, h]: Teikning["rammi"]) {
+  const w = (18 + e.heiti.length * 7.5) * PX, hae = 24 * PX, bil = (e.ids.length > 2 ? 25 : 20) * PX, r = 17 * PX;
+  const reitir = { haegri: [e.x + bil, e.y - hae / 2], vinstri: [e.x - bil - w, e.y - hae / 2], undir: [e.x - w / 2, e.y + bil], yfir: [e.x - w / 2, e.y - bil - hae] };
+  const laust = ([x, y]: number[]) => x >= x0 && x + w <= x0 + b && y >= y0 && y + hae <= y0 + h && onnur.every((o) => o.lykill === e.lykill || o.x < x - r || o.x > x + w + r || o.y < y - r || o.y > y + hae + r);
+  const rod = e.x > x0 + b * 0.55 ? (["vinstri", "haegri", "undir", "yfir"] as const) : (["haegri", "vinstri", "undir", "yfir"] as const);
+  return rod.find((k) => laust(reitir[k])) ?? rod[0];
+}
+
 type Dreg = { lykill: string; x: number; y: number };
-export type Adgerdir = { smellaGolf: (e: Eining) => void; smellaLjos: (e: Eining) => void; faera: (e: Eining, x: number, y: number) => void };
+/** smellaLjos fær líka að vita hvort stjórnspjaldið stýri þessu ljósi einu. Fyrsti smellur velur ljósið, sá næsti kveikir eða slekkur. */
+export type Adgerdir = { smellaGolf: (e: Eining) => void; smellaLjos: (e: Eining, valid: boolean) => void; faera: (e: Eining, x: number, y: number) => void };
 
 export const Grunnmynd = memo(function Grunnmynd({ rammi, teikning, einingar, synaAn, radar, valin, smellaGolf, smellaLjos, faera }: {
   rammi: Teikning["rammi"]; teikning?: Teikning; einingar: Eining[];
@@ -98,6 +109,7 @@ export const Grunnmynd = memo(function Grunnmynd({ rammi, teikning, einingar, sy
   }
   const bentRymi = radar ? undefined : herbergi.find((r) => r.key === yfir), iBentu = naest.filter((e) => e.rymi === bentRymi?.key);
   const valid = (e: Eining) => e.ids.some((i) => valin.includes(i)), eittValid = synd.filter(valid).length === 1;
+  const eittOgSer = (e: Eining) => valin.length === e.ids.length && valid(e);
   const merkt = synd.filter((e) => radar || yfir === e.lykill || (eittValid && valid(e)));
 
   const pollar = (teg: "p" | "g") => naest.map((e) => {
@@ -141,15 +153,15 @@ export const Grunnmynd = memo(function Grunnmynd({ rammi, teikning, einingar, sy
         return (
           <button key={e.lykill} type="button" className={s.ljos} style={{ ...stadur(e.x, e.y), "--litur": litur(e) } as CSSProperties}
             data-on={on} data-samband={e.samband} data-krona={e.ids.length > 2} data-valid={radar ? bidur === e.lykill || dreg?.lykill === e.lykill : valid(e)}
-            aria-pressed={radar ? bidur === e.lykill : on} aria-label={`${e.heiti}: ${radar ? "færa" : !e.samband ? "nær ekki sambandi" : on ? `kveikt, ${medalbirta(e.ljos)}%` : "slökkt"}`}
-            onClick={(ev) => { if (!radar) { if (e.samband) smellaLjos(e); } else if (!ev.detail) setBidur(bidur === e.lykill ? "" : e.lykill); }}
+            aria-pressed={radar ? bidur === e.lykill : eittOgSer(e)} aria-label={`${e.heiti}: ${radar ? "færa" : !e.samband ? "nær ekki sambandi" : on ? `kveikt, ${medalbirta(e.ljos)}%` : "slökkt"}`}
+            onClick={(ev) => { if (!radar) { if (e.samband) smellaLjos(e, eittOgSer(e)); } else if (!ev.detail) setBidur(bidur === e.lykill ? "" : e.lykill); }}
             onKeyDown={orvar(e)} onKeyUp={(ev) => { if (ev.key.startsWith("Arrow")) ljuka(e); }} onBlur={() => { ljuka(e); setYfir(""); }} onFocus={(ev) => { if (ev.currentTarget.matches(":focus-visible")) benda(e.lykill); }}
             onPointerEnter={(ev) => { if (ev.pointerType === "mouse") benda(e.lykill); }} onPointerLeave={() => setYfir("")} {...drattur(e)}>
             <span>{on && !radar ? medalbirta(e.ljos) : ""}</span>
           </button>
         );
       })}
-      {merkt.map((e) => <span key={e.lykill} aria-hidden="true" className={s.heiti} data-vinstri={e.x > x0 + b * 0.55} data-krona={e.ids.length > 2} data-framar={dreg?.lykill === e.lykill || yfir === e.lykill} style={stadur(e.x, e.y)}>{e.heiti}</span>)}
+      {merkt.map((e) => <span key={e.lykill} aria-hidden="true" className={s.heiti} data-hlid={radar ? (e.x > x0 + b * 0.55 ? "vinstri" : "haegri") : hlid(e, synd, rammi)} data-krona={e.ids.length > 2} data-framar={dreg?.lykill === e.lykill || yfir === e.lykill} style={stadur(e.x, e.y)}>{e.heiti}</span>)}
       {bentRymi && !iBentu.length && <span aria-hidden="true" className={s.midi} style={stadur(...midja(bentRymi.p))}>{bentRymi.nafn}<i>{einingar.some((e) => e.rymi === bentRymi.key) ? "nær ekki sambandi" : "ekkert ljós"}</i></span>}
     </div>
   );

@@ -14,8 +14,8 @@
 .slokkva span { display: none; }
 .slokkva:disabled { color: var(--jadar); opacity: 0.6; cursor: default; }
 
-.hus { min-width: 0; width: min(100%, max(350px, calc((100dvh - 330px) * var(--hlutfall)))); /* birtan sést undir húsinu án þess að skruna */ margin-inline: auto; scroll-margin: 8px; }
-.stjorn { container: ljos / inline-size; min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+.hus { min-width: 0; width: min(100%, max(344px, calc((100dvh - 330px) * var(--hlutfall)))); /* birtan sést undir húsinu án þess að skruna */ margin-inline: auto; scroll-margin: 8px; }
+.stjorn { container: ljos / inline-size; min-width: 0; display: flex; flex-direction: column; gap: 12px; }
 
 /* Ótengt tæki: kóðinn stendur þar sem húsið verður. */
 .otengt { padding: 16px; border-radius: 20px; background: #fff; }

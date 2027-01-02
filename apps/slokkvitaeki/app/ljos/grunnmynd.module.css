@@ -23,9 +23,13 @@
 /* Heitin standa á hvítum miðum við hlið ljóssins, svo þau séu læsileg á hvaða gólfi sem er. */
 .heiti, .midi { position: absolute; left: var(--x); top: var(--y); padding: 2px 8px; border-radius: 7px; background: #fff; color: var(--texti); font-size: var(--s-smatt); font-weight: 600; line-height: 1.4; white-space: nowrap; pointer-events: none; box-shadow: 0 1px 2px rgb(29 41 64 / 0.28); }
 .heiti { translate: 20px -50%; }
-.heiti[data-vinstri="true"] { translate: calc(-100% - 20px) -50%; }
+.heiti[data-hlid="vinstri"] { translate: calc(-100% - 20px) -50%; }
+.heiti[data-hlid="undir"] { translate: -50% 20px; }
+.heiti[data-hlid="yfir"] { translate: -50% calc(-100% - 20px); }
 .heiti[data-krona="true"] { translate: 25px -50%; }
-.heiti[data-krona="true"][data-vinstri="true"] { translate: calc(-100% - 25px) -50%; }
+.heiti[data-krona="true"][data-hlid="vinstri"] { translate: calc(-100% - 25px) -50%; }
+.heiti[data-krona="true"][data-hlid="undir"] { translate: -50% 25px; }
+.heiti[data-krona="true"][data-hlid="yfir"] { translate: -50% calc(-100% - 25px); }
 .heiti[data-framar="true"] { z-index: 2; }
 .midi { translate: calc(-1 * var(--x)) -50%; } /* helst innan myndarinnar við báða jaðra */
 .midi i { margin-left: 6px; font-style: normal; font-weight: 500; color: var(--daufur); }
@@ -40,7 +44,7 @@
 .hus[data-radar="true"] .ljos[data-valid="true"] { z-index: 3; }
 .hus[data-radar="true"] .ljos[data-valid="true"] span { background: var(--stal); border-color: #fff; outline: 2px solid var(--stal); }
 .hus[data-radar="true"] .heiti { translate: 15px -50%; padding-inline: 6px; line-height: 1.25; }
-.hus[data-radar="true"] .heiti[data-vinstri="true"] { translate: calc(-100% - 15px) -50%; }
+.hus[data-radar="true"] .heiti[data-hlid="vinstri"] { translate: calc(-100% - 15px) -50%; }
 
 /* Sléttur flötur þar til teikningin er komin */
 .hus[data-slett="true"] svg { border-radius: 20px; }
@@ -56,7 +60,7 @@
 }
 /* Heitin standa undir ljósunum þegar raðað er á mjóum skjá, annars skyggja þau á næsta ljós. */
 @media (max-width: 639px), (max-aspect-ratio: 11/20) {
-  .hus[data-radar="true"] .heiti, .hus[data-radar="true"] .heiti[data-vinstri="true"] { translate: -50% 13px; padding-inline: 5px; line-height: 1.15; }
+  .hus[data-radar="true"] .heiti, .hus[data-radar="true"] .heiti[data-hlid="vinstri"] { translate: -50% 13px; padding-inline: 5px; line-height: 1.15; }
   .hus[data-radar="true"] .heiti[data-krona="true"] { translate: -50% 18px; }
 }
 @media (prefers-reduced-motion: reduce) { .pollur, .ljos[data-on="true"] span { transition: none; } }
