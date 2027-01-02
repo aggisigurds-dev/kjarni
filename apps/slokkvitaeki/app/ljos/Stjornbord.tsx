@@ -28,7 +28,7 @@ function Birta({ gildi, heiti, logar, ovirkt, senda }: { gildi: number; heiti: s
   );
 }
 
-function Rofi({ on, heiti, ovirkt, smella }: { on: boolean; heiti: string; ovirkt?: boolean; smella: () => void }) {
+export function Rofi({ on, heiti, ovirkt, smella }: { on: boolean; heiti: string; ovirkt?: boolean; smella: () => void }) {
   return <button role="switch" aria-checked={on} aria-label={heiti} disabled={ovirkt} className={s.rofi} onClick={smella}><span /></button>;
 }
 

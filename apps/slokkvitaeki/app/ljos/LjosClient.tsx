@@ -122,11 +122,11 @@ export default function LjosClient() {
     if (s.skrad) setSkrad(s.skrad);
   }
 
-  async function raesaSenu(id: string) {
+  async function skipun(f: (h: Heimatenging) => Promise<Svar>) {
     const h = heima.current;
     if (!h) return;
     iGangi.current++;
-    try { await h.raesaSenu(id); setVilla(""); } catch (e) {
+    try { await f(h); villaTil.current = 0; setVilla(""); } catch (e) {
       villaTil.current = Date.now() + 6000;
       setVilla(e instanceof Error ? e.message : "Villa");
     } finally {
@@ -134,6 +134,11 @@ export default function LjosClient() {
       sidastBreytt.current = Date.now() + 1200;
       setTimeout(() => void lesa(), 1500);
     }
+  }
+  const raesaSenu = (id: string) => skipun((h) => h.raesaSenu(id));
+  function innstunga(id: string, on: boolean) {
+    setTaeki((l) => l?.map((x) => (x.id === id ? { ...x, kveikt: on } : x)));
+    void skipun((h) => h.innstunga(id, on));
   }
 
   const lesa = useCallback(async () => {
@@ -145,15 +150,16 @@ export default function LjosClient() {
         if (heima.current !== h) return;
         setKerfi(s.kerfi ?? []);
         // Kerfi sem brúin hefur ekki náð að lesa enn heldur því sem síðast sást, svo opið form hverfi ekki.
-        if (s.taeki) setTaeki((fyrri) => [...s.taeki!, ...(fyrri ?? []).filter((x) => s.olesid?.includes(x.kerfi))]);
+        // Staða sem var lesin áður en síðasta skipun kláraðist er gömul og má ekki snúa takkanum til baka.
+        const gamalt = iGangi.current > 0 || byrjun <= sidastBreytt.current;
+        if (s.taeki) setTaeki((fyrri) => [...s.taeki!.map((x) => (gamalt && x.kveikt !== undefined ? { ...x, kveikt: fyrri?.find((y) => y.id === x.id)?.kveikt ?? x.kveikt } : x)), ...(fyrri ?? []).filter((x) => s.olesid?.includes(x.kerfi))]);
         if (s.senur) setIkeaSenur(s.senur);
         setOlaesileg(s.skrad === null);
         if (s.skrad && byrjun > skradBreytt.current) setSkrad(s.skrad);
         setDemo(false);
         if (Date.now() > villaTil.current) setVilla("");
-        // Staða sem var lesin áður en síðasta skipun kláraðist er gömul og má ekki snúa takkanum til baka.
         sidastTokst.current = Date.now();
-        if (!iGangi.current && !dregur.current && byrjun > sidastBreytt.current) setLjos(s.ljos ?? []);
+        if (!gamalt && !dregur.current) setLjos(s.ljos ?? []);
       } catch (e) {
         // Svar sem týndist við rof má ekki setja villu yfir nýrri og rétta stöðu.
         if (heima.current === h && sidastTokst.current < byrjun) setVilla(e instanceof Error ? e.message : "Villa");
@@ -356,7 +362,7 @@ export default function LjosClient() {
         )}
     </>
   );
-  const bunadur = taeki && <Bunadarflipi taeki={taeki} skrad={skrad} olaesileg={olaesileg} formOpid={formOpid} senur={ikeaSenur} velja={async (x, sena) => { await heima.current?.veljaTakka(x, sena); await lesa(); }} herbergiLjosa={ljos.map((l) => l.room)} vista={(x) => breytaSkra((h) => h.skraTaeki(x))} eyda={(id) => breytaSkra((h) => h.eydaTaeki(id))} />;
+  const bunadur = taeki && <Bunadarflipi taeki={taeki} skrad={skrad} olaesileg={olaesileg} formOpid={formOpid} senur={ikeaSenur} innstunga={innstunga} velja={async (x, sena) => { await heima.current?.veljaTakka(x, sena); await lesa(); }} herbergiLjosa={ljos.map((l) => l.room)} vista={(x) => breytaSkra((h) => h.skraTaeki(x))} eyda={(id) => breytaSkra((h) => h.eydaTaeki(id))} />;
   const kerfastada = kerfi.length > 0 && <Kerfalisti kerfi={kerfi} paraHue={async () => { await heima.current?.paraHue(); await lesa(); }} />;
   const tengingar = lykill && (synaQr ? <TengjaAnnad lykill={lykill} kodi={synaQr} loka={() => setSynaQr("")} /> : (
     <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>

@@ -8,10 +8,9 @@ function litur(a) {
   return typeof a.colorTemperature === "number" ? hvitLitur(a.colorTemperature) : "#FFD9A0";
 }
 
-export async function ljosalisti(client) {
-  const list = await client.lights.list();
-  return list
-    .filter((l) => !l.isHidden)
+export async function ljosalisti(client, list) {
+  return (list ?? (await client.lights.list()))
+    .filter((l) => l.type === "light" && !l.isHidden)
     .map((l) => ({
       id: l.id,
       name: l.attributes.customName || l.id,
@@ -92,6 +91,9 @@ export function taekiUrStod(list, senur = []) {
   });
 }
 
+// Hvort straumur er á hverri innstungu. Kemur með sama lestri og ljósin.
+export const innstungustada = (list) => new Map(list.filter((x) => x.type === "outlet" && !x.isHidden).map((x) => [x.id, Boolean(x.attributes?.isOn)]));
+
 const bida = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Velur hvaða senu flýtitakki ræsir. Stillingin er vistuð á stöðinni, svo takkinn virkar þó slökkt sé á tölvunni og
@@ -138,7 +140,7 @@ export function bidrod(framkvaema, ms = 9000, mest = 30_000) {
 
 // Finnur stöðina aftur sjálft ef hún fær nýja IP-tölu eða dettur út.
 export function ikeaKerfi(still) {
-  let client = null, leit = null, senur = [];
+  let client = null, leit = null, senur = [], innstungur = new Map();
   // Ein leit í einu, þó margir símar spyrji á meðan stöðin svarar ekki.
   const tengjast = () => (client ? Promise.resolve(client) : (leit ??= leita().finally(() => { leit = null; })));
   const leita = async () => {
@@ -166,7 +168,16 @@ export function ikeaKerfi(still) {
     heiti: "IKEA",
     forskeyti: "i:",
     tengt: () => Boolean(still.lesa("DIRIGERA_TOKEN")),
-    listi: () => med(ljosalisti),
+    listi: () => med(async (c) => {
+      const d = await c.devices.list();
+      innstungur = innstungustada(d);
+      return ljosalisti(c, d);
+    }),
+    innstungur: () => innstungur,
+    innstunga: async (id, on) => {
+      if (!innstungur.has(id)) throw new Error("Innstungan fannst ekki á stöðinni");
+      await innanTima((await tengjast()).outlets.setIsOn({ id, isOn: on }), 7000);
+    },
     senur: () => senur,
     veljaTakka: bidrod(async (v, haett) => veljaTakka(await tengjast(), v, haett)),
     raesaSenu: async (id) => innanTima((await tengjast()).scenes.trigger({ id }), 7000),

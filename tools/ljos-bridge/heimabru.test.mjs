@@ -10,7 +10,7 @@ import { herbergiLykill, herbergjalisti } from "../../apps/slokkvitaeki/app/ljos
 import { bunadarskra } from "./bunadarskra.mjs";
 import { afgreidsla, gildBreyting } from "./heimabru.mjs";
 import { hueKerfi } from "./hue.mjs";
-import { bidrod, taekiUrStod, veljaTakka } from "./ikea.mjs";
+import { bidrod, innstungustada, ljosalisti, taekiUrStod, veljaTakka } from "./ikea.mjs";
 import { hexToHs, hsToHex, stillingar } from "./sameiginlegt.mjs";
 
 const nyrLykill = () => iTexta(crypto.getRandomValues(new Uint8Array(32)));
@@ -337,6 +337,24 @@ test("brúin: takkaval og senur fara um sömu vörn og ljósin", async () => {
   for (const x of [{ teg: "sena", sena: "" }, { teg: "sena", sena: "h:A" }, { teg: "sena", sena: "i:../x" }, { teg: "velja-takka", takki: "i:S_1", mynstur: 1, sena: "" }, { teg: "velja-takka", mynstur: "longPress", sena: "" }, { teg: "sena", sena: "i:A", nu: t - 61_000 }, { teg: "sena", sena: "i:A", id: "m1" }]) assert.equal((await m(x)).ok, false, JSON.stringify(x));
   assert.match((await m({ teg: "velja-takka", takki: "i:S_1", mynstur: "longPress", sena: "i:B" })).villa, /fannst ekki/);
   assert.equal(gert.length, 3);
+});
+
+test("innstunga: staðan fylgir ljósunum, skipunin fer um sömu vörn og aldrei með ljósunum", async () => {
+  const P = (id, isOn, x = {}) => ({ id, type: "outlet", attributes: { isOn }, ...x }), L = { id: "L", type: "light", attributes: { isOn: true }, isReachable: true };
+  const listi = [P("P1", true), P("P2", false), P("P3", true, { isHidden: true }), L];
+  assert.deepEqual([...innstungustada(listi)], [["P1", true], ["P2", false]]);
+  assert.deepEqual((await ljosalisti(null, listi)).map((x) => x.id), ["L"], "innstunga telst aldrei sem ljós");
+  let t = 1_000_000, n = 0, bilar = false;
+  const on = new Map([["P1", true]]), gert = [];
+  const i = gervi("IKEA", "i:", { taeki: async () => [{ id: "P1", nafn: "Kaffivél", tegund: "innstunga" }, { id: "F", nafn: "Rofi", tegund: "fjarstyring" }], innstungur: () => on, innstunga: async (id, v) => { if (bilar) throw new Error("dautt"); gert.push([id, v]); on.set(id, v); } });
+  const sv = afgreidsla([i, gervi("Hue", "h:")], () => t, 200), m = (x) => sv({ teg: "innstunga", id: `m${++n}`, nu: t, ...x }), lesa = async () => (await sv({ teg: "lesa", id: "0" })).taeki;
+  assert.deepEqual((await lesa()).map((x) => x.kveikt), [true, undefined]);
+  assert.equal((await m({ taeki: "i:P1", on: false })).ok, true);
+  assert.equal((await lesa())[0].kveikt, false, "nýja staðan sést strax, ekki eftir mínútu");
+  for (const x of [{ taeki: "i:P1" }, { taeki: "i:P1", on: "já" }, { on: true }, { taeki: "h:1", on: true }, { taeki: "m:1", on: true }, { taeki: "i:../x", on: true }, { taeki: "i:P1", on: true, nu: t - 61_000 }, { taeki: "i:P1", on: true, id: "m1" }]) assert.equal((await m(x)).ok, false, JSON.stringify(x));
+  bilar = true;
+  assert.equal((await m({ taeki: "i:P1", on: true })).villa, "Innstungan svarar ekki");
+  assert.deepEqual([gert, i.kall], [[["P1", false]], []]);
 });
 
 test("flýtitakki: tvö völ í einu skrifa ekki hvort yfir annað", async () => {
