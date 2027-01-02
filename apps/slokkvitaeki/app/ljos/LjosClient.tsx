@@ -140,14 +140,15 @@ export default function LjosClient() {
   const flytjaStadi = useCallback(async (h: Heimatenging, heimastadir: Stadir, ids: string[]) => {
     if (flutt.current === h) return;
     flutt.current = h;
-    const gomlu = Object.entries((geymt(STADIR_LS) ?? {}) as Stadir).filter(([id, p]) => ids.includes(id) && !heimastadir[id] && gildirStadir({ [id]: p }));
+    const bida = Object.entries((geymt(STADIR_LS) ?? {}) as Stadir).filter(([id, p]) => !heimastadir[id] && gildirStadir({ [id]: p })), gomlu = bida.filter(([id]) => ids.includes(id));
     try {
       if (gomlu.length) {
         const { stadir: nyir } = await h.setjaStadi(Object.fromEntries(gomlu));
         stadirBreytt.current = Date.now();
         if (nyir && heima.current === h) setStadir(nyir);
       }
-      geyma(STADIR_LS, undefined);
+      // Ljós sem vantar í svarið, til dæmis af því að kerfi þess er ótengt, heldur sínum stað hér þar til það sést.
+      geyma(STADIR_LS, bida.length > gomlu.length ? Object.fromEntries(bida.filter((x) => !gomlu.includes(x))) : undefined);
     } catch {} // reynt aftur næst þegar síðan er opnuð
   }, []);
 
@@ -235,20 +236,21 @@ export default function LjosClient() {
     } catch (e) { setVilla(e instanceof Error ? e.message : "Villa"); void lesa(); }
   }
 
-  /** Eina leiðin sem staður ljóss breytist: sést strax, og svo er hann vistaður heima. null tekur ljósið af sínum stað. */
-  async function vistaStadi(breyting: Record<string, Stadur | null>) {
+  /** Eina leiðin sem staður ljóss breytist: sést strax, og svo er hann vistaður heima. null tekur ljósið af sínum stað. Skilar hvort það tókst. */
+  async function vistaStadi(breyting: Record<string, Stadur | null>): Promise<boolean> {
     const nyir = { ...stadir };
     for (const [id, p] of Object.entries(breyting)) if (p) nyir[id] = p; else delete nyir[id];
     setStadir(nyir);
     const h = heima.current;
-    if (!h || !stadirHeima.current) { geyma(STADIR_LS, nyir); return; }
+    if (!h || !stadirHeima.current) { geyma(STADIR_LS, nyir); return true; }
     stadirIGangi.current++;
     try {
       const svar = stadarod.current.then(() => h.setjaStadi(breyting));
       stadarod.current = svar.catch(() => {});
       const x = await svar;
       if (x.stadir && stadirIGangi.current === 1) setStadir(efNytt(x.stadir));
-    } catch (e) { kvarta(e); setTimeout(() => void lesa(), 300); } finally { stadirIGangi.current--; stadirBreytt.current = Date.now(); }
+      return true;
+    } catch (e) { kvarta(e); setTimeout(() => void lesa(), 300); return false; } finally { stadirIGangi.current--; stadirBreytt.current = Date.now(); }
   }
 
   const styring: Styring = { senda: (ids, b) => void senda(ids, b), forskoda: (ids, bri) => setForsyn(bri === null ? null : { ids, bri }) };
@@ -276,8 +278,8 @@ export default function LjosClient() {
   function afturkalla() {
     const sidast = aftur.at(-1);
     if (!sidast) return;
-    setAftur(aftur.slice(0, -1));
-    void vistaStadi(sidast);
+    setAftur((a) => a.slice(0, -1));
+    void vistaStadi(sidast).then((tokst) => { if (!tokst) setAftur((a) => [...a, sidast]); });
   }
 
   const rafhlodur = sameina(taeki ?? [], skrad).filter((l) => l.rafhlada !== undefined && l.rafhlada <= 10).length;
@@ -300,7 +302,7 @@ export default function LjosClient() {
               <span>Búnaður{rafhlodur > 0 && <small>{rafhlodur} {eintala(rafhlodur) ? "þarf" : "þurfa"} rafhlöðu</small>}</span>
             </button>
             {/* Listinn og formin lifa áfram þó glugganum sé lokað eða skjánum snúið, svo innsláttur tapist ekki. */}
-            <dialog ref={bunadargluggi} className={s.gluggi} aria-label="Búnaður" onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }}>
+            <dialog ref={bunadargluggi} className={s.gluggi} aria-label="Búnaður" onClose={() => setSynaQr("")} onClick={(e) => { if (e.target === e.currentTarget) e.currentTarget.close(); }}>
               <div className={s.bladid}>
                 <div className={s.gluggahaus}>
                   <h2>Búnaður</h2>

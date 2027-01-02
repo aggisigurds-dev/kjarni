@@ -6,4 +6,4 @@ node_modules/
 bin/
 tunnel.url
 bunadur.json*
-teikning.json
+teikning*.json*

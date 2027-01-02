@@ -1,4 +1,4 @@
-# Ljósastýring Langamýri 22 — uppsetning (`/ljos`)
+# Ljósin heima — uppsetning (`/ljos`)
 
 > **Úrelt leið (02.01.2027).** Hvorki þarf göng (cloudflared) né lykla í Vercel lengur. IKEA og Hue tengjast um heimabrúna
 > á heimatölvunni, sem er þegar uppsett: `tools/ljos-bridge/README.md`. Aðeins kafli A (Luminus) á enn við, og hann er óprófaður.
@@ -10,7 +10,7 @@ Leiðbeiningar sem hægt er að gefa Claude á PC-tölvunni (eða fylgja sjálf/
 - Reglur: aldrei prenta eða commit-a lykla. Spyrja áður en Vercel er breytt.
 
 ## A. Luminus-borðar (Tuya Cloud)
-Luminus-appið er Tuya-byggt; borðarnir eru Wi-Fi Tuya-tæki í heimilinu „Langamýri".
+Luminus-appið er Tuya-byggt; borðarnir eru Wi-Fi Tuya-tæki í heimilinu í því appi.
 
 1. Stofna ókeypis aðgang á iot.tuya.com og „Cloud project" (Smart Home, gagnaver **Central Europe**).
 2. Í verkefninu: Devices → Link App Account → Add App Account. QR-kóði birtist; skanna hann úr

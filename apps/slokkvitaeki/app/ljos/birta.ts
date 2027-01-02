@@ -4,7 +4,7 @@ import type { Teikning } from "./herbergi";
 
 type Herbergin = Teikning["herbergi"];
 type Veggur = [number, number, number, number];
-const SKREF = 6, OP = 16, INN = 6; // op er þar sem fletir tveggja opinna rýma liggja þétt saman
+const NAER_MEST = 480, SKREF = 6, OP = 16, INN = 6; // op er þar sem fletir tveggja opinna rýma liggja þétt saman
 
 /** Herbergið og öll sem opnast inn í það, beint eða í gegnum annað. */
 export function samtengd(rymi: string): string[] {
@@ -41,20 +41,31 @@ function veggir(herbergi: Herbergin, hopur: string[]): Veggur[] {
   return ut;
 }
 
-/** Flöturinn sem ljós í punktinum lýsir, innan radíussins r. */
-export function ljosflotur(herbergi: Herbergin, hopur: string[], x: number, y: number, r: number): string {
+const fletir = new WeakMap<Herbergin, Map<string, string>>();
+/** Flöturinn sem ljós í punktinum lýsir upp að veggjunum. Liturinn dvínar í teikningunni sjálfri, svo flöturinn fer aðeins
+    eftir staðnum og er geymdur. Annars væri hann reiknaður upp á nýtt við hvert skref þegar birtustika er dregin. */
+export function ljosflotur(herbergi: Herbergin, hopur: string[], x: number, y: number): string {
+  const min = fletir.get(herbergi) ?? new Map<string, string>(), lykill = `${hopur.join()} ${x} ${y}`, til = min.get(lykill);
+  fletir.set(herbergi, min);
+  if (til) return til;
+  if (min.size > 300) min.clear(); // ljós sem er dregið til skilur eftir sig marga staði
+  const ut = reikna(herbergi, hopur, x, y);
+  min.set(lykill, ut);
+  return ut;
+}
+function reikna(herbergi: Herbergin, hopur: string[], x: number, y: number): string {
   const v = veggir(herbergi, hopur), horn = Array.from({ length: 72 }, (_, i) => (i * Math.PI) / 36 - Math.PI);
   for (const [a, b, c, d] of v) for (const h of [Math.atan2(b - y, a - x), Math.atan2(d - y, c - x)]) horn.push(h - 0.0004, h, h + 0.0004);
   return `M${horn.sort((m, n) => m - n).map((h) => {
     const dx = Math.cos(h), dy = Math.sin(h);
-    let t = r;
+    let t = NAER_MEST;
     for (const [a, b, c, d] of v) {
       const ex = c - a, ey = d - b, n = dx * ey - dy * ex;
       if (Math.abs(n) < 1e-9) continue;
       const u = ((a - x) * ey - (b - y) * ex) / n, m = ((a - x) * dy - (b - y) * dx) / n;
       if (u > 0 && m >= 0 && m <= 1 && u < t) t = u;
     }
-    t = Math.min(r, t + INN);
+    t = Math.min(NAER_MEST, t + INN);
     return `${(x + dx * t).toFixed(1)} ${(y + dy * t).toFixed(1)}`;
   }).join("L")}Z`;
 }

@@ -83,16 +83,18 @@ export const ljosval = (e: Eining) => `ljos:${e.lykill}`;
 export function Stjornbord({ hus, val, velja, styring, ikeaSenur, raesaSenu }: { hus: Hus; val: string; velja: (v: string) => void; styring: Styring; ikeaSenur: Sena[]; raesaSenu: (id: string) => void }) {
   const [opid, setOpid] = useState(""); // „perur“ eða „litir“ undir spjaldinu, bundið við það sem er valið
   const rod = hus.rodir.find((r) => r.heiti === val || r.einingar.some((e) => ljosval(e) === val)), ljosid = rod?.heiti === val ? undefined : rod?.einingar.find((e) => ljosval(e) === val);
-  const h = ljosid ? herbergi(ljosid.heiti, ljosid.ljos) : rod ?? herbergi("Allt húsið", hus.rodir.flatMap((r) => r.ljos));
+  // Missi það sem er valið samband stendur spjaldið óvirkt á sínum stað. Annars lenti næsti smellur á öllu húsinu.
+  const tynt = val !== "" && !rod, tyntHeiti = hus.einingar.find((e) => ljosval(e) === val)?.heiti ?? (val.startsWith("ljos:") ? "Ljósið" : val);
+  const h = ljosid ? herbergi(ljosid.heiti, ljosid.ljos) : rod ?? (tynt ? herbergi(tyntHeiti, []) : herbergi("Allt húsið", hus.rodir.flatMap((r) => r.ljos)));
   const stok = ljosid ?? (rod?.einingar.length === 1 ? rod.einingar[0] : undefined), perur = stok && stok.ljos.length > 1 ? stok.ljos : [], upp = ljosid && rod && rod.einingar.length > 1 ? rod.heiti : "";
-  const litanleg = h.naest.filter((l) => l.canColor).map((l) => l.id), synir = (k: string) => opid === `${k} ${val}`, skipta = (k: string) => setOpid(synir(k) ? "" : `${k} ${val}`);
+  const litanleg = h.naest.filter((l) => l.canColor && loga(h).includes(l.id)).map((l) => l.id), synir = (k: string) => opid === `${k} ${val}`, skipta = (k: string) => setOpid(synir(k) ? "" : `${k} ${val}`);
   return (
     <>
       <div className={s.spjald} role="group" aria-label={`Stjórnspjald, ${h.heiti}`}>
         <div className={s.titill}>
-          {rod && <button type="button" className={s.tilbaka} aria-label={`Til baka, ${upp || "Allt húsið"}`} onClick={() => velja(upp)}><Takn n="or" /></button>}
+          {val !== "" && <button type="button" className={s.tilbaka} aria-label={`Til baka, ${upp || "Allt húsið"}`} onClick={() => velja(upp)}><Takn n="or" /></button>}
           <h2>{h.heiti}</h2>
-          <span>{stada(h, !rod)}</span>
+          <span>{tynt ? "Nær ekki sambandi" : stada(h, !rod)}</span>
           <Ljosarofi h={h} styring={styring} />
         </div>
         <Birta h={h} stor styring={styring} />

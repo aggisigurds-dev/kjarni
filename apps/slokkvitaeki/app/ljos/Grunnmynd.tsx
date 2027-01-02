@@ -102,7 +102,7 @@ export const Grunnmynd = memo(function Grunnmynd({ rammi, teikning, einingar, sy
 
   const pollar = (teg: "p" | "g") => naest.map((e) => {
     const hopur = e.rymi && herbergi.some((r) => r.key === e.rymi) ? samtengd(e.rymi) : undefined, still = { className: s.pollur, fill: `url(#${audkenni(teg, e.lykill)})`, style: { opacity: styrkur(e) } };
-    return hopur ? <g key={e.lykill} clipPath={`url(#${audkenni("r", hopur.join("-"))})`}><g className={still.className} style={still.style}>{(hopur.length > 1 ? JADRAR : JADRAR.slice(0, 1)).map(([dx, dy]) => <path key={dx} d={ljosflotur(herbergi, hopur, e.x + dx, e.y + dy, naer(e))} fill={still.fill} fillOpacity={hopur.length > 1 ? 0.55 : 0.92} />)}</g></g> : <circle key={e.lykill} cx={e.x} cy={e.y} r={naer(e)} {...still} />;
+    return hopur ? <g key={e.lykill} clipPath={`url(#${audkenni("r", hopur.join("-"))})`}><g className={still.className} style={still.style}>{(hopur.length > 1 ? JADRAR : JADRAR.slice(0, 1)).map(([dx, dy]) => <path key={dx} d={ljosflotur(herbergi, hopur, e.x + dx, e.y + dy)} fill={still.fill} fillOpacity={hopur.length > 1 ? 0.55 : 0.92} />)}</g></g> : <circle key={e.lykill} cx={e.x} cy={e.y} r={naer(e)} {...still} />;
   });
   return (
     <div className={s.hus} data-radar={radar} data-slett={!teikning}>

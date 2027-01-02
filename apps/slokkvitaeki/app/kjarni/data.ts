@@ -47,7 +47,7 @@ export const GALLERY: { group: string; sub: string; items: GItem[] }[] = [
       { icon: "🧊", nafn: "3dwork", desc: "STL/mesh vinnustöð", tag: "Tól", ready: true, href: "/3dwork" },
       { icon: "🔖", nafn: "Marks", desc: "Whiteboard · möppur · covers", tag: "Tól", ready: true, href: "/marks" },
       { icon: "✎", nafn: "Prufusvæði", desc: "Blokkir · þemu · skikt", tag: "Tól", ready: true, href: "/draft" },
-      { icon: "💡", nafn: "Ljós — Langamýri 22", desc: "Ljós, fjarstýringar og búnaður heima — IKEA, Hue og Luminus", tag: "Tól", ready: true, href: "/ljos" },
+      { icon: "💡", nafn: "Ljósin heima", desc: "Ljós, fjarstýringar og búnaður heima — IKEA, Hue og Luminus", tag: "Tól", ready: true, href: "/ljos" },
       { icon: "🎬", nafn: "Bíó", desc: "Plex-safnið — þættir sem fylgst er með, hvað vantar, nýir þættir og nýjar myndir", tag: "Tól", ready: true, href: "/bio" },
       { icon: "🖌️", nafn: "TurboPaint", desc: "Gólfplön — leita eftir heimilisfangi, svo teikning á borð", tag: "Tól", ready: true, href: "/kjarni/turbopaint" },
       { icon: "📷", nafn: "Myndvinnsla", desc: "Sleðar á líkama, andlit og húð — og pensill ofan á", tag: "Tól", ready: true, href: "/kjarni/myndvinnsla" },

@@ -60,6 +60,11 @@
 .tengja span { min-height: 1.45em; color: var(--daufur); }
 .tengja svg { width: 100%; max-width: 260px; border-radius: 12px; }
 
+/* Í síma liggur villan ofan við röðunarborðann, og síðan lengist svo hún hylji ekki neðstu takkana. */
+@media (max-width: 639px), (max-aspect-ratio: 1/1) {
+  .sida:has(> .villubord) { padding-bottom: calc(88px + env(safe-area-inset-bottom)); }
+  .sida:has(.radarbord) > .villubord { bottom: calc(96px + env(safe-area-inset-bottom)); }
+}
 @media (max-width: 379px) { .bunadartakki { padding-left: 12px; } .bunadartakki svg { display: none; } }
 
 /* Nóg breidd: húsið stendur kyrrt vinstra megin í fullri hæð og stjórntækin eru við hlið þess. */
