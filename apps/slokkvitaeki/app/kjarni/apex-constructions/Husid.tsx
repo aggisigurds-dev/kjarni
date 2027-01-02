@@ -4,58 +4,69 @@ import { Check, ChevronLeft, ChevronRight, ExternalLink, FileText, Pencil, Plus,
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import Grunnmynd from "./Grunnmynd";
 import { Kafli, Reitur, Texti } from "./hlutar";
-import { erHus } from "./hus3d/rumfraedi";
+import { eins, erHus } from "./hus3d/rumfraedi";
 import { bordId, hladaUpp, LEYFD_SKJOL } from "./lib/gagnalag";
-import type { Hindrun, Skjal, Stadreynd } from "./lib/gerdir";
+import type { Hindrun, Skjal, Stadreynd, Verk } from "./lib/gerdir";
+import type { Listi } from "./lib/listar";
 import { flokkaSkjol, flokkurSkjals, heitiSkjals } from "./lib/skjol";
 import { lesaSlod } from "./lib/slod";
 import h from "./husid.module.css";
 import { useSlodir } from "./slodir";
 import { useApexc } from "./samhengi";
+import Villumork from "./Villumork";
 import s from "./apexc.module.css";
+
+/** Röð í lista sem er opin til breytinga, eins og hún var þegar hún var opnuð. null er ný röð. `ny` er það sem er verið að vista. */
+interface Opin { listi: Listi; rod: Verk[Listi][number] | null; ny?: Verk[Listi][number] | null }
 
 export default function Husid() {
   const { verk, allt, breyta, baeta, lykill, segja } = useApexc();
   const skjol = allt.skjol.filter((x) => x.verk_id === verk.id), erMynd = (x: { mime: string }) => x.mime.startsWith("image/"), safn = flokkaSkjol(skjol.filter(erMynd)), blod = flokkaSkjol(skjol.filter((x) => !erMynd(x))), myndir = safn.flatMap((f) => f.skjol);
   const slodir = useSlodir(skjol.map((x) => x.slod));
-  const flokkar = [...new Set(verk.hus.map((h) => h.flokkur))];
-  /** Það sem er opið til breytinga: „hus:2", „hindrun:ny", „skjal:<id>" … Eitt í einu. */
-  const [breytir, setBreytir] = useState<string | null>(null), haetta = () => setBreytir(null);
+  /** Það sem er opið til breytinga: röð í lista eða auðkenni skjals. Eitt í einu. */
+  const [breytir, setBreytir] = useState<Opin | string | null>(null), haetta = () => setBreytir(null), opid = typeof breytir === "string" ? null : breytir;
+  /** Raðirnar í listanum og hver þeirra er opin. Hún er fundin eftir innihaldi. Sé hún horfin í öðru tæki stendur formið áfram neðst svo það sem var slegið inn tapist ekki. */
+  const radir = <K extends Listi>(k: K): { l: Verk[K]; opin: number } => {
+    const l = verk[k], x = opid?.listi === k ? opid : null, i = x?.rod ? l.findIndex((q) => eins(q, x.rod) || (!!x.ny && eins(q, x.ny))) : null;
+    return i === -1 ? { l: [...l, x!.rod] as Verk[K], opin: l.length } : { l, opin: i ?? -1 };
+  };
+  const hus = radir("hus"), hindranir = radir("hindranir"), tenglar = radir("tenglar"), nytt = (k: Listi) => opid?.listi === k && !opid.rod;
+  const flokkar = [...new Set(hus.l.map((h) => h.flokkur))];
   const [bord, setBord] = useState(""), [hledur, setHledur] = useState(false);
   const [opin, setOpin] = useState<string | null>(null), [allar, setAllar] = useState<string[]>([]);
   const skra = useRef<HTMLInputElement>(null);
   const takaUt = (x: { id: string; heiti: string }) => { if (!window.confirm(`Taka „${x.heiti}“ af listanum?`)) return; setOpin(null); void breyta("skjol", x.id, { eytt: true }); };
-  /** Setur röð í listann, skiptir um hana eða tekur hana út (null). Hindranir, tenglar og upplýsingar eru listar á verkinu sjálfu. */
-  const vistaRod = async <K extends "hus" | "hindranir" | "tenglar">(k: K, i: number, rod: (typeof verk)[K][number] | null, bod: string) => {
-    const l = [...verk[k]] as (typeof verk)[K][number][];
-    if (rod) l[i < 0 ? l.length : i] = rod; else l.splice(i, 1);
-    if (!(await breyta("verk", verk.id, { [k]: l } as Partial<typeof verk>))) return false;
+  /** Setur opnu röðina í listann, skiptir um hana eða tekur hana út (null). */
+  const vistaRod = async <K extends Listi>(listi: K, ny: Verk[K][number] | null, bod: string) => {
+    const fyrri = (opid?.rod ?? null) as Verk[K][number] | null;
+    setBreytir({ listi, rod: fyrri, ny });
+    if (!(await breyta("verk", verk.id, { rod: { listi, fyrri, ny } }))) return false;
     haetta();
     segja(bod);
     return true;
   };
-  const baetaVid = (k: string, heiti = "Bæta við") => <button type="button" className={`${s.takki} ${s.litill}`} aria-expanded={breytir === `${k}:ny`} onClick={() => setBreytir(breytir === `${k}:ny` ? null : `${k}:ny`)}><Plus size={16} aria-hidden="true" />{heiti}</button>;
-  const penni = (k: string, heiti: string) => <button type="button" className={h.penni} aria-label={`Breyta: ${heiti}`} onClick={() => setBreytir(k)}><Pencil size={16} aria-hidden="true" /></button>;
-  const stadreynd = (i: number) => {
-    const x = verk.hus[i] as Stadreynd | undefined;
-    return <Breytiform key={`hus${i}`} nafn={x ? `Breyta: ${x.heiti}` : "Ný upplýsing"} haetta={haetta} taka={x && (() => vistaRod("hus", i, null, `„${x.heiti}“ er tekið út`))}
+  const baetaVid = (k: Listi) => <button type="button" className={`${s.takki} ${s.litill}`} aria-expanded={nytt(k)} onClick={() => setBreytir(nytt(k) ? null : { listi: k, rod: null })}><Plus size={16} aria-hidden="true" />Bæta við</button>;
+  const penni = (k: Listi, rod: Verk[Listi][number]) => <button type="button" className={h.penni} aria-label={`Breyta: ${rod.heiti}`} onClick={() => setBreytir({ listi: k, rod })}><Pencil size={16} aria-hidden="true" /></button>;
+  const stadreynd = () => {
+    const x = opid?.rod as Stadreynd | null;
+    return <Breytiform key="hus" nafn={x ? `Breyta: ${x.heiti}` : "Ný upplýsing"} haetta={haetta} taka={x ? () => vistaRod("hus", null, `„${x.heiti}“ er tekið út`) : undefined}
       svid={[{ k: "heiti", heiti: "Hvað", skylda: true }, { k: "gildi", heiti: "Gildi", skylda: true }, { k: "flokkur", heiti: "Flokkur", tillogur: flokkar }, ...(x?.heimild ? [{ k: "heimild", heiti: "Hvaðan er talan?" }] : [])]}
       gildi={{ heiti: x?.heiti ?? "", gildi: x?.gildi ?? "", flokkur: x?.flokkur ?? flokkar[0] ?? "Húsið", heimild: x?.heimild ?? "" }}
-      vista={(g) => vistaRod("hus", x ? i : -1, { ...x, flokkur: g.flokkur || "Húsið", heiti: g.heiti, gildi: g.gildi, heimild: g.heimild || undefined }, "Vistað")} />;
+      vista={(g) => vistaRod("hus", { ...x, flokkur: g.flokkur || "Húsið", heiti: g.heiti, gildi: g.gildi, heimild: g.heimild || undefined }, "Vistað")} />;
   };
-  const hindrun = (i: number) => {
-    const x = verk.hindranir[i] as Hindrun | undefined;
-    return <Breytiform key={`hindrun${i}`} nafn={x ? `Breyta: ${x.heiti}` : "Ný hindrun"} haetta={haetta} taka={x && (() => vistaRod("hindranir", i, null, `„${x.heiti}“ er tekið út`))}
+  const hindrun = () => {
+    const x = opid?.rod as Hindrun | null;
+    return <Breytiform key="hindrun" nafn={x ? `Breyta: ${x.heiti}` : "Ný hindrun"} haetta={haetta} taka={x ? () => vistaRod("hindranir", null, `„${x.heiti}“ er tekið út`) : undefined}
       svid={[{ k: "heiti", heiti: "Hvað getur stöðvað verkið?", skylda: true }, { k: "hver", heiti: "Hver sér um það?" }, { k: "texti", heiti: "Nánar", langt: true }]}
       gildi={{ heiti: x?.heiti ?? "", hver: x?.hver ?? "", texti: x?.texti ?? "" }}
-      vista={(g) => vistaRod("hindranir", x ? i : -1, { ...x, heiti: g.heiti, hver: g.hver, texti: g.texti }, "Vistað")} />;
+      vista={(g) => vistaRod("hindranir", { ...x, heiti: g.heiti, hver: g.hver, texti: g.texti }, "Vistað")} />;
   };
-  const tengill = (i: number) => {
-    const x = verk.tenglar[i] as (typeof verk.tenglar)[number] | undefined;
-    return <Breytiform key={`tengill${i}`} nafn={x ? `Breyta: ${x.heiti}` : "Nýr tengill"} haetta={haetta} taka={x && (() => vistaRod("tenglar", i, null, `„${x.heiti}“ er tekið út`))}
+  const tengill = () => {
+    const x = opid?.rod as Verk["tenglar"][number] | null;
+    return <Breytiform key="tengill" nafn={x ? `Breyta: ${x.heiti}` : "Nýr tengill"} haetta={haetta} taka={x ? () => vistaRod("tenglar", null, `„${x.heiti}“ er tekið út`) : undefined}
       svid={[{ k: "slod", heiti: "Hlekkur", skylda: true, slod: true }, { k: "heiti", heiti: "Heiti, má sleppa" }]}
       gildi={{ heiti: x?.heiti ?? "", slod: x?.slod ?? "" }}
-      vista={async (g) => { const slod = lesaSlod(g.slod); return slod ? vistaRod("tenglar", x ? i : -1, { heiti: g.heiti || slod.replace(/^https?:\/\/(www\.)?/, "").slice(0, 60), slod }, "Vistað") : "Þetta er ekki hlekkur. Hann byrjar á https://"; }} />;
+      vista={async (g) => { const slod = lesaSlod(g.slod); return slod ? vistaRod("tenglar", { heiti: g.heiti || slod.replace(/^https?:\/\/(www\.)?/, "").slice(0, 60), slod }, "Vistað") : "Þetta er ekki hlekkur. Hann byrjar á https://"; }} />;
   };
   const skjalform = (x: Skjal) => {
     const q = flokkurSkjals(x);
@@ -85,7 +96,7 @@ export default function Husid() {
 
   return (
     <div className={h.sida}>
-    {erHus(verk.hus3d) ? <Grunnmynd /> : null}
+    {erHus(verk.hus3d) ? <Villumork skilabod="Grunnmyndin opnaðist ekki. Annað á síðunni virkar áfram."><Grunnmynd /></Villumork> : null}
     <div className={`${s.husid} ${safn.length ? "" : s.anMynda}`}>
       <Kafli titill="Teikningar, þrívídd og myndir" hnappur={<>
         <input ref={skra} type="file" multiple accept={LEYFD_SKJOL} className={s.fela} tabIndex={-1} aria-hidden="true" onChange={(e) => upp(e.target.files)} />
@@ -112,34 +123,34 @@ export default function Husid() {
       <div className={s.stafli}>
       <Kafli titill={verk.stadur || "Húsið"} hnappur={baetaVid("hus")}>
         {verk.lysing ? <p className={s.kortEfni}>{verk.lysing}</p> : null}
-        {breytir === "hus:ny" ? stadreynd(-1) : null}
+        {nytt("hus") ? stadreynd() : null}
         {flokkar.map((x) => (
           <div key={x}>
             <div className={s.flokkur}>{x}</div>
-            <dl className={s.stadreyndir}>{verk.hus.map((q, i) => (q.flokkur !== x ? null : breytir === `hus:${i}` ? <div key={i} className={h.heil}>{stadreynd(i)}</div> : (
-              <div key={i} className={h.rod}><dt>{q.heiti}</dt><dd>{q.gildi}</dd>{q.heimild ? <dd className={`${s.mjukt} ${s.smatt}`} style={{ fontWeight: 400 }}>{q.heimild}</dd> : null}{penni(`hus:${i}`, q.heiti)}</div>
+            <dl className={s.stadreyndir}>{hus.l.map((q, i) => (q.flokkur !== x ? null : i === hus.opin ? <div key="opin" className={h.heil}>{stadreynd()}</div> : (
+              <div key={i} className={h.rod}><dt>{q.heiti}</dt><dd>{q.gildi}</dd>{q.heimild ? <dd className={`${s.mjukt} ${s.smatt}`} style={{ fontWeight: 400 }}>{q.heimild}</dd> : null}{penni("hus", q)}</div>
             )))}</dl>
           </div>
         ))}
-        {!verk.hus.length && breytir !== "hus:ny" ? <p className={s.tomt}>Engar upplýsingar um húsið enn</p> : null}
+        {!hus.l.length && !nytt("hus") ? <p className={s.tomt}>Engar upplýsingar um húsið enn</p> : null}
       </Kafli>
 
-      <Kafli titill="Getur stöðvað verkið" hnappur={baetaVid("hindrun")}>
-        {breytir === "hindrun:ny" ? hindrun(-1) : null}
-        {verk.hindranir.length ? (
+      <Kafli titill="Getur stöðvað verkið" hnappur={baetaVid("hindranir")}>
+        {nytt("hindranir") ? hindrun() : null}
+        {hindranir.l.length ? (
           <ul className={s.listi}>
-            {verk.hindranir.map((q, i) => breytir === `hindrun:${i}` ? <li key={i} className={h.opin}>{hindrun(i)}</li> : (
+            {hindranir.l.map((q, i) => i === hindranir.opin ? <li key="opin" className={h.opin}>{hindrun()}</li> : (
               <li key={i} className={`${h.rod} ${q.lokid ? s.lokid : ""}`}>
                 <label className={s.hak} style={{ flex: "1 1 260px", alignItems: "flex-start" }}>
-                  <input type="checkbox" checked={!!q.lokid} onChange={(e) => breyta("verk", verk.id, { hindranir: verk.hindranir.map((y, j) => (j === i ? { ...y, lokid: e.target.checked } : y)) })} />
+                  <input type="checkbox" checked={!!q.lokid} onChange={(e) => breyta("verk", verk.id, { rod: { listi: "hindranir", fyrri: q, ny: { ...q, lokid: e.target.checked } } })} />
                   <span><span className={s.sterkt}>{q.heiti}</span>{q.texti ? <><br /><span className={s.mjukt}>{q.texti}</span></> : null}</span>
                 </label>
                 {q.hver ? <span className={`${s.merkimidi} ${s.mBlatt}`}>{q.hver}</span> : null}
-                {penni(`hindrun:${i}`, q.heiti)}
+                {penni("hindranir", q)}
               </li>
             ))}
           </ul>
-        ) : breytir !== "hindrun:ny" ? <p className={s.tomt}>Ekkert skráð</p> : null}
+        ) : !nytt("hindranir") ? <p className={s.tomt}>Ekkert skráð</p> : null}
       </Kafli>
 
       {blod.length ? (
@@ -148,10 +159,10 @@ export default function Husid() {
             <div key={f.flokkur}>
               {blod.length > 1 || f.flokkur !== "Skjöl" ? <div className={s.flokkur}>{f.flokkur}</div> : null}
               <ul className={s.skjalalisti}>
-                {f.skjol.map((x) => breytir === `skjal:${x.id}` ? <li key={x.id} className={h.opin}>{skjalform(x)}</li> : (
+                {f.skjol.map((x) => breytir === x.id ? <li key={x.id} className={h.opin}>{skjalform(x)}</li> : (
                   <li key={x.id}>
                     <a href={slodir[x.slod]} target="_blank" rel="noreferrer"><FileText size={19} aria-hidden="true" />{x.stutt}</a>
-                    <button type="button" className={`${s.takki} ${s.litill} ${s.ber}`} aria-label={`Breyta: ${x.heiti}`} onClick={() => setBreytir(`skjal:${x.id}`)}><Pencil size={16} aria-hidden="true" /></button>
+                    <button type="button" className={`${s.takki} ${s.litill} ${s.ber}`} aria-label={`Breyta: ${x.heiti}`} onClick={() => setBreytir(x.id)}><Pencil size={16} aria-hidden="true" /></button>
                     <button type="button" className={`${s.takki} ${s.litill} ${s.ber}`} aria-label={`Taka út: ${x.heiti}`} onClick={() => takaUt(x)}><Trash2 size={16} aria-hidden="true" /></button>
                   </li>
                 ))}
@@ -161,9 +172,9 @@ export default function Husid() {
         </Kafli>
       ) : null}
 
-      <Kafli titill="Tenglar" hnappur={baetaVid("tengill")}>
-        {breytir === "tengill:ny" ? tengill(-1) : null}
-        {verk.bord_id || verk.tenglar.length ? (
+      <Kafli titill="Tenglar" hnappur={baetaVid("tenglar")}>
+        {nytt("tenglar") ? tengill() : null}
+        {verk.bord_id || tenglar.l.length ? (
           <ul className={s.listi}>
             {verk.bord_id ? (
               <li className={h.rod}>
@@ -171,7 +182,7 @@ export default function Husid() {
                 <button type="button" className={h.penni} aria-label="Aftengja teikninguna" onClick={() => { if (window.confirm("Aftengja teikninguna? Borðið sjálft og magnið sem er komið standa óbreytt.")) void breyta("verk", verk.id, { bord_id: null }); }}><X size={17} aria-hidden="true" /></button>
               </li>
             ) : null}
-            {verk.tenglar.map((q, i) => breytir === `tengill:${i}` ? <li key={i} className={h.opin}>{tengill(i)}</li> : <li key={i} className={h.rod}>{lesaSlod(q.slod) ? <a className={s.snertlina} href={lesaSlod(q.slod)!} target="_blank" rel="noreferrer">{q.heiti} <ExternalLink size={13} aria-hidden="true" /></a> : <span className={s.snertlina}>{q.heiti}</span>}{penni(`tengill:${i}`, q.heiti)}</li>)}
+            {tenglar.l.map((q, i) => i === tenglar.opin ? <li key="opin" className={h.opin}>{tengill()}</li> : <li key={i} className={h.rod}>{lesaSlod(q.slod) ? <a className={s.snertlina} href={lesaSlod(q.slod)!} target="_blank" rel="noreferrer">{q.heiti} <ExternalLink size={13} aria-hidden="true" /></a> : <span className={s.snertlina}>{q.heiti}</span>}{penni("tenglar", q)}</li>)}
           </ul>
         ) : null}
         <form className={`${s.kortEfni} ${s.linuform}`} onSubmit={async (e) => { e.preventDefault(); const id = bordId(bord); if (!id) return segja("Þetta er ekki hlekkur á TurboPaint-borð", true); if (await breyta("verk", verk.id, { bord_id: id })) { setBord(""); segja("Teikningin er tengd. Ýttu á „Uppfæra úr teikningu“ í Verkliðum til að sækja magnið."); } }}>

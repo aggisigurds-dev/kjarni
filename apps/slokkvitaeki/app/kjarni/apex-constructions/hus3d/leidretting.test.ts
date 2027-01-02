@@ -1,9 +1,9 @@
 // Tilbúið hús: 8 × 5 m, tvö herbergi opin fram í gang. Mál raunverulegra húsa eiga ekki heima hér.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { Husgrunnur, Husstada, Mallina } from "./gerdir";
-import { endarMals, faerslur, leidretta, leidrettaMal, losaHlut, malHussins, malSemRaskast, takaUtMal, umhverfi, type Umhverfi } from "./leidretting";
-import { andhverfa, bilMilli, erHus, samaLina, sameina } from "./rumfraedi";
+import type { Hlutur, Husgrunnur, Husstada, Mallina } from "./gerdir";
+import { endarMals, faerslur, gengurUpp, leidretta, leidrettaMal, linaNu, malHussins, malSemRaskast, takaUtMal, umhverfi, type Umhverfi } from "./leidretting";
+import { andhverfa, bilMilli, erHus, samaLina, sameina, stendurEnn } from "./rumfraedi";
 import { VORUR } from "./vorur";
 
 const HUS: Husgrunnur = {
@@ -28,6 +28,8 @@ const HUS: Husgrunnur = {
 const u = (s: Husstada = {}): Umhverfi => umhverfi(HUS, s, (t) => VORUR[t]);
 const malin = (x: Umhverfi) => malHussins(x.hus, x.veggir), finna = (x: Umhverfi, heiti: string, herb?: string) => malin(x).find((q) => q.heiti === heiti && (!herb || q.herb === herb))!;
 const nalaegt = (a: number, b: number, t = "") => assert.ok(Math.abs(a - b) < 1e-6, `${t} ${a} ≠ ${b}`);
+/** Lengd málsins eins og húsið stendur. */
+const nu = (x: Umhverfi, id = "m1") => { const l = linaNu(x, x.stada.mal![id]); return bilMilli(l.a, l.b); };
 const laga = (x: Umhverfi, q: Mallina, m: number, hvad: string, id = "m1") => {
   const e = endarMals(q, x).find((y) => y.hvad === hvad)!, b = leidrettaMal(x, q, m, e, { id, texti: q.heiti, skrad: "1", afHusi: true });
   return { b, til: b && u(sameina(x.stada, b)) };
@@ -63,8 +65,8 @@ test("hvert einasta mál verður nákvæmlega eins og slegið var inn, og allt g
   for (const q of malin(x)) for (const e of endarMals(q, { ...x, innbu: {} })) for (const d of [0.04, -0.04]) {
     const b = leidrettaMal(x, q, q.m + d, e, { id: "m1", skrad: "1", afHusi: true });
     if (!b) continue;
-    const til = u(sameina({}, b)), m = til.stada.mal!.m1;
-    nalaegt(bilMilli(m.a, m.b), q.m + d, q.heiti);
+    const til = u(sameina({}, b)), m = { ...linaNu(til, til.stada.mal!.m1), m: til.stada.mal!.m1.m };
+    nalaegt(nu(til), q.m + d, q.heiti);
     assert.ok(malin(til).some((y) => samaLina(y, m) && Math.abs(y.m - m.m) < 1e-6), `${q.heiti} ${e.hvad} ${d}`);
     const aftur = u(sameina(til.stada, takaUtMal(til, "m1")!));
     assert.deepEqual(aftur.hus, x.hus);
@@ -152,14 +154,14 @@ test("mál sem er opið á meðan það breytist er leiðrétt þar sem það st
   nalaegt(hvar(sameina(s2, leidrettaMal(u(s2), q, 3.8, e, { id: "m1", skrad: "1", afHusi: true })!)), 4);
 });
 test("ónýt færsla í málunum stöðvar hvorki vistun né úttekt", () => {
-  const rusl = { mal: { x: {}, y: null, z: { a: [0, 0, 0], b: "bull", m: 1 }, w: { a: [1, 0, 1], b: [2, 0, 1], m: 1, skrad: "1", faerdi: { "haed.veggur": 3, "vegg.x4_0.2": "0,5" }, flutt: { skapur: "bull" } } } } as unknown as Husstada;
+  const rusl = { mal: { x: {}, y: null, z: { a: [0, 0, 0], b: "bull", m: 1 }, w: { a: [1, 0, 1], b: [2, 0, 1], m: 1, skrad: "1", faerdi: { "haed.veggur": 3, "vegg.x4_0.2": "0,5" }, fest: { a: 5, b: ["constructor", "hlutur.constructor.1"] } } }, innbu: { skapur: { t: "pax100", x: 3.7, z: 1, r: 270, flutt: { w: "bull", m1: [1e9, 0, 0] } }, a: "bull", b: 5, c: { t: "constructor", x: 1, z: 1, r: 0 }, d: { t: 5 } } } as unknown as Husstada;
   const x = u(rusl), { b } = laga(x, finna(x, "A, lengd"), 3.9, "veggur");
   nalaegt(hvar(sameina(rusl, b!)), 4.1);
   for (const id of ["x", "y", "z", "w", "ekki til"]) assert.deepEqual(u(sameina(rusl, takaUtMal(x, id)!)).hus, u().hus);
   assert.deepEqual(malSemRaskast(x, b!, "m1"), []);
 });
 test("hlutur sem notandinn færir frá veggnum stendur kyrr þegar málið er tekið út, hinn fer til baka", () => {
-  const x = u(), s1 = sameina({}, laga(x, finna(x, "A, lengd"), 3.9, "veggur").b!), s2 = sameina(s1, { innbu: { skapur: { t: "pax100", x: 2, z: 1, r: 270 } }, ...losaHlut(s1, "skapur") });
+  const x = u(), s1 = sameina({}, laga(x, finna(x, "A, lengd"), 3.9, "veggur").b!), s2 = sameina(s1, { innbu: { skapur: { t: "pax100", x: 2, z: 1, r: 270 } } });
   const til = u(sameina(s2, takaUtMal(u(s2), "m1")!));
   nalaegt(til.innbu.skapur.x, 2);
   nalaegt(til.innbu.naesti.x, 3.7);
@@ -169,7 +171,6 @@ test("hlutur sem notandinn færir frá veggnum stendur kyrr þegar málið er te
   // Veggurinn kom að hlut hinum megin án þess að ýta honum: hann stendur kyrr þegar veggurinn fer til baka.
   const s4: Husstada = { innbu: { handan: { t: "pax100", x: 4.5, z: 2, r: 90 } } }, s5 = sameina(s4, laga(u(s4), finna(u(s4), "A, lengd"), 3.9, "veggur").b!);
   nalaegt(u(sameina(s5, takaUtMal(u(s5), "m1")!)).innbu.handan.x, 4.5);
-  assert.deepEqual(losaHlut({}, "skapur"), {});
 });
 test("málið er ekki tekið út ef húsið gengi þá ekki upp", () => {
   const x = u(), s1 = sameina({}, laga(x, finna(x, "B, lengd"), 3.9, "veggur").b!), q = finna(u(s1), "Frá horni að hurð", "b"); // hurðin stendur svo nær horninu en veggurinn var
@@ -183,8 +184,8 @@ test("mál frá hlut að veggnum sem hann stendur við: hluturinn stendur þegar
   const s: Husstada = { innbu: { bord: { t: "pax100", x: 0.53, z: 2, r: 90 } } }, x = u(s), k = x.innbu.bord.x; // 3 cm frá útveggnum
   const q = { a: [0.2, 0.5, 2] as [number, number, number], b: [0.24, 0.5, 2] as [number, number, number] }, endar = endarMals(q, x), e = endar.find((y) => y.hvad === "utveggur");
   assert.ok(e, JSON.stringify(endar));
-  const til = u(sameina(s, leidrettaMal(x, q, 0.1, e, { id: "m1", skrad: "1" })!)), mal = til.stada.mal!.m1;
-  nalaegt(bilMilli(mal.a, mal.b), 0.1);
+  const til = u(sameina(s, leidrettaMal(x, q, 0.1, e, { id: "m1", skrad: "1" })!));
+  nalaegt(nu(til), 0.1);
   nalaegt(til.innbu.bord.x, k);
 });
 test("gluggi sem stendur þétt við hurð: breiddin á honum færir hans eigin kant", () => {
@@ -193,4 +194,62 @@ test("gluggi sem stendur þétt við hurð: breiddin á honum færir hans eigin 
     const e = endarMals(malin(x).find((q) => q.heiti === heiti && q.a[2] < 1)!, x);
     assert.deepEqual([e.length, e.every((y) => y.hvad === "kantur" && y.op === op), e.some((y) => y.lyklar[0] === kantur)], [2, true, true], heiti);
   }
+});
+/** Húsið með einum hlut til viðbótar. */
+const med = (h: Record<string, Hlutur>, hus = HUS) => (s: Husstada = {}) => umhverfi({ ...hus, innbu: { ...hus.innbu, ...h } }, s, (t) => VORUR[t]);
+test("mál sem nær í gluggakant eða vegg fylgir ekki skáp sem endar á sama stað", () => {
+  const um = med({ bekkur: { t: "pax100", x: 3.25, z: 0.5, r: 0, b: 1.5 } }), x = um(), q = finna(x, "Frá glugga að horni", "a");
+  for (const afHusi of [true, false]) {
+    const s1 = sameina({}, leidrettaMal(x, q, 1.5, null, { id: "m1", skrad: "1", afHusi })!), y = um(s1);
+    nalaegt(y.innbu.bekkur.x - 0.75, 2.5); // skápurinn byrjar þar sem glugginn endar
+    const { b } = laga(y, finna(y, "B, lengd"), 3.6, "veggur", "m2"), til = um(sameina(s1, b!));
+    nalaegt(til.innbu.bekkur.x, 3.35); // skápurinn fylgir veggnum
+    nalaegt(nu(til), 1.6); // glugginn stendur, svo bilið lengist
+    assert.deepEqual(malSemRaskast(y, b!, "m2").map((r) => [r.m, r.nu]), [[1.5, 1.6]]);
+  }
+});
+test("hlutur sem er færður með máli dregur ekki með sér mál á milli veggja", () => {
+  const x = u(), s1 = sameina({}, leidrettaMal(x, finna(x, "A, lengd"), 3.8, null, { id: "m1", skrad: "1", afHusi: true })!);
+  const q = { a: [0.2, 0.5, 1] as [number, number, number], b: [3.4, 0.5, 1] as [number, number, number] }, e = endarMals(q, u(s1)).find((y) => y.hvad === "hlutur")!, b = leidrettaMal(u(s1), q, 3, e, { id: "m2", skrad: "2" })!;
+  assert.deepEqual(malSemRaskast(u(s1), b, "m2"), []);
+  nalaegt(nu(u(sameina(s1, b))), 3.8);
+  nalaegt(nu(u(sameina(s1, b)), "m2"), 3);
+});
+test("mál meðfram vegg að úthorni fylgir horninu", () => {
+  // Kompa inni í ganginum: hliðin á henni að utan er mál sem endar á horni sem stendur laust.
+  const hus: Husgrunnur = { ...HUS, innbu: {}, veggir: [...HUS.veggir, { r: [1, 3.9, 2.1, 4] }, { r: [2, 4, 2.1, 4.8] }, { r: [1, 4, 1.1, 4.8] }], herbergi: [...HUS.herbergi.slice(0, 2), { id: "g", heiti: "Gangur", p: [[0.2, 3.1], [7.8, 3.1], [7.8, 4.8], [2.1, 4.8], [2.1, 3.9], [1, 3.9], [1, 4.8], [0.2, 4.8]] }, { id: "k", heiti: "Kompa", p: [[1.1, 4], [2, 4], [2, 4.8], [1.1, 4.8]] }] };
+  const um = med({}, hus), x = um(), hlid = malin(x).find((q) => q.herb === "g" && Math.abs(q.a[0] - 2.2) < 0.01 && Math.abs(q.m - 0.9) < 0.01)!, innan = malin(x).find((q) => q.herb === "k" && q.heiti === "Veggur" && Math.abs(q.m - 0.8) < 0.01) ?? malin(x).find((q) => q.herb === "k" && Math.abs(q.m - 0.8) < 0.01)!;
+  assert.ok(hlid && innan);
+  const s1 = sameina({}, leidrettaMal(x, hlid, 0.9, null, { id: "m1", skrad: "1", afHusi: true })!), y = um(s1), e = endarMals(innan, y).find((z) => z.hvad === "veggur")!, b = leidrettaMal(y, innan, 0.9, e, { id: "m2", skrad: "2", afHusi: true })!;
+  nalaegt(nu(um(sameina(s1, b))), 1);
+  assert.deepEqual(malSemRaskast(y, b, "m2").map((r) => [r.m, r.nu]), [[0.9, 1]]);
+});
+test("tala sem færir ekkert er ekki tekin gild, hvorki í einu skrefi né tveimur", () => {
+  const x = u(), e = endarMals(finna(x, "B, lengd"), x).find((y) => y.hvad === "utveggur")!;
+  assert.equal(leidrettaMal(x, finna(x, "B, lengd"), 24, e, { id: "m1", skrad: "1", afHusi: true }), null);
+  const s1 = sameina({}, laga(x, finna(x, "B, lengd"), 7, "utveggur").b!);
+  nalaegt(nu(u(s1)), 7);
+  assert.equal(leidrettaMal(u(s1), finna(x, "B, lengd"), 10, e, { id: "m1", skrad: "1", afHusi: true }), null);
+});
+test("tvö tæki á sama vegg: málin segja hvað húsið sýnir, ekki það sem var slegið inn", () => {
+  const x = u(), s = sameina(sameina({}, laga(x, finna(x, "A, lengd"), 3.9, "veggur", "m1").b!), laga(x, finna(x, "B, lengd"), 3.5, "veggur", "m2").b!), y = u(s);
+  nalaegt(nu(y, "m1"), 4.1);
+  nalaegt(nu(y, "m2"), 3.4);
+});
+test("húsgagn sem er fært skrifar ekki málið sem flutti það, og afturköllun aðeins það sem stendur óbreytt", () => {
+  const x = u(), b = laga(x, finna(x, "A, lengd"), 3.9, "veggur").b!, s1 = sameina({}, b);
+  assert.deepEqual(Object.keys(b.mal!), ["m1"]);
+  assert.deepEqual(s1.innbu!.skapur, { t: "pax100", x: 3.8, z: 1, r: 270, flutt: { m1: [0.1, 0, 0] } });
+  const ofugt = (v: unknown): unknown => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).reverse().map(([k, w]) => [k, ofugt(w)])) : v);
+  assert.ok(stendurEnn(JSON.parse(JSON.stringify(ofugt(s1))), b)); // grunnurinn skilar lyklunum í sinni röð
+  const s2 = sameina(s1, laga(u(s1), finna(x, "A, lengd"), 3.95, "veggur").b!); // annað tæki leiðrétti sama mál
+  assert.equal(stendurEnn(s2, b), false);
+  assert.equal(stendurEnn(sameina(s1, { mal: { m1: null } }), b), false);
+  assert.ok(gengurUpp(u(s1), andhverfa({}, b)));
+});
+test("dregið mál við lausan enda á vegg sem má lengja fylgir honum", () => {
+  const hus: Husgrunnur = { ...HUS, valkostir: [{ id: "stubbur", heiti: "Stubbur", kostir: [], lengd: { min: 0.5, max: 2, sjalf: 1 } }], veggir: [...HUS.veggir, { r: [5, 3.1, 5.1, 4.1], lengd: { val: "stubbur", fast: "a" } }] }, um = med({}, hus), x = um();
+  const q = { a: [5.2, 0.03, 3.1] as [number, number, number], b: [5.2, 0.03, 4.1] as [number, number, number] }, s = sameina({}, leidrettaMal(x, q, 1, null, { id: "m1", skrad: "1" })!);
+  nalaegt(nu(um(s)), 1);
+  nalaegt(nu(um(sameina(s, { val: { stubbur: "1.5" } }))), 1.5);
 });

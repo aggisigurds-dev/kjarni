@@ -1,15 +1,15 @@
 "use client";
 
 import { Check, Copy, Layers, Minus, Plus, RotateCw, Ruler, Trash2, Undo2, X } from "lucide-react";
-import { Component, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { saekjaThree } from "../turbopaint/lib/board/three-hleda";
 import type { Ferningur, Hlutur, Osk, Utgafa } from "./hus3d/gerdir";
 import { bilTilHlida, breidd, dypt, erHus, faeraBil, flatarmal, innan, radad, snyrta, stadarkassi, veggirNu } from "./hus3d/rumfraedi";
-import { losaHlut } from "./hus3d/leidretting";
 import { Malalisti, Malform, Malreitur, nyttId, thekkt, useMalin, type Opidmal } from "./hus3d/malin";
 import { Sena, type Hamur, type Synt } from "./hus3d/sena";
 import { VORUR } from "./hus3d/vorur";
 import { useApexc } from "./samhengi";
+import Villumork from "./Villumork";
 import h3 from "./hus3d/hus3d.module.css";
 import s from "./apexc.module.css";
 
@@ -26,12 +26,6 @@ const SJALFGEFID: Synt = { nofn: true, m2: true, mal: false, husgogn: true, hair
 const cm = (n: number) => Math.round(n * 100);
 const m2 = (n: number) => n.toFixed(1).replace(".", ",") + " m²";
 
-/** Falli teikningin stendur restin af síðunni. */
-class Villumork extends Component<{ children: ReactNode }, { fell: boolean }> {
-  state = { fell: false };
-  static getDerivedStateFromError() { return { fell: true }; }
-  render() { return this.state.fell ? <p className={`${s.kort} ${s.kortEfni}`} role="alert">Þrívíddin af þessu húsi opnaðist ekki. Hinir fliparnir virka áfram.</p> : this.props.children; }
-}
 export default function Thrividd() {
   const { verk } = useApexc();
   // Síða sem hefur staðið opin kann ekki endilega á nýrri gögn. Flipinn hvarf þá þegjandi.
@@ -41,7 +35,7 @@ export default function Thrividd() {
       <div className={s.rod} style={{ marginTop: 12 }}><button type="button" className={`${s.takki} ${s.blar}`} onClick={() => location.reload()}>Sækja nýju útgáfuna</button></div>
     </div>
   );
-  return <Villumork><Husmynd /></Villumork>;
+  return <Villumork skilabod="Þrívíddin af þessu húsi opnaðist ekki. Hinir fliparnir virka áfram."><Husmynd /></Villumork>;
 }
 
 function Husmynd() {
@@ -61,14 +55,14 @@ function Husmynd() {
   const veggir = useMemo(() => veggirNu(hus, utgafa, val), [hus, utgafa, val]);
   const syntLykill = HOK.map((k) => stada.val?.[`syna.${k}`] ?? "").join();
   const synt = useMemo(() => Object.fromEntries(HOK.map((k, i) => { const g = syntLykill.split(",")[i]; return [k, g ? g === "ja" : SJALFGEFID[k]]; })) as unknown as Synt, [syntLykill]);
-  const oskir = useMemo(() => Object.entries(stada.oskir ?? {}).sort((a, b) => String(a[1].skrad).localeCompare(String(b[1].skrad))), [stada]);
+  const oskir = useMemo(() => Object.entries(stada.oskir ?? {}).filter(([, o]) => typeof o?.texti === "string" && typeof o.herb === "string").sort((a, b) => String(a[1].skrad).localeCompare(String(b[1].skrad))), [stada]);
   const fjoldi = useMemo(() => oskir.reduce<Record<string, number>>((f, [, o]) => (o.gert ? f : { ...f, [o.herb]: (f[o.herb] ?? 0) + 1 }), {}), [oskir]);
   const tvaerUtgafur = hus.veggir.some((v) => v.utgafa);
 
   const synaEda = (k: keyof Synt, a: boolean) => { if (k === "husgogn") setValid(null); malin.syna(k, a, SJALFGEFID[k]); };
   const vistaHlut = (id: string, x: Hlutur | null) => {
     setYta(null);
-    void vista({ innbu: { [id]: x ? snyrta(x) : hus.innbu?.[id] ? { burt: true } : null }, ...losaHlut(stada, id) });
+    void vista({ innbu: { [id]: x ? snyrta(x) : hus.innbu?.[id] ? { burt: true } : null } });
   };
   const ljukaYtu = () => { if (yta) vistaHlut(yta.id, yta.h); };
   const afturkalla = () => { setValid(null); sena?.hreinsaMaelingu(); malin.afturkalla(); };

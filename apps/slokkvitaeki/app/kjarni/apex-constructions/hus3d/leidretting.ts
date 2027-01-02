@@ -1,10 +1,16 @@
 // Húsið lagað eftir málum sem notandinn slær inn. Hvert mál man í `faerdi` hvað það færði og færsla veggjar er summan yfir þau mál sem
 // standa. Hún er hvergi geymd uppsöfnuð: mál sem hverfur tekur þá sinn hluta með sér, sama hvaða tæki tók það út og í hvaða röð.
+// Endar á máli geyma ekki stað heldur hvað þeir sitja á (`fest`), og hlutir muna sjálfir hvaða mál flutti þá (`flutt`). Ein leiðrétting
+// skrifar því aðeins sitt eigið mál og hlutina sem færðust, aldrei önnur mál.
 // Lykillinn er staður veggjarins á teikningunni: sé teikningin sjálf löguð síðar fellur gömul færsla dauð niður.
 //
 //   vegg.x4_1            veggurinn við x = 4 færður um svona marga metra (útveggur: hliðin sem snýr inn)
 //   op.z4_2.5.a|b        kantur á hurð, glugga eða opi færður eftir veggnum
 //   haed.veggur|maenir   lofthæðin sem mældist, í metrum. Hún er ein tala og stendur í `val`
+// Reiknað, aldrei geymt í `faerdi`:
+//   hlid.x8              húshliðin þar sem útveggur þynnist ekki meira
+//   lengd.<valkostur>    lausi endinn á vegg sem má lengja
+//   hlutur.<id>.0–3      hlið á hlut: vinstri, efri, hægri, neðri
 import type { Eigidmal, Ferningur, Herbergi, Hlutur, Husbreyting, Husgrunnur, Husstada, Mallina, Op, Punktur, Rumpunktur, Veggur3d } from "./gerdir";
 import { bilMilli, erMal, inniI, radad, sameina, snyrta, stadarkassi, valNu, veggirNu, type Staerd } from "./rumfraedi";
 
@@ -65,7 +71,7 @@ const opLykill = (r: Ferningur, a: number) => { const j = langt(r); return `op.$
 /* ── Húsið með færslunum ─────────────────────────────────────────────────────────────────────────────────────── */
 
 /** Lengra færir enginn vegg með máli. Stærri tala er rusl og er hunsuð. */
-const MEST = 5;
+export const MEST = 5;
 const hluti = (q: Eigidmal | undefined): [string, number][] => Object.entries(q?.faerdi ?? {}).filter((x): x is [string, number] => /^(vegg|op)\./.test(x[0]) && typeof x[1] === "number" && Math.abs(x[1]) <= MEST);
 /** Færslurnar sem gilda: summan af því sem hvert mál færði, og lofthæðin sem mældist. */
 export function faerslur({ mal, val }: Husstada): Record<string, number> {
@@ -76,20 +82,27 @@ export function faerslur({ mal, val }: Husstada): Record<string, number> {
   return ut;
 }
 const m = (n: number) => n.toFixed(2).replace(".", ",");
-/** Húsið eins og það er í dag: teikningin með færslum notandans. Veggir og op fá líka heitin sín, `lina` og `lykill`. */
-export function leidretta(hus: Husgrunnur, faert: Record<string, number>): Husgrunnur {
-  const l = linur(hus), d = (k: string | null) => (k && faert[k]) || 0;
-  const ut: Record<string, number> = {}, hlid = (i: number, c: number) => ut[`${i % 2}_${tala(c)}`] ?? 0; // húshliðarnar sem færast út
+const hlidLykill = (i: number, c: number) => `hlid.${AS[i % 2]}${tala(c)}`;
+/** Húshliðarnar sem færast út af því að útveggurinn þynnist ekki meira. */
+function hlidarUt(hus: Husgrunnur, faert: Record<string, number>): Record<string, number> {
+  const l = linur(hus), ut: Record<string, number> = {};
   hus.veggir.forEach((v, n) => {
     if (!v.ytri) return;
-    const u = HLID_UT[v.ytri], i = u % 2, att = u > 1 ? 1 : -1, tharf = d(l.veggir[n]) * att - Math.max(0, v.r[i + 2] - v.r[i] - THYNNST), k = `${i}_${tala(v.r[u])}`;
+    const u = HLID_UT[v.ytri], i = u % 2, att = u > 1 ? 1 : -1, tharf = (faert[l.veggir[n]] ?? 0) * att - Math.max(0, v.r[i + 2] - v.r[i] - THYNNST), k = hlidLykill(i, v.r[u]);
     if (tharf > 0 && tharf > Math.abs(ut[k] ?? 0)) ut[k] = tharf * att;
   });
+  return ut;
+}
+/** Húsið eins og það er í dag: teikningin með færslum notandans. Veggir og op fá líka heitin sín, `lina` og `lykill`. */
+export function leidretta(hus: Husgrunnur, faert: Record<string, number>): Husgrunnur {
+  const l = linur(hus), alls: Record<string, number> = { ...faert, ...hlidarUt(hus, faert) }, d = (k: string | null) => (k && alls[k]) || 0, hlid = (i: number, c: number) => d(hlidLykill(i, c));
   const veggir = hus.veggir.map((v, n): Veggur3d => {
     const r: Ferningur = [...v.r], j = langt(v.r), i = 1 - j, mitt = d(l.veggir[n]);
     if (v.ytri) { r[HLID_INN[v.ytri]] += mitt; r[HLID_UT[v.ytri]] += hlid(i, v.r[HLID_UT[v.ytri]]); } else { r[i] += mitt; r[i + 2] += mitt; }
-    for (const e of [j, j + 2]) r[e] += d(linaVid(hus, l, j, v.r[e], v.r[i], v.r[i + 2])) || hlid(j, v.r[e]);
-    return { ...v, r, lina: l.veggir[n], ...(v.op ? { op: v.op.map((o) => { const lykill = opLykill(v.r, o.a); return { ...o, lykill, a: o.a + d(`${lykill}.a`), b: o.b + d(`${lykill}.b`) }; }) } : {}) };
+    const endar = [j, j + 2].map((e) => linaVid(hus, l, j, v.r[e], v.r[i], v.r[i + 2]) ?? hlidLykill(j, v.r[e])) as [string, string];
+    endar.forEach((k, e) => { r[j + e * 2] += d(k); });
+    if (v.lengd) endar[v.lengd.fast === "a" ? 1 : 0] = `lengd.${v.lengd.val}`;
+    return { ...v, r, lina: l.veggir[n], endar, ...(v.ytri ? { utan: hlidLykill(i, v.r[HLID_UT[v.ytri]]) } : {}), ...(v.op ? { op: v.op.map((o) => { const lykill = opLykill(v.r, o.a); return { ...o, lykill, a: o.a + d(`${lykill}.a`), b: o.b + d(`${lykill}.b`) }; }) } : {}) };
   });
   const herbergi = hus.herbergi.map((h, n): Herbergi => {
     const p = h.p.map((q): Punktur => [...q]);
@@ -196,6 +209,75 @@ export function malHussins(hus: Husgrunnur, veggir: Veggur3d[]): Mallina[] {
   return ut.filter((q, n) => q.heiti !== "Veggur" || !ut.some((p, k) => k !== n && (p.tegund === "lengd" || (p.heiti === "Veggur" && k < n)) && eins(p, q)));
 }
 
+/* ── Hvar eru endarnir á máli? ───────────────────────────────────────────────────────────────────────────────── */
+
+/** `grunnur` er húsið eins og það er geymt, `hus` og `veggir` það sama með færslum notandans, og `faert` allar færslurnar eftir lyklum. */
+export interface Umhverfi { grunnur: Husgrunnur; hus: Husgrunnur; stada: Husstada; veggir: Veggur3d[]; innbu: Innbu; faert: Record<string, number>; staerd: (t: string) => Staerd }
+export type Innbu = Record<string, Hlutur>;
+type Lina = { a: Rumpunktur; b: Rumpunktur };
+type Festa = NonNullable<Eigidmal["fest"]>;
+const naer = (x: number, y: number, e: number) => Math.abs(x - y) < e;
+const hreinsa = (x: number) => Math.round(x * 10000) / 10000;
+const lengdLinu = (q: Lina) => bilMilli(q.a, q.b);
+const kassi = ({ staerd }: Umhverfi, h: Hlutur) => stadarkassi(h, { ...staerd(h.t), umgjord: undefined });
+const asLinu = (q: Lina): As | null => { const x = Math.abs(q.a[0] - q.b[0]), y = Math.abs(q.a[1] - q.b[1]), z = Math.abs(q.a[2] - q.b[2]); return y > 0.05 || Math.max(x, z) < 0.02 ? null : z < SAMI ? 0 : x < SAMI ? 1 : null; };
+
+/** Umhverfið eins og það er, eða yrði með stöðunni `stada`. */
+export function umhverfi(grunnur: Husgrunnur, stada: Husstada, staerd: Umhverfi["staerd"], hus = leidretta(grunnur, faerslur(stada))): Umhverfi {
+  const val = valNu(hus, stada), faert = faerslur(stada);
+  Object.assign(faert, hlidarUt(grunnur, faert));
+  grunnur.veggir.forEach(({ r, lengd: l }, n) => {
+    const j = langt(r), m = Number(l && val[l.val]), nu = hus.veggir[n].r;
+    if (l && m > 0) faert[`lengd.${l.val}`] = l.fast === "a" ? nu[j] + m - r[j + 2] : nu[j + 2] - m - r[j];
+  });
+  return { grunnur, stada, staerd, hus, faert, veggir: veggirNu(hus, "idag", val), innbu: radad(hus, stada, (t) => !!staerd(t)) };
+}
+/** Flötur eða brún sem endi á máli getur setið á: staðurinn `c` á ásnum `i`, og `a` til `b` á hinum ásnum. */
+interface Sess { k: string; i: As; c: number; a: number; b: number; slaki: number }
+/** Allt sem mál geta setið á, í flokkum. Fremri flokkur gengur fyrir: húsið á undan húsgögnum, því skápur upp við vegg er veggurinn. */
+function sessar(u: Umhverfi): Sess[][] {
+  const op: Sess[] = [], fletir: Sess[] = [], horn: Sess[] = [], endar: Sess[] = [], l = linur(u.grunnur);
+  for (const v of u.veggir) {
+    if (v.farinn || !v.lina) continue;
+    const j = langt(v.r), i = (1 - j) as As, langs = { i, a: v.r[j], b: v.r[j + 2], slaki: HORN }, thvert = { i: j, a: v.r[i], b: v.r[i + 2], slaki: VID };
+    for (const o of v.op ?? []) if (o.lykill) op.push({ ...thvert, k: `${o.lykill}.a`, c: o.a }, { ...thvert, k: `${o.lykill}.b`, c: o.b });
+    for (const c of hlidar(v)) fletir.push({ ...langs, k: v.lina, c });
+    if (v.endar) endar.push({ ...thvert, k: v.endar[0], c: v.r[j] }, { ...thvert, k: v.endar[1], c: v.r[j + 2] });
+    if (v.utan) endar.push({ ...langs, k: v.utan, c: v.r[HLID_UT[v.ytri!]] });
+  }
+  u.hus.herbergi.forEach((h, n) => brunir(h.p).forEach((b, e) => { const k = b && l.brunir[n][e]; if (k) horn.push({ k, i: b.i, c: b.c, a: b.a, b: b.b, slaki: HORN }); }));
+  const hlutir = Object.entries(u.innbu).flatMap(([id, h]) => { const k = kassi(u, h); return k.map((c, n): Sess => { const i = (n % 2) as As; return { k: `hlutur.${id}.${n}`, i, c, a: k[1 - i], b: k[3 - i], slaki: VID }; }); });
+  return [op, fletir, horn, endar, hlutir];
+}
+/** Á hverju situr hvor endi á línunni? Línan `heild` er málsett þvert yfir herbergi og fylgir engum vegg til hliðar. */
+function festa(u: Umhverfi, q: Lina, heild = false): Festa {
+  const i = asLinu(q), s = sessar(u), fjarri = (x: Sess, t: number) => Math.max(0, x.a - t, t - x.b);
+  const naest = (l: Sess[], mat: (x: Sess) => number) => l.reduce<[number, string | null]>((best, x) => { const n = mat(x); return n < best[0] ? [n, x.k] : best; }, [Infinity, null])[1];
+  const situr = (p: Rumpunktur, n: As) => {
+    for (const l of s) { const k = naest(l, (x) => { const t = p[2 - n * 2]; return x.i === n && naer(x.c, p[n * 2], SAMI) && fjarri(x, t) < x.slaki ? fjarri(x, t) + Math.abs(x.c - p[n * 2]) : Infinity; }); if (k) return k; }
+    return null;
+  };
+  // Breiddin á opi: báðir endar sitja á sama opinu, þótt annað standi svo þétt að það deili kantinum.
+  const opid = i !== null && s[0].find((x, n) => n % 2 === 0 && x.i === i && fjarri(x, q.a[2 - i * 2]) < VID && naer(x.c, Math.min(q.a[i * 2], q.b[i * 2]), SAMI) && naer(s[0][n + 1].c, Math.max(q.a[i * 2], q.b[i * 2]), SAMI));
+  const samsida = i === null || heild ? null : naest([...s[1], ...s[2]], (x) => { const t = q.a[2 - i * 2]; return x.i !== i && naer(x.c, t, VID) && skorun(x.a, x.b, Math.min(q.a[i * 2], q.b[i * 2]), Math.max(q.a[i * 2], q.b[i * 2])) > 0.05 ? Math.abs(x.c - t) : Infinity; });
+  const endi = (e: "a" | "b", hinn: "a" | "b") => ([0, 1] as const).map((n) => (i !== null && n !== i ? samsida : opid ? `${opid.k.slice(0, -1)}${q[e][n * 2] < q[hinn][n * 2] ? "a" : "b"}` : situr(q[e], n))) as [string | null, string | null];
+  return { a: endi("a", "b"), b: endi("b", "a") };
+}
+const faersla = (u: Umhverfi, k: unknown) => (typeof k === "string" && !k.startsWith("hlutur.") && Number(u.faert[k])) || 0;
+/** Línan eins og hún er geymd: endarnir á teikningunni og það sem þeir sitja á. */
+export function festaLinu(u: Umhverfi, q: Lina & { tegund?: Mallina["tegund"] }): Lina & { fest: Festa } {
+  const fest = festa(u, q, q.tegund === "lengd"), grunnstadur = (e: "a" | "b") => q[e].map((c, n) => hreinsa(n === 1 ? c : c - faersla(u, fest[e][n / 2]))) as Rumpunktur;
+  return { a: grunnstadur("a"), b: grunnstadur("b"), fest };
+}
+/** Hvar málið er núna. Endarnir fylgja því sem þeir sitja á. */
+export function linaNu(u: Umhverfi, q: Lina & { fest?: Festa }): Lina {
+  const stadur = (e: "a" | "b") => q[e].map((c, n) => {
+    const k: unknown = n === 1 ? null : q.fest?.[e]?.[n / 2], [, id, hlid] = typeof k === "string" && k.startsWith("hlutur.") ? k.split(".") : [];
+    return hreinsa(id ? (Object.hasOwn(u.innbu, id) ? kassi(u, u.innbu[id])[Number(hlid)] : null) ?? c : c + faersla(u, k));
+  }) as Rumpunktur;
+  return { a: stadur("a"), b: stadur("b") };
+}
+
 /* ── Hvað færist þegar mál er leiðrétt? ──────────────────────────────────────────────────────────────────────── */
 
 /** Annar endi á máli: það sem hægt er að færa svo málið verði rétt. */
@@ -212,53 +294,38 @@ export interface Endi {
   op?: Op["t"];
   handan?: string;
 }
-type Lina = { a: Rumpunktur; b: Rumpunktur };
-export type Innbu = Record<string, Hlutur>;
-const asLinu = (q: Lina): As | null => { const x = Math.abs(q.a[0] - q.b[0]), y = Math.abs(q.a[1] - q.b[1]), z = Math.abs(q.a[2] - q.b[2]); return y > 0.05 || Math.max(x, z) < 0.02 ? null : z < SAMI ? 0 : x < SAMI ? 1 : null; };
-/** Endarnir sem má færa, sá líklegasti fyrst: hlutur, hurð eða gluggi, innveggur og loks útveggur. Skápur upp við vegg er veggurinn. */
-export function endarMals(q: Lina, { veggir, innbu, staerd, hus: { herbergi } }: Umhverfi): Endi[] {
-  const i = asLinu(q);
+/** Endarnir sem má færa, sá líklegasti fyrst: hlutur, hurð eða gluggi, innveggur og loks útveggur. */
+export function endarMals(q: Lina & { fest?: Festa }, u: Umhverfi): Endi[] {
+  const i = asLinu(q), { veggir, innbu, hus: { herbergi } } = u;
   if (i === null) return [];
+  const fest = q.fest ?? festa(u, q), [ka, kb] = [fest.a?.[i], fest.b?.[i]], breidd = !!ka?.startsWith("op.") && ka !== kb && ka.slice(0, -2) === kb?.slice(0, -2);
   const finna = (endi: "a" | "b"): Endi | null => {
-    const c = q[endi][i * 2], t = q[endi][2 - i * 2], a = { endi, as: i };
-    for (const v of veggir) if (!v.farinn && langt(v.r) === i && t > v.r[1 - i] - VID && t < v.r[3 - i] + VID) for (const o of v.op ?? []) {
-      const n = Math.abs(o.a - c) < SAMI ? "a" : Math.abs(o.b - c) < SAMI ? "b" : null;
-      if (n && o.lykill) return { ...a, hvad: "op", op: o.t, lyklar: [`${o.lykill}.${n}`, `${o.lykill}.${n === "a" ? "b" : "a"}`], kassar: [i ? [v.r[0], o.a, v.r[2], o.b] : [o.a, v.r[1], o.b, v.r[3]]] };
+    const k = fest[endi]?.[i], c = q[endi][i * 2], t = q[endi][2 - i * 2], a = { endi, as: i }, stok = k?.slice(0, -2);
+    if (typeof k !== "string") return null;
+    if (k.startsWith("op.")) for (const v of veggir) for (const o of v.op ?? []) if (!v.farinn && o.lykill === stok) {
+      const fra = !breidd || k.endsWith(".a") ? o.a : o.b - 0.06, til = breidd ? fra + 0.06 : o.b, lyklar = breidd ? [k] : [k, `${stok}.${k.endsWith(".a") ? "b" : "a"}`];
+      return { ...a, hvad: breidd ? "kantur" : "op", op: o.t, lyklar, kassar: [i ? [v.r[0], fra, v.r[2], til] : [fra, v.r[1], til, v.r[3]]] };
     }
-    const v = veggir.find((x) => !x.farinn && x.lina && langt(x.r) !== i && hlidar(x).some((y) => Math.abs(y - c) < SAMI) && t > x.r[1 - i] - HORN && t < x.r[3 - i] + HORN);
-    const hinn = q[endi === "a" ? "b" : "a"][i * 2], ut = v && (c > hinn ? v.r[i + 2] + 0.05 : v.r[i] - 0.05);
-    if (v) return { ...a, hvad: v.ytri ? "utveggur" : "veggur", handan: herbergi.find((h) => inniI(i ? [t, ut!] : [ut!, t], h.p))?.heiti, lyklar: [v.lina!], kassar: veggir.filter((x) => x.lina === v.lina && !x.farinn).map((x) => x.r) };
-    for (const [id, h] of Object.entries(innbu)) {
-      const k = stadarkassi(h, { ...staerd(h.t), umgjord: undefined });
-      if ([k[i], k[i + 2]].some((x) => Math.abs(x - c) < SAMI) && t > k[1 - i] - VID && t < k[3 - i] + VID) return { ...a, hvad: "hlutur", lyklar: [id], kassar: [k] };
+    if (k.startsWith("vegg.")) {
+      const l = veggir.filter((x) => x.lina === k && !x.farinn), fjarri = (v: Veggur3d) => Math.max(0, v.r[1 - i] - t, t - v.r[3 - i]), v = [...l].sort((x, y) => fjarri(x) - fjarri(y))[0];
+      if (!v) return null;
+      const ut = c > q[endi === "a" ? "b" : "a"][i * 2] ? v.r[i + 2] + 0.05 : v.r[i] - 0.05;
+      return { ...a, hvad: v.ytri ? "utveggur" : "veggur", handan: herbergi.find((h) => inniI(i ? [t, ut] : [ut, t], h.p))?.heiti, lyklar: [k], kassar: l.map((x) => x.r) };
     }
-    return null;
+    const id = k.startsWith("hlutur.") ? k.split(".")[1] : "";
+    return Object.hasOwn(innbu, id) ? { ...a, hvad: "hlutur", lyklar: [id], kassar: [kassi(u, innbu[id])] } : null;
   };
-  // Breiddin á opi: aðeins annar kanturinn færist. Leitað að því fyrst, því tvö op geta staðið þétt saman og deilt kantinum.
-  const ca = q.a[i * 2], cb = q.b[i * 2], t = q.a[2 - i * 2];
-  for (const v of veggir) if (!v.farinn && langt(v.r) === i && t > v.r[1 - i] - VID && t < v.r[3 - i] + VID) for (const o of v.op ?? []) {
-    if (!o.lykill || !naer(Math.min(ca, cb), o.a, SAMI) || !naer(Math.max(ca, cb), o.b, SAMI)) continue;
-    const kantur = (endi: "a" | "b"): Endi => {
-      const n = naer(endi === "a" ? ca : cb, o.a, SAMI) ? "a" : "b", fra = n === "a" ? o.a : o.b - 0.06, k: Ferningur = i ? [v.r[0], fra, v.r[2], fra + 0.06] : [fra, v.r[1], fra + 0.06, v.r[3]];
-      return { hvad: "kantur", endi, as: i, op: o.t, lyklar: [`${o.lykill}.${n}`], kassar: [k] };
-    };
-    return [kantur("b"), kantur("a")];
-  }
   const [a, b] = [finna("a"), finna("b")];
   if (a && b && a.lyklar[0] === b.lyklar[0]) return [];
   const rod = ["hlutur", "op", "kantur", "veggur", "utveggur"];
   return [b, a].filter((e): e is Endi => !!e).sort((p, r) => rod.indexOf(p.hvad) - rod.indexOf(r.hvad));
 }
 
-/** `grunnur` er húsið eins og það er geymt, `hus` og `veggir` það sama með færslum notandans. */
-export interface Umhverfi { grunnur: Husgrunnur; hus: Husgrunnur; stada: Husstada; veggir: Veggur3d[]; innbu: Innbu; staerd: (t: string) => Staerd }
-const naer = (x: number, y: number, e: number) => Math.abs(x - y) < e;
-const hreinsa = (x: number) => Math.round(x * 10000) / 10000, hreint = (q: Rumpunktur) => q.map(hreinsa) as Rumpunktur;
 /** Hvað hver hlutur fluttist: x, z og breidd. */
-type Flutt = NonNullable<Eigidmal["flutt"]>;
+type Flutt = Record<string, [number, number, number]>;
 /** Hlutirnir sem fylgja vegg: þeir sem standa við hann og þeir sem standa þétt við þá í röð, t.d. innrétting. Það sem fyllir upp á milli tveggja veggja lengist. Með `aftur` færist aðeins það sem veggurinn lenti annars inni í. */
-function fylgja({ veggir, innbu, staerd }: Umhverfi, lina: string, i: As, d: number, kyrr?: string, aftur?: boolean): Record<string, Hlutur> {
-  const ut: Record<string, Hlutur> = {}, j = 1 - i, kassar = Object.entries(innbu).filter(([id]) => id !== kyrr).map(([id, h]) => ({ id, h, k: stadarkassi(h, { ...staerd(h.t), umgjord: undefined }) }));
+function fylgja(u: Umhverfi, lina: string, d: number, kyrr?: string, aftur?: boolean): Flutt {
+  const ut: Flutt = {}, { veggir } = u, i: As = lina[5] === "x" ? 0 : 1, j = 1 - i, kassar = Object.entries(u.innbu).filter(([id]) => id !== kyrr).map(([id, h]) => ({ id, h, k: kassi(u, h) }));
   const stendur = veggir.filter((v) => !v.farinn && langt(v.r) === j), samsida = (k: Ferningur, v: Veggur3d) => skorun(k[j], k[j + 2], v.r[j], v.r[j + 2]) > 0.05, vid = (k: Ferningur, v: Veggur3d, n: number) => samsida(k, v) && hlidar(v).some((c) => naer(k[n], c, 0.06));
   /** Bilið frá `c` að hlutnum, og hversu stórt það má vera: veggur sem færist í átt að hlut ýtir honum á undan sér. */
   const nalaegt = (k: Ferningur, n: number, c: number, grip: number) => { const bil = n === i ? k[i] - c : c - k[i + 2]; const ytir = (n === i) === d > 0; return bil > -0.06 && (aftur ? ytir && bil < Math.abs(d) - 0.001 : bil < (ytir ? Math.max(grip, Math.abs(d)) : grip)); };
@@ -267,62 +334,26 @@ function fylgja({ veggir, innbu, staerd }: Umhverfi, lina: string, i: As, d: num
     if (ut[x.id]) return;
     const fastur = stendur.some((v) => v.lina !== lina && vid(x.k, v, fra)), laust = Math.abs(Math.cos((x.h.r * Math.PI) / 180)) > 0.7 ? i === 0 : i === 1;
     if (fastur && !(x.h.b && laust)) return; // veggur beggja vegna og hluturinn teygist ekki: hann stendur
-    const h = { ...x.h, ...(fastur ? { b: x.h.b! + (fra === i ? d : -d) } : {}) }, s = fastur ? d / 2 : d;
-    ut[x.id] = i ? { ...h, z: h.z + s } : { ...h, x: h.x + s };
+    const s = fastur ? d / 2 : d;
+    ut[x.id] = [i ? 0 : s, i ? s : 0, fastur ? (fra === i ? d : -d) : 0];
     if (!fastur) rod.push({ k: x.k, fra });
   };
   for (const v of stendur) if (v.lina === lina) for (const x of kassar) for (const n of [i, i + 2]) if (samsida(x.k, v) && hlidar(v).some((c) => nalaegt(x.k, n, c, 0.06))) baeta(x, n === i ? i + 2 : i);
   for (let q; (q = rod.pop()); ) for (const x of kassar) if (nalaegt(x.k, q.fra === i ? i + 2 : i, q.k[q.fra], 0.015) && skorun(x.k[j], x.k[j + 2], q.k[j], q.k[j + 2]) > 0.1) baeta(x, q.fra);
   return ut;
 }
-/**
- * Það sem fylgir þegar veggir og op færast um metra eftir ásnum: húsgögn sem standa við vegginn og eigin mál sem ná að honum.
- * `nema` er málið sem er verið að leiðrétta, það er reiknað sér. `kyrr` er hlutur sem stendur þótt veggurinn við hann færist, og
- * `flutt` hlutir sem færast um nákvæmlega þetta, hvað sem stendur við hvað. `aftur`: veggurinn er á leið til baka.
- */
-function faera(u: Umhverfi, faerslur: Record<string, number>, { nema, kyrr, flutt = {}, aftur }: { nema?: string; kyrr?: string; flutt?: Flutt; aftur?: boolean } = {}): { b: Husbreyting; flutt: Flutt } {
-  const { stada, veggir, innbu, staerd } = u, hlutir: Record<string, Hlutur> = {}, mal: Record<string, Eigidmal> = {}, buid = new Set<string>();
-  /** Hver endi á máli færist einu sinni á hvorum ás, þótt fleiri bútar af sama vegg nái að honum. Þvert á málið færist það allt eða ekkert. */
-  const hnika = (faerist: (p: Rumpunktur, samsida: boolean) => boolean, i: As, d: number) => {
-    for (const [id, q] of Object.entries(stada.mal ?? {})) {
-      if (!erMal(q)) continue;
-      const samsida = naer(q.a[i * 2], q.b[i * 2], SAMI), endar = (["a", "b"] as const).filter((e) => faerist(q[e], samsida));
-      if (id === nema || !endar.length || (samsida && endar.length < 2)) continue;
-      for (const e of endar) if (!buid.has(id + e + i)) {
-        buid.add(id + e + i);
-        mal[id] ??= { ...q, a: [...q.a], b: [...q.b] };
-        mal[id][e][i * 2] += d;
-      }
-    }
-  };
-  for (const [lina, d] of Object.entries(faerslur)) {
-    const w = veggir.filter((v) => v.lina === lina && !v.farinn);
-    if (!w.length) continue;
-    const j = langt(w[0].r), i = (1 - j) as As, vid = (p: Rumpunktur, slaki: number, grip: number) => w.some((v) => p[j * 2] > v.r[j] - slaki && p[j * 2] < v.r[j + 2] + slaki && hlidar(v).some((c) => naer(p[i * 2], c, grip)));
-    hnika((p, samsida) => (samsida ? vid(p, 0.3, VID) : vid(p, HORN, 0.02)), i, d); // mál meðfram vegg nær líka yfir þverveggina í hornunum
-  }
-  for (const v of veggir) {
-    if (v.farinn) continue;
-    const j = langt(v.r), i = (1 - j) as As;
-    for (const o of v.op ?? []) for (const n of ["a", "b"] as const) {
-      const f = faerslur[`${o.lykill}.${n}`];
-      if (f) hnika((p) => naer(p[j * 2], o[n], SAMI) && p[i * 2] > v.r[i] - VID && p[i * 2] < v.r[i + 2] + VID, j, f);
-    }
-  }
-  const ut: Flutt = { ...flutt };
-  for (const lina of new Set(veggir.filter((v) => !v.farinn && v.lina && faerslur[v.lina]).map((v) => v.lina!))) {
-    for (const [id, h] of Object.entries(fylgja(u, lina, lina[5] === "x" ? 0 : 1, faerslur[lina], kyrr, aftur))) if (!flutt[id]) ut[id] = [h.x - innbu[id].x, h.z - innbu[id].z, (h.b ?? 0) - (innbu[id].b ?? 0)];
-  }
-  for (const [id, [dx, dz, db]] of Object.entries(ut)) {
-    const h = innbu[id];
-    if (!h) continue; // tekinn út á meðan
-    hlutir[id] = snyrta({ ...h, x: h.x + dx, z: h.z + dz, ...(db && h.b ? { b: h.b + db } : {}) });
-    const k = stadarkassi(h, { ...staerd(h.t), umgjord: undefined });
-    if (!db) for (const i of [0, 1] as const) if ([dx, dz][i]) hnika((p) => [k[i], k[i + 2]].some((c) => naer(p[i * 2], c, SAMI)) && p[2 - i * 2] > k[1 - i] - 0.05 && p[2 - i * 2] < k[3 - i] + 0.05, i, [dx, dz][i]);
-  }
-  for (const q of Object.values(mal)) { q.a = hreint(q.a); q.b = hreint(q.b); }
-  const b = { ...(Object.keys(hlutir).length ? { innbu: hlutir } : {}), ...(Object.keys(mal).length ? { mal } : {}) };
-  return { b, flutt: ut };
+/** Hlutirnir á nýja staðnum. `mal` er málið sem flytur þá: hluturinn man það og fer til baka með því. */
+function flytja({ stada, innbu }: Umhverfi, flutt: Flutt, mal?: string): Record<string, Hlutur> {
+  return Object.fromEntries(Object.entries(flutt).filter(([id]) => Object.hasOwn(innbu, id)).map(([id, [dx, dz, db]]) => {
+    const h = innbu[id], nyr = snyrta({ ...h, x: h.x + dx, z: h.z + dz, ...(db && h.b ? { b: h.b + db } : {}) }), fyrir = fluttAdur(stada, id);
+    if (mal) fyrir[mal] = [nyr.x - h.x, nyr.z - h.z, (nyr.b ?? 0) - (h.b ?? 0)].map((d, n) => hreinsa((fyrir[mal]?.[n] ?? 0) + d)) as [number, number, number];
+    return [id, Object.keys(fyrir).length ? { ...nyr, flutt: fyrir } : nyr];
+  }));
+}
+/** Hvaða mál hafa flutt hlutinn, og hve langt. Rusl fellur út. */
+function fluttAdur(stada: Husstada, id: string): Flutt {
+  const h = stada.innbu?.[id], f: unknown = h && typeof h === "object" && "flutt" in h ? h.flutt : null;
+  return Object.fromEntries(Object.entries(f && typeof f === "object" ? f : {}).filter(([, x]) => Array.isArray(x) && x.length === 3 && x.every((n) => Number.isFinite(n) && Math.abs(n) <= MEST)));
 }
 /** Kantar hurða og glugga sem standa alveg við vegginn. Þeir fylgja honum, og það sem er þétt við þá líka, nema opið sem málið sjálft nær að (`fast`). */
 function opVid(veggir: Veggur3d[], lina: string, fast: number): string[] {
@@ -344,58 +375,53 @@ function opVid(veggir: Veggur3d[], lina: string, fast: number): string[] {
   }
   return [...ut];
 }
-/** Umhverfið eins og það er, eða yrði með stöðunni `stada`. */
-export function umhverfi(grunnur: Husgrunnur, stada: Husstada, staerd: Umhverfi["staerd"], hus = leidretta(grunnur, faerslur(stada))): Umhverfi {
-  return { grunnur, stada, staerd, hus, veggir: veggirNu(hus, "idag", valNu(hus, stada)), innbu: radad(hus, stada, (t) => !!staerd(t)) };
-}
 const ny = (til: Umhverfi, fyrir: Umhverfi) => { const g = gallar(fyrir.hus, fyrir.veggir); return [...gallar(til.hus, til.veggir)].some((x) => !g.has(x)); };
+/** Gengur húsið upp eftir breytinguna? Aðeins nýir gallar skipta máli. */
+export const gengurUpp = (u: Umhverfi, b: Husbreyting) => !ny(umhverfi(u.grunnur, sameina(u.stada, b), u.staerd), u);
 /**
  * Breytingin sem gerir málið `q` að `rett` metrum með því að færa `endi`, eða skráir það aðeins þegar ekkert á að færast.
- * Sé málið `skra.id` þegar til er það leiðrétt þar sem það stendur núna. Svarið er null þegar húsið gengi ekki upp á eftir.
+ * Sé málið `skra.id` þegar til er það leiðrétt þar sem það stendur núna. Svarið er null þegar húsið gengi ekki upp á eftir, eða málið
+ * yrði ekki það sem slegið var inn.
  */
-export function leidrettaMal(u: Umhverfi, q: Lina, rett: number, endi: Endi | null, skra: { id: string; texti?: string; skrad: string; afHusi?: boolean }): Husbreyting | null {
-  const fyrra = u.stada.mal?.[skra.id], til = fyrra && erMal(fyrra) ? fyrra : null, lina = til ?? q;
-  const nytt: Eigidmal = { ...til, a: [...lina.a], b: [...lina.b], m: rett, skrad: til?.skrad ?? skra.skrad };
+export function leidrettaMal(u: Umhverfi, q: Lina & { tegund?: Mallina["tegund"] }, rett: number, endi: Endi | null, skra: { id: string; texti?: string; skrad: string; afHusi?: boolean }): Husbreyting | null {
+  const fyrra = u.stada.mal?.[skra.id], til = fyrra && erMal(fyrra) ? fyrra : null, grunn = til?.fest ? til : festaLinu(skra.afHusi ? { ...u, innbu: {} } : u, til ? { a: til.a, b: til.b } : q), lina = linaNu(u, grunn);
+  const nytt: Eigidmal = { ...til, a: grunn.a, b: grunn.b, fest: grunn.fest, m: rett, skrad: til?.skrad ?? skra.skrad };
   if (skra.texti) nytt.texti = skra.texti; else delete nytt.texti;
   if (skra.afHusi) nytt.afHusi = true;
   if (!endi) return { mal: { [skra.id]: nytt } };
-  const n = endi.as * 2, hinn = endi.endi === "a" ? "b" : "a", d = hreinsa((rett - bilMilli(lina.a, lina.b)) * Math.sign(lina[endi.endi][n] - lina[hinn][n]));
+  const n = endi.as * 2, hinn = endi.endi === "a" ? "b" : "a", d = hreinsa((rett - lengdLinu(lina)) * Math.sign(lina[endi.endi][n] - lina[hinn][n]));
   if (!d) return { mal: { [skra.id]: nytt } };
-  nytt[endi.endi][n] += d;
-  nytt.a = hreint(nytt.a);
-  nytt.b = hreint(nytt.b);
+  /** Húsið verður að ganga upp og málið að vera orðið nákvæmlega það sem slegið var inn. */
+  const stenst = (b: Husbreyting) => { const eftir = umhverfi(u.grunnur, sameina(u.stada, b), u.staerd); return naer(lengdLinu(linaNu(eftir, eftir.stada.mal![skra.id])), rett, 0.002) && !ny(eftir, u); };
   if (endi.hvad === "hlutur") {
-    const { b } = faera(u, {}, { nema: skra.id, flutt: { [endi.lyklar[0]]: endi.as ? [0, d, 0] : [d, 0, 0] } });
-    return { ...b, mal: { ...b.mal, [skra.id]: nytt } };
+    const h = u.innbu[endi.lyklar[0]], b: Husbreyting = { innbu: { [endi.lyklar[0]]: snyrta(endi.as ? { ...h, z: h.z + d } : { ...h, x: h.x + d }) }, mal: { [skra.id]: nytt } };
+    return stenst(b) ? b : null;
   }
-  const vidHinn = endarMals(lina, u).find((e) => e.endi === hinn && e.hvad === "hlutur")?.lyklar[0]; // mælt frá hlut að vegg: hluturinn stendur
+  const vidHinn = nytt.fest?.[hinn][endi.as]?.match(/^hlutur\.([^.]+)/)?.[1]; // mælt frá hlut að vegg: hluturinn stendur
   const med = endi.hvad.endsWith("veggur") ? opVid(u.veggir, endi.lyklar[0], lina[hinn][n]) : [];
   for (const lyklar of med.length ? [[...endi.lyklar, ...med], endi.lyklar] : [endi.lyklar]) { // rekist hurðin á þegar hún fylgir stendur hún kyrr
-    const { b, flutt } = faera(u, Object.fromEntries(lyklar.map((k) => [k, d])), { nema: skra.id, kyrr: vidHinn }), ut: Eigidmal = { ...nytt, faerdi: Object.fromEntries(hluti(til ?? undefined)) };
-    for (const k of lyklar) ut.faerdi![k] = hreinsa((ut.faerdi![k] ?? 0) + d);
-    const hlutir = new Set([...Object.keys(til?.flutt ?? {}), ...Object.keys(flutt)]);
-    if (hlutir.size) ut.flutt = Object.fromEntries([...hlutir].map((id) => [id, [0, 1, 2].map((k) => hreinsa((til?.flutt?.[id]?.[k] ?? 0) + (flutt[id]?.[k] ?? 0))) as [number, number, number]]));
-    const breyting = { ...b, mal: { ...b.mal, [skra.id]: ut } };
-    if (!ny(umhverfi(u.grunnur, sameina(u.stada, breyting), u.staerd), u)) return breyting;
+    const faerdi: Record<string, number> = Object.fromEntries(hluti(til ?? undefined)), flutt: Flutt = {};
+    for (const k of lyklar) { faerdi[k] = hreinsa((faerdi[k] ?? 0) + d); if (k.startsWith("vegg.")) Object.assign(flutt, fylgja(u, k, d, vidHinn)); }
+    const innbu = flytja(u, flutt, skra.id), b: Husbreyting = { ...(Object.keys(innbu).length ? { innbu } : {}), mal: { [skra.id]: { ...nytt, faerdi } } };
+    if (stenst(b)) return b;
   }
   return null;
 }
-/** Tekur mál út, og það sem það færði fer til baka. Svarið er null þegar húsið gengi ekki upp á eftir. */
+/** Tekur mál út. Það sem það færði fer til baka: veggirnir, hlutirnir sem fylgdu og það sem veggurinn lenti annars inni í. Svarið er null þegar húsið gengi ekki upp á eftir. */
 export function takaUtMal(u: Umhverfi, id: string): Husbreyting | null {
-  const q = u.stada.mal?.[id], flutt: Flutt = {};
-  for (const [k, f] of Object.entries(q?.flutt ?? {})) if (Array.isArray(f) && f.length === 3 && f.every((x) => Number.isFinite(x) && Math.abs(x) <= MEST)) flutt[k] = f.map((x) => -x) as [number, number, number];
-  const { b } = faera(u, Object.fromEntries(hluti(q).map(([k, d]) => [k, -d])), { nema: id, flutt, aftur: true }), breyting = { ...b, mal: { ...b.mal, [id]: null } };
-  return ny(umhverfi(u.grunnur, sameina(u.stada, breyting), u.staerd), u) ? null : breyting;
+  const til = Object.fromEntries(Object.keys(u.innbu).flatMap((h) => { const f = fluttAdur(u.stada, h)[id]; return f ? [[h, f.map((x) => -x)]] : []; })) as Flutt, ytt: Flutt = {};
+  for (const [k, d] of hluti(u.stada.mal?.[id])) if (k.startsWith("vegg.")) Object.assign(ytt, fylgja(u, k, -d, undefined, true));
+  const innbu = flytja(u, { ...ytt, ...til });
+  for (const h of Object.keys(til)) { const { [id]: _, ...flutt } = innbu[h].flutt ?? {}; if (Object.keys(flutt).length) innbu[h].flutt = flutt; else delete innbu[h].flutt; }
+  const b: Husbreyting = { ...(Object.keys(innbu).length ? { innbu } : {}), mal: { [id]: null } };
+  return gengurUpp(u, b) ? b : null;
 }
-/** Hlutur sem notandinn færir sjálfur fylgir ekki lengur til baka með máli sem flutti hann áður. */
-export function losaHlut({ mal }: Husstada, id: string): Husbreyting {
-  const ut = Object.entries(mal ?? {}).filter(([, q]) => q?.flutt && id in q.flutt).map(([k, q]) => { const { [id]: _, ...flutt } = q.flutt!; return [k, { ...q, flutt }] as const; });
-  return ut.length ? { mal: Object.fromEntries(ut) } : {};
-}
-/** Mál sem notandinn hefur staðfest og stæðu ekki lengur eftir breytinguna. */
-export function malSemRaskast(u: Umhverfi, b: Husbreyting, nema?: string): Eigidmal[] {
-  return Object.entries(b.mal ?? {}).flatMap(([id, q]) => {
-    const fyrir = u.stada.mal?.[id];
-    return id === nema || !q || !fyrir || !erMal(fyrir) || !naer(bilMilli(fyrir.a, fyrir.b), fyrir.m, 0.005) || naer(bilMilli(q.a, q.b), q.m, 0.005) ? [] : [q];
+/** Mál sem notandinn hefur staðfest, stóðu rétt og stæðu það ekki lengur eftir breytinguna. */
+export function malSemRaskast(u: Umhverfi, b: Husbreyting, nema?: string): { texti?: string; m: number; nu: number }[] {
+  const eftir = umhverfi(u.grunnur, sameina(u.stada, b), u.staerd);
+  return Object.entries(u.stada.mal ?? {}).flatMap(([id, q]) => {
+    if (id === nema || !erMal(q) || !eftir.stada.mal?.[id] || !naer(lengdLinu(linaNu(u, q)), q.m, 0.005)) return [];
+    const nu = hreinsa(lengdLinu(linaNu(eftir, q)));
+    return naer(nu, q.m, 0.005) ? [] : [{ texti: q.texti, m: q.m, nu }];
   });
 }

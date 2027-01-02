@@ -43,8 +43,10 @@ export interface Veggur3d {
   /** Farinn þegar lengdin í þessum valkosti er undir `m`. */
   farinnUndir?: { val: string; m: number };
   haed?: number;
-  /** Settur á í leidretting.ts: veggir á sömu línu færast saman. */
+  /** Sett á í leidretting.ts: veggir á sömu línu færast saman, og hvað endarnir tveir og ytri hliðin fylgja. */
   lina?: string;
+  endar?: [string, string];
+  utan?: string;
 }
 export interface Herbergi {
   id: string;
@@ -69,6 +71,8 @@ export interface Hlutur {
   d?: number;
   /** Hæð hlutarins sjálfs, án bilsins undir þeim sem hanga á vegg. */
   h?: number;
+  /** Hvað hvert mál hefur flutt hlutinn: x, z og breidd. Hann fer til baka með málinu. Færi notandinn hann sjálfur hverfur þetta. */
+  flutt?: Record<string, [number, number, number]>;
 }
 export interface Svalir {
   r: Ferningur;
@@ -120,8 +124,11 @@ export interface Osk {
 }
 /** Mál sem notandinn mældi á staðnum. Talan hans stendur óbreytt þótt myndin segi annað. */
 export interface Eigidmal {
+  /** Endarnir eins og þeir standa á teikningunni. Hvar þeir eru núna ræðst af því sem þeir sitja á (sjá `linaNu` í leidretting.ts). */
   a: Rumpunktur;
   b: Rumpunktur;
+  /** Það sem hvor endi situr á, eftir x og z: lykill að vegg, kanti á opi eða hlið á hlut. null stendur kyrrt. */
+  fest?: Record<"a" | "b", [string | null, string | null]>;
   m: number;
   texti?: string;
   skrad: string;
@@ -129,8 +136,6 @@ export interface Eigidmal {
   afHusi?: boolean;
   /** Það sem málið færði, í metrum eftir lyklum (sjá leidretting.ts). Færsla veggjar er summan yfir öll málin sem standa. */
   faerdi?: Record<string, number>;
-  /** Hlutirnir sem fylgdu með: x, z og breidd. Þeir fara til baka með málinu, nema notandinn hafi fært þá síðan. */
-  flutt?: Record<string, [number, number, number]>;
 }
 /** Lengd sem húsið sjálft segir til um: herbergi, hurð, gluggi eða op, veggbútur, eða veggur sem má lengja. */
 export interface Mallina {

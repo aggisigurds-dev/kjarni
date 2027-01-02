@@ -35,6 +35,10 @@ sívalningum. Miðjan er á gólfi, bakið snýr í −z og framhliðin í +z.
 - `hangir` er neðri brún hluta á vegg, mæld frá gólfi.
 - Tilbúin forrit sem gera hlut úr mynd þurfa öflugt skjákort eða senda myndina út úr húsi, og skila lögun án réttra mála. Kassarnir eru fljótlegri.
 
+## Frágangur hússins
+Þessir reitir eru í `hus3d` og húsið teiknast óbreytt án þeirra: `golflistar` (hæð í metrum; herbergi með `listalaust` fær enga), `silla` á glugga
+(dýpt inn í herbergið), `karmur` á op án hurðar, `golf` og `kantur` á svölum og `litir` fyrir parket og flísar. Gerðirnar eru í `hus3d/gerdir.ts`.
+
 ## Gildrur
 - `s.fyrir(x, z, snu, f)`: z kemur á undan snúningnum. Víxlist þeir lendir hluturinn í næsta herbergi.
 - Snúningur `r` í gögnum: 0 snýr framhliðinni að +z, 90 að +x, 180 að −z, 270 að −x.
@@ -64,6 +68,8 @@ hvert þeirra: `references/forrit-skodud.md`. Lestu þá skrá áður en þú le
    Litur sem er ekki í töflunni verður sléttur flötur og skriftan skrifar `EFNI VANTAR`: bættu honum þá við.
 4. **Keyrðu** alltaf með `keyra.ps1 "eldhus,stofa --br 560 --sm 10 --thr 2"`. Það stöðvar sína eigin keyrslu þrengist um minnið. `bida.ps1` bíður
    fyrst eftir lausu minni. `--kvold` kveikir á lömpunum í stað sólarinnar.
+   **Yfirlitsmynd ofan frá** (sú sem `/ljos` notar): `raun.py -- ofan --ofan --br 1240`. Hún þarf `ofan` í `uppsetning.json`: `rammi`
+   `[x, z, breidd, hæð]`, `skurdur` (hæðin sem veggirnir eru skornir í), `sol` og `birta`. Utan við húsið er gegnsætt. Efri skápar og skraut víkja.
 5. **Prufur fyrst** (560 px, um ein mínúta á mynd), skoðaðu hverja, og svo lokamynd (1280 px, `--sm 40`). Ein keyrsla í einu á tölvunni, og gáðu fyrst hvort
    önnur lota er að teikna. Lægsti forgangur virkar ekki á fullri vél: þá fær keyrslan engan tíma. Fækkaðu þráðum í staðinn.
 6. **Svarið:** húsið og stóru hlutirnir eru í réttum málum; gardínur, skál, vasi og plantan eru skraut og útsýnið er tilbúið.

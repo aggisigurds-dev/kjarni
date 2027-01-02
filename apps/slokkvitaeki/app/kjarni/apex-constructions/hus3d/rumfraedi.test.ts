@@ -183,3 +183,22 @@ test("gólflistar fylgja veggjum inni í herbergjum, sleppa hurðaropum og herbe
   assert.equal(golflistar(opid, [a, b]).length, 4);
   nalaegt(metrar(golflistar(opid, [a, b])), 2 * 5.8 + 2 * 3);
 });
+test("dregin lína sem fer rétt yfir vegg nemur við nær hliðina, en nær út á úthorn og mælir þykktina", () => {
+  // Tvö herbergi og 10 cm veggur á milli þeirra, með hurð í öðrum endanum. Kompa stendur laus í hægra herberginu.
+  const v = [{ r: [0, 0, 8, 0.2] }, { r: [0, 0.2, 0.2, 5] }, { r: [4, 0.2, 4.1, 5], op: [{ t: "hurd", a: 4, b: 4.9, n: 0, e: 2.1 }] }, { r: [6, 2, 7, 2.1] }, { r: [6.9, 2.1, 7, 3] }] as Veggur3d[];
+  const lina = (a: [number, number], b: [number, number]) => dreginLina([a[0], 0.03, a[1]], [b[0], 0.03, b[1]], v, [], 0.25).map((q) => [q[0], q[2]]);
+  for (const x of [3.97, 4.05, 4.12, 4.15, 4.3]) assert.deepEqual(lina([0.25, 1.5], [x, 1.5]), [[0.2, 1.5], [4, 1.5]], String(x));
+  for (const x of [4.13, 4.05, 3.95, 3.8]) assert.deepEqual(lina([x, 1.5], [7.5, 1.5]), [[4.1, 1.5], [7.5, 1.5]], String(x)); // byrjað hinum megin
+  assert.deepEqual(lina([0.25, 1.5], [5.5, 1.5]), [[0.2, 1.5], [5.5, 1.5]]); // langt yfir í næsta herbergi: það er ætlunin
+  assert.deepEqual(lina([0.22, 0.22], [4.15, 0.25]), [[0.2, 0.2], [4, 0.2]]); // eftir veggnum, úr horni í horn
+  assert.deepEqual(lina([6.02, 1.98], [7.03, 1.97]), [[6, 2], [7, 2]]); // utan á kompunni: út á hornið
+  assert.deepEqual(lina([2, 4.5], [5, 4.5]), [[2, 4.5], [5, 4.5]]); // út um dyrnar
+  const [[p], [q]] = lina([3.98, 1.5], [4.12, 1.5]);
+  assert.ok(Math.abs(Math.abs(p - q) - 0.1) < 1e-9); // þykktin á veggnum
+});
+test("gallaðar stöður úr grunninum fella ekki húsið", () => {
+  for (const x of ["bull", 5, null, [], {}, true]) for (const s of [{ innbu: x }, { innbu: { a: x } }, { innbu: { a: { t: x } } }, { mal: x }, { mal: { a: x } }, { val: x }] as unknown as Husstada[]) {
+    assert.deepEqual(radad(HUS, s, (t) => Object.hasOwn(VORUR, t)), radad(HUS, {}, thekkt));
+    assert.ok(valNu(HUS, s));
+  }
+});

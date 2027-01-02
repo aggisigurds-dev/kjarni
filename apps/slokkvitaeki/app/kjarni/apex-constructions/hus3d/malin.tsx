@@ -7,8 +7,8 @@ import { useApexc } from "../samhengi";
 import s from "../apexc.module.css";
 import type { Eigidmal, Ferningur, Husbreyting, Husgrunnur, Husstada, Mallina, Rumpunktur } from "./gerdir";
 import h3 from "./hus3d.module.css";
-import { endarMals, faerslur, leidretta, leidrettaMal, LOFT, malHussins, malSemRaskast, takaUtMal, umhverfi, type Endi } from "./leidretting";
-import { andhverfa, bilMilli, erMal, lesaMal, samaLina, valNu, veggirNu } from "./rumfraedi";
+import { endarMals, faerslur, festaLinu, gengurUpp, leidretta, leidrettaMal, linaNu, LOFT, malHussins, malSemRaskast, MEST, takaUtMal, umhverfi, type Endi } from "./leidretting";
+import { andhverfa, bilMilli, eins, erMal, lesaMal, samaLina, stendurEnn, valNu, veggirNu } from "./rumfraedi";
 import { VORUR } from "./vorur";
 
 /** Mál sem er opið til leiðréttingar: línan, og eigið mál hafi það verið skráð. */
@@ -17,11 +17,12 @@ export interface Opidmal { a: Rumpunktur; b: Rumpunktur; m: number; heiti?: stri
 /** Sentimetrar með einum aukastaf þegar hann skiptir máli: 84 eða 84,5. */
 export const cmTexti = (n: number) => String(Math.round(n * 1000) / 10).replace(".", ",");
 export const nyttId = (f: string) => f + Math.random().toString(36).slice(2, 10);
-export const thekkt = (t: string) => t in VORUR;
-const staerdVoru = (t: string) => VORUR[t];
+export const thekkt = (t: string) => Object.hasOwn(VORUR, t);
+const staerdVoru = (t: string) => (thekkt(t) ? VORUR[t] : undefined)!;
 const ATTIR = ["norður", "norðaustur", "austur", "suðaustur", "suður", "suðvestur", "vestur", "norðvestur"];
 const OPHEITI = { gluggi: "Glugginn", hurd: "Hurðin", renni: "Rennihurðin", op: "Opið" } as const;
 const BREYTT = "Húsið breyttist á meðan. Opnaðu málið aftur.";
+const rasktexti = (l: ReturnType<typeof malSemRaskast>) => l.map((q) => `${q.texti || "Mál"} ${cmTexti(q.m)} → ${cmTexti(q.nu)}`).join(", ");
 
 /** Húsið með málum notandans, og vistun sem hægt er að afturkalla. */
 export function useMalin() {
@@ -33,25 +34,32 @@ export function useMalin() {
   const faert = JSON.stringify(Object.entries(faerslur(stada)).sort()), hus = useMemo(() => leidretta(grunnur, Object.fromEntries(JSON.parse(faert))), [grunnur, faert]);
   const valTexti = JSON.stringify(valNu(hus, stada)), val = useMemo(() => JSON.parse(valTexti) as Record<string, string>, [valTexti]);
   const veggir = useMemo(() => veggirNu(hus, "idag", val), [hus, val]);
-  const eigin = useMemo(() => Object.fromEntries(Object.entries(stada.mal ?? {}).filter(([, q]) => erMal(q)).sort((a, b) => String(a[1].skrad).localeCompare(String(b[1].skrad)))), [stada]);
+  const u = useMemo(() => umhverfi(grunnur, stada, staerdVoru, hus), [grunnur, stada, hus]);
+  /** Mál notandans, með endana þar sem þeir eru núna. */
+  const eigin = useMemo(() => Object.fromEntries(Object.entries(stada.mal ?? {}).filter(([, q]) => erMal(q)).sort((a, b) => String(a[1].skrad).localeCompare(String(b[1].skrad))).map(([id, q]) => [id, { ...q, ...linaNu(u, q) }])), [stada, u]);
   /** Lengdir hússins sem eru ekki þegar leiðréttar. */
   const lengdir = useMemo(() => { const e = Object.values(eigin); return malHussins(hus, veggir).filter((q) => !e.some((x) => samaLina(x, q))); }, [hus, veggir, eigin]);
-  const u = useMemo(() => umhverfi(grunnur, stada, staerdVoru, hus), [grunnur, stada, hus]);
-  const [saga, setSaga] = useState<Husbreyting[]>([]);
+  /** Það sem var vistað og það sem tekur það til baka. */
+  const [saga, setSaga] = useState<{ b: Husbreyting; til: Husbreyting }[]>([]);
 
   /** Ein breyting á stöðunni. Breytingin til baka geymist svo hægt sé að afturkalla. Svarið er false þegar hún vistaðist ekki. */
-  const vista = useCallback(async (b: Husbreyting, rekja = true): Promise<boolean> => {
-    const til = andhverfa(stada, b);
-    if (rekja) setSaga((x) => [...x.slice(-39), til]);
+  const vista = useCallback(async (b: Husbreyting): Promise<boolean> => {
+    const skref = { b, til: andhverfa(stada, b) };
+    setSaga((x) => [...x.slice(-39), skref]);
     const ok = await breyta("verk", verk.id, { hus3d_breyting: b });
-    if (!ok) setSaga((x) => (rekja ? x.filter((y) => y !== til) : [...x, b]));
+    if (!ok) setSaga((x) => x.filter((y) => y !== skref));
     return ok;
   }, [stada, breyta, verk.id]);
-  const afturkalla = () => {
-    const f = saga[saga.length - 1];
-    if (!f) return;
+  /** Tekur síðustu breytingu til baka. Hafi annað tæki breytt því sama síðan stendur það. */
+  const afturkalla = async () => {
+    const skref = saga[saga.length - 1];
+    if (!skref) return;
     setSaga(saga.slice(0, -1));
-    void vista(f, false);
+    if (!stendurEnn(stada, skref.b)) return segja("Þessu var breytt á öðru tæki síðan. Það stendur.", true);
+    if (!gengurUpp(u, skref.til)) return segja("Þetta er ekki hægt að afturkalla: húsið gengi þá ekki upp.", true);
+    const rask = malSemRaskast(u, skref.til);
+    if (!(await breyta("verk", verk.id, { hus3d_breyting: skref.til }))) setSaga((x) => [...x, skref]);
+    else if (rask.length) segja(`Afturkallað. Þessi mál stemma ekki lengur: ${rasktexti(rask)}`, true);
   };
   /** Hak sem ræður því hvað sést. Það geymist með verkinu og fer ekki í „Afturkalla“. */
   const syn = (k: string, sjalf: boolean) => { const g = stada.val?.[`syna.${k}`]; return g ? g === "ja" : sjalf; };
@@ -59,8 +67,10 @@ export function useMalin() {
   const takaUt = async (id: string): Promise<boolean> => {
     const b = takaUtMal(u, id);
     if (!b) { segja("Þetta mál er ekki hægt að taka út eitt og sér: húsið gengi þá ekki upp. Taktu fyrst út mál sem þú settir inn á eftir því.", true); return false; }
+    const rask = malSemRaskast(u, b, id);
     if (!(await vista(b))) return false;
-    segja(Object.keys(stada.mal?.[id]?.faerdi ?? {}).length ? "Málið er tekið út og það sem það færði fór til baka" : "Málið er tekið út");
+    if (rask.length) segja(`Málið er tekið út. Þessi mál stemma ekki lengur: ${rasktexti(rask)}`, true);
+    else segja(Object.keys(stada.mal?.[id]?.faerdi ?? {}).length ? "Málið er tekið út og það sem það færði fór til baka" : "Málið er tekið út");
     return true;
   };
   return { grunnur, stada, hus, val, veggir, eigin, lengdir, u, saga, vista, afturkalla, syn, syna, takaUt };
@@ -83,7 +93,7 @@ export function Malreitur({ heiti, falid, m, min = 0, max = 30, setja }: { heiti
 const lykillEnda = (e: Endi) => e.endi + e.lyklar[0];
 /** Mál er opið: hér er rétta talan slegin inn og valið hvað færist svo húsið stemmi við hana. `snert` segir hvort búið er að slá eitthvað inn. */
 export function Malform({ malin, maelt, lysa, loka, vistad, snert }: { malin: Malin; maelt: Opidmal; lysa: (k: Ferningur[]) => void; loka: () => void; vistad?: () => void; snert?: RefObject<boolean> }) {
-  const { hus, stada, veggir, u, vista } = malin, { segja } = useApexc();
+  const { hus, stada, u, vista } = malin, { segja } = useApexc();
   /** Mál sem húsið átti sjálft: þar færast veggir, hurðir og gluggar, aldrei húsgögn. */
   const afHusi = !!maelt.tegund || !!maelt.eigid?.q.afHusi;
   const heiti = maelt.tegund === "op" || maelt.tegund === "butur" ? `${hus.herbergi.find((h) => h.id === maelt.herb)?.heiti ?? "Húsið"}: ${maelt.heiti!.toLowerCase()}` : maelt.heiti ?? "";
@@ -91,7 +101,10 @@ export function Malform({ malin, maelt, lysa, loka, vistad, snert }: { malin: Ma
   const [id] = useState(() => maelt.eigid?.id ?? nyttId("m")), upphaf = cmTexti(maelt.eigid?.q.m ?? maelt.m);
   const [t, setT] = useState(upphaf), [texti, setTexti] = useState(heiti), [vistar, setVistar] = useState(false), [valinn, setValinn] = useState<string | null | undefined>(), [svar, setSvar] = useState<{ texti: string; samt?: boolean } | null>(null);
   const iGangi = useRef(false);
-  const endar = useMemo(() => (maelt.val ? [] : endarMals(maelt, afHusi ? { ...u, innbu: {} } : u)), [maelt, afHusi, u]);
+  const umhv = useMemo(() => (afHusi ? { ...u, innbu: {} } : u), [afHusi, u]);
+  /** Línan eins og hún var þegar formið opnaðist, og á hverju hún situr. */
+  const [lina] = useState(() => maelt.eigid && stada.mal?.[id] ? stada.mal[id] : festaLinu(umhv, maelt)), [opnud] = useState(() => linaNu(umhv, lina));
+  const endar = useMemo(() => (maelt.val ? [] : endarMals({ a: maelt.a, b: maelt.b, fest: lina.fest }, umhv)), [maelt, lina, umhv]);
   const endi = valinn === null ? null : endar.find((e) => lykillEnda(e) === valinn) ?? endar[0] ?? null;
   const slegid = lesaMal(t), lesid = slegid !== null && maelt.val && (slegid < maelt.val.min || slegid > maelt.val.max) ? null : slegid;
   useEffect(() => { lysa(endi?.kassar ?? []); }, [endi, lysa]);
@@ -100,11 +113,11 @@ export function Malform({ malin, maelt, lysa, loka, vistad, snert }: { malin: Ma
   // Breytist húsið undir opnu formi (annað tæki, afturköllun) á það sem stendur hér ekki lengur við.
   useEffect(() => {
     if (iGangi.current) return;
-    const nu = stada.mal?.[id], kyrrt = maelt.eigid ? nu && JSON.stringify([nu.a, nu.b]) === JSON.stringify([maelt.a, maelt.b]) : !nu && (!maelt.tegund || maelt.val || malHussins(hus, veggir).some((q) => samaLina(q, maelt) && Math.abs(q.m - maelt.m) < 0.001));
+    const nu = stada.mal?.[id], kyrrt = (maelt.eigid ? nu?.m === maelt.eigid.q.m : !nu) && eins(linaNu(umhv, maelt.eigid && nu ? nu : lina), opnud);
     if (kyrrt) return;
     if (nu || !maelt.eigid) segja(nu && !maelt.eigid ? "Málið er vistað" : BREYTT); // mál sem var tekið út segir til sín sjálft
     loka();
-  }, [stada, hus, veggir, maelt, id, loka, segja]);
+  }, [stada, umhv, lina, opnud, maelt, id, loka, segja]);
 
   const endaheiti = (e: Endi) => {
     const fram = e.endi === "a" ? maelt.a[e.as * 2] < maelt.b[e.as * 2] : maelt.b[e.as * 2] < maelt.a[e.as * 2], att = ATTIR[Math.round(((((e.as ? (fram ? 0 : 180) : fram ? 270 : 90) - hus.nordur) % 360) + 360) / 45) % 8];
@@ -115,10 +128,11 @@ export function Malform({ malin, maelt, lysa, loka, vistad, snert }: { malin: Ma
   };
   /** Vistar málið og færir það sem valið var. Svarið segir hvers vegna það var ekki gert. */
   const reyna = async (m: number): Promise<{ texti: string; samt?: boolean } | null> => {
+    if (Math.abs(m - maelt.m) > MEST) return { texti: `Myndin segir ${cmTexti(maelt.m)} cm og þú slóst inn ${cmTexti(m)}. Talan er í sentimetrum.` };
     const b = maelt.val ? { val: { [maelt.val.id]: String(m) } } : leidrettaMal(u, maelt, m, endi, { id, texti: texti.trim(), skrad: new Date().toISOString(), afHusi });
     if (!b) return { texti: "Þetta gengur ekki upp: þá lendir hurð, gluggi eða annar veggur í veginum. Veldu annað sem færist, eða „Ekkert, aðeins talan“." };
     const rask = svar?.samt ? [] : malSemRaskast(u, b, id);
-    if (rask.length) return { samt: true, texti: `Þá breytist líka mál sem þú hefur staðfest: ${rask.map((q) => `${q.texti || "Mál"} ${cmTexti(q.m)} → ${cmTexti(bilMilli(q.a, q.b))}`).join(", ")}.` };
+    if (rask.length) return { samt: true, texti: `Þá breytist líka mál sem þú hefur staðfest: ${rasktexti(rask)}.` };
     if (!(await vista(b))) return null;
     segja(!maelt.val && !endi ? "Málið er vistað" : endi?.hvad === "hlutur" ? "Hluturinn er færður" : endi?.op || endi?.hvad === "kantur" ? "Opið er fært" : "Veggurinn er færður");
     vistad?.();

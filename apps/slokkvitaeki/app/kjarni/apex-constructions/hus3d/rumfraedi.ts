@@ -74,6 +74,15 @@ export function andhverfa(stada: Husstada, b: Husbreyting): Husbreyting {
   const s = stada as Greinar;
   return Object.fromEntries(Object.entries(b as Greinar).map(([g, l]) => [g, Object.fromEntries(Object.keys(l).map((k) => [k, s[g]?.[k] ?? null]))]));
 }
+/** Sama innihald, sama í hvaða röð lyklarnir eru. Gagnagrunnurinn skilar þeim í sinni eigin röð. */
+export function eins(x: unknown, y: unknown): boolean {
+  if (x === y) return true;
+  if (!x || !y || typeof x !== "object" || typeof y !== "object" || Array.isArray(x) !== Array.isArray(y)) return false;
+  const [p, q] = [x, y] as Record<string, unknown>[];
+  return Object.keys({ ...p, ...q }).every((k) => eins(p[k], q[k]));
+}
+/** Stendur enn allt sem `b` skrifaði? Hafi annað tæki breytt því síðan á ekki að taka `b` til baka. */
+export const stendurEnn = (stada: Husstada, b: Husbreyting) => Object.entries(b as Greinar).every(([g, l]) => Object.entries(l).every(([k, x]) => eins((stada as Greinar)[g]?.[k] ?? null, x)));
 
 export function flatarmal(p: Punktur[]): number {
   return Math.abs(p.reduce((s, [x, z], i) => { const [a, b] = p[(i + 1) % p.length]; return s + x * b - a * z; }, 0)) / 2;
@@ -117,7 +126,7 @@ export function veggbutar(veggir: Veggur3d[]): Ferningur[] {
 export function radad(hus: Husgrunnur, stada: Husstada, thekkt: (t: string) => boolean): Record<string, Hlutur> {
   const ut: Record<string, Hlutur> = {};
   for (const [id, h] of Object.entries({ ...hus.innbu, ...stada.innbu })) {
-    if ("burt" in h || !thekkt(h.t)) continue;
+    if (!h || typeof h !== "object" || "burt" in h || typeof h.t !== "string" || !thekkt(h.t)) continue;
     const tala = (n: unknown) => (Number.isFinite(Number(n)) ? Number(n) : 0);
     const stillt = Object.fromEntries((["b", "d", "h"] as const).filter((k) => h[k]).map((k) => [k, innan(tala(h[k]))]));
     ut[id] = { t: h.t, x: tala(h.x), z: tala(h.z), r: tala(h.r), ...stillt };
@@ -226,18 +235,21 @@ export function malpunktur(p: Rumpunktur, veggir: Veggur3d[], hlutir: Ferningur[
 }
 /**
  * Mál á milli tveggja staða sem bent var á. Línan réttist eftir veggjunum og hvor endi nemur við það sem hún stefnir á. Lendi endinn inni í
- * vegg ræður hliðin sem snýr að línunni, svo mál á milli tveggja veggja er alltaf nákvæmlega bilið á milli þeirra.
+ * vegg, eða fari fingurinn rétt yfir hann, ræður hliðin sem snýr að línunni: mál á milli tveggja veggja er alltaf bilið á milli þeirra.
  */
 export function dreginLina(pa: Rumpunktur, pb: Rumpunktur, veggir: Veggur3d[], hlutir: Ferningur[], grip: number): [Rumpunktur, Rumpunktur] {
   const a = malpunktur(pa, veggir, hlutir, grip), ha = horn(pa, veggir, hlutir, grip), hb = horn(pb, veggir, hlutir, grip), b = retta(a, hb ?? pb);
   if (b[1] !== a[1]) return [a, b]; // lóðrétt: hæð
   const ut: [Rumpunktur, Rumpunktur] = [[...a], b], i = b[2] === a[2] ? 0 : b[0] === a[0] ? 1 : null;
   if (i === null) return ut;
-  const thver = veggbutar(veggir).filter((r) => r[i + 2] - r[i] <= r[3 - i] - r[1 - i]), t = a[2 - i * 2];
+  const t = a[2 - i * 2], butar = veggbutar(veggir), iVegg = (x: number, s: number) => butar.some((r) => x > r[i] - 0.001 && x < r[i + 2] + 0.001 && s > r[1 - i] - 0.001 && s < r[3 - i] + 0.001);
+  // Veggirnir sem línan fer þvert í gegnum: veggur er beggja vegna við hana. Við úthorn er hún laus öðrum megin og nær þá út á hornið.
+  const thver = butar.filter((r) => r[i + 2] - r[i] <= r[3 - i] - r[1 - i] && [t - 0.02, t + 0.02].every((s) => iVegg((r[i] + r[i + 2]) / 2, s)));
   ([[pa, ha, pb], [pb, hb, pa]] as const).forEach(([p, h, hinn], n) => {
-    const inni = thver.find((r) => p[0] > r[0] + 0.001 && p[0] < r[2] - 0.001 && p[2] > r[1] + 0.001 && p[2] < r[3] - 0.001);
-    if (inni) ut[n][i * 2] = hinn[i * 2] > p[i * 2] ? inni[i + 2] : inni[i];
-    else if (!h) ut[n][i * 2] = flotur(veggir, hlutir, i, p[i * 2], t, grip) ?? p[i * 2];
+    const x = p[i * 2], fra = hinn[i * 2], att = Math.sign(x - fra), yfir = thver.map((r) => (att > 0 ? [r[i], r[i + 2]] : [r[i + 2], r[i]]))
+      .filter(([naer, fjaer]) => (x - naer) * att > 0.001 && (x - fjaer) * att < grip && (naer - fra) * att > -0.001).sort((q, r) => Math.abs(x - q[0]) - Math.abs(x - r[0]))[0];
+    if (yfir) ut[n][i * 2] = yfir[0];
+    else if (!h) ut[n][i * 2] = flotur(veggir, hlutir, i, x, t, grip) ?? x;
     ut[n][i * 2] = flotur(veggir, [], i, ut[n][i * 2], t, VEGGUR_FYRST) ?? ut[n][i * 2]; // greip í hornið á húsgagni við vegginn
   });
   return ut;
@@ -249,7 +261,7 @@ export function samaLina(p: { a: Rumpunktur; b: Rumpunktur }, q: { a: Rumpunktur
   const nalaegt = (x: Rumpunktur, y: Rumpunktur) => Math.hypot(x[0] - y[0], x[2] - y[2]) < 0.02;
   return (nalaegt(p.a, q.a) && nalaegt(p.b, q.b)) || (nalaegt(p.a, q.b) && nalaegt(p.b, q.a));
 }
-export const erMal = (q: Eigidmal) => tolur(q?.a, 3) && tolur(q?.b, 3) && Number.isFinite(q.m);
+export const erMal = (q: Eigidmal) => tolur(q?.a, 3) && tolur(q?.b, 3) && Number.isFinite(q.m) && (q.texti == null || typeof q.texti === "string");
 /** Slegið mál í metrum. Talan er í sentimetrum. Metrar eru „2,4 m", og „1,25" með tveimur aukastöfum undir 10: reitirnir sýna aldrei nema einn, svo „8,7" eru alltaf sentimetrar. */
 export function lesaMal(t: string): number | null {
   const q = t.trim().toLowerCase().replace(",", ".").match(/^(\d+(?:\.\d+)?|\.\d+)\s*(mm|cm|m)?$/);
