@@ -129,7 +129,8 @@ function Husmynd() {
     if (att[k] && (valid || hamur === "inni")) {
       e.preventDefault();
       if (sena?.skref(...att[k]) || !valid || !hlutur) return;
-      const [x, z] = sena?.innan(hlutur.x + att[k][0] * 0.05, hlutur.z + att[k][1] * 0.05) ?? [hlutur.x, hlutur.z];
+      const [dx, dz] = sena?.afSkja(...att[k]) ?? att[k];
+      const [x, z] = sena?.innan(hlutur.x + dx * 0.05, hlutur.z + dz * 0.05) ?? [hlutur.x, hlutur.z];
       setYta({ id: valid, h: { ...hlutur, x, z } });
     } else if (valid && k.toLowerCase() === "r" && !e.ctrlKey && !e.metaKey) snua();
     else if (valid && (k === "Delete" || k === "Backspace")) { e.preventDefault(); fjarlaegja(); }
