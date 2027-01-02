@@ -36,7 +36,7 @@ sívalningum. Miðjan er á gólfi, bakið snýr í −z og framhliðin í +z.
 - Tilbúin forrit sem gera hlut úr mynd þurfa öflugt skjákort eða senda myndina út úr húsi, og skila lögun án réttra mála. Kassarnir eru fljótlegri.
 
 ## Frágangur hússins
-Þessir reitir eru í `hus3d` og húsið teiknast óbreytt án þeirra: `golflistar` (hæð í metrum; herbergi með `listalaust` fær enga), `silla` á glugga
+Þessir reitir eru í `hus3d` og veggir og innrétting teiknast óbreytt án þeirra (gólfin fengu nýtt útlit í öllum húsum: ljósara parket í 24 cm borðum og annan flísatón): `golflistar` (hæð í metrum; herbergi með `listalaust` fær enga), `silla` á glugga
 (dýpt inn í herbergið), `karmur` á op án hurðar, `golf` og `kantur` á svölum og `litir` fyrir parket og flísar. Gerðirnar eru í `hus3d/gerdir.ts`.
 
 ## Gildrur

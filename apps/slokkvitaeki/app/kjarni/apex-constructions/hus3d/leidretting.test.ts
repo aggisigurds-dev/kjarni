@@ -1,8 +1,8 @@
 // Tilbúið hús: 8 × 5 m, tvö herbergi opin fram í gang. Mál raunverulegra húsa eiga ekki heima hér.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { Hlutur, Husgrunnur, Husstada, Mallina } from "./gerdir";
-import { endarMals, faerslur, gengurUpp, leidretta, leidrettaMal, linaNu, malHussins, malSemRaskast, takaUtMal, umhverfi, type Umhverfi } from "./leidretting";
+import type { Eigidmal, Hlutur, Husgrunnur, Husstada, Mallina } from "./gerdir";
+import { endarMals, faerslur, gengurUpp, leidretta, leidrettaMal, linaNu, malHussins, malSemRaskast, medFestu, takaUtMal, umhverfi, type Umhverfi } from "./leidretting";
 import { andhverfa, bilMilli, erHus, samaLina, sameina, stendurEnn } from "./rumfraedi";
 import { VORUR } from "./vorur";
 
@@ -252,4 +252,15 @@ test("dregið mál við lausan enda á vegg sem má lengja fylgir honum", () => 
   const q = { a: [5.2, 0.03, 3.1] as [number, number, number], b: [5.2, 0.03, 4.1] as [number, number, number] }, s = sameina({}, leidrettaMal(x, q, 1, null, { id: "m1", skrad: "1" })!);
   nalaegt(nu(um(s)), 1);
   nalaegt(nu(um(sameina(s, { val: { stubbur: "1.5" } }))), 1.5);
+});
+test("mál úr eldri útgáfu, án `fest` eða með rusli í henni, fylgir veggnum eins og önnur", () => {
+  const gamalt = { a: [0.2, 0.03, 1.5], b: [4, 0.03, 1.5], m: 3.8, texti: "A langs", skrad: "1" } as unknown as Eigidmal;
+  for (const fest of [undefined, { a: [1, 2], b: [{}, []] }]) {
+    const s = medFestu(HUS, { mal: { g1: { ...gamalt, ...(fest ? { fest } : {}) } as Eigidmal } }, (t) => VORUR[t]), x = u(s), b = laga(x, finna(x, "B, lengd"), 3.5, "veggur", "m2").b!;
+    assert.deepEqual(malSemRaskast(x, b, "m2").map((r) => [r.m, r.nu]), [[3.8, 4]]);
+    nalaegt(nu(u(sameina(s, b)), "g1"), 4);
+    assert.ok(endarMals(s.mal!.g1, x).length);
+  }
+  const heil = { mal: { g1: { ...gamalt, fest: { a: ["vegg.x.1", null], b: [null, null] } } as Eigidmal } };
+  assert.equal(medFestu(HUS, heil, (t) => VORUR[t]), heil); // ekkert vantar: sama staðan
 });

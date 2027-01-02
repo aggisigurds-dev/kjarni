@@ -7,7 +7,7 @@ import { useApexc } from "../samhengi";
 import s from "../apexc.module.css";
 import type { Eigidmal, Ferningur, Husbreyting, Husgrunnur, Husstada, Mallina, Rumpunktur } from "./gerdir";
 import h3 from "./hus3d.module.css";
-import { endarMals, faerslur, festaLinu, gengurUpp, leidretta, leidrettaMal, linaNu, LOFT, malHussins, malSemRaskast, MEST, takaUtMal, umhverfi, type Endi } from "./leidretting";
+import { endarMals, faerslur, festaLinu, gengurUpp, leidretta, leidrettaMal, linaNu, LOFT, malHussins, malSemRaskast, medFestu, MEST, takaUtMal, umhverfi, type Endi } from "./leidretting";
 import { andhverfa, bilMilli, eins, erMal, lesaMal, samaLina, stendurEnn, valNu, veggirNu } from "./rumfraedi";
 import { VORUR } from "./vorur";
 
@@ -29,7 +29,7 @@ export function useMalin() {
   const { verk, breyta, segja } = useApexc();
   // Endurlestur skilar sama húsi sem nýjum hlut. Borið saman eftir innihaldi svo sjónarhornið standi.
   const husTexti = useMemo(() => JSON.stringify(verk.hus3d), [verk.hus3d]), grunnur = useMemo(() => JSON.parse(husTexti) as Husgrunnur, [husTexti]);
-  const stada: Husstada = useMemo(() => verk.hus3d_stada ?? {}, [verk.hus3d_stada]);
+  const stada: Husstada = useMemo(() => medFestu(grunnur, verk.hus3d_stada ?? {}, staerdVoru), [grunnur, verk.hus3d_stada]);
   // Húsið með veggjunum þar sem notandinn mældi þá. Endurreiknað aðeins þegar færsla breytist, ekki við hvert hak.
   const faert = JSON.stringify(Object.entries(faerslur(stada)).sort()), hus = useMemo(() => leidretta(grunnur, Object.fromEntries(JSON.parse(faert))), [grunnur, faert]);
   const valTexti = JSON.stringify(valNu(hus, stada)), val = useMemo(() => JSON.parse(valTexti) as Record<string, string>, [valTexti]);

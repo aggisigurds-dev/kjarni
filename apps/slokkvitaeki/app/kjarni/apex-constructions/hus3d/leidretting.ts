@@ -269,6 +269,14 @@ export function festaLinu(u: Umhverfi, q: Lina & { tegund?: Mallina["tegund"] })
   const fest = festa(u, q, q.tegund === "lengd"), grunnstadur = (e: "a" | "b") => q[e].map((c, n) => hreinsa(n === 1 ? c : c - faersla(u, fest[e][n / 2]))) as Rumpunktur;
   return { a: grunnstadur("a"), b: grunnstadur("b"), fest };
 }
+const erFesta = (f: unknown) => !!f && typeof f === "object" && (["a", "b"] as const).every((e) => { const k = (f as Festa)[e] as unknown; return Array.isArray(k) && k.length === 2 && k.every((x) => x === null || typeof x === "string"); });
+/** Staðan með `fest` á öllum málum. Eldri útgáfa geymdi aðeins endana: þá ræður teikningin sjálf því á hverju þeir sitja. */
+export function medFestu(grunnur: Husgrunnur, stada: Husstada, staerd: Umhverfi["staerd"]): Husstada {
+  const vantar = Object.entries(stada.mal ?? {}).filter(([, q]) => erMal(q) && !erFesta(q.fest));
+  if (!vantar.length) return stada;
+  const u = umhverfi(grunnur, { innbu: stada.innbu }, staerd);
+  return { ...stada, mal: { ...stada.mal, ...Object.fromEntries(vantar.map(([id, q]) => [id, { ...q, fest: festa(u, q) }])) } };
+}
 /** Hvar málið er núna. Endarnir fylgja því sem þeir sitja á. */
 export function linaNu(u: Umhverfi, q: Lina & { fest?: Festa }): Lina {
   const stadur = (e: "a" | "b") => q[e].map((c, n) => {
