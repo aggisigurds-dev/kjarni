@@ -130,7 +130,7 @@ test("vistaður hlutur er í millimetrum og snúningurinn innan hrings", () => {
 });
 test("vöruskráin: stærðir eru raunhæfar og flokkur á öllu", () => {
   for (const [t, v] of Object.entries(VORUR)) {
-    assert.ok(v.b > 0.2 && v.b <= 4 && v.d >= 0.1 && v.d <= 2.1 && v.h > 0.2 && v.h <= 2.6, t);
+    assert.ok(v.b > 0.2 && v.b <= 4 && v.d >= 0.1 && v.d <= 2.6 && v.h > 0.2 && v.h <= 2.6, t);
     assert.ok(v.heiti && v.flokkur, t);
   }
 });

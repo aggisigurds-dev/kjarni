@@ -38,7 +38,7 @@ export class Sena {
   private golf: Three[] = [];
   private loft: Three;
   private veggir: Three;
-  private utveggir: { har: Three; lagur: Three; grunnur: Three; ut: Punktur; m: Punktur }[] = [];
+  private utveggir: { inni: Three; har: Three; lagur: Three; grunnur: Three; ut: Punktur; m: Punktur }[] = [];
   private innveggir: { har: Three; lagur: Three }[] = [];
   private butar: Ferningur[] = [];
   private innbu: Three;
@@ -51,6 +51,8 @@ export class Sena {
   private eiginEfni: Three;
   private eigin: Record<string, Eigidmal> = {};
   private golfefni: Three[] = [];
+  private loftefni: Three;
+  private veggjalitur: Three;
   private merki: Merki[] = [];
   private punktar: Three[] = [];
   private hus: Husgrunnur | null = null;
@@ -99,6 +101,9 @@ export class Sena {
     this.utlina.visible = false;
     this.svid.add(this.himinn, sol, sol.target, this.fast, this.loft, this.veggir, this.innbu, this.malLinur, this.maeling, this.eiginLinur, this.utlina);
     this.golfefni = golfefni(T);
+    this.loftefni = this.v.efni.loft.clone();
+    this.loftefni.side = T.BackSide; // flatt loft sést aðeins neðan frá
+    this.veggjalitur = this.v.efni.veggur.color.clone();
     this.hlusta();
     this.vakt = new ResizeObserver(() => this.staerd());
     this.vakt.observe(strigi);
@@ -112,6 +117,7 @@ export class Sena {
     this.vakt.disconnect();
     losa(this.svid);
     for (const m of this.golfefni) { m.map?.dispose(); m.dispose(); }
+    this.loftefni.dispose();
     for (const m of Object.values(this.v.efni)) m.dispose();
     for (const g of [this.v.teningur, this.v.sivalningur, this.v.kantar, this.v.strik, this.utlina.material, this.eiginEfni]) g.dispose();
     this.sol.shadow.map?.dispose();
@@ -134,7 +140,10 @@ export class Sena {
     this.skuggar();
   }
   private smidaFast() {
-    const hus = this.hus!, [x0, z0, x1, z1] = hus.plata;
+    const { T } = this, hus = this.hus!, [x0, z0, x1, z1] = hus.plata, litur = (l?: string) => new T.Color(l ?? "#ffffff").convertSRGBToLinear();
+    this.v.efni.veggur.color.copy(hus.litir?.veggur ? litur(hus.litir.veggur) : this.veggjalitur);
+    this.golfefni[0].color.copy(litur(hus.litir?.golf));
+    this.golfefni[1].color.copy(litur(hus.litir?.flisar));
     losa(this.fast);
     losa(this.loft);
     this.golf = [];
@@ -158,7 +167,16 @@ export class Sena {
       this.fast.add(g);
     }
     const l = new Smidur(this.v, false);
-    l.kassi(x1 - x0 + 0.8, 0.3, z1 - z0 + 0.8, (x0 + x1) / 2, hus.lofthaed - 0.004, (z0 + z1) / 2, "veggur"); // nær út fyrir veggina svo sólin leki ekki inn með brúninni
+    // Loftið nær út fyrir veggina svo sólin leki ekki inn með brúninni.
+    if (!hus.loft) l.kassi(x1 - x0 + 0.8, 0.3, z1 - z0 + 0.8, (x0 + x1) / 2, hus.lofthaed - 0.004, (z0 + z1) / 2, "loft");
+    else {
+      const { maenir, haed, herb } = hus.loft, e = hus.lofthaed, th = 0.2;
+      for (const [za, ya, zb, yb] of [[z0, e, maenir, haed], [maenir, haed, z1, e]]) { // neðra borðið liggur á milli þakbrúnar og mænis
+        const h = Math.atan2(yb - ya, zb - za), L = Math.hypot(yb - ya, zb - za) + 0.8;
+        l.kassi(x1 - x0 + 0.8, th, L, (x0 + x1) / 2, (ya + yb) / 2 + (Math.cos(h) * th) / 2 - th / 2, (za + zb) / 2 - (Math.sin(h) * th) / 2, "loft", { snu: [-h, 0, 0] });
+      }
+      for (const q of hus.herbergi) if (!herb.includes(q.id)) this.loft.add(this.flotur(q.p, this.loftefni, e - 0.004));
+    }
     this.loft.add(l.ljuka());
     this.loft.visible = this.hamur === "inni";
   }
@@ -176,13 +194,14 @@ export class Sena {
     this.utveggir = [];
     this.innveggir = [];
     this.butar = veggbutar(nu);
-    const smid = (listi: Veggur3d[], haed: number) => { const s = new Smidur(this.v, false); for (const v of listi) smidaVegg(s, v, haed, hus.lofthaed); const g = new T.Group(); g.add(s.ljuka()); this.veggir.add(g); return g; };
+    const inni = hus.loft ? hus.loft.haed + 0.1 : hus.lofthaed; // undir hallandi lofti ná veggirnir upp í gegn og loftið sker þá
+    const smid = (listi: Veggur3d[], haed: number) => { const s = new Smidur(this.v, false); for (const v of listi) smidaVegg(s, v, haed, Math.max(haed, hus.lofthaed)); const g = new T.Group(); g.add(s.ljuka()); this.veggir.add(g); return g; };
     for (const v of nu.filter((x) => x.ytri)) {
       const [x0, z0, x1, z1] = v.r;
-      this.utveggir.push({ har: smid([v], hus.lofthaed), lagur: smid([v], LAGT), grunnur: smid([v], GRUNNT), ut: UT[v.ytri!], m: [(x0 + x1) / 2, (z0 + z1) / 2] });
+      this.utveggir.push({ inni: smid([v], inni), har: smid([v], hus.lofthaed), lagur: smid([v], LAGT), grunnur: smid([v], GRUNNT), ut: UT[v.ytri!], m: [(x0 + x1) / 2, (z0 + z1) / 2] });
     }
     const inn = nu.filter((x) => !x.ytri);
-    this.innveggir.push({ har: smid(inn, hus.lofthaed), lagur: smid(inn, LAGT) });
+    this.innveggir.push({ har: smid(inn, inni), lagur: smid(inn, LAGT) });
     this.veggjasyn();
   }
   /** Útveggurinn sem snýr að þér lækkar niður í gólf, hinir standa, og innveggir ná upp í borðhæð. */
@@ -192,8 +211,8 @@ export class Sena {
     const e = this.auga.position;
     for (const u of this.utveggir) {
       const snyr = (e.x - u.m[0]) * u.ut[0] + (e.z - u.m[1]) * u.ut[1] > e.y * 0.22;
-      const q = this.hamur === "inni" ? "har" : this.hamur === "ofan" ? "lagur" : snyr ? "grunnur" : "har";
-      for (const k of ["har", "lagur", "grunnur"] as const) syna(u[k], k === q);
+      const q = this.hamur === "inni" ? "inni" : this.hamur === "ofan" ? "lagur" : snyr ? "grunnur" : "har";
+      for (const k of ["inni", "har", "lagur", "grunnur"] as const) syna(u[k], k === q);
     }
     for (const u of this.innveggir) { syna(u.har, this.hamur === "inni"); syna(u.lagur, this.hamur !== "inni"); }
     if (breytt) this.teiknari.shadowMap.needsUpdate = true;

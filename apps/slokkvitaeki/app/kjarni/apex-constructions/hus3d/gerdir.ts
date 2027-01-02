@@ -74,7 +74,12 @@ export interface Valkostur {
 }
 export interface Husgrunnur {
   lysing?: string;
+  /** Lofthæð við útveggi, og alls staðar þar sem loftið er flatt. */
   lofthaed: number;
+  /** Hallandi loft í þessum herbergjum: mænirinn liggur eftir x, hér er z hans og hæð loftsins undir honum. */
+  loft?: { maenir: number; haed: number; herb: string[] };
+  /** Litur veggja, og tónn sem leggst yfir parketið og flísarnar. */
+  litir?: { veggur?: string; golf?: string; flisar?: string };
   plata: Ferningur;
   /** Áttin norður á teikningunni: gráður réttsælis frá „upp". */
   nordur: number;

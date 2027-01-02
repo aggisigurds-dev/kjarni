@@ -14,6 +14,7 @@ export function erHus(h: unknown): h is Husgrunnur {
   try {
     const x = h as Husgrunnur;
     return Number.isFinite(x.lofthaed) && Number.isFinite(x.nordur) && tolur(x.plata, 4)
+      && (!x.loft || (Number.isFinite(x.loft.maenir) && x.loft.haed > x.lofthaed && Array.isArray(x.loft.herb)))
       && x.veggir.every((v) => tolur(v.r, 4) && (v.op ?? []).every((o) => [o.a, o.b, o.n, o.e].every(Number.isFinite)))
       && x.herbergi.every((q) => !!q.id && q.p.length > 2 && q.p.every((p) => tolur(p, 2)))
       && (x.svalir ?? []).every((q) => tolur(q.r, 4) && q.handrid.every((l) => tolur(l, 4)))
