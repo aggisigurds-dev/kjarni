@@ -1,15 +1,18 @@
-/* Aðeins uppröðunin sem breytist eftir skjábreidd. Litir og stærðir eru í hlutunum sjálfum. */
-.sida { min-height: 100vh; min-height: 100dvh; box-sizing: border-box; background: #101217; color: #f2f2ee; font-family: system-ui, sans-serif; padding: 28px 20px 40px; }
+/* Aðeins uppröðunin sem breytist eftir skjábreidd. Litirnir eru í litir.module.css. */
+.sida { min-height: 100vh; min-height: 100dvh; box-sizing: border-box; background: var(--grunnur); color: var(--texti); font-family: system-ui, sans-serif; padding: 28px 20px 40px; }
 .rammi { max-width: 480px; margin: 0 auto; }
 .rammi, .toppur, .tvisk, .kort, .stjorn { display: flex; flex-direction: column; gap: 16px; }
 .haus { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; }
-.grunnmynd { display: block; width: 100%; background: #e8e0ee; border-radius: 20px; }
+.grunnmynd { display: block; width: 100%; box-sizing: border-box; background: var(--flotur); border: 1px solid var(--lina); border-radius: 20px; }
+.grunnmynd image { opacity: 0.6; } /* teikningin er baksvið, ljósin eru aðalatriðið */
 .senur { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
 .ljosalisti { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.sida input[type="range"] { accent-color: var(--kveikt); }
 .stillir { display: flex; }
 .stillirSlokkt { display: none; }
+.sida .stillirSlokkt input { accent-color: var(--daufur); }
 .flokkar { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
-.sida button:focus-visible, .sida input:focus-visible, .sida select:focus-visible, .sida textarea:focus-visible { outline: 3px solid #f5b544; outline-offset: 2px; }
+.sida button:focus-visible, .sida input:focus-visible, .sida select:focus-visible, .sida textarea:focus-visible { outline: 3px solid var(--fokus); outline-offset: 2px; }
 
 /* Hæðarmörkin halda síma á hlið í símaútgáfunni. */
 @media (min-width: 900px) and (min-height: 600px) {

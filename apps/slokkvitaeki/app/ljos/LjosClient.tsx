@@ -9,6 +9,7 @@ import { herbergiLykill } from "./herbergi";
 import { erLykill, hreinnKodi, nyrKodi, type Breyting, type Kerfi } from "./ras";
 import { Stjornbord } from "./Stjornbord";
 import { Kerfalisti, TengjaAnnad, TengjaThennanSima } from "./Tengjast";
+import t from "./litir.module.css";
 import s from "./ljos.module.css";
 
 const LYKILL_LS = "ljos-lykill";
@@ -302,7 +303,9 @@ export default function LjosClient() {
   const grunnmynd = (
     <>
         <svg className={s.grunnmynd} viewBox="160 0 850 1170" role="group" aria-label="Grunnmynd af Langamýri 22" onClick={smellaKort} style={{ cursor: stadsetja ? "crosshair" : "default" }}>
-          <image href="/ljos-grunnmynd.jpg" x={0} y={0} width={1080} height={1170} />
+          {/* Pappírinn í skönnuninni er bleikur. Sían gerir hann hvítan án þess að breyta teikningunni sjálfri. */}
+          <filter id="hvitur-pappir" colorInterpolationFilters="sRGB"><feColorMatrix values="1.09 0 0 0 0  0 1.15 0 0 0  0 0 1.07 0 0  0 0 0 1 0" /></filter>
+          <image href="/ljos-grunnmynd.jpg" x={0} y={0} width={1080} height={1170} filter="url(#hvitur-pappir)" />
           {HERBERGI.map((h) => {
             const ls = ljosI(h.key);
             const lit = ls.filter((l) => l.on);
@@ -315,7 +318,7 @@ export default function LjosClient() {
                 onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); haettaHerbergi(h.key); } }}
                 style={{ cursor: "pointer", outline: "none" }}>
                 <rect x={h.x} y={h.y} width={h.w} height={h.h} rx={8} fill={fill} fillOpacity={op}
-                  stroke={merkt ? "#F5B544" : "none"} strokeWidth={merkt ? 8 : 0} />
+                  style={{ stroke: merkt ? "var(--kveikt)" : "none" }} strokeWidth={merkt ? 8 : 0} />
               </g>
             );
           })}
@@ -332,16 +335,23 @@ export default function LjosClient() {
                 } else if (l.reachable) senda([l.id], { on: !l.on }); }}
                 onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); if (l.reachable) senda([l.id], { on: !l.on }); } }}
                 style={{ cursor: "pointer", outline: "none" }}>
-                <circle cx={p.x} cy={p.y} r={p.n <= 1 ? 22 : p.n <= 3 ? 15 : 9} fill={lit ? l.color : "#23262F"} stroke={l.reachable ? "#101217" : "#F5A524"} strokeWidth={5}
-                  style={lit ? { filter: `drop-shadow(0 0 10px ${l.color})` } : undefined} />
-                <text x={p.x} y={p.y + (p.n > 1 ? 70 : 52)} textAnchor="middle" fontSize={20} fontWeight={700} fill="#101217" stroke="#FFFFFF" strokeWidth={5} paintOrder="stroke" style={{ pointerEvents: "none" }}>{p.n > 1 ? (p.j === 0 ? `${l.name.slice(0, 12)} ×${p.n}` : "") : l.name.slice(0, 14)}</text>
+                <circle cx={p.x} cy={p.y} r={p.n <= 1 ? 22 : p.n <= 3 ? 15 : 9} strokeWidth={p.n > 3 ? 4 : 5} strokeDasharray={l.reachable ? undefined : "7 6"}
+                  style={lit ? { fill: l.color, stroke: "var(--kveikt)", filter: `drop-shadow(0 0 10px ${l.color})` } : { fill: l.reachable ? "var(--slokkt)" : "var(--flotur)", stroke: "var(--daufur)" }} />
               </g>
             );
           })}
+          {/* Nöfnin koma síðast svo perurnar feli þau ekki. */}
+          <g aria-hidden="true" textAnchor="middle" fontSize={20} fontWeight={700} strokeWidth={6} paintOrder="stroke" style={{ pointerEvents: "none", fill: "var(--texti)", stroke: "var(--flotur)" }}>
+            {ljos.map((l) => {
+              const p = stadurLjoss(l);
+              if (!p || p.j > 0) return null;
+              return <text key={l.id} x={p.x} y={p.y + (p.n > 1 ? 70 : 52)}>{p.n > 1 ? `${l.name.slice(0, 12)} ×${p.n}` : l.name.slice(0, 14)}</text>;
+            })}
+          </g>
         </svg>
         {stadsetja && (
-          <p role="status" style={{ margin: 0, padding: 12, borderRadius: 12, background: "#2A2216", color: "#F5B544", fontSize: 14 }}>
-            Ýttu á teikninguna þar sem „{ljos.find((l) => l.id === stadsetja)?.name}" er. <button onClick={() => setStadsetja(null)} style={{ marginLeft: 8, minHeight: 44, background: "transparent", border: 0, color: "#F2F2EE", textDecoration: "underline", cursor: "pointer" }}>Hætta við</button>
+          <p role="status" style={{ margin: 0, padding: 12, borderRadius: 12, background: "var(--gulurgrunnur)", color: "var(--gulurtexti)", fontSize: 14 }}>
+            Ýttu á teikninguna þar sem „{ljos.find((l) => l.id === stadsetja)?.name}" er. <button onClick={() => setStadsetja(null)} style={{ marginLeft: 8, minHeight: 44, background: "transparent", border: 0, color: "var(--texti)", textDecoration: "underline", cursor: "pointer" }}>Hætta við</button>
           </p>
         )}
     </>
@@ -350,8 +360,8 @@ export default function LjosClient() {
   const kerfastada = kerfi.length > 0 && <Kerfalisti kerfi={kerfi} paraHue={async () => { await heima.current?.paraHue(); await lesa(); }} />;
   const tengingar = lykill && (synaQr ? <TengjaAnnad lykill={lykill} kodi={synaQr} loka={() => setSynaQr("")} /> : (
     <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-      <button onClick={() => setSynaQr(nyrKodi())} style={{ flex: "1 1 180px", minHeight: 48, borderRadius: 24, border: "1px solid #2E323D", background: "#1A1D24", color: "#F2F2EE", fontSize: 15, fontWeight: 700, cursor: "pointer" }}>Tengja annan síma</button>
-      <button onClick={aftengja} style={{ flex: "1 1 120px", minHeight: 48, borderRadius: 24, border: "1px solid #2E323D", background: "transparent", color: "#A3A8B4", fontSize: 15, cursor: "pointer" }}>Aftengja þetta tæki</button>
+      <button onClick={() => setSynaQr(nyrKodi())} style={{ flex: "1 1 180px", minHeight: 48, borderRadius: 24, border: "1px solid var(--lina)", background: "var(--flotur)", color: "var(--texti)", fontSize: 15, fontWeight: 700, cursor: "pointer" }}>Tengja annan síma</button>
+      <button onClick={aftengja} style={{ flex: "1 1 120px", minHeight: 48, borderRadius: 24, border: "1px solid var(--lina)", background: "transparent", color: "var(--daufur)", fontSize: 15, cursor: "pointer" }}>Aftengja þetta tæki</button>
     </div>
   ));
 
@@ -361,28 +371,28 @@ export default function LjosClient() {
   );
 
   return (
-    <main className={s.sida}>
+    <main className={`${s.sida} ${t.thema}`}>
       <div className={s.rammi}>
         <div className={s.toppur}>
         <header className={s.haus}>
           <div>
-            <p style={{ margin: 0, fontSize: 13, color: "#A3A8B4", fontWeight: 600, letterSpacing: ".04em" }}>LJÓS</p>
+            <p style={{ margin: 0, fontSize: 13, color: "var(--daufur)", fontWeight: 600, letterSpacing: ".04em" }}>LJÓS</p>
             <h1 style={{ margin: "4px 0", fontSize: 30, fontWeight: 800 }}>Langamýri 22</h1>
-            <p style={{ margin: 0, fontSize: 14, color: "#A3A8B4" }}>{demo ? "Sýnishorn, tækið er ótengt" : lykill && !ljos.length ? "Sæki stöðuna" : `${kveikt} af ${ljos.length} ljósum kveikt`}</p>
+            <p style={{ margin: 0, fontSize: 14, color: "var(--daufur)" }}>{demo ? "Sýnishorn, tækið er ótengt" : lykill && !ljos.length ? "Sæki stöðuna" : `${kveikt} af ${ljos.length} ljósum kveikt`}</p>
           </div>
           <button onClick={() => senda(nåanleg, { on: false })} aria-label="Slökkva á öllum ljósum"
-            style={{ width: 48, height: 48, borderRadius: 24, border: "1px solid #2E323D", background: "#1A1D24", color: "#F2F2EE", display: "grid", placeItems: "center", flexShrink: 0, cursor: "pointer" }}>
+            style={{ width: 48, height: 48, borderRadius: 24, border: "1px solid var(--lina)", background: "var(--flotur)", color: "var(--texti)", display: "grid", placeItems: "center", flexShrink: 0, cursor: "pointer" }}>
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M12 3v9M6.3 7a8 8 0 1 0 11.4 0" /></svg>
           </button>
         </header>
         {lykill && kerfastada && <div className={s.stada}>{kerfastada}</div>}
         {lykill && taeki && (
-          <div className={s.flipar} style={{ display: "flex", padding: 4, boxSizing: "border-box", gap: 4, borderRadius: 28, background: "#1A1D24", border: "1px solid #2E323D" }}>
+          <div className={s.flipar} style={{ display: "flex", padding: 4, boxSizing: "border-box", gap: 4, borderRadius: 28, background: "var(--flotur)", border: "1px solid var(--lina)" }}>
             {([["ljos", "Ljós"], ["bunadur", "Búnaður"]] as const).map(([k, t]) => (
               <button key={k} aria-pressed={flipi === k} onClick={() => { setFlipi(k); setStadsetja(null); }}
-                style={{ flex: 1, minHeight: 48, borderRadius: 24, border: 0, background: flipi === k ? "#F2F2EE" : "transparent", color: flipi === k ? "#101217" : "#F2F2EE", fontSize: 16, fontWeight: 700, cursor: "pointer" }}>
+                style={{ flex: 1, minHeight: 48, borderRadius: 24, border: 0, background: flipi === k ? "var(--gult)" : "transparent", color: "var(--texti)", fontSize: 16, fontWeight: 700, cursor: "pointer" }}>
                 {t}
-                {k === "bunadur" && tharfAthygli > 0 && <span aria-label={`, ${tharfAthygli} þurfa athygli`} style={{ display: "inline-block", marginLeft: 8, minWidth: 22, padding: "0 6px", boxSizing: "border-box", borderRadius: 11, background: "#F5B544", color: "#101217", fontSize: 14, lineHeight: "22px" }}>{tharfAthygli}</span>}
+                {k === "bunadur" && tharfAthygli > 0 && <span aria-label={`, ${tharfAthygli} þurfa athygli`} style={{ display: "inline-block", marginLeft: 8, minWidth: 22, padding: "0 6px", boxSizing: "border-box", borderRadius: 11, background: "var(--gulurtexti)", color: "var(--flotur)", fontSize: 14, lineHeight: "22px" }}>{tharfAthygli}</span>}
               </button>
             ))}
           </div>
@@ -390,16 +400,16 @@ export default function LjosClient() {
         </div>
 
         {!lykill && <div className={s.mjott}><TengjaThennanSima key={einnotaKodi ?? "kodi"} aLykil={tengjast} einnotaKodi={einnotaKodi} haetta={haettaVidTengil} /></div>}
-        {villa && <p role="alert" style={{ margin: 0, color: "#FF8A8A", fontSize: 14 }}>{villa}</p>}
+        {villa && <p role="alert" style={{ margin: 0, color: "var(--villa)", fontSize: 14 }}>{villa}</p>}
 
         {synaBunad && bunadur}
 
         {!lykill && !demo && (ljos.length > 0 || villa === "Rangt PIN") && (
-          <label className={s.mjott} style={{ fontSize: 13, color: "#A3A8B4", display: "flex", gap: 8, alignItems: "center" }}>
+          <label className={s.mjott} style={{ fontSize: 13, color: "var(--daufur)", display: "flex", gap: 8, alignItems: "center" }}>
             PIN
             <input type="password" inputMode="numeric" value={pin} onBlur={lesa}
               onChange={(e) => { setPin(e.target.value); try { sessionStorage.setItem("ljos-pin", e.target.value); } catch {} }}
-              style={{ flex: 1, minHeight: 44, borderRadius: 12, border: "1px solid #2E323D", background: "#1A1D24", color: "#F2F2EE", padding: "0 12px", fontSize: 16 }} />
+              style={{ flex: 1, minHeight: 44, borderRadius: 12, border: "1px solid var(--jadar)", background: "var(--flotur)", color: "var(--texti)", padding: "0 12px", fontSize: 16 }} />
           </label>
         )}
 
@@ -407,7 +417,7 @@ export default function LjosClient() {
         <div className={s.kort}>
         {grunnmynd}
         {val && (
-          <button onClick={() => setVal(null)} style={{ minHeight: 44, borderRadius: 22, border: "1px solid #2E323D", background: "#1A1D24", color: "#F2F2EE", cursor: "pointer", fontSize: 14, fontWeight: 700 }}>
+          <button onClick={() => setVal(null)} style={{ minHeight: 44, borderRadius: 22, border: "1px solid var(--lina)", background: "var(--flotur)", color: "var(--texti)", cursor: "pointer", fontSize: 14, fontWeight: 700 }}>
             Sýna öll ljós (nú: {NAFN[val]})
           </button>
         )}
@@ -417,21 +427,21 @@ export default function LjosClient() {
         <div className={s.senur}>
           {SENUR.map((s) => (
             <button key={s.key} onClick={() => senda(nåanleg, senubreyting(s))}
-              style={{ minHeight: 76, borderRadius: 18, border: "1px solid #262A33", background: "#1A1D24", color: "#F2F2EE", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 8, cursor: "pointer", fontSize: 12, fontWeight: 700 }}>
-              <span style={{ width: 28, height: 28, borderRadius: 14, background: s.swatch }} />
+              style={{ minHeight: 76, borderRadius: 18, border: "1px solid var(--lina)", background: "var(--flotur)", color: "var(--texti)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 8, cursor: "pointer", fontSize: 12, fontWeight: 700 }}>
+              <span style={{ width: 28, height: 28, borderRadius: 14, background: s.swatch, boxShadow: "inset 0 0 0 1px #1b243338" }} />
               {s.label}
             </button>
           ))}
         </div>
 
         <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-          <span style={{ flex: 1, fontSize: 13, color: "#A3A8B4", fontWeight: 700 }}>
+          <span style={{ flex: 1, fontSize: 13, color: "var(--daufur)", fontWeight: 700 }}>
             BIRTA {val ? NAFN[val].toUpperCase() : "ALLS"}
           </span>
           {([-10, 10] as const).map((d) => (
             <button key={d} aria-label={d > 0 ? "Hækka birtu" : "Lækka birtu"}
               onClick={() => synd.filter((l) => l.on && l.reachable).forEach((l) => senda([l.id], { bri: Math.min(100, Math.max(1, l.bri + d)) }))}
-              style={{ minWidth: 64, minHeight: 48, borderRadius: 24, border: "1px solid #2E323D", background: "#1A1D24", color: "#F2F2EE", fontSize: 22, fontWeight: 700, cursor: "pointer" }}>
+              style={{ minWidth: 64, minHeight: 48, borderRadius: 24, border: "1px solid var(--lina)", background: "var(--flotur)", color: "var(--texti)", fontSize: 22, fontWeight: 700, cursor: "pointer" }}>
               {d > 0 ? "+" : "−"}
             </button>
           ))}
@@ -441,23 +451,23 @@ export default function LjosClient() {
           {synd.map((l) => {
             const lit = l.on && l.reachable;
             return (
-              <li key={l.id} style={{ borderRadius: 20, padding: "14px 16px", background: "#1A1D24", border: "1px solid #2E323D", display: "flex", flexDirection: "column", gap: 12 }}>
+              <li key={l.id} style={{ borderRadius: 20, padding: "14px 16px", background: "var(--flotur)", border: "1px solid var(--lina)", display: "flex", flexDirection: "column", gap: 12 }}>
                 <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                  <span style={{ width: 40, height: 40, borderRadius: 20, flexShrink: 0, background: lit ? l.color : "#23262F", boxShadow: lit ? `0 0 18px ${l.color}66` : "none" }} />
+                  <span style={{ width: 40, height: 40, borderRadius: 20, flexShrink: 0, background: lit ? l.color : "var(--slokkt)", boxShadow: lit ? `0 0 0 2px var(--kveikt), 0 0 16px ${l.color}` : "none" }} />
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 16, fontWeight: 700 }}>{l.name}</div>
-                    <div style={{ fontSize: 13, color: l.reachable ? "#A3A8B4" : "#F5A524" }}>
+                    <div style={{ fontSize: 13, color: l.reachable ? "var(--daufur)" : "var(--gulurtexti)" }}>
                       {l.reachable ? (l.on ? "Kveikt" : "Slökkt") : "Ekki í sambandi"}
                     </div>
                   </div>
                   {l.canColor && l.reachable && (
                     <button onClick={() => setOpid(opid === l.id ? null : l.id)} aria-label={`Litir fyrir ${l.name}`}
-                      style={{ minWidth: 44, minHeight: 44, borderRadius: 22, border: "1px solid #2E323D", background: "transparent", color: "#F2F2EE", cursor: "pointer" }}>🎨</button>
+                      style={{ minWidth: 44, minHeight: 44, borderRadius: 22, border: "1px solid var(--lina)", background: "transparent", color: "var(--texti)", cursor: "pointer" }}>🎨</button>
                   )}
                   {l.reachable && (
                     <button role="switch" aria-checked={l.on} aria-label={(l.on ? "Slökkva á " : "Kveikja á ") + l.name}
                       onClick={() => senda([l.id], { on: !l.on })}
-                      style={{ width: 52, height: 32, borderRadius: 16, border: 0, padding: 0, position: "relative", background: l.on ? "#F5B544" : "#2E323D", cursor: "pointer" }}>
+                      style={{ width: 52, height: 32, borderRadius: 16, border: 0, padding: 0, position: "relative", background: l.on ? "var(--kveikt)" : "var(--jadar)", cursor: "pointer" }}>
                       <span style={{ position: "absolute", top: 3, left: l.on ? 23 : 3, width: 26, height: 26, borderRadius: 13, background: "#fff", transition: "left .15s" }} />
                     </button>
                   )}
@@ -466,14 +476,14 @@ export default function LjosClient() {
                   <div style={{ display: "flex", flexWrap: "wrap", gap: 8, paddingLeft: 52 }}>
                     {LITIR.map((c) => (
                       <button key={c} aria-label={`Litur ${c}`} onClick={() => senda([l.id], { color: c })}
-                        style={{ width: 44, height: 44, borderRadius: 22, background: c, border: 0, cursor: "pointer" }} />
+                        style={{ width: 44, height: 44, borderRadius: 22, background: c, border: "1px solid #1b243338", cursor: "pointer" }} />
                     ))}
                   </div>
                 )}
-                <div style={{ paddingLeft: 52, display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "#A3A8B4" }}>
+                <div style={{ paddingLeft: 52, display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "var(--daufur)" }}>
                   <span style={{ flex: 1 }}>{rymiLjoss(l.id) ? NAFN[rymiLjoss(l.id)!] : "Óstaðsett"}</span>
                   <button onClick={() => setStadsetja(stadsetja === l.id ? null : l.id)}
-                    style={{ minHeight: 44, padding: "0 14px", borderRadius: 22, border: "1px solid #2E323D", background: stadsetja === l.id ? "#F5B544" : "#101217", color: stadsetja === l.id ? "#101217" : "#F2F2EE", fontSize: 14, fontWeight: 700, cursor: "pointer" }}>
+                    style={{ minHeight: 44, padding: "0 14px", borderRadius: 22, border: "1px solid var(--lina)", background: stadsetja === l.id ? "var(--gult)" : "var(--flotur)", color: "var(--texti)", fontSize: 14, fontWeight: 700, cursor: "pointer" }}>
                     {stadurLjoss(l) ? "Færa á teikningu" : "Staðsetja á teikningu"}
                   </button>
                 </div>
@@ -493,7 +503,7 @@ export default function LjosClient() {
                   <div className={l.on ? s.stillir : s.stillirSlokkt} style={{ gap: 6, paddingLeft: 52 }}>
                     {([["warm", "Heitt hvítt"], ["neutral", "Hvítt"], ["cool", "Kalt hvítt"]] as const).map(([k, t]) => (
                       <button key={k} onClick={() => senda([l.id], { white: k })}
-                        style={{ flex: 1, minHeight: 44, borderRadius: 22, border: "1px solid #2E323D", background: "#101217", color: "#F2F2EE", fontSize: 13, fontWeight: 700, cursor: "pointer" }}>{t}</button>
+                        style={{ flex: 1, minHeight: 44, borderRadius: 22, border: "1px solid var(--lina)", background: "var(--flotur)", color: "var(--texti)", fontSize: 13, fontWeight: 700, cursor: "pointer" }}>{t}</button>
                     ))}
                   </div>
                 )}
@@ -506,7 +516,7 @@ export default function LjosClient() {
 
         {tengingar && <div className={s.mjott}>{tengingar}</div>}
 
-        <p hidden={synaBunad} style={{ margin: 0, fontSize: 13, color: "#8C92A0" }}>
+        <p hidden={synaBunad} style={{ margin: 0, fontSize: 13, color: "var(--daufur)" }}>
           Staðsetningar ljósa eru geymdar í þessum vafra. Heimatölvan stýrir ljósunum, svo það þarf að vera kveikt á henni.
         </p>
       </div>

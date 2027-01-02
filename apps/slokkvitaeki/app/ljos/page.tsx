@@ -7,10 +7,10 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
   manifest: "/ljos/manifest.webmanifest",
   icons: { icon: "/ljos/taknmynd-192.png", apple: "/ljos/taknmynd-192.png" },
-  appleWebApp: { capable: true, title: "Ljósin", statusBarStyle: "black-translucent" },
+  appleWebApp: { capable: true, title: "Ljósin", statusBarStyle: "default" },
 };
 
-export const viewport: Viewport = { themeColor: "#101217", width: "device-width", initialScale: 1 };
+export const viewport: Viewport = { themeColor: "#f4f7fb", colorScheme: "light", width: "device-width", initialScale: 1 };
 
 export default function LjosPage() {
   return <LjosClient />;
