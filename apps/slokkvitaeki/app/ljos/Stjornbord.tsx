@@ -115,7 +115,7 @@ export function Stjornbord({ hus, val, velja, styring, ikeaSenur, raesaSenu }: {
           {rod.einingar.map((e) => <Lina key={e.lykill} h={herbergi(e.heiti, e.ljos)} velja={() => velja(ljosval(e))} styring={styring} />)}
         </ul>
       )}
-      <ul className={s.herbergin} data-falid={Boolean(rod)} aria-label="Herbergi">
+      <ul className={s.herbergin} data-falid={val !== ""} aria-label="Herbergi">
         {hus.rodir.map((r) => (
           <Lina key={r.heiti} h={r} valin={r.heiti === val || (rod === r && r.einingar.length === 1)} velja={() => velja(r.heiti === val ? "" : r.heiti)} styring={styring}>
             {r.einingar.length > 1 && (
