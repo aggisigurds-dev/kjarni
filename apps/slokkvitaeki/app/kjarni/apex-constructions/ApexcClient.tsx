@@ -194,7 +194,7 @@ export default function ApexcClient() {
 
   return (
     <ApexcSamhengi.Provider value={samhengi}>
-      <div className={s.sida}>
+      <div className={`${s.sida} ${flipi === "thrividd" ? s.breitt : ""}`}>
         <aside className={s.hlid}>
           <div className={s.vorumerki}>
             <Merki staerd={56} />

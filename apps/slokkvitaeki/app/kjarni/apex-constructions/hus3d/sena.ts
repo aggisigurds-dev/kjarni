@@ -56,6 +56,8 @@ export class Sena {
   private syna = { mal: false, husgogn: true };
   private maelir = false;
   private valid: string | null = null;
+  /** Þangað sem myndavélin er að fljúga. Smellur á miðri leið byggir á lokastöðunni, annars frysi húsið skakkt. */
+  private mark: Syn | null = null;
   private syn: Syn = { snu: 0.5, halla: 0.72, fjarl: 20, x: 0, y: 0, z: 0 };
   /** Notandinn hefur sjálfur fært sjónarhornið: það stendur þótt myndin breyti um stærð. */
   private hreyfd = false;
@@ -349,6 +351,7 @@ export class Sena {
     this.hamur = h;
     this.hreyfd = false;
     cancelAnimationFrame(this.hreyfing);
+    this.mark = null;
     this.auga.fov = h === "inni" ? SYN_INNI : SYN;
     this.auga.updateProjectionMatrix();
     this.loft.visible = h === "inni";
@@ -368,12 +371,19 @@ export class Sena {
     if (this.hamur === "inni") return this.setjaHam("inni", [x, z, this.inni.snu]);
     const b = Math.max(...h.p.map((q) => q[0])) - Math.min(...h.p.map((q) => q[0])), d = Math.max(...h.p.map((q) => q[1])) - Math.min(...h.p.map((q) => q[1]));
     this.hreyfd = true;
-    this.fljuga({ ...this.syn, x, y: 0, z, fjarl: (Math.hypot(b, d) * 0.75) / Math.tan(((SYN / 2) * Math.PI) / 180) / Math.min(1, this.hlutfall()) });
+    this.fljuga({ ...(this.mark ?? this.syn), x, y: 0, z, fjarl: (Math.hypot(b, d) * 0.75) / Math.tan(((SYN / 2) * Math.PI) / 180) / Math.min(1, this.hlutfall()) });
   }
   private hlutfall() { return (this.strigi.clientWidth || 1) / (this.strigi.clientHeight || 1); }
   /** Allt húsið með svölum í mynd, séð frá horninu eða beint ofan frá. */
   private heildarsyn(): Syn {
-    const { T } = this, hus = this.hus!, ofan = this.hamur === "ofan", snu = ofan ? 0 : 0.5, halla = ofan ? 0.001 : 0.72;
+    const bein = this.rammaSyn(this.hamur === "ofan" ? 0 : 0.5);
+    if (this.hamur !== "ofan") return bein;
+    // Ílangt hús leggst á hliðina á breiðum skjá, með norður sem næst upp, þegar það stækkar myndina að ráði.
+    const lagt = this.rammaSyn(Math.sin((this.hus!.nordur * Math.PI) / 180) < 0 ? Math.PI / 2 : -Math.PI / 2);
+    return lagt.fjarl < bein.fjarl * 0.87 ? lagt : bein;
+  }
+  private rammaSyn(snu: number): Syn {
+    const { T } = this, hus = this.hus!, halla = this.hamur === "ofan" ? 0.001 : 0.72;
     const r = [hus.plata, ...(hus.svalir ?? []).map((s) => s.r)], punktar: Three[] = [];
     for (const [a, b, c, d] of r) for (const x of [a, c]) for (const z of [b, d]) for (const y of [0, 1.1]) punktar.push(new T.Vector3(x, y, z));
     const att = new T.Vector3(Math.sin(halla) * Math.sin(snu), Math.cos(halla), Math.sin(halla) * Math.cos(snu)), haegri = new T.Vector3(Math.cos(snu), 0, -Math.sin(snu)), upp = new T.Vector3().crossVectors(att, haegri);
@@ -394,12 +404,14 @@ export class Sena {
   private fljuga(til: Syn, ms = 550) {
     cancelAnimationFrame(this.hreyfing);
     if (this.kyrrt) return this.stilla(til);
+    this.mark = til;
     const fra = { ...this.syn }, t0 = performance.now();
     fra.snu = til.snu + Math.atan2(Math.sin(fra.snu - til.snu), Math.cos(fra.snu - til.snu));
     const skref = (nu: number) => {
       const t = Math.min(1, Math.max(0, (nu - t0) / ms)), k = t * t * (3 - 2 * t);
       this.stilla(Object.fromEntries((Object.keys(til) as (keyof Syn)[]).map((q) => [q, fra[q] + (til[q] - fra[q]) * k])) as unknown as Syn);
-      if (t < 1) this.hreyfing = requestAnimationFrame(skref);
+      if (t >= 1) this.mark = null;
+      else this.hreyfing = requestAnimationFrame(skref);
     };
     this.hreyfing = requestAnimationFrame(skref);
   }
@@ -487,12 +499,18 @@ export class Sena {
       this.staekka(Math.exp(Math.sign(e.deltaY) * Math.min(Math.abs(e.deltaY), 120) * 0.0014));
     }, { ...o, passive: false });
   }
+  private ljukaFlugi() { cancelAnimationFrame(this.hreyfing); if (this.mark) this.stilla(this.mark); this.mark = null; }
+  /** Skref á skjánum (hægri, niður) sem skref á gólfinu, eftir því hvernig húsið snýr. */
+  afSkja(dx: number, dz: number): [number, number] {
+    const q = Math.round(this.syn.snu / (Math.PI / 2)), c = [1, 0, -1, 0][((q % 4) + 4) % 4], n = [0, 1, 0, -1][((q % 4) + 4) % 4];
+    return [dx * c + dz * n, dz * c - dx * n];
+  }
   private staekka(k: number) {
-    cancelAnimationFrame(this.hreyfing);
+    this.ljukaFlugi();
     this.hreyfd = true;
     this.stilla({ ...this.syn, fjarl: Math.min(60, Math.max(2.2, this.syn.fjarl * k)) });
   }
-  staekkaUmTakka(inn: boolean) { this.hreyfd = true; if (this.hamur !== "inni") this.fljuga({ ...this.syn, fjarl: Math.min(60, Math.max(2.2, this.syn.fjarl * (inn ? 0.72 : 1.39))) }, 250); }
+  staekkaUmTakka(inn: boolean) { this.hreyfd = true; if (this.hamur !== "inni") { const s = this.mark ?? this.syn; this.fljuga({ ...s, fjarl: Math.min(60, Math.max(2.2, s.fjarl * (inn ? 0.72 : 1.39))) }, 250); } }
   private hlidra(dx: number, dy: number) {
     const s = this.syn, k = (2 * s.fjarl * Math.tan(((SYN / 2) * Math.PI) / 180)) / (this.strigi.clientHeight || 1), c = Math.cos(s.snu), n = Math.sin(s.snu), f = dy * k / Math.max(0.45, Math.cos(s.halla));
     this.hreyfd = true;
@@ -503,7 +521,7 @@ export class Sena {
     this.strigi.setPointerCapture(e.pointerId);
     this.fingur.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (this.fingur.size > 1) { if (this.snerting) this.snerting.hreyft = true; this.haettaDragi(); return; }
-    cancelAnimationFrame(this.hreyfing);
+    this.ljukaFlugi();
     this.snerting = { x0: e.clientX, y0: e.clientY, hreyft: false, takki: e.button, skift: e.shiftKey };
     if (!this.valid || this.maelir || this.hamur === "inni" || e.button || this.hlutur(e) !== this.valid) return;
     const p = this.aGolfi(e), s = this.smidad.get(this.valid);
