@@ -75,6 +75,7 @@ export default function LjosClient() {
   const sidastBreytt = useRef(0);
   const iGangi = useRef(0);
   const sidastTokst = useRef(0);
+  const villaTil = useRef(0); // villa úr skipun stendur í nokkrar sekúndur þó staðan sé lesin aftur
   const dregur = useRef(false); // fingur á birtusleða
   const [einnotaKodi, setEinnotaKodi] = useState<string>();
 
@@ -83,10 +84,17 @@ export default function LjosClient() {
     setEinnotaKodi(undefined);
     setLykill(l);
   }, []);
+  // Einnota tengill sem virkar ekki lengur: tæki sem var þegar tengt heldur áfram, annað fær venjulegan kóða.
+  const haettaVidTengil = useCallback((sjalfvirkt: boolean) => {
+    let l: string | null = null;
+    try { l = localStorage.getItem(LYKILL_LS); } catch {}
+    if (erLykill(l)) tengjast(l);
+    else if (!sjalfvirkt) setEinnotaKodi(undefined);
+  }, [tengjast]);
   function aftengja() {
     if (!confirm("Aftengja þetta tæki? Það þarf nýjan kóða til að tengja það aftur.")) return;
     try { localStorage.removeItem(LYKILL_LS); } catch {}
-    setLykill(null); setKerfi([]); setVilla(""); setSynaQr(false);
+    setLykill(null); setLjos([]); setDemo(true); setKerfi([]); setVilla(""); setSynaQr(false);
   }
 
   const lesa = useCallback(async () => {
@@ -98,7 +106,7 @@ export default function LjosClient() {
         if (heima.current !== h) return;
         setKerfi(s.kerfi ?? []);
         setDemo(false);
-        setVilla("");
+        if (Date.now() > villaTil.current) setVilla("");
         // Staða sem var lesin áður en síðasta skipun kláraðist er gömul og má ekki snúa takkanum til baka.
         sidastTokst.current = Date.now();
         if (!iGangi.current && !dregur.current && byrjun > sidastBreytt.current) setLjos(s.ljos ?? []);
@@ -205,8 +213,10 @@ export default function LjosClient() {
       iGangi.current++;
       try {
         await h.breyta(ids, body);
+        villaTil.current = 0;
         setVilla("");
       } catch (e) {
+        villaTil.current = Date.now() + 6000;
         setVilla(e instanceof Error ? e.message : "Villa");
       } finally {
         iGangi.current--;
@@ -254,7 +264,7 @@ export default function LjosClient() {
           </button>
         </header>
 
-        {!lykill && <TengjaThennanSima key={einnotaKodi ?? "kodi"} aLykil={tengjast} einnotaKodi={einnotaKodi} />}
+        {!lykill && <TengjaThennanSima key={einnotaKodi ?? "kodi"} aLykil={tengjast} einnotaKodi={einnotaKodi} haetta={haettaVidTengil} />}
         {lykill && kerfi.length > 0 && <Kerfalisti kerfi={kerfi} paraHue={async () => { await heima.current?.paraHue(); await lesa(); }} />}
         {villa && <p role="alert" style={{ margin: 0, color: "#FF8A8A", fontSize: 14 }}>{villa}</p>}
 

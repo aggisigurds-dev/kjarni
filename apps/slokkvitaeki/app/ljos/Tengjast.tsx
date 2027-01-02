@@ -8,14 +8,20 @@ const SPJALD = { margin: 0, padding: 16, borderRadius: 20, background: "#1A1D24"
 const TAKKI = { minHeight: 48, padding: "0 18px", borderRadius: 24, border: "1px solid #2E323D", background: "#101217", color: "#F2F2EE", fontSize: 15, fontWeight: 700, cursor: "pointer" } as const;
 
 /** Tækið er ótengt: sýnir kóðann sem er samþykktur í heimatölvunni, eða tengist sjálft ef það skannaði QR-kóða. */
-export function TengjaThennanSima({ aLykil, einnotaKodi }: { aLykil: (l: string) => void; einnotaKodi?: string }) {
+export function TengjaThennanSima({ aLykil, einnotaKodi, haetta }: { aLykil: (l: string) => void; einnotaKodi?: string; haetta: (sjalfvirkt: boolean) => void }) {
   const [kodi, setKodi] = useState("");
   const [afritad, setAfritad] = useState("");
   useEffect(() => bidjaUmTengingu(setKodi, aLykil, einnotaKodi), [aLykil, einnotaKodi]);
+  useEffect(() => {
+    if (!einnotaKodi) return;
+    const t = setTimeout(() => haetta(true), 10_000);
+    return () => clearTimeout(t);
+  }, [einnotaKodi, haetta]);
   if (einnotaKodi) return (
     <section style={SPJALD} aria-label="Tengja þetta tæki">
       <h2 style={{ margin: 0, fontSize: 19 }}>Tengist ljósunum</h2>
-      <p style={{ margin: 0 }} role="status">Hafðu QR-kóðann opinn í hinu tækinu á meðan.</p>
+      <p style={{ margin: 0 }} role="status">Hafðu QR-kóðann opinn í hinu tækinu á meðan. Hver QR-kóði virkar aðeins einu sinni.</p>
+      <button style={TAKKI} onClick={() => haetta(false)}>Nota kóða í staðinn</button>
     </section>
   );
   return (
