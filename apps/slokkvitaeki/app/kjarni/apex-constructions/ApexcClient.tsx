@@ -18,7 +18,7 @@ import Thrividd from "./Thrividd";
 import Verklidir from "./Verklidir";
 import Yfirlit from "./Yfirlit";
 
-const GAMLA_LENID = "slokkvitaeki.vercel.app", GEYMSLA = "apexc-lykill", LYKILL_I_SLOD = /[#&]k=([A-Za-z0-9_-]{32,128})/;
+const GAMLA_LENID = "slokkvitaeki.vercel.app", GEYMSLA = "apexc-lykill", FLUTT = "apexc-flutt", LYKILL_I_SLOD = /[#&]k=([A-Za-z0-9_-]{32,128})/;
 const TAKN = { yfirlit: LayoutDashboard, lidir: ListChecks, efni: ShoppingCart, birgjar: Tags, husid: Building2, thrividd: Box } as const;
 const SKJAR = { yfirlit: Yfirlit, lidir: Verklidir, efni: Efnislisti, birgjar: Birgjar, husid: Husid, thrividd: Thrividd } as const;
 
@@ -70,9 +70,11 @@ export default function ApexcClient() {
   const vistad = useCallback((um: string, v: string | null, texti: string) => setVillubod((x) => (v ? { um, texti } : x?.um === um ? null : x)), []);
 
   useEffect(() => {
-    // Lykillinn býr í vafranum á einu léni. Gamla lénið færir hann með sér á það rétta, svo tækið haldist tengt.
+    // Lykillinn býr í vafranum á einu léni. Gamla lénið færir hann einu sinni með sér á það rétta, svo tækið haldist tengt.
+    // Eftir það ræður það sem stendur á rétta léninu: aftenging þar heldur og nýrri lykill víkur ekki fyrir gömlum.
     if (location.hostname === GAMLA_LENID) {
-      const k = lesaLykil();
+      let k = lesaLykil();
+      try { if (k && localStorage.getItem(FLUTT) === k) k = null; else if (k) localStorage.setItem(FLUTT, k); } catch { /* lokuð geymsla */ }
       location.replace(`https://kjarni.vercel.app${location.pathname}${location.search}${k ? `#k=${k}` : ""}`);
       return;
     }

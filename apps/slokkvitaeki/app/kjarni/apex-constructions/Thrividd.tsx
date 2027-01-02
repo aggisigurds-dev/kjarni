@@ -124,7 +124,7 @@ function Husmynd() {
 
   const lyklar = (e: React.KeyboardEvent) => {
     const k = e.key, att: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
-    if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === "z") { e.preventDefault(); return afturkalla(); }
+    if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === "z") { e.preventDefault(); return yta ? setYta(null) : afturkalla(); }
     if (k === "Escape") { setValid(null); setMaelir(false); return; }
     if (att[k] && (valid || hamur === "inni")) {
       e.preventDefault();
