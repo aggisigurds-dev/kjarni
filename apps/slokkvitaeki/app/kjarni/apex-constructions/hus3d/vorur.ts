@@ -1,7 +1,7 @@
 // Það sem hægt er að raða inn í húsið. Hver hlutur er smíðaður úr kössum í réttri stærð (metrar).
 // Miðjan er á gólfi í (0, 0), bakið snýr í −z og framhliðin í +z. IKEA-málin eru af vörusíðum IKEA.
 import type { Staerd } from "./rumfraedi";
-import type { Smidur } from "./smidur";
+import type { Efni, Smidur } from "./smidur";
 
 export interface Vara extends Staerd {
   heiti: string;
@@ -17,7 +17,8 @@ export interface Vara extends Staerd {
 
 /** Skápur með framhliðum: radir = [hæðarhlutfall, fjöldi hurða] neðan frá. */
 function skapur(s: Smidur, b: number, h: number, d: number, y: number, radir: [number, number][], hald = true) {
-  s.kassi(b, h, d - 0.02, 0, y, -0.01, "skuggi");
+  s.kassi(b, h, d - 0.03, 0, y, -0.015, "hvitt");
+  s.kassi(b - 0.004, h - 0.004, 0.01, 0, y + 0.002, d / 2 - 0.025, "skuggi", { linur: false }); // dökk rifa á milli hurða
   let n = y;
   for (const [hl, fj] of radir) {
     const fh = h * hl, fb = b / fj, lodrett = fh > 0.6;
@@ -77,13 +78,13 @@ const sofi = (armar: boolean): Vara["gera"] => (s, b, h, d) => {
     s.kassi(0.9, 0.16, d - q, a * (b / 2 - 0.475), 0.42, z + q + (d - q) / 2, "pudi");
   }
 };
-const faetur = (s: Smidur, b: number, h: number, d: number, t: number, inn: number) => {
-  for (const a of [-1, 1]) for (const c of [-1, 1]) s.kassi(t, h, t, a * (b / 2 - inn), 0, c * (d / 2 - inn), "hvitt");
+const faetur = (s: Smidur, b: number, h: number, d: number, t: number, inn: number, efni: Efni = "hvitt") => {
+  for (const a of [-1, 1]) for (const c of [-1, 1]) s.kassi(t, h, t, a * (b / 2 - inn), 0, c * (d / 2 - inn), efni);
 };
-const matstoll = (s: Smidur, x: number, z: number, snu: number) => s.fyrir(x, z, snu, () => {
-  s.kassi(0.44, 0.04, 0.44, 0, 0.44, 0, "birki");
-  s.kassi(0.44, 0.4, 0.03, 0, 0.48, -0.21, "birki");
-  faetur(s, 0.44, 0.44, 0.44, 0.035, 0.03);
+const matstoll = (s: Smidur, x: number, z: number, snu: number, efni: Efni = "birki", fotur: Efni = "hvitt") => s.fyrir(x, z, snu, () => {
+  s.kassi(0.44, 0.04, 0.44, 0, 0.44, 0, efni);
+  s.kassi(0.44, 0.4, 0.03, 0, 0.48, -0.21, efni);
+  faetur(s, 0.44, 0.44, 0.44, 0.035, 0.03, fotur);
 });
 const heill = (radir: [number, number][], hald = true): Vara["gera"] => (s, b, h, d) => skapur(s, b, h, d, 0, radir, hald);
 
@@ -141,6 +142,45 @@ export const VORUR: Record<string, Vara> = {
     for (let i = 0; i < 9; i++) s.kassi(0.16, 0.5, 0.02, Math.cos(i * 2.4) * 0.11, 0.35 + (i % 3) * 0.14, Math.sin(i * 2.4) * 0.11, "grodur", { snu: [0.35 * Math.sin(i * 2.4), i * 2.4, 0.35], linur: false });
   } },
 
+  hornsofi: { heiti: "Hornsófi, ljósbrúnt tau", flokkur: "Stofa", b: 2.85, d: 2.6, h: 0.82, teygja: 0.1, ath: "Skammleggurinn er vinstra megin þegar horft er á sófann", gera: (s, b, h, d) => {
+    const q = 0.92, bak = 0.22, x0 = -b / 2, z0 = -d / 2;
+    s.kassi(b, 0.38, q, 0, 0.05, z0 + q / 2, "tau");
+    s.kassi(q, 0.38, d - q, x0 + q / 2, 0.05, z0 + q + (d - q) / 2, "tau");
+    s.kassi(b, h - 0.05, bak, 0, 0.05, z0 + bak / 2, "tau");
+    s.kassi(bak, h - 0.05, d - bak, x0 + bak / 2, 0.05, bak / 2, "tau");
+    s.kassi(0.18, 0.56, q - bak, b / 2 - 0.09, 0.05, z0 + bak + (q - bak) / 2, "tau");
+    s.kassi(q - bak, 0.56, 0.18, x0 + bak + (q - bak) / 2, 0.05, d / 2 - 0.09, "tau");
+    const setur = (lengd: number, set: (i: number, l: number) => void) => { const n = Math.max(1, Math.round(lengd / 0.8)); for (let i = 0; i < n; i++) set(i, lengd / n); };
+    const fra = x0 + bak, til = b / 2 - 0.18, nidur = z0 + q, endi = d / 2 - 0.18;
+    setur(til - fra, (i, l) => { s.kassi(l - 0.02, 0.14, q - bak, fra + l * (i + 0.5), 0.43, z0 + bak + (q - bak) / 2, "taupudi"); s.kassi(l - 0.06, 0.34, 0.14, fra + l * (i + 0.5), 0.55, z0 + bak + 0.08, "taupudi"); });
+    setur(endi - nidur, (i, l) => { s.kassi(q - bak, 0.14, l - 0.02, fra + (q - bak) / 2, 0.43, nidur + l * (i + 0.5), "taupudi"); s.kassi(0.14, 0.34, l - 0.06, fra + 0.08, 0.55, nidur + l * (i + 0.5), "taupudi"); });
+  } },
+  glerbord: { heiti: "Glerborð 180 með krómfótum og 6 bambusstólum", flokkur: "Stofa", b: 1.8, d: 0.9, h: 0.75, umgjord: 1.55, ath: "180 cm samandregið", gera: (s, b, h, d) => {
+    s.kassi(b, 0.015, d, 0, h - 0.015, 0, "hvittgler");
+    s.kassi(b - 0.16, 0.05, d - 0.16, 0, h - 0.065, 0, "krom");
+    faetur(s, b, h - 0.015, d, 0.06, 0.08, "krom");
+    for (const x of [-0.56, 0, 0.56]) { matstoll(s, x, -0.55, 0, "bambus", "bambus"); matstoll(s, x, 0.55, Math.PI, "bambus", "bambus"); }
+  } },
+  hringbord: { heiti: "Hringborð, svart gler", flokkur: "Stofa", b: 0.55, d: 0.55, h: 0.45, teygja: 0.05, gera: (s, b) => {
+    const h = 0.3 + b * 0.27; // stærra borð er hærra, svo þau ganga hvert inn undir annað
+    s.kassi(b, 0.02, b, 0, h - 0.02, 0, "svartgler", { kringlott: true });
+    for (let i = 0; i < 3; i++) s.kassi(0.025, h - 0.02, 0.025, Math.cos(i * 2.094) * b * 0.36, 0, Math.sin(i * 2.094) * b * 0.36, "dokkt");
+  } },
+  skenkur: { heiti: "Hvítur háglans skenkur, 3 hurða, með 65″ sjónvarpi", flokkur: "Stofa", b: 1.8, d: 0.42, h: 1.38, teygja: 0.1, gera: (s, b, _h, d) => {
+    skapur(s, b, 0.46, d, 0, [[1, 3]], false);
+    s.kassi(0.5, 0.03, 0.22, 0, 0.46, 0, "dokkt");
+    s.kassi(0.06, 0.1, 0.05, 0, 0.48, 0, "dokkt");
+    s.kassi(1.45, 0.83, 0.05, 0, 0.55, 0, "skjar");
+  } },
+  tre: { heiti: "Tré í potti", flokkur: "Stofa", b: 0.5, d: 0.5, h: 1.9, gera: (s) => {
+    s.kassi(0.36, 0.34, 0.36, 0, 0, 0, "hvitt", { kringlott: true });
+    s.kassi(0.045, 1.05, 0.045, 0, 0.3, 0, "borkur", { kringlott: true });
+    for (let i = 0; i < 34; i++) {
+      const v = i * 2.4, q = 0.06 + 0.2 * Math.sin(((i + 1) / 35) * Math.PI), y = 0.95 + (i / 34) * 0.78;
+      s.kassi(0.13, 0.26, 0.012, Math.cos(v) * q, y, Math.sin(v) * q, "grodur", { snu: [0.7 * Math.sin(v), v, 0.7 * Math.cos(v)], linur: false });
+    }
+  } },
+
   rum180: { heiti: "Rúm 180 × 200", flokkur: "Svefn og skrifborð", b: 1.84, d: 2.07, h: 0.95, gera: rum },
   rum160: { heiti: "Rúm 160 × 200", flokkur: "Svefn og skrifborð", b: 1.64, d: 2.07, h: 0.95, gera: rum },
   rum120: { heiti: "Rúm 120 × 200", flokkur: "Svefn og skrifborð", b: 1.24, d: 2.07, h: 0.9, gera: rum },
@@ -168,6 +208,17 @@ export const VORUR: Record<string, Vara> = {
     s.kassi(0.012, h, d, b / 2 - 0.006, 0, 0, "gler");
     s.kassi(0.03, 1.1, 0.03, 0, 0.95, -d / 2 + 0.05, "stal");
     s.kassi(0.22, 0.02, 0.22, 0, 2, -d / 2 + 0.22, "stal", { kringlott: true });
+  } },
+  sturtaGler: { heiti: "Sturta með gleri fyrir framan", flokkur: "Bað og þvottur", b: 1.7, d: 0.85, h: 2, teygja: 0.1, ath: "Jafn breið og herbergið, glerið er 110 cm", gera: (s, b, h, d) => {
+    const g = Math.min(1.1, b - 0.5);
+    s.kassi(b, 0.02, d, 0, 0, 0, "postulin");
+    s.kassi(g, h, 0.012, b / 2 - g / 2, 0.02, d / 2 - 0.006, "gler");
+    s.kassi(g, 0.02, 0.025, b / 2 - g / 2, h, d / 2 - 0.006, "krom");
+    s.kassi(0.02, h, 0.025, b / 2 - g, 0.02, d / 2 - 0.006, "krom");
+    s.kassi(0.03, 1.1, 0.03, b / 2 - 0.05, 0.98, 0, "krom");
+    s.kassi(0.26, 0.025, 0.025, b / 2 - 0.16, 2.06, 0, "krom");
+    s.kassi(0.24, 0.02, 0.24, b / 2 - 0.28, 2.03, 0, "krom", { kringlott: true });
+    s.kassi(0.07, 0.07, 0.26, b / 2 - 0.05, 0.98, 0, "krom");
   } },
   klosett: { heiti: "Klósett", flokkur: "Bað og þvottur", b: 0.38, d: 0.66, h: 0.8, gera: (s, b, h, d) => {
     s.kassi(b, h, 0.17, 0, 0, -d / 2 + 0.085, "postulin");
