@@ -11,7 +11,7 @@
 
 /* Hvert ljós er hringur: birtutala þegar það logar, hvítur með blárri útlínu þegar það er slökkt. */
 .ljos { position: absolute; z-index: 1; left: var(--x); top: var(--y); translate: -50% -50%; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: none; display: grid; place-items: center; cursor: pointer; touch-action: pan-y; }
-.ljos span { box-sizing: border-box; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: #fff; border: 2px solid var(--jadar); color: var(--texti); font-size: var(--s-smatt); font-weight: 700; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.ljos span { box-sizing: border-box; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: #fff; border: 2px solid var(--stal); color: var(--texti); font-size: var(--s-smatt); font-weight: 700; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .ljos[data-krona="true"] span { width: 28px; height: 28px; }
 .ljos[data-on="true"] span { width: 31px; height: 31px; background: color-mix(in srgb, var(--litur) 82%, white); border: 3px solid #fff; box-shadow: 0 0 16px 2px var(--litur); transition: box-shadow 0.25s ease-out, background 0.25s ease-out; }
 .ljos[data-on="true"][data-krona="true"] span { width: 38px; height: 38px; }
@@ -46,13 +46,11 @@
 .hus[data-slett="true"] svg { border-radius: 20px; }
 .flotur { fill: #e6ecf5; }
 
-/* Á mjóum skjá er bilið milli ljósa um 34 px. Snertiflöturinn er hringurinn sjálfur, gólfið í kring velur herbergið
-   og sömu ljós eru í fullri stærð í stjórnspjaldinu. */
+/* Á mjóum skjá eru hringirnir minni en snertiflöturinn er áfram 44 px. Gólfið í kring velur herbergið.
+   Sömu ljós eru í fullri stærð í stjórnspjaldinu. */
 @media (max-width: 639px), (max-aspect-ratio: 1/1) {
-  .hus[data-radar="false"] .ljos { width: 34px; height: 34px; }
   .hus[data-radar="false"] .ljos span { width: 18px; height: 18px; }
-  .hus[data-radar="false"] .ljos[data-on="true"] span { width: 27px; height: 27px; border-width: 2px; }
-  .hus[data-radar="false"] .ljos[data-krona="true"] { width: 40px; height: 40px; }
+  .hus[data-radar="false"] .ljos[data-on="true"] span { width: 30px; height: 30px; border-width: 2px; }
   .hus[data-radar="false"] .ljos[data-krona="true"] span { width: 24px; height: 24px; }
   .hus[data-radar="false"] .ljos[data-on="true"][data-krona="true"] span { width: 33px; height: 33px; }
 }

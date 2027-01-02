@@ -83,5 +83,5 @@
 }
 /* Sími sem teiknar síðuna í tölvubreidd (um 980 px): allt stækkað svo það sé læsilegt. */
 @media (min-width: 640px) and (max-aspect-ratio: 11/20) {
-  .sida { zoom: 2.2; min-height: calc(100dvh / 2.2); }
+  .sida { zoom: 2.38; min-height: calc(100dvh / 2.38); }
 }
