@@ -2,19 +2,31 @@
 -- uppskriftir, birgjar, verð og skjöl hvers verks.
 --
 -- Engin innskráning, sama lag og Bíó og Tónklippa: langur lykill (≥ 32 stafir) býr í tækinu og er sendur í hausnum
--- x-apexc-key. Hver röð er merkt sha256(lykill) og reglurnar hleypa aðeins þeim að sem senda lykilinn. Lykillinn sjálfur
--- er hvergi geymdur í gagnagrunninum. Skipt er um lykil í einni færslu: `set constraints all deferred`, uppfæra `skuffa` í
--- öllum sjö töflunum, og færa svo skjölin í möppu nýja lykilsins.
+-- x-apexc-key. Hver röð er merkt sha256(lykill) og reglurnar hleypa aðeins að röðum þeirrar skúffu. Lykillinn sjálfur
+-- er hvergi geymdur í gagnagrunninum. Fylgi enginn lykill ræður rofinn apexc_opnun. Skipt er um lykil í einni færslu:
+-- `set constraints all deferred`, uppfæra `skuffa` í öllum sjö töflunum og í rofanum, og færa svo skjölin í möppu nýja
+-- lykilsins.
 --
 -- Eyðing er merkið `eytt`: enginn DELETE-réttur er gefinn. Allar upphæðir eru án VSK.
+
+-- Rofinn: standi skúffa hér opnast síðan beint í hana án hlekks. Tóm tafla: aðeins lykillinn opnar. Læst er með því að
+-- taka röðina út, engu öðru er breytt. Aðeins fallið hér fyrir neðan les töfluna.
+create table if not exists public.apexc_opnun (
+  ein    boolean     primary key default true check (ein),
+  skuffa text        not null check (skuffa ~ '^[0-9a-f]{64}$'),
+  fra    timestamptz not null default now()
+);
+alter table public.apexc_opnun enable row level security;
+revoke all on public.apexc_opnun from anon, authenticated;
 
 create or replace function public.apexc_skuffa()
 returns text
 language sql
 stable
+security definer
 set search_path = ''
 as $$
-  select case when length(k) >= 32 then encode(sha256(convert_to(k, 'UTF8')), 'hex') end
+  select case when length(k) >= 32 then encode(sha256(convert_to(k, 'UTF8')), 'hex') else (select o.skuffa from public.apexc_opnun o) end
   from (
     select coalesce(nullif(current_setting('request.headers', true), '')::json ->> 'x-apexc-key', '') as k
   ) s

@@ -6,7 +6,7 @@ description: Verkferlið til að innrétta raunverulega íbúð eða hús í þr
 
 # Innrétta hús í þrívídd
 
-Húsið er flipinn „Þrívídd“ í Apex Constructions. Kóðinn er í `apps/slokkvitaeki/app/kjarni/apex-constructions/hus3d/`, húsið sjálft í læsta
+Húsið er flipinn „Þrívídd“ í Apex Constructions. Kóðinn er í `apps/slokkvitaeki/app/kjarni/apex-constructions/hus3d/`, húsið sjálft í
 dálkinum `apexc_verk.hus3d`. Agentinn **Johnny** á verkið. Lestu reglurnar hans og skill `apex-constructions` (kaflann „Húsið í þrívídd“) fyrst.
 
 **Mál, teikningar og ljósmyndir af heimili fara aldrei í repó, próf, Charlize, minnisnótu eða til þjónustu úti í bæ.** Ekki heldur götuheiti í
