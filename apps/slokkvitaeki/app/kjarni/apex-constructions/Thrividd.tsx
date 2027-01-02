@@ -129,6 +129,7 @@ function Husmynd() {
     setUtgafa("idag");
     synaEda("husgogn", true);
     setMaelir(false);
+    sena.hreinsaMaelingu();
     vistaHlut(id, { t, x, z, r: 0, ...(v.teygja ? { b: v.b } : {}) });
     if (hamur === "inni") skiptaHam("ofan");
     setValid(id);

@@ -11,7 +11,7 @@ export function useSlodir(slodir: string[]): Record<string, string> {
     if (!k) return;
     let lifandi = true;
     let sott = 0;
-    const na = () => { sott = Date.now(); return undirrita(lykill, k.split("|")).then((x) => lifandi && setM(x)).catch((e: Error) => lifandi && segja(e.message)); };
+    const na = () => undirrita(lykill, k.split("|")).then((x) => { sott = Date.now(); if (lifandi) setM(x); }).catch((e: Error) => lifandi && segja(e.message));
     void na();
     const t = setInterval(na, 50 * 60 * 1000);
     // Klukkan stendur í svæfðum síma: þegar hann vaknar geta slóðirnar verið útrunnar.

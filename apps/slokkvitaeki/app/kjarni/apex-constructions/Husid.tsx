@@ -149,7 +149,7 @@ export default function Husid() {
 /** Ein mynd í einu, í fullri stærð gluggans. Ýtt á mynd stækkar hana þar sem ýtt var, og örvar eða strok fletta. */
 function Skodari({ myndir, slodir, opin, velja, takaUt }: { myndir: ReturnType<typeof flokkaSkjol>[number]["skjol"]; slodir: Record<string, string>; opin: string; velja: (id: string | null) => void; takaUt: (x: { id: string; heiti: string }) => void }) {
   const d = useRef<HTMLDialogElement>(null), flotur = useRef<HTMLDivElement>(null), fra = useRef<number | null>(null);
-  const [stor, setStor] = useState<{ x: number; y: number } | null>(null);
+  const [stor, setStor] = useState<{ x: number; y: number } | null>(null), [brast, setBrast] = useState("");
   const i = myndir.findIndex((x) => x.id === opin), x = myndir[i], slod = slodir[x.slod];
   const fletta = (n: number) => { setStor(null); velja(myndir[(i + n + myndir.length) % myndir.length].id); };
   useEffect(() => { d.current?.showModal(); }, []);
@@ -168,7 +168,7 @@ function Skodari({ myndir, slodir, opin, velja, takaUt }: { myndir: ReturnType<t
       <div ref={flotur} className={`${s.skodaraflotur} ${stor ? s.stor : ""}`}
         onTouchStart={(e) => { fra.current = !stor && e.touches.length === 1 ? e.touches[0].clientX : null; }}
         onTouchEnd={(e) => { const m = fra.current === null ? 0 : e.changedTouches[0].clientX - fra.current; fra.current = null; if (Math.abs(m) > 60) fletta(m < 0 ? 1 : -1); }}>
-        {slod ? <img key={x.id} src={slod} alt={x.heiti} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setStor(stor ? null : { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height }); }} /> : <p role="status">Myndin er ekki komin. Athugaðu netsambandið og opnaðu hana aftur.</p>}
+        {slod && brast !== slod ? <img key={x.id} src={slod} alt={x.heiti} onError={() => setBrast(slod)} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setStor(stor ? null : { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height }); }} /> : <p role="status">Myndin er ekki komin. Athugaðu netsambandið og opnaðu hana aftur.</p>}
       </div>
       {myndir.length > 1 ? <>
         <button type="button" className={s.fyrri} aria-label="Fyrri mynd" onClick={() => fletta(-1)}><ChevronLeft size={30} aria-hidden="true" /></button>
