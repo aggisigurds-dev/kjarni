@@ -81,7 +81,7 @@ export class Geymir {
   }
 
   /** Það sem stendur í grunninum núna. null náist það ekki í tíma: þá má ekki reikna með því sem er á skjánum. */
-  ferskt(ms = 6000): Promise<Allt | null> {
+  ferskt(ms = 10000): Promise<Allt | null> {
     return new Promise((skila) => {
       const fyrir = this.lesnar, ljuka = (a: Allt | null) => { clearTimeout(t); af(); skila(a); }, af = this.hlusta(() => { if (this.lesnar > fyrir) ljuka(this.stada.allt); }), t = setTimeout(() => ljuka(null), ms);
       // Lestur sem nýrri lestur eða vistun tók fram úr skilar sér í þeim næsta

@@ -60,7 +60,7 @@ export function useLima(virkt: boolean, f: { mynd: (b: Blob) => void; texti?: (t
       const m = mynd(e);
       if (m) { e.preventDefault(); return g.current.mynd(m); }
       const t = e.clipboardData?.getData("text");
-      if (t && g.current.texti && !(e.target as HTMLElement).closest?.("input,textarea,select")) g.current.texti(t);
+      if (t && g.current.texti && !(e.target as HTMLElement).closest?.(":is(input,textarea,select):enabled")) g.current.texti(t);
     };
     document.addEventListener("paste", lima);
     return () => document.removeEventListener("paste", lima);

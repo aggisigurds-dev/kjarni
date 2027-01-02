@@ -44,6 +44,8 @@ interface Drog {
   mark: { id: string; grunn: number; reynt: number | null } | null;
   /** „Hætta við": lestur sem er enn á leiðinni má ekki vekja þetta aftur. */
   haett: boolean;
+  /** Hlekkurinn sem búið er að spyrja um pakkninguna á. */
+  spurt?: string;
   verdId: string | null;
 }
 const DROG = new Map<string, Drog>();
@@ -94,6 +96,14 @@ export default function Voruform({ e, buid, haetta, limir = true }: { e?: EfnisT
     fokus.current = null;
     r.closest("details")?.setAttribute("open", "");
     r.focus();
+  });
+  /** Það sem var límt á meðan vistað var bíður þar til formið opnast aftur. */
+  const limt = useRef<Blob | string | null>(null);
+  useEffect(() => {
+    const x = limt.current;
+    if (x === null || vinnur) return;
+    limt.current = null;
+    if (typeof x === "string") lesa(x); else void velja(x);
   });
   const breytt = (x: Lykill) => f[x].trim() !== d.upphaf[x].trim();
   const ovistad = (Object.keys(f) as Lykill[]).some(breytt) || !!d.valin || d.af;
@@ -165,7 +175,7 @@ export default function Voruform({ e, buid, haetta, limir = true }: { e?: EfnisT
     if (d.svar) d.svar = { ...d.svar, mynd: null };
     geyma();
   };
-  useLima(limir, { mynd: (b) => void velja(b), texti: (t) => lesa(t) });
+  useLima(limir, { mynd: (b) => { if (iGangi.current) limt.current = b; else void velja(b); }, texti: (t) => { if (iGangi.current) limt.current = t; else lesa(t); } });
 
   const skiptaVsk = (med: boolean) => {
     const um = (t: string) => { const n = lesaTolu(t); return n == null ? t : tala(med ? medVsk(n, vsk) : anVsk(n, vsk), 2); };
@@ -213,6 +223,7 @@ export default function Voruform({ e, buid, haetta, limir = true }: { e?: EfnisT
       // Búðin verðleggur pakkann. Sé ekki vitað hvað er mikið í honum yrði kostnaðurinn margfaldur
       const afVef = !!url && upphaed != null && (e ? breytt("verd") || breytt("url") : true), kunnug = (e ? d.upphaf.url.trim() : fyrir?.url) === url;
       if (afVef && !medPakkningu && erft === 1 && !kunnug && (nuEining !== "stk" || (!!nuEfni && iPokkum(nuEfni.id)))) return nei("pakkning", `Hve margir ${EININGAR[nuEining]} fást fyrir þetta verð? Skrifaðu 1 ef verðið er á hvern ${EININGAR[nuEining]}.`);
+      if (e && medPakkningu && breytt("url") && !!url && breytt("verd") && !breytt("pakkning") && d.spurt !== url) { d.spurt = url; return nei("pakkning", `Fást ${f.pakkning.trim()} ${EININGAR[nuEining]} líka fyrir nýja verðið? Leiðréttu töluna, eða vistaðu aftur sé hún rétt.`); }
       setVinnur("vista");
       setVilla(null);
       const C = () => nuna.current, { verk: V, idag: I } = C();
