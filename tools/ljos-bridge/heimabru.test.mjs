@@ -191,7 +191,7 @@ test("hringrofinn á Hue: ýting og snúningur koma úr straumi brúarinnar, að
 test("IKEA fær eina skipun á herbergi þegar öll ljós þess fá það sama, annars eina á ljós", () => {
   const l = (id, room, x = {}) => ({ id, type: "light", room: { id: room }, isReachable: true, ...x }), list = [l("a", "R1"), l("b", "R1"), l("c", "R1", { isReachable: false }), l("d", "R2"), l("e", "R2"), { id: "s", type: "outlet", room: { id: "R1" }, isReachable: true }, l("f", undefined)];
   const hop = (par) => hopaskipanir(list, par).map(([hvar, id, b]) => `${hvar} ${id} ${JSON.stringify(b)}`);
-  assert.deepEqual(hop([["a", { on: true, bri: 20, white: "warm" }], ["b", { on: true, bri: 20 }]]), ['room R1 {"on":true,"bri":20}', 'ljos a {"white":"warm"}'], "tónn aðeins á þá peru sem hefur hann");
+  assert.deepEqual(hop([["a", { on: true, bri: 20, white: "warm" }], ["b", { on: true, bri: 20 }]]), ['room R1 {"on":true}', 'room R1 {"bri":20}', 'ljos a {"white":"warm"}'], "stöðin hunsar birtu sem kemur með kveikju (mælt), og tónn fer aðeins á þá peru sem hefur hann");
   assert.deepEqual(hop([["a", { bri: 20 }], ["b", { bri: 30 }], ["d", { bri: 5 }], ["e", { bri: 5 }]]), ['ljos a {"bri":20}', 'ljos b {"bri":30}', 'room R2 {"bri":5}']);
   assert.deepEqual(hop([["d", { bri: 5 }]]), ['ljos d {"bri":5}'], "hitt ljósið í herberginu á ekki að breytast");
   assert.deepEqual(hop([["f", { on: false }], ["a", { on: false }], ["b", { on: false }]]), ['ljos f {"on":false}', 'room R1 {"on":false}'], "ljós utan herbergja");

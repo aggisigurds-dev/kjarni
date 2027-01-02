@@ -43,12 +43,13 @@ export async function stilla(client, id, { on, bri, color, white }) {
 }
 
 // Fái öll ljós í herbergi sömu skipun dugar stöðinni ein á herbergið: 40 ms í stað 1,5 sek. á 21 ljós (mælt 02.01.2027).
-// Kveikja og birta fara saman, hvíti tónninn sér, því ekki hafa allar perur hann. Ljós sem ekki næst í telja ekki með.
+// Kveikja, birta og hvítur tónn fara hvert í sínu skeyti, í þeirri röð: stöðin svarar „í lagi“ en hunsar birtu sem kemur
+// með kveikju (mælt), og ekki hafa allar perur tón. Ljós sem ekki næst í telja ekki með.
 export function hopaskipanir(list, par) {
   const naest = list.filter((x) => x.type === "light" && !x.isHidden && x.isReachable), herbergi = new Map(naest.map((x) => [x.id, x.room?.id])), ut = [];
   const fjoldi = (r) => naest.filter((x) => x.room?.id === r).length;
-  const grunnur = par.map(([id, { white, ...b }]) => [id, b]).filter(([, b]) => Object.keys(b).length), tonn = par.filter(([, b]) => b.white).map(([id, b]) => [id, { white: b.white }]);
-  for (const hluti of [grunnur, tonn]) {
+  for (const k of ["on", "bri", "white"]) {
+    const hluti = par.filter(([, b]) => b[k] !== undefined).map(([id, b]) => [id, { [k]: b[k] }]);
     const hopar = new Map();
     for (const [id, b] of hluti) { const r = herbergi.get(id) ?? `ljos:${id}`; hopar.set(r, [...(hopar.get(r) ?? []), [id, b]]); }
     for (const [r, h] of hopar) {
@@ -210,14 +211,12 @@ export function ikeaKerfi(still) {
     },
     // Villa í einni peru (t.d. án litar) slítur ekki sambandinu við stöðina.
     stilla: async (id, b) => innanTima(stilla(await tengjast(), id, b), 12000),
-    // Mörg ljós í einu, hvert með sína breytingu. Kveikjan og birtan fara á undan tóninum.
+    // Mörg ljós í einu, hvert með sína breytingu.
     async stillaMorg(par) {
       const c = await tengjast(), allar = hopaskipanir(sidast, par), villur = [];
-      for (const hluti of [allar.filter(([, , b]) => !b.white), allar.filter(([, , b]) => b.white)]) {
-        const r = await Promise.allSettled(hluti.map(([hvar, id, b]) => innanTima(hvar === "ljos" ? stilla(c, id, b) : c.rooms.setAttributes({
-          id, deviceType: "light",
-          attributes: b.white ? { colorTemperature: WHITE_K[b.white] } : { ...(typeof b.on === "boolean" ? { isOn: b.on } : {}), ...(b.bri ? { lightLevel: b.bri } : {}) },
-        }), 12000)));
+      const heiti = { on: (x) => ({ isOn: x }), bri: (x) => ({ lightLevel: x }), white: (x) => ({ colorTemperature: WHITE_K[x] }) };
+      for (const k of ["on", "bri", "white"]) {
+        const r = await Promise.allSettled(allar.filter(([, , b]) => b[k] !== undefined).map(([hvar, id, b]) => innanTima(hvar === "ljos" ? stilla(c, id, b) : c.rooms.setAttributes({ id, deviceType: "light", attributes: heiti[k](b[k]) }), 12000)));
         villur.push(...r.filter((x) => x.status === "rejected").map((x) => x.reason?.message ?? x.reason));
       }
       if (villur.length) throw new Error(`${villur.length} af ${allar.length} skipunum mistókust: ${villur[0]}`);

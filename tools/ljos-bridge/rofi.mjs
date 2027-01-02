@@ -13,20 +13,39 @@ export const LYSING = { stjornar: ["Öll ljós á heimilinu"], senur: [...Object
 const SKREF = 10; // fjórðungssnúningur er um 250 skref, eða 25% birta
 const klemma = (x) => Math.min(100, Math.max(1, x));
 
-export function rofi(kerfi, { nuna = Date.now, bil = 350 } = {}) {
-  const ljosin = async () => (await Promise.all(kerfi.filter((k) => k.tengt()).map((k) => innanTima(k.listi(), 6000).then((l) => l.filter((x) => x.reachable).map((x) => ({ ...x, id: k.forskeyti + x.id, k, sitt: x.id })), (e) => { console.error(`rofi, ${k.heiti}: ${e.message}`); return []; })))).flat();
+export function rofi(kerfi, { nuna = Date.now, bil = 350, eftirlit = 7000 } = {}) {
+  const lesa = async () => (await Promise.all(kerfi.filter((k) => k.tengt()).map((k) => innanTima(k.listi(), 6000).then((l) => l.filter((x) => x.reachable).map((x) => ({ ...x, id: k.forskeyti + x.id, k, sitt: x.id })), (e) => { console.error(`rofi, ${k.heiti}: ${e.message}`); return []; })))).flat();
+  // IKEA-perur segja ekki frá nýrri birtu fyrr en eftir 4 til 5 sek. (mælt). Þangað til gildir það sem rofinn bað um.
+  const bedid = new Map();
+  const ljosin = async () => (await lesa()).map((l) => { const v = bedid.get(l.id); return v && nuna() - v.t < 8000 ? { ...l, on: v.on ?? l.on, bri: v.bri ?? l.bri } : l; });
   // Kerfi sem kann að stilla mörg ljós í einu fær þau í einu lagi.
-  const stilla = (par) => Promise.all([...new Set(par.map(([l]) => l.k))].map(async (k) => {
-    const min = par.filter(([l]) => l.k === k).map(([l, b]) => [l.sitt, b]);
-    const r = await Promise.allSettled(k.stillaMorg ? [k.stillaMorg(min)] : min.map(([id, b]) => innanTima(k.stilla(id, b), 12_000)));
-    for (const x of r) if (x.status === "rejected") console.error(`rofi, ${k.heiti}: ${x.reason?.message ?? x.reason}`);
-  }));
+  const stilla = async (par) => {
+    for (const [l, b] of par) bedid.set(l.id, { on: b.on ?? l.on, bri: b.bri ?? l.bri, t: nuna() });
+    await Promise.all([...new Set(par.map(([l]) => l.k))].map(async (k) => {
+      const min = par.filter(([l]) => l.k === k).map(([l, b]) => [l.sitt, b]);
+      const r = await Promise.allSettled(k.stillaMorg ? [k.stillaMorg(min)] : min.map(([id, b]) => innanTima(k.stilla(id, b), 12_000)));
+      for (const x of r) if (x.status === "rejected") console.error(`rofi, ${k.heiti}: ${x.reason?.message ?? x.reason}`);
+    }));
+  };
+  // Ein og ein pera sleppir stundum skipun (mælt í svefnherberginu). Þær sem brugðust ekki við fá hana aftur, hver fyrir sig.
+  // Ljós sem hefur breyst í eitthvað annað á meðan stillti einhver sjálfur, og það er látið í friði.
+  async function fylgjaEftir(mitt, par) {
+    for (let i = 0; i < 2; i++) {
+      await new Promise((r) => setTimeout(r, eftirlit));
+      const nu = new Map((await lesa()).map((l) => [l.id, l])), ekki = (a, b) => Math.abs(a - b) > 2;
+      const eftir = par.filter(([l, b]) => { const x = nu.get(l.id); return x && (x.on !== b.on ? l.on !== b.on : b.on && ekki(x.bri, b.bri) && !ekki(x.bri, l.bri)); });
+      if (mitt !== nyjast || snuningur || !eftir.length) return;
+      console.log(`rofi: ${eftir.length} ljós brugðust ekki við, reyni aftur`);
+      await Promise.allSettled(eftir.map(([l, b]) => innanTima(l.k.stilla(l.sitt, b), 12_000)));
+    }
+  }
 
   // Ýti einhver á annan takka á meðan sá fyrri er að klárast gildir sá síðasti.
   let rod = Promise.resolve(), nyjast = 0;
   function takki(n) {
-    const t = TAKKAR[n], mitt = ++nyjast;
+    const t = TAKKAR[n];
     if (!t) return rod;
+    const mitt = ++nyjast;
     snuningur = null;
     return (rod = rod.then(async () => {
       if (mitt !== nyjast) return;
@@ -34,6 +53,7 @@ export function rofi(kerfi, { nuna = Date.now, bil = 350 } = {}) {
       // Fyrst kviknar, svo slokknar, svo aldrei verði alveg dimmt á milli.
       for (const kveikja of [true, false]) { const h = par.filter(([, b]) => b.on === kveikja); if (h.length) await stilla(h); }
       console.log(`rofi: takki ${n}, ${t.nafn}, ${par.length} ljós, ${Math.round(performance.now() - t0)} ms`);
+      void fylgjaEftir(mitt, par).catch((e) => console.error(`rofi: ${e.message}`));
     }).catch((e) => console.error(`rofi: ${e.message}`)));
   }
 

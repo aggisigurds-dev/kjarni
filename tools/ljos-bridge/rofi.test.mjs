@@ -76,3 +76,31 @@ test("snúið strax eftir ýtingu: birtan er talin frá stemningunni, ekki því
   const a = r.takki(2); await r.snua(100); await a;
   assert.equal(h.ljos[0].bri, 30);
 });
+// Mælt á IKEA-perunum 02.01.2027: ný birta sést ekki á stöðinni fyrr en eftir 4 til 5 sekúndur.
+test("perurnar segja seint frá birtunni: snúningur eftir ýtingu telur samt frá því sem takkinn setti", async () => {
+  const { h, r } = heimili(); h.ljos[0].bri = 90;
+  const sein = h.ljos.map((l) => ({ ...l })); h.listi = async () => sein.map((l) => ({ ...l }));
+  await r.takki(2); await r.snua(100);
+  assert.equal(h.ljos[0].bri, 30);
+});
+test("ljós sem sleppti skipuninni fær hana aftur, en ljós sem einhver breytti á meðan er látið í friði", async () => {
+  const i = kerfi("i:", [L("lata", { bri: 37 }), L("gott", { bri: 37 }), L("breytt", { on: false, bri: 37 })]), r = rofi([i], { bil: 5, eftirlit: 30 });
+  const f = i.stilla.bind(i); let sleppt = false;
+  i.stilla = async (id, b) => { if (id === "lata" && !sleppt) { sleppt = true; i.sent.push([id, b]); return; } return f(id, b); };
+  await r.takki(4);
+  i.ljos[2].on = true; // einhver kveikti með IKEA-fjarstýringu
+  await new Promise((x) => setTimeout(x, 150));
+  assert.deepEqual(i.ljos.map((l) => l.on), [false, false, true]);
+  assert.equal(i.sent.filter(([id]) => id === "lata").length, 2);
+  assert.equal(i.sent.filter(([id]) => id === "gott").length, 1);
+});
+test("ný ýting eða snúningur stöðvar eftirlitið", async () => {
+  for (const naest of ["takki", "snua"]) {
+    const i = kerfi("i:", [L("a")]), r = rofi([i], { bil: 5, eftirlit: 60 });
+    i.stilla = async (id, b) => { i.sent.push([id, b]); }; // svarar aldrei
+    await r.takki(2); i.sent.length = 0;
+    await (naest === "takki" ? r.takki(4) : r.snua(20));
+    await new Promise((x) => setTimeout(x, 100));
+    assert.ok(i.sent.every(([, b]) => b.bri !== 20), `${naest}: ${JSON.stringify(i.sent)}`);
+  }
+});
