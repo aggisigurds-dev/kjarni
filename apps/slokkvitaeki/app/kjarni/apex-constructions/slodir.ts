@@ -10,10 +10,14 @@ export function useSlodir(slodir: string[]): Record<string, string> {
   useEffect(() => {
     if (!k) return;
     let lifandi = true;
-    const na = () => undirrita(lykill, k.split("|")).then((x) => lifandi && setM(x)).catch((e: Error) => lifandi && segja(e.message));
+    let sott = 0;
+    const na = () => { sott = Date.now(); return undirrita(lykill, k.split("|")).then((x) => lifandi && setM(x)).catch((e: Error) => lifandi && segja(e.message)); };
     void na();
     const t = setInterval(na, 50 * 60 * 1000);
-    return () => { lifandi = false; clearInterval(t); };
+    // Klukkan stendur í svæfðum síma: þegar hann vaknar geta slóðirnar verið útrunnar.
+    const vaknar = () => { if (!document.hidden && Date.now() - sott > 45 * 60 * 1000) void na(); };
+    document.addEventListener("visibilitychange", vaknar);
+    return () => { lifandi = false; clearInterval(t); document.removeEventListener("visibilitychange", vaknar); };
   }, [k, lykill, segja]);
   return m;
 }

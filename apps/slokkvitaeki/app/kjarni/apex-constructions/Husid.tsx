@@ -18,7 +18,7 @@ export default function Husid() {
   const [bord, setBord] = useState(""), [hledur, setHledur] = useState(false);
   const [opin, setOpin] = useState<string | null>(null), [allar, setAllar] = useState<string[]>([]);
   const skra = useRef<HTMLInputElement>(null);
-  const takaUt = (x: { id: string; heiti: string }) => { if (window.confirm(`Taka „${x.heiti}“ af listanum?`)) void breyta("skjol", x.id, { eytt: true }); };
+  const takaUt = (x: { id: string; heiti: string }) => { if (!window.confirm(`Taka „${x.heiti}“ af listanum?`)) return; setOpin(null); void breyta("skjol", x.id, { eytt: true }); };
   const tenglar = [...(verk.bord_id ? [{ heiti: "Teikningin í TurboPaint", slod: `/kjarni/turbopaint?bord=${verk.bord_id}&ham=husgerd` }] : []), ...verk.tenglar];
 
   const upp = async (skrar: FileList | null) => {
@@ -168,7 +168,7 @@ function Skodari({ myndir, slodir, opin, velja, takaUt }: { myndir: ReturnType<t
       <div ref={flotur} className={`${s.skodaraflotur} ${stor ? s.stor : ""}`}
         onTouchStart={(e) => { fra.current = !stor && e.touches.length === 1 ? e.touches[0].clientX : null; }}
         onTouchEnd={(e) => { const m = fra.current === null ? 0 : e.changedTouches[0].clientX - fra.current; fra.current = null; if (Math.abs(m) > 60) fletta(m < 0 ? 1 : -1); }}>
-        {slod ? <img key={x.id} src={slod} alt={x.heiti} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setStor(stor ? null : { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height }); }} /> : null}
+        {slod ? <img key={x.id} src={slod} alt={x.heiti} onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setStor(stor ? null : { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height }); }} /> : <p role="status">Myndin er ekki komin. Athugaðu netsambandið og opnaðu hana aftur.</p>}
       </div>
       {myndir.length > 1 ? <>
         <button type="button" className={s.fyrri} aria-label="Fyrri mynd" onClick={() => fletta(-1)}><ChevronLeft size={30} aria-hidden="true" /></button>

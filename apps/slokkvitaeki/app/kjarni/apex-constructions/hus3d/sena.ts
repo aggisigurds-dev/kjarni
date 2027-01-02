@@ -402,6 +402,7 @@ export class Sena {
     this.hreinsaMaelingu();
     this.punktar = [q.a, q.b].map((p) => new this.T.Vector3(...p));
     this.synaMaelingu();
+    this.bod.valid(null);
     this.bod.maelt(2, q);
     // Reiturinn opnast neðst: mál sem lendir undir honum færist á miðja mynd.
     const [x, y, z] = [0, 1, 2].map((i) => (q.a[i] + q.b[i]) / 2);
@@ -410,6 +411,7 @@ export class Sena {
   }
   /** Málið undir fingrinum. Merkin eru smá, svo fingur fær 44 px reit í kringum hvert þeirra. */
   private malUndir(e: { clientX: number; clientY: number; pointerType: string }): Opidmal | undefined {
+    if (this.utgafa !== "idag") return; // leiðrétt mál eiga við húsið eins og það er í dag
     const lagm = e.pointerType === "mouse" ? 0 : 44;
     return this.merki.filter((m) => m.mal && m.el.style.visibility === "visible").map((m) => {
       const r = m.el.getBoundingClientRect(), x = Math.abs(e.clientX - (r.left + r.right) / 2), y = Math.abs(e.clientY - (r.top + r.bottom) / 2);
@@ -438,9 +440,9 @@ export class Sena {
         const stadir: Punktur[] = m.tegund !== "mal" || !m.mal ? (m.tegund === "eigin" ? [0, 1, -1, 2, -2] : [0, 0.5, -0.5, 1, -1]).map((f) => [x, y + f * 2 * h]) : [0.5, 0.35, 0.65, 0.2, 0.8].map((t) => {
           const [a, c] = [m.mal!.a, m.mal!.b];
           p.set(a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t, a[2] + (c[2] - a[2]) * t).project(this.auga);
-          return [((p.x + 1) / 2) * W, ((1 - p.y) / 2) * H];
+          return p.z < 1 ? [((p.x + 1) / 2) * W, ((1 - p.y) / 2) * H] : [-1, -1];
         });
-        const laust = stadir.find(([q, r]) => !tekid.some((u) => Math.abs(u[0] - q) < u[1] + b && Math.abs(u[2] - r) < u[3] + h));
+        const laust = stadir.find(([q, r]) => q > 0 && q < W && r > 0 && r < H && !tekid.some((u) => Math.abs(u[0] - q) < u[1] + b && Math.abs(u[2] - r) < u[3] + h));
         if (!laust && m.tegund !== "eigin") sest = false; else { [x, y] = laust ?? stadir[0]; tekid.push([x, b, y, h]); }
       }
       m.el.style.visibility = sest ? "visible" : "hidden";
@@ -714,6 +716,7 @@ export class Sena {
     }
     if (!sn || sn.hreyft || e.type !== "pointerup" || sn.takki) return;
     if (this.maelir) return this.maelipunktur(e);
+    if (this.punktar.length === 2) return; // talan sem verið er að slá inn má ekki týnast
     const mal = this.malUndir(e);
     if (mal) return this.opnaMal(mal);
     if (this.hamur === "inni") {
