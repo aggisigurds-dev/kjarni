@@ -31,6 +31,19 @@
 .innihald{padding:18px 22px 60px;max-width:1240px;margin:auto;display:grid;gap:16px}
 .botn{display:none}
 
+/* Þrívíddin fær allan skjáinn: engin hámarksbreidd og hliðarstikan verður að mjórri rönd með tákni yfir heiti. */
+.breitt .innihald{max-width:none}
+@media(min-width:901px){
+ .breitt .innihald{padding:14px 14px 20px}
+ .breitt .hlid{width:92px}.breitt .adal{margin-left:92px}
+ .breitt .vorumerki{align-items:center;padding:12px 0 10px}.breitt .vorumerki b{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .breitt .hlid nav{padding:6px 0}
+ .breitt .flipi{flex-direction:column;justify-content:center;gap:4px;min-height:58px;padding:0 4px;border-left-width:3px;border-right:3px solid transparent;font-size:12.5px;line-height:1.15;text-align:center}
+ .breitt .fotur{padding:8px 4px;gap:2px;font-size:12px}
+ .sida.breitt .fotur a,.sida.breitt .fotur button{flex-direction:column;justify-content:center;gap:3px;min-height:52px;line-height:1.15;text-align:center}
+}
+@media(min-width:901px) and (max-height:780px){.sida.breitt .fotur button{display:none}}
+
 /* Hnappar */
 .sida .takki{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:0 14px;border:1px solid #b0c8e7;border-radius:9px;color:#09459e;background:linear-gradient(#fff,#eef5ff);text-decoration:none;font-weight:550;white-space:nowrap}
 .takki:hover{border-color:#1460ca;filter:brightness(.98)}.takki:disabled{opacity:.55;cursor:default}

@@ -373,7 +373,14 @@ export class Sena {
   private hlutfall() { return (this.strigi.clientWidth || 1) / (this.strigi.clientHeight || 1); }
   /** Allt húsið með svölum í mynd, séð frá horninu eða beint ofan frá. */
   private heildarsyn(): Syn {
-    const { T } = this, hus = this.hus!, ofan = this.hamur === "ofan", snu = ofan ? 0 : 0.5, halla = ofan ? 0.001 : 0.72;
+    const bein = this.rammaSyn(this.hamur === "ofan" ? 0 : 0.5);
+    if (this.hamur !== "ofan") return bein;
+    // Ílangt hús leggst á hliðina á breiðum skjá, með norður sem næst upp, þegar það stækkar myndina að ráði.
+    const lagt = this.rammaSyn(Math.sin((this.hus!.nordur * Math.PI) / 180) < 0 ? Math.PI / 2 : -Math.PI / 2);
+    return lagt.fjarl < bein.fjarl * 0.87 ? lagt : bein;
+  }
+  private rammaSyn(snu: number): Syn {
+    const { T } = this, hus = this.hus!, halla = this.hamur === "ofan" ? 0.001 : 0.72;
     const r = [hus.plata, ...(hus.svalir ?? []).map((s) => s.r)], punktar: Three[] = [];
     for (const [a, b, c, d] of r) for (const x of [a, c]) for (const z of [b, d]) for (const y of [0, 1.1]) punktar.push(new T.Vector3(x, y, z));
     const att = new T.Vector3(Math.sin(halla) * Math.sin(snu), Math.cos(halla), Math.sin(halla) * Math.cos(snu)), haegri = new T.Vector3(Math.cos(snu), 0, -Math.sin(snu)), upp = new T.Vector3().crossVectors(att, haegri);
