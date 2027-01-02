@@ -228,6 +228,7 @@ export class Sena {
       const nytt = { lykill, g, h };
       this.smidad.set(id, nytt);
       this.stadsetja(nytt);
+      this.adlaga(nytt);
       this.innbu.add(g);
     }
     this.ramma();
@@ -238,12 +239,18 @@ export class Sena {
     s.g.position.set(s.h.x, 0.006, s.h.z);
     s.g.rotation.y = (s.h.r * Math.PI) / 180;
   }
+  /** Ofan frá eru veggirnir lágir: háir hlutir lækka með þeim, annars virðast þeir standa út fyrir húsið. Efri skápar verða glærir svo borðið sjáist. */
+  private adlaga(s: { g: Three; h: Hlutur }) {
+    const ofan = this.hamur === "ofan", uppi = ofan && (VORUR[s.h.t].hangir ?? 0) > 1;
+    s.g.scale.y = ofan ? Math.min(1, LAGT / this.haedVoru(s.h)) : 1;
+    s.g.traverse((o: Three) => { if (o.isMesh) { o.material = this.v.efni[uppi ? "gler" : (o.userData.efni as Efni)]; o.castShadow = !o.material.transparent; } });
+  }
   velja(id: string | null) { this.valid = id; this.ramma(); this.teikna(); }
   private ramma() {
     const s = this.valid ? this.smidad.get(this.valid) : undefined;
     this.utlina.visible = !!s && this.hamur !== "inni";
     if (!s) return;
-    const v = VORUR[s.h.t], h = this.haedVoru(s.h);
+    const v = VORUR[s.h.t], h = this.haedVoru(s.h) * s.g.scale.y;
     this.utlina.scale.set(breidd(s.h, v) + 0.04, h + 0.02, dypt(s.h, v) + 0.04);
     this.utlina.position.set(s.h.x, h / 2, s.h.z);
     this.utlina.rotation.y = s.g.rotation.y;
@@ -388,6 +395,7 @@ export class Sena {
 
   setjaHam(h: Hamur, stadur?: [number, number, number?]) {
     this.hamur = h;
+    for (const s of this.smidad.values()) this.adlaga(s);
     this.hreyfd = false;
     cancelAnimationFrame(this.hreyfing);
     this.mark = null;

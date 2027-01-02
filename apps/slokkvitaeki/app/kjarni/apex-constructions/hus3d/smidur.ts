@@ -5,7 +5,7 @@ const LITIR = {
   veggur: ["#f4f3f0", 0.95], toppur: ["#2f4560", 1], farinn: ["#ffbf1f", 1, 0.5], hvitt: ["#fbfbfa", 0.6], front: ["#ffffff", 0.16], skuggi: ["#a9b0b6", 0.8],
   bordplata: ["#d3b183", 0.55], birki: ["#dcbd8e", 0.65], dokkt: ["#2a3138", 0.4], skjar: ["#11161c", 0.2], stal: ["#8e989f", 0.35], sofi: ["#dfe3e6", 0.95], pudi: ["#eef1f3", 0.95],
   ull: ["#7e9bb0", 1], lin: ["#fbfaf7", 0.95], gler: ["#a8d2e8", 0.08, 0.32], postulin: ["#ffffff", 0.2], vatn: ["#cfe6ef", 0.12], pallur: ["#a9805a", 0.9], grodur: ["#4f8757", 1], nyr: ["#6aaef0", 0.9],
-  tau: ["#c3a581", 1], taupudi: ["#cfb492", 1], bambus: ["#cf9f5c", 0.55], krom: ["#c6ccd1", 0.12], hvittgler: ["#eef5f5", 0.05], svartgler: ["#17191c", 0.06], borkur: ["#7a5a3c", 0.95],
+  tau: ["#c3a581", 1], taupudi: ["#cfb492", 1], bambus: ["#d3b384", 0.6], krom: ["#c6ccd1", 0.12], hvittgler: ["#eef5f5", 0.05], svartgler: ["#17191c", 0.06],
 } as const;
 export type Efni = keyof typeof LITIR;
 
