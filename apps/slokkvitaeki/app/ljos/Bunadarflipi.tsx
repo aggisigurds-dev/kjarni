@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { athygli, flokka, KERFI, LENGD, sameina, TEGUNDIR, upptalning, type Lina, type Skrad, type Taeki, type Tegund } from "./bunadur";
 import { herbergisheiti } from "./herbergi";
 import s from "./ljos.module.css";
@@ -13,7 +13,8 @@ const MERKI = { display: "flex", flexDirection: "column", gap: 6, fontSize: 14, 
 type Vista = (x: Skrad & { nytt?: boolean }) => Promise<void>;
 
 /** Nýtt tæki, breyting á handskráðu tæki, eða viðbót við tæki sem stöðin þekkir (nafn og tegund koma þá þaðan). */
-function Skraning({ lina: opnud, herbergi, vista, loka }: { lina?: Lina; herbergi: string[]; vista: Vista; loka: () => void }) {
+function Skraning({ lina: opnud, herbergi, vista, loka, formOpid }: { lina?: Lina; herbergi: string[]; vista: Vista; loka: () => void; formOpid: (opid: boolean) => void }) {
+  useEffect(() => { formOpid(true); return () => formOpid(false); }, [formOpid]);
   // Formið heldur sig við tækið eins og það var þegar opnað var, þó listinn uppfærist á meðan.
   const [{ lina, id }] = useState(() => ({ lina: opnud, id: opnud?.id ?? `m:${crypto.randomUUID()}` }));
   const stod = lina?.fraStod;
@@ -64,7 +65,7 @@ function Skraning({ lina: opnud, herbergi, vista, loka }: { lina?: Lina; herberg
   );
 }
 
-function Rod({ l, herbergi, vista, eyda }: { l: Lina; herbergi: string[]; vista: Vista; eyda: (id: string) => Promise<void> }) {
+function Rod({ l, herbergi, vista, eyda, formOpid }: { l: Lina; formOpid: (opid: boolean) => void; herbergi: string[]; vista: Vista; eyda: (id: string) => Promise<void> }) {
   const [opid, setOpid] = useState(false);
   const [breytir, setBreytir] = useState(false);
   const [villa, setVilla] = useState("");
@@ -91,7 +92,7 @@ function Rod({ l, herbergi, vista, eyda }: { l: Lina; herbergi: string[]; vista:
       </button>
       {opid && (
         <div style={{ padding: "4px 16px 16px", display: "flex", flexDirection: "column", gap: 12 }}>
-          {breytir ? <Skraning lina={l} herbergi={herbergi} vista={vista} loka={() => setBreytir(false)} /> : (
+          {breytir ? <Skraning lina={l} herbergi={herbergi} vista={vista} formOpid={formOpid} loka={() => setBreytir(false)} /> : (
             <>
               <dl style={{ margin: 0, display: "grid", gridTemplateColumns: "auto minmax(0,1fr)", gap: "6px 14px", fontSize: 14, lineHeight: 1.45 }}>
                 {[...(adGera && l.herbergi ? [["Herbergi", herbergisheiti(l.herbergi)]] : []), ...upplysingar].map(([k, v]) => (
@@ -118,7 +119,7 @@ function Rod({ l, herbergi, vista, eyda }: { l: Lina; herbergi: string[]; vista:
 }
 
 /** Flipinn Búnaður: það sem stöðvarnar þekkja og það sem er handskráð, í einum þéttum lista. */
-export function Bunadarflipi({ taeki, skrad, olaesileg, herbergiLjosa, vista, eyda }: { taeki: Taeki[]; skrad: Skrad[]; olaesileg: boolean; herbergiLjosa: (string | undefined)[]; vista: Vista; eyda: (id: string) => Promise<void> }) {
+export function Bunadarflipi({ taeki, skrad, olaesileg, formOpid, herbergiLjosa, vista, eyda }: { taeki: Taeki[]; skrad: Skrad[]; olaesileg: boolean; formOpid: (opid: boolean) => void; herbergiLjosa: (string | undefined)[]; vista: Vista; eyda: (id: string) => Promise<void> }) {
   const [nytt, setNytt] = useState(false);
   const linur = sameina(taeki, skrad);
   const herbergi = [...new Set([...herbergiLjosa, ...linur.map((l) => l.herbergi)].map((h) => h?.trim()).filter((h): h is string => Boolean(h)))].sort((a, b) => a.localeCompare(b, "is"));
@@ -126,7 +127,7 @@ export function Bunadarflipi({ taeki, skrad, olaesileg, herbergiLjosa, vista, ey
     <section aria-label="Búnaður" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       {olaesileg && <p role="alert" style={{ margin: 0, color: "#FF8A8A", fontSize: 14 }}>Búnaðarskráin í heimatölvunni er ólæsileg, svo ekkert vistast fyrr en hún er löguð.</p>}
       {nytt ? (
-        <div className={s.mjott} style={{ padding: 16, borderRadius: 20, background: "#1A1D24", border: LINA }}><Skraning herbergi={herbergi} vista={vista} loka={() => setNytt(false)} /></div>
+        <div className={s.mjott} style={{ padding: 16, borderRadius: 20, background: "#1A1D24", border: LINA }}><Skraning herbergi={herbergi} vista={vista} formOpid={formOpid} loka={() => setNytt(false)} /></div>
       ) : (
         <button className={s.mjott} style={TAKKI} onClick={() => setNytt(true)}>Skrá nýtt tæki</button>
       )}
@@ -135,7 +136,7 @@ export function Bunadarflipi({ taeki, skrad, olaesileg, herbergiLjosa, vista, ey
         <div key={f.tegund}>
           <h2 style={{ margin: "0 0 8px", fontSize: 16, fontWeight: 700 }}>{TEGUNDIR[f.tegund][1]} <span style={{ color: "#A3A8B4", fontWeight: 400 }}>{f.linur.length}</span></h2>
           <ul style={{ listStyle: "none", margin: 0, padding: 0, borderRadius: 20, background: "#1A1D24", border: LINA, borderTop: 0, overflow: "hidden" }}>
-            {f.linur.map((l) => <Rod key={l.id} l={l} herbergi={herbergi} vista={vista} eyda={eyda} />)}
+            {f.linur.map((l) => <Rod key={l.id} l={l} herbergi={herbergi} vista={vista} eyda={eyda} formOpid={formOpid} />)}
           </ul>
         </div>
       ))}

@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { erLykill, hreinnKodi, iTexta, loka, lyklarUr, nyPorun, nyrKodi, opna, opnaPorun, sonnun, svarVidBeidni } from "../../apps/slokkvitaeki/app/ljos/ras.ts";
 import { athygli, flokka, gildSkrad, sameina, upptalning } from "../../apps/slokkvitaeki/app/ljos/bunadur.ts";
+import { herbergiLykill, herbergjalisti } from "../../apps/slokkvitaeki/app/ljos/herbergi.ts";
 import { bunadarskra } from "./bunadarskra.mjs";
 import { afgreidsla, gildBreyting } from "./heimabru.mjs";
 import { hueKerfi } from "./hue.mjs";
@@ -267,4 +268,12 @@ test("búnaðarskrá tekur mest 200 tæki", () => {
   const s = bunadarskra(slod);
   assert.match(s.vista({ nafn: "Of mikið", tegund: "pera" }).villa, /full/);
   assert.equal(s.vista({ ...eitt(5), nafn: "Breytt" }).skrad[5].nafn, "Breytt");
+});
+
+test("herbergi: aðeins nákvæmlega sama herbergið er sameinað", () => {
+  const l = (id, room, x = {}) => ({ id, name: id, room, on: false, bri: 50, reachable: true, color: "#fff", ...x });
+  const h = herbergjalisti([l("1", "Living room", { on: true, bri: 20 }), l("2", "Stofa", { bri: 90 }), l("3", "Borðstofa"), l("4", "Sjónvarpsstofa"), l("5", "Svefnherbergi barna"), l("6", "Svefnherbergi "), l("7", "Gestabað"), l("8", "Bađ"), l("9", "Allt húsid"), l("10", undefined, { reachable: false })]);
+  assert.deepEqual(h.map((x) => [x.heiti, x.ljos.map((y) => y.id).join()]), [["Stofa", "1,2"], ["Borðstofa", "3"], ["Svefnherbergi", "6"], ["Bað", "8"], ["Gestabað", "7"], ["Sjónvarpsstofa", "4"], ["Svefnherbergi barna", "5"], ["Annað", "9,10"]]);
+  assert.deepEqual([h[0].bri, h[0].kveikt.length, h.at(-1).naest.length], [20, 1, 1]);
+  assert.deepEqual(["Borðstofa", "Sjónvarpsstofa", "Allt húsid"].map(herbergiLykill), ["dining", "hol", undefined]);
 });

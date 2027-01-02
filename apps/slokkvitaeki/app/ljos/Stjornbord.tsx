@@ -1,7 +1,7 @@
 "use client";
 
 // Stjórnborðið á breiðum skjá: grunnmynd, senur, herbergi og búnaður sjást í einu og glugginn skrunast ekki.
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { herbergi, herbergjalisti, type Herbergi } from "./herbergi";
 import type { Breyting, HeimaLjos } from "./ras";
 import s from "./stjornbord.module.css";
@@ -12,6 +12,8 @@ const HVITT = [["warm", "Heitt", "#FFC27A"], ["neutral", "Hvítt", "#FFF1DE"], [
 /** Birtan er send þegar sleðanum er sleppt. Á meðan dregið er ræður fingurinn en ekki staðan frá stöðinni. */
 function Birta({ gildi, heiti, ovirkt, senda }: { gildi: number; heiti: string; ovirkt?: boolean; senda: (bri: number) => void }) {
   const [drag, setDrag] = useState<number | null>(null);
+  // Óvirkur sleði fær hvorki að vita að honum sé sleppt né að fókusinn fari, svo drátturinn er felldur niður hér.
+  useEffect(() => { if (ovirkt) setDrag(null); }, [ovirkt]);
   const sleppa = () => { if (drag !== null) senda(drag); setDrag(null); };
   const v = drag ?? gildi;
   return (
@@ -30,6 +32,8 @@ function Rofi({ on, heiti, ovirkt, smella }: { on: boolean; heiti: string; ovirk
 
 function Herbergisrod({ h, opid, opna, senda, litir, stadsetja, allt }: { h: Herbergi; opid: boolean; opna?: () => void; senda: Senda; litir: readonly string[]; stadsetja?: (id: string) => void; allt?: boolean }) {
   const ids = h.naest.map((l) => l.id), on = h.kveikt.length > 0, ovirkt = !ids.length, an = h.ljos.length - h.naest.length;
+  // Birta og tónn breyta þeim ljósum sem loga. Logi ekkert kviknar á öllum. Annars kveikti sleðinn á sofandi herbergjum.
+  const loga = (h.kveikt.length ? h.kveikt : h.naest).map((l) => l.id);
   const [litaval, setLitaval] = useState<string | null>(null);
   const texti = ovirkt ? "Ekkert í sambandi" : `${h.kveikt.length} af ${h.naest.length} kveikt${an ? `, ${an} án sambands` : ""}`;
   return (
@@ -39,14 +43,14 @@ function Herbergisrod({ h, opid, opna, senda, litir, stadsetja, allt }: { h: Her
           <i style={on ? { background: h.kveikt[0].color, boxShadow: `0 0 14px ${h.kveikt[0].color}88` } : undefined} />
           <span><b>{h.heiti}</b><small className={ovirkt ? s.gult : undefined}>{texti}</small></span>
         </button>
-        <Birta gildi={h.bri} heiti={h.heiti} ovirkt={ovirkt} senda={(bri) => senda(ids, { bri })} />
+        <Birta gildi={h.bri} heiti={h.heiti} ovirkt={ovirkt} senda={(bri) => senda(loga, { bri })} />
         <Rofi on={on} ovirkt={ovirkt} heiti={`${on ? "Slökkva" : "Kveikja"}, ${h.heiti}`} smella={() => senda(ids, { on: !on })} />
       </div>
       {opid && (
         <div className={s.opid}>
           {!ovirkt && (
             <div className={s.tonar}>
-              {HVITT.map(([k, t, c]) => <button key={k} onClick={() => senda(ids, { white: k })}><i style={{ background: c }} />{t}</button>)}
+              {HVITT.map(([k, t, c]) => <button key={k} onClick={() => senda(loga, { white: k })}><i style={{ background: c }} />{t}</button>)}
             </div>
           )}
           <ul>
@@ -54,8 +58,8 @@ function Herbergisrod({ h, opid, opna, senda, litir, stadsetja, allt }: { h: Her
               <li key={l.id}>
                 <div className={s.rod}>
                   <span className={s.ljos}><b>{l.name}</b>{!l.reachable && <small className={s.gult}>Ekki í sambandi</small>}</span>
-                  {stadsetja && <button className={s.smatt} onClick={() => stadsetja(l.id)}>Færa á teikningu</button>}
-                  {l.canColor && l.reachable && <button className={s.smatt} aria-expanded={litaval === l.id} onClick={() => setLitaval(litaval === l.id ? null : l.id)}>Litur</button>}
+                  {stadsetja && <button className={s.smatt} aria-label={`Færa ${l.name} á teikningu`} onClick={() => stadsetja(l.id)}>Færa</button>}
+                  {l.canColor && l.reachable && <button className={s.smatt} aria-label={`Litur á ${l.name}`} aria-expanded={litaval === l.id} onClick={() => setLitaval(litaval === l.id ? null : l.id)}>Litur</button>}
                   <Birta gildi={l.bri} heiti={l.name} ovirkt={!l.reachable} senda={(bri) => senda([l.id], { bri })} />
                   <Rofi on={l.on && l.reachable} ovirkt={!l.reachable} heiti={`${l.on ? "Slökkva" : "Kveikja"}, ${l.name}`} smella={() => senda([l.id], { on: !l.on })} />
                 </div>

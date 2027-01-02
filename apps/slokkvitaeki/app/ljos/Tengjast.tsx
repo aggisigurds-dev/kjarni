@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { nyrKodi, type Kerfi } from "./ras";
+import type { Kerfi } from "./ras";
 import { bidjaUmTengingu, hleypaInn } from "./heimatenging";
 
 const SPJALD = { margin: 0, padding: 16, borderRadius: 20, background: "#1A1D24", border: "1px solid #2E323D", display: "flex", flexDirection: "column", gap: 12, fontSize: 15, lineHeight: 1.5 } as const;
@@ -38,8 +38,7 @@ export function TengjaThennanSima({ aLykil, einnotaKodi, haetta }: { aLykil: (l:
 }
 
 /** Annað tæki á heimilinu: QR-kóðinn er einnota. Heimilislykillinn er ekki í honum, svo hann lendir ekki í vafrasögu. */
-export function TengjaAnnad({ lykill, loka }: { lykill: string; loka: () => void }) {
-  const [kodi] = useState(nyrKodi);
+export function TengjaAnnad({ lykill, kodi, loka }: { lykill: string; kodi: string; loka: () => void }) {
   const [qr, setQr] = useState<{ size: number; d: string } | null>(null);
   const [buid, setBuid] = useState(false);
   const [afritad, setAfritad] = useState("");

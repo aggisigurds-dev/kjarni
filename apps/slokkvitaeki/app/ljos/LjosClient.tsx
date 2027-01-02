@@ -6,7 +6,7 @@ import { athygli, sameina, type Skrad, type Taeki } from "./bunadur";
 import { Bunadarflipi } from "./Bunadarflipi";
 import { Heimatenging, type Svar } from "./heimatenging";
 import { herbergiLykill } from "./herbergi";
-import { erLykill, hreinnKodi, type Breyting, type Kerfi } from "./ras";
+import { erLykill, hreinnKodi, nyrKodi, type Breyting, type Kerfi } from "./ras";
 import { Stjornbord } from "./Stjornbord";
 import { Kerfalisti, TengjaAnnad, TengjaThennanSima } from "./Tengjast";
 import s from "./ljos.module.css";
@@ -69,7 +69,7 @@ export default function LjosClient() {
   // Heimatengingin: lykillinn er í þessu tæki, skeytin fara dulkóðuð beint til heimatölvunnar.
   const [lykill, setLykill] = useState<string | null>(null);
   const [kerfi, setKerfi] = useState<Kerfi[]>([]);
-  const [synaQr, setSynaQr] = useState(false);
+  const [synaQr, setSynaQr] = useState(""); // einnota kóðinn, tómur ef QR-kóðinn er lokaður
   const [flipi, setFlipi] = useState<"ljos" | "bunadur">("ljos");
   const [taeki, setTaeki] = useState<Taeki[]>(); // vantar þar til brúin sendir listann
   const [skrad, setSkrad] = useState<Skrad[]>([]);
@@ -98,7 +98,7 @@ export default function LjosClient() {
   function aftengja() {
     if (!confirm("Aftengja þetta tæki? Það þarf nýjan kóða til að tengja það aftur.")) return;
     try { localStorage.removeItem(LYKILL_LS); } catch {}
-    setLykill(null); setLjos([]); setDemo(true); setKerfi([]); setVilla(""); setSynaQr(false); setFlipi("ljos"); setTaeki(undefined); setSkrad([]);
+    setLykill(null); setLjos([]); setDemo(true); setKerfi([]); setVilla(""); setSynaQr(""); setFlipi("ljos"); setTaeki(undefined); setSkrad([]);
   }
 
   async function breytaSkra(f: (h: Heimatenging) => Promise<Svar>) {
@@ -262,6 +262,9 @@ export default function LjosClient() {
   const kveikt = ljos.filter((l) => l.on && l.reachable).length;
   const nåanleg = ljos.filter((l) => l.reachable).map((l) => l.id);
   const breitt = useSyncExternalStore(fylgjast, () => matchMedia(BREITT).matches, () => false);
+  // Opið form heldur útlitinu sem það var opnað í, svo innslátturinn tapist ekki þó glugganum sé breytt.
+  const [formOpid, setFormOpid] = useState(false), [bord, setBord] = useState(false);
+  useEffect(() => { if (!formOpid) setBord(breitt); }, [breitt, formOpid]);
   const synaBunad = Boolean(lykill && taeki && flipi === "bunadur");
   const tharfAthygli = sameina(taeki ?? [], skrad).filter((l) => athygli(l)).length;
   const synd = val ? ljos.filter((l) => rymiLjoss(l.id) === val) : ljos;
@@ -313,16 +316,16 @@ export default function LjosClient() {
         )}
     </>
   );
-  const bunadur = taeki && <Bunadarflipi taeki={taeki} skrad={skrad} olaesileg={olaesileg} herbergiLjosa={ljos.map((l) => l.room)} vista={(x) => breytaSkra((h) => h.skraTaeki(x))} eyda={(id) => breytaSkra((h) => h.eydaTaeki(id))} />;
+  const bunadur = taeki && <Bunadarflipi taeki={taeki} skrad={skrad} olaesileg={olaesileg} formOpid={setFormOpid} herbergiLjosa={ljos.map((l) => l.room)} vista={(x) => breytaSkra((h) => h.skraTaeki(x))} eyda={(id) => breytaSkra((h) => h.eydaTaeki(id))} />;
   const kerfastada = kerfi.length > 0 && <Kerfalisti kerfi={kerfi} paraHue={async () => { await heima.current?.paraHue(); await lesa(); }} />;
-  const tengingar = lykill && (synaQr ? <TengjaAnnad lykill={lykill} loka={() => setSynaQr(false)} /> : (
+  const tengingar = lykill && (synaQr ? <TengjaAnnad lykill={lykill} kodi={synaQr} loka={() => setSynaQr("")} /> : (
     <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-      <button onClick={() => setSynaQr(true)} style={{ flex: "1 1 180px", minHeight: 48, borderRadius: 24, border: "1px solid #2E323D", background: "#1A1D24", color: "#F2F2EE", fontSize: 15, fontWeight: 700, cursor: "pointer" }}>Tengja annan síma</button>
+      <button onClick={() => setSynaQr(nyrKodi())} style={{ flex: "1 1 180px", minHeight: 48, borderRadius: 24, border: "1px solid #2E323D", background: "#1A1D24", color: "#F2F2EE", fontSize: 15, fontWeight: 700, cursor: "pointer" }}>Tengja annan síma</button>
       <button onClick={aftengja} style={{ flex: "1 1 120px", minHeight: 48, borderRadius: 24, border: "1px solid #2E323D", background: "transparent", color: "#A3A8B4", fontSize: 15, cursor: "pointer" }}>Aftengja þetta tæki</button>
     </div>
   ));
 
-  if (breitt && lykill) return (
+  if (bord && lykill) return (
     <Stjornbord ljos={ljos.map((l) => ({ ...l, canColor: Boolean(l.canColor), canWhite: true }))} stada={kerfastada} grunnmynd={grunnmynd} bunadur={bunadur} tengingar={tengingar} villa={villa}
       senda={(ids, b) => void senda(ids, b)} senur={SENUR.map((x) => ({ key: x.key, label: x.label, swatch: x.swatch, breyting: senubreyting(x) }))} litir={LITIR} stadsetja={setStadsetja} />
   );
