@@ -278,7 +278,13 @@ async function adal() {
   for (const k of kerfi) console.log(`${k.heiti}: ${k.tengt() ? await k.listi().then((l) => `${l.length} ljós`, (e) => `næst ekki (${e.message})`) : "ótengt"}`);
   const r = rofi(kerfi);
   kerfi.find((k) => k.heiti === "Hue").hlusta(({ takki, skref }) => void (takki ? r.takki(takki) : r.snua(skref)));
-  await keyra(lykill, kerfi, bunadarskra(MAPPA + "bunadur.json"), teikningaskra(MAPPA + "teikning.json"));
+  // Það sem er stillt á síðunni gildir framar því sem rofinn bað um rétt á undan.
+  const fraSidu = kerfi.map((k) => ({
+    ...k,
+    stilla: (id, b) => { r.handvirkt(k.forskeyti + id); return k.stilla(id, b); },
+    ...(k.raesaSenu ? { raesaSenu: (id) => { r.handvirkt(); return k.raesaSenu(id); } } : {}),
+  }));
+  await keyra(lykill, fraSidu, bunadarskra(MAPPA + "bunadur.json"), teikningaskra(MAPPA + "teikning.json"));
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

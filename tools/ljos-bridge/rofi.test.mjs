@@ -104,3 +104,22 @@ test("ný ýting eða snúningur stöðvar eftirlitið", async () => {
     assert.ok(i.sent.every(([, b]) => b.bri !== 20), `${naest}: ${JSON.stringify(i.sent)}`);
   }
 });
+// Kom upp í prófi á raunverulegum ljósum: eftirlitið stillti ljós aftur sem höfðu verið sett til baka í millitíðinni.
+test("ljós sem svaraði í fyrstu er ekki elt þó það fari aftur í fyrra horf", async () => {
+  const i = kerfi("i:", [L("a", { bri: 1 }), L("lata", { bri: 1 })]), r = rofi([i], { bil: 5, eftirlit: 40 }), f = i.stilla.bind(i);
+  i.stilla = async (id, b) => { if (id === "lata") { i.sent.push([id, b]); return; } return f(id, b); };
+  await r.takki(1); await new Promise((x) => setTimeout(x, 60));
+  i.ljos[0].bri = 1; // dimmað með IKEA-fjarstýringu eftir fyrstu athugun
+  await new Promise((x) => setTimeout(x, 120));
+  assert.equal(i.ljos[0].bri, 1);
+  assert.equal(i.sent.filter(([id]) => id === "lata").length, 3, "sú sem svarar aldrei er reynd tvisvar í viðbót og svo ekki meir");
+});
+test("ljós sem er stillt á síðunni eftir ýtingu er látið í friði, og hringurinn telur frá því", async () => {
+  const i = kerfi("i:", [L("a", { bri: 1 }), L("b", { bri: 1 })]), r = rofi([i], { bil: 5, eftirlit: 40 });
+  await r.takki(1);
+  r.handvirkt("i:a"); i.ljos[0].bri = 1;
+  await new Promise((x) => setTimeout(x, 120));
+  assert.equal(i.ljos[0].bri, 1);
+  await r.snua(50);
+  assert.deepEqual(i.ljos.map((l) => l.bri), [6, 100]);
+});

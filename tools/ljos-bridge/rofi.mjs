@@ -20,7 +20,7 @@ export function rofi(kerfi, { nuna = Date.now, bil = 350, eftirlit = 7000 } = {}
   const ljosin = async () => (await lesa()).map((l) => { const v = bedid.get(l.id); return v && nuna() - v.t < 8000 ? { ...l, on: v.on ?? l.on, bri: v.bri ?? l.bri } : l; });
   // Kerfi sem kann að stilla mörg ljós í einu fær þau í einu lagi.
   const stilla = async (par) => {
-    for (const [l, b] of par) bedid.set(l.id, { on: b.on ?? l.on, bri: b.bri ?? l.bri, t: nuna() });
+    for (const [l, b] of par) bedid.set(l.id, { on: b.on ?? l.on, bri: b.bri ?? l.bri, t: nuna(), b });
     await Promise.all([...new Set(par.map(([l]) => l.k))].map(async (k) => {
       const min = par.filter(([l]) => l.k === k).map(([l, b]) => [l.sitt, b]);
       const r = await Promise.allSettled(k.stillaMorg ? [k.stillaMorg(min)] : min.map(([id, b]) => innanTima(k.stilla(id, b), 12_000)));
@@ -28,17 +28,20 @@ export function rofi(kerfi, { nuna = Date.now, bil = 350, eftirlit = 7000 } = {}
     }));
   };
   // Ein og ein pera sleppir stundum skipun (mælt í svefnherberginu). Þær sem brugðust ekki við fá hana aftur, hver fyrir sig.
-  // Ljós sem hefur breyst í eitthvað annað á meðan stillti einhver sjálfur, og það er látið í friði.
+  // Ljós sem svaraði einu sinni er ekki elt, og ekki heldur ljós sem einhver hefur stillt á síðunni eða með fjarstýringu.
   async function fylgjaEftir(mitt, par) {
+    const ekki = (a, b) => Math.abs(a - b) > 2;
     for (let i = 0; i < 2; i++) {
       await new Promise((r) => setTimeout(r, eftirlit));
-      const nu = new Map((await lesa()).map((l) => [l.id, l])), ekki = (a, b) => Math.abs(a - b) > 2;
-      const eftir = par.filter(([l, b]) => { const x = nu.get(l.id); return x && (x.on !== b.on ? l.on !== b.on : b.on && ekki(x.bri, b.bri) && !ekki(x.bri, l.bri)); });
-      if (mitt !== nyjast || snuningur || !eftir.length) return;
-      console.log(`rofi: ${eftir.length} ljós brugðust ekki við, reyni aftur`);
-      await Promise.allSettled(eftir.map(([l, b]) => innanTima(l.k.stilla(l.sitt, b), 12_000)));
+      const nu = new Map((await lesa()).map((l) => [l.id, l]));
+      par = par.filter(([l, b]) => { const x = nu.get(l.id); return x && bedid.get(l.id)?.b === b && (x.on !== b.on ? l.on !== b.on : b.on && ekki(x.bri, b.bri) && !ekki(x.bri, l.bri)); });
+      if (mitt !== nyjast || snuningur || !par.length) return;
+      console.log(`rofi: ${par.length} ljós brugðust ekki við, reyni aftur`);
+      await Promise.allSettled(par.map(([l, b]) => innanTima(l.k.stilla(l.sitt, b), 12_000)));
     }
   }
+  /** Ljósið var stillt annars staðar, t.d. á síðunni: það sem rofinn bað um gildir ekki lengur. Án auðkennis: öll ljós. */
+  const handvirkt = (id) => { if (id) bedid.delete(id); else bedid.clear(); snuningur = null; };
 
   // Ýti einhver á annan takka á meðan sá fyrri er að klárast gildir sá síðasti.
   let rod = Promise.resolve(), nyjast = 0;
@@ -76,5 +79,5 @@ export function rofi(kerfi, { nuna = Date.now, bil = 350, eftirlit = 7000 } = {}
       } catch (e) { console.error(`rofi: ${e.message}`); } finally { s.virkt = false; }
     })());
   }
-  return { takki, snua };
+  return { takki, snua, handvirkt };
 }
