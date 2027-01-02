@@ -11,6 +11,13 @@ const nextConfig = {
       { source: "/cool-drawings", destination: "/cool-drawings/index.html", permanent: false },
       { source: "/teikna", destination: "/cool-drawings/index.html", permanent: false },
       { source: "/marks", destination: "https://kjarni-3dwork.vercel.app/marks", permanent: false },
+      // Bíó og Ljós geyma tenginguna í vafranum og hún gildir aðeins á einu léni. Gamla lénið vísar því á það rétta.
+      ...["/bio", "/ljos"].map((source) => ({
+        source,
+        has: [{ type: "host", value: "slokkvitaeki.vercel.app" }],
+        destination: `https://kjarni.vercel.app${source}`,
+        permanent: false,
+      })),
     ];
   },
   async headers() {
