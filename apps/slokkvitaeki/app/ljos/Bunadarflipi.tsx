@@ -78,16 +78,19 @@ export function Takkaskipan({ takkar, senur, velja }: { takkar: Takkaval[]; senu
           <legend style={{ padding: 0, marginBottom: 6, fontSize: 14, fontWeight: 700 }}>{hnappar.length > 1 ? `Takki ${n}` : "Takkinn"}</legend>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0,1fr))", gap: 8 }}>
             {takkar.filter((t) => t.n === n).map((t) => {
-              const lykill = t.takki + t.mynstur;
+              const lykill = t.takki + t.mynstur, [ein, onnur] = t.senur, gildi = onnur ? "margar" : ein ? `i:${ein.id}` : "";
+              // Það sem gildir á stöðinni sést alltaf, líka sena sem ekki er hægt að velja hér.
+              const aukalega = gildi && !senur.some((s) => s.id === gildi);
               return (
                 <label key={lykill} style={{ ...MERKI, fontSize: 13.5 }}>{MYNSTUR[t.mynstur]}
-                  <select style={{ ...REITUR, minHeight: 44, padding: "0 8px", opacity: vistar === lykill ? 0.6 : 1 }} disabled={Boolean(vistar)} value={t.sena && `i:${t.sena}`} onChange={async (e) => {
+                  <select style={{ ...REITUR, minHeight: 44, padding: "0 8px", opacity: vistar === lykill ? 0.6 : 1 }} disabled={Boolean(vistar)} value={gildi} onChange={async (e) => {
                     setVistar(lykill);
                     setVilla("");
                     try { await velja(t, e.target.value); } catch (x) { setVilla(x instanceof Error ? x.message : "Náði ekki að vista"); }
                     setVistar("");
                   }}>
                     <option value="">Ekkert</option>
+                    {aukalega && <option value={gildi} disabled>{t.senur.map((s) => s.nafn).join(" og ")}</option>}
                     {senur.map((s) => <option key={s.id} value={s.id}>{s.nafn}</option>)}
                   </select>
                 </label>

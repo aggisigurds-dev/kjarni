@@ -57,6 +57,7 @@ const GERDIR = [
 // Allt á stöðinni nema ljósin. Tengingin er skráð á tækið sem er stýrt (remoteLinks) og er því snúið við hér.
 // Hnappar á sömu fjarstýringu koma sem tvö tæki með sama relationId og eru sameinaðir. lastSeen er ekki að marka.
 const MYNSTUR = { singlePress: "smellur", doublePress: "tvísmellur", longPress: "haldið inni" };
+const senuheiti = (s) => ({ id: s.id, nafn: s.info?.name?.trim() || "Nafnlaus sena" });
 const kveikja = (g, takki, mynstur) => g.type === "controller" && g.trigger?.deviceId === takki && g.trigger?.clickPattern === mynstur;
 export function taekiUrStod(list, senur = []) {
   const nafn = (x) => (x.attributes?.customName ?? "").trim();
@@ -85,7 +86,7 @@ export function taekiUrStod(list, senur = []) {
       ...(h[0].type === "controller" ? { stjornar, ...(raesir.length ? { senur: raesir } : {}) } : {}),
       // Aðeins flýtitakkar geta ræst senur á stöðinni sjálfri. Hver hnappur þekkir þrenns konar ýtingu.
       ...(h[0].deviceType === "shortcutController" ? {
-        takkar: h.flatMap((y, n) => Object.keys(MYNSTUR).map((mynstur) => ({ takki: y.id, n: n + 1, mynstur, sena: senur.find((s) => s.triggers?.some((g) => !g.disabled && kveikja(g, y.id, mynstur)))?.id ?? "" }))),
+        takkar: h.flatMap((y, n) => Object.keys(MYNSTUR).map((mynstur) => ({ takki: y.id, n: n + 1, mynstur, senur: senur.filter((s) => s.triggers?.some((g) => !g.disabled && kveikja(g, y.id, mynstur))).map(senuheiti) }))),
       } : {}),
     };
   });
@@ -94,28 +95,45 @@ export function taekiUrStod(list, senur = []) {
 const bida = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // Velur hvaða senu flýtitakki ræsir. Stillingin er vistuð á stöðinni, svo takkinn virkar þó slökkt sé á tölvunni og
-// breytingin sést líka í IKEA-appinu. Aðeins kveikjum senanna er breytt, ekki því hvað þær gera.
-export async function veljaTakka(client, { takki, mynstur, sena }) {
+// breytingin sést líka í IKEA-appinu. Aðeins kveikjum senanna er breytt, ekki því hvað þær gera. Stöðin tekur aðeins við
+// senu í heilu lagi, svo hún er lesin rétt á undan hverju skrifi. `haett` stöðvar næsta skrif ef síminn er hættur að bíða.
+export async function veljaTakka(client, { takki, mynstur, sena }, haett = () => false) {
   if (!Object.hasOwn(MYNSTUR, mynstur)) throw new Error("Óþekkt ýting");
   if (!(await client.devices.list()).some((x) => x.id === takki && x.deviceType === "shortcutController")) throw new Error("Takkinn fannst ekki á stöðinni");
+  const virk = (g) => !g.disabled && kveikja(g, takki, mynstur);
   const senur = await client.scenes.list(), a = senur.find((s) => s.id === sena);
-  if (sena && a?.type !== "userScene") throw new Error("Senan fannst ekki á stöðinni");
-  const fyrri = senur.filter((s) => s.id !== sena && s.triggers?.some((g) => kveikja(g, takki, mynstur)));
-  for (const s of [a, ...fyrri]) if (s?.commands?.length) throw new Error(`Senunni ${s.info.name} er aðeins hægt að breyta í IKEA-appinu`);
-  const vista = (s, triggers) => client.scenes.update({ id: s.id, info: s.info, type: s.type, actions: s.actions, triggers });
-  const an = (s) => (s.triggers ?? []).filter((g) => !kveikja(g, takki, mynstur));
+  if (sena && !a) throw new Error("Senan fannst ekki á stöðinni");
+  const fyrri = senur.filter((s) => s.id !== sena && s.triggers?.some(virk));
+  for (const s of [a, ...fyrri]) if (s && (s.type !== "userScene" || s.commands?.length)) throw new Error(`Senunni „${senuheiti(s).nafn}“ er aðeins hægt að breyta í IKEA-appinu`);
+  const skrifa = async (id, breyta) => {
+    const s = await client.scenes.get({ id }), triggers = breyta(s.triggers ?? []);
+    if (haett()) throw new Error("Stöðin svaraði of seint");
+    if (triggers) await client.scenes.update({ id, info: s.info, type: s.type, actions: s.actions, triggers });
+  };
   // Nýja senan fyrst: bregðist seinna skrefið gerir takkinn of mikið en ekki ekkert, og annað val lagar það.
-  if (a && !a.triggers?.some((g) => !g.disabled && kveikja(g, takki, mynstur))) {
-    await vista(a, [...an(a), { type: "controller", disabled: false, trigger: { days: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], controllerType: "shortcutController", clickPattern: mynstur, buttonIndex: 0, deviceId: takki } }]);
-  }
-  for (const s of fyrri) await vista(s, an(s));
+  if (a) await skrifa(a.id, (l) => {
+    if (l.some(virk)) return null;
+    if (l.some((g) => kveikja(g, takki, mynstur))) return l.map((g) => (kveikja(g, takki, mynstur) ? { ...g, disabled: false } : g));
+    return [...l, { type: "controller", disabled: false, trigger: { days: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"], controllerType: "shortcutController", clickPattern: mynstur, buttonIndex: 0, deviceId: takki } }];
+  });
+  for (const s of fyrri) await skrifa(s.id, (l) => (l.some(virk) ? l.filter((g) => !virk(g)) : null));
   // Stöðin er augnablik að taka við breytingunni.
   for (let i = 0; i < 12; i++) {
-    const nu = (await client.scenes.list()).filter((s) => s.triggers?.some((g) => !g.disabled && kveikja(g, takki, mynstur))).map((s) => s.id);
-    if (nu.join() === (sena || "")) return;
+    if ((await client.scenes.list()).filter((s) => s.triggers?.some(virk)).map((s) => s.id).join() === (sena || "")) return;
     await bida(250);
   }
   throw new Error("Stöðin tók ekki við breytingunni. Reyndu aftur.");
+}
+
+// Eitt val í einu. Það næsta byrjar ekki fyrr en skrifum þess fyrra er lokið, líka þó síminn sé hættur að bíða.
+export function bidrod(framkvaema, ms = 9000, mest = 30_000) {
+  let rod = Promise.resolve();
+  return (v) => {
+    let haett = false;
+    const p = rod.then(() => { if (haett) throw new Error("Stöðin svaraði of seint"); return framkvaema(v, () => haett); });
+    rod = innanTima(p, mest).catch(() => {});
+    return innanTima(p, ms).catch((e) => { haett = true; throw e; });
+  };
 }
 
 // Finnur stöðina aftur sjálft ef hún fær nýja IP-tölu eða dettur út.
@@ -150,13 +168,13 @@ export function ikeaKerfi(still) {
     tengt: () => Boolean(still.lesa("DIRIGERA_TOKEN")),
     listi: () => med(ljosalisti),
     senur: () => senur,
-    veljaTakka: async (v) => innanTima(veljaTakka(await tengjast(), v), 9000),
+    veljaTakka: bidrod(async (v, haett) => veljaTakka(await tengjast(), v, haett)),
     raesaSenu: async (id) => innanTima((await tengjast()).scenes.trigger({ id }), 7000),
     // Bilun hér slítur ekki sambandinu sem ljósin nota.
     taeki: async () => {
       const c = await tengjast();
-      const [d, s] = await innanTima(Promise.all([c.devices.list(), c.scenes.list().catch(() => [])]), 7000);
-      senur = s.filter((x) => x.type === "userScene").map((x) => ({ id: x.id, nafn: x.info?.name?.trim() || "Nafnlaus sena" }));
+      const [d, s] = await innanTima(Promise.all([c.devices.list(), c.scenes.list()]), 7000); // bregðist annað heldur brúin síðasta lista
+      senur = s.filter((x) => x.type === "userScene").map(senuheiti);
       return taekiUrStod(d, s);
     },
     // Villa í einni peru (t.d. án litar) slítur ekki sambandinu við stöðina.

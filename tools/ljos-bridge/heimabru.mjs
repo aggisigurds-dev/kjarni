@@ -53,14 +53,16 @@ export function afgreidsla(kerfi, nuna = Date.now, hamark = 8000, skra = null) {
   const taekjalisti = async () => {
     const sott = kerfi.filter((k) => k.taeki).map((k) => {
       if (!k.tengt()) return void tk.delete(k.forskeyti);
-      const g = tk.get(k.forskeyti) ?? { t: -Infinity, v: null, p: null };
+      const g = tk.get(k.forskeyti) ?? { t: -Infinity, v: null, p: null, kyn: 0 };
       tk.set(k.forskeyti, g);
       if (!g.p && nuna() - g.t >= 60_000) {
         g.t = nuna();
-        g.p = innanTima(k.taeki(), hamark).then((v) => { g.v = v; g.ferskt = false; }, (e) => {
+        const kyn = g.kyn; // lestur sem byrjaði fyrir breytingu á takka er úreltur
+        const p = innanTima(k.taeki(), hamark).then((v) => { if (g.kyn === kyn) { g.v = v; g.ferskt = false; } }, (e) => {
           console.error(`${k.heiti}, búnaður: ${e?.message ?? e}`);
           g.v = g.v?.map((x) => ({ ...x, naest: undefined })) ?? null; // rafhlaðan stendur, sambandið er óvíst
-        }).finally(() => { g.p = null; });
+        }).finally(() => { if (g.p === p) g.p = null; });
+        g.p = p;
       }
       return g.v && !g.ferskt ? undefined : g.p;
     });
@@ -120,7 +122,7 @@ export function afgreidsla(kerfi, nuna = Date.now, hamark = 8000, skra = null) {
       } finally {
         geymt = null;
         const g = tk.get(k.forskeyti);
-        if (g && m.teg === "velja-takka") { g.t = -Infinity; g.ferskt = true; }
+        if (g && m.teg === "velja-takka") { g.t = -Infinity; g.p = null; g.kyn++; g.ferskt = true; }
       }
       return { teg: "svar", id: m.id, nu: nuna(), ok: true };
     }

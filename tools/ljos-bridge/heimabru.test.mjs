@@ -10,7 +10,7 @@ import { herbergiLykill, herbergjalisti } from "../../apps/slokkvitaeki/app/ljos
 import { bunadarskra } from "./bunadarskra.mjs";
 import { afgreidsla, gildBreyting } from "./heimabru.mjs";
 import { hueKerfi } from "./hue.mjs";
-import { taekiUrStod, veljaTakka } from "./ikea.mjs";
+import { bidrod, taekiUrStod, veljaTakka } from "./ikea.mjs";
 import { hexToHs, hsToHex, stillingar } from "./sameiginlegt.mjs";
 
 const nyrLykill = () => iTexta(crypto.getRandomValues(new Uint8Array(32)));
@@ -289,7 +289,7 @@ const senustod = () => {
   const kall = [], a = { bilar: false };
   return { senur, kall, a, client: {
     devices: { list: async () => [{ id: "S_1", type: "controller", deviceType: "shortcutController" }, { id: "F", type: "controller", deviceType: "lightController" }] },
-    scenes: { list: async () => structuredClone(senur), update: async (s) => { kall.push(s.id); if (a.bilar) throw new Error("500"); Object.assign(senur.find((x) => x.id === s.id), structuredClone(s)); } },
+    scenes: { list: async () => structuredClone(senur), get: async ({ id }) => structuredClone(senur.find((x) => x.id === id)), update: async (s) => { kall.push(s.id); if (a.bilar) throw new Error("500"); Object.assign(senur.find((x) => x.id === s.id), structuredClone(s)); } },
   } };
 };
 const kveikjur = (senur) => senur.map((s) => s.triggers.filter((g) => g.type === "controller").map((g) => `${g.trigger.deviceId} ${g.trigger.clickPattern}`).join());
@@ -307,6 +307,17 @@ test("flýtitakki: ný sena tekur við af þeirri gömlu, annað í senunum er �
   await veljaTakka(client, { takki, mynstur: "singlePress", sena: "" });
   assert.deepEqual(kveikjur(senur), ["", "S_1 doublePress", "", ""]);
   for (const v of [{ takki: "F", mynstur: "singlePress", sena: "A" }, { takki, mynstur: "toString", sena: "A" }, { takki, mynstur: "longPress", sena: "V" }, { takki, mynstur: "longPress", sena: "x" }, { takki, mynstur: "longPress", sena: "C" }]) await assert.rejects(veljaTakka(client, v));
+  // Óvirk kveikja stendur þar til senan er valin, og heldur þá dagavalinu sínu.
+  senur[0].triggers.push({ id: "9", type: "controller", disabled: true, trigger: { deviceId: takki, clickPattern: "longPress", days: ["Sat"] } });
+  await veljaTakka(client, { takki, mynstur: "longPress", sena: "B" });
+  assert.equal(senur[0].triggers.at(-1).disabled, true);
+  await veljaTakka(client, { takki, mynstur: "longPress", sena: "A" });
+  assert.deepEqual([senur[0].triggers.at(-1).disabled, senur[0].triggers.at(-1).trigger.days], [false, ["Sat"]]);
+  await veljaTakka(client, { takki, mynstur: "longPress", sena: "" });
+  // Takki sem ræsir tvær senur: báðar sjást, og val á annarri lagar það.
+  senur[3].triggers.push({ type: "controller", trigger: { deviceId: takki, clickPattern: "longPress" } });
+  await assert.rejects(veljaTakka(client, { takki, mynstur: "longPress", sena: "A" }), /„Vekjari“ er aðeins/);
+  senur[3].triggers = [];
   a.bilar = true;
   await assert.rejects(veljaTakka(client, { takki, mynstur: "longPress", sena: "A" }), /500/);
   assert.deepEqual(kveikjur(senur), ["", "S_1 doublePress", "", ""]);
@@ -326,4 +337,45 @@ test("brúin: takkaval og senur fara um sömu vörn og ljósin", async () => {
   for (const x of [{ teg: "sena", sena: "" }, { teg: "sena", sena: "h:A" }, { teg: "sena", sena: "i:../x" }, { teg: "velja-takka", takki: "i:S_1", mynstur: 1, sena: "" }, { teg: "velja-takka", mynstur: "longPress", sena: "" }, { teg: "sena", sena: "i:A", nu: t - 61_000 }, { teg: "sena", sena: "i:A", id: "m1" }]) assert.equal((await m(x)).ok, false, JSON.stringify(x));
   assert.match((await m({ teg: "velja-takka", takki: "i:S_1", mynstur: "longPress", sena: "i:B" })).villa, /fannst ekki/);
   assert.equal(gert.length, 3);
+});
+
+test("flýtitakki: tvö völ í einu skrifa ekki hvort yfir annað", async () => {
+  const { senur, client } = senustod(), takki = "S_1", hratt = client.scenes.update;
+  client.scenes.update = async (s) => { await new Promise((r) => setTimeout(r, 40)); return hratt(s); };
+  const velja = bidrod((v, haett) => veljaTakka(client, v, haett));
+  const fyrra = velja({ takki, mynstur: "singlePress", sena: "B" });
+  await new Promise((r) => setTimeout(r, 15));
+  await Promise.all([fyrra, velja({ takki, mynstur: "longPress", sena: "A" })]);
+  assert.deepEqual(kveikjur(senur), ["S_1 longPress", "S_1 doublePress,S_1 singlePress", "", ""]);
+});
+
+test("flýtitakki: hæg stöð, síminn hættir að bíða og velur aftur", async () => {
+  const { senur, client, kall } = senustod(), takki = "S_1", hratt = client.scenes.update;
+  let haegt = 150;
+  client.scenes.update = async (s) => { const ms = haegt; haegt = 0; await new Promise((r) => setTimeout(r, ms)); return hratt(s); };
+  const velja = bidrod((v, haett) => veljaTakka(client, v, haett), 100);
+  await assert.rejects(velja({ takki, mynstur: "singlePress", sena: "B" }), /svarar ekki/);
+  const seinna = velja({ takki, mynstur: "singlePress", sena: "" });
+  await new Promise((r) => setTimeout(r, 70)); // fyrra skrifið er nú komið í gegn
+  senur[0].actions = [{ deviceId: "L1", attributes: { lightLevel: 77 } }]; // breytt í IKEA-appinu á meðan
+  await seinna;
+  assert.deepEqual(kveikjur(senur), ["", "S_1 doublePress", "", ""]);
+  assert.equal(senur[0].actions[0].attributes.lightLevel, 77);
+  assert.deepEqual(kall, ["B", "A", "B"], "hætt var við seinna skrifið í fyrra valinu");
+});
+
+test("takkaval sýnir allar senur sem gilda, og lestur frá því fyrir breytingu er hunsaður", async () => {
+  const { senur } = senustod(), S = { id: "S_1", type: "controller", deviceType: "shortcutController", attributes: {} };
+  senur[3].triggers.push({ type: "controller", trigger: { deviceId: "S_1", clickPattern: "singlePress" } });
+  assert.deepEqual(taekiUrStod([S], senur)[0].takkar.map((x) => x.senur.map((s) => s.nafn).join("+")), ["Kvöld+Vekjari", "Bjart", ""]);
+  let t = 1_000_000, leysa, val = "gamalt", n = 0;
+  const i = gervi("IKEA", "i:", { taeki: () => { const v = [{ id: "S_1", nafn: val, tegund: "fjarstyring" }]; return ++n === 2 ? new Promise((ok) => { leysa = () => ok(v); }) : Promise.resolve(v); }, veljaTakka: async () => { val = "nytt"; } });
+  const sv = afgreidsla([i], () => t, 500), lesa = () => sv({ teg: "lesa", id: "0" });
+  await lesa(); t += 61_000; await lesa(); // annar lesturinn hangir
+  await sv({ teg: "velja-takka", id: "v", nu: t, takki: "i:S_1", mynstur: "longPress", sena: "" });
+  const nu = lesa();
+  leysa();
+  assert.equal((await nu).taeki[0].nafn, "nytt");
+  t += 1000;
+  assert.equal((await lesa()).taeki[0].nafn, "nytt");
 });
