@@ -2,6 +2,7 @@
 
 import { useId, useState } from "react";
 import { athygli, flokka, KERFI, LENGD, sameina, TEGUNDIR, upptalning, type Lina, type Skrad, type Taeki, type Tegund } from "./bunadur";
+import { herbergisheiti } from "./herbergi";
 import s from "./ljos.module.css";
 
 const LINA = "1px solid #2E323D";
@@ -9,10 +10,12 @@ const TAKKI = { minHeight: 48, padding: "0 18px", borderRadius: 24, border: LINA
 const ADAL = { ...TAKKI, background: "#F5B544", border: "1px solid #F5B544", color: "#101217" } as const;
 const REITUR = { width: "100%", boxSizing: "border-box", minHeight: 48, borderRadius: 12, border: LINA, background: "#101217", color: "#F2F2EE", padding: "0 12px", fontSize: 16, fontFamily: "inherit" } as const;
 const MERKI = { display: "flex", flexDirection: "column", gap: 6, fontSize: 14, color: "#A3A8B4", minWidth: 0 } as const;
-type Vista = (x: Omit<Skrad, "id"> & { id?: string }) => Promise<void>;
+type Vista = (x: Skrad & { nytt?: boolean }) => Promise<void>;
 
 /** Nýtt tæki, breyting á handskráðu tæki, eða viðbót við tæki sem stöðin þekkir (nafn og tegund koma þá þaðan). */
-function Skraning({ lina, herbergi, vista, loka }: { lina?: Lina; herbergi: string[]; vista: Vista; loka: () => void }) {
+function Skraning({ lina: opnud, herbergi, vista, loka }: { lina?: Lina; herbergi: string[]; vista: Vista; loka: () => void }) {
+  // Formið heldur sig við tækið eins og það var þegar opnað var, þó listinn uppfærist á meðan.
+  const [{ lina, id }] = useState(() => ({ lina: opnud, id: opnud?.id ?? `m:${crypto.randomUUID()}` }));
   const stod = lina?.fraStod;
   const [g, setG] = useState({
     nafn: lina?.nafn ?? "", tegund: lina?.tegund ?? ("fjarstyring" as Tegund), kerfi: lina?.kerfi ?? "IKEA",
@@ -29,7 +32,7 @@ function Skraning({ lina, herbergi, vista, loka }: { lina?: Lina; herbergi: stri
       setVilla("");
       // Aðeins það sem er annað en stöðin segir er geymt, svo breyting í IKEA-appinu skili sér áfram.
       const annad = (k: "herbergi" | "rafhlodugerd") => (g[k].trim() === (stod?.[k] ?? "").trim() ? "" : g[k]);
-      try { await vista({ ...g, herbergi: annad("herbergi"), rafhlodugerd: annad("rafhlodugerd"), id: lina?.id }); loka(); } catch (x) { setVilla(x instanceof Error ? x.message : "Náði ekki að vista"); setVistar(false); }
+      try { await vista({ ...g, herbergi: annad("herbergi"), rafhlodugerd: annad("rafhlodugerd"), id, nytt: !lina }); loka(); } catch (x) { setVilla(x instanceof Error ? x.message : "Náði ekki að vista"); setVistar(false); }
     }}>
       {!stod && (
         <>
@@ -61,7 +64,7 @@ function Skraning({ lina, herbergi, vista, loka }: { lina?: Lina; herbergi: stri
   );
 }
 
-function Rod({ l, herbergi, vista, eyda }: { l: Lina; herbergi: string[]; vista?: Vista; eyda: (id: string) => Promise<void> }) {
+function Rod({ l, herbergi, vista, eyda }: { l: Lina; herbergi: string[]; vista: Vista; eyda: (id: string) => Promise<void> }) {
   const [opid, setOpid] = useState(false);
   const [breytir, setBreytir] = useState(false);
   const [villa, setVilla] = useState("");
@@ -69,7 +72,8 @@ function Rod({ l, herbergi, vista, eyda }: { l: Lina; herbergi: string[]; vista?
   const upplysingar = [
     ["Gerð", [l.kerfi, l.gerd].filter(Boolean).join(" ")],
     ["Rafhlaða", l.rafhlodugerd],
-    ["Stýrir", l.stjornar && (upptalning(l.stjornar) || "Engu, hún er ekki tengd við neitt ljós")],
+    ["Stýrir", l.stjornar && (upptalning(l.stjornar) || (l.senur ? "" : "Engu, hún er ekki tengd við neitt ljós"))],
+    ["Ræsir", l.senur?.join("\n")],
     ["Athugasemd", l.athugasemd],
   ].filter(([, v]) => v);
   // Viðbót við tæki sem stöðin þekkir er hægt að hreinsa með því að tæma reitina. Annað má taka af skrá.
@@ -80,23 +84,22 @@ function Rod({ l, herbergi, vista, eyda }: { l: Lina; herbergi: string[]; vista?
         style={{ display: "flex", alignItems: "center", gap: 12, width: "100%", minHeight: 56, padding: "8px 16px", border: 0, background: "transparent", color: "#F2F2EE", textAlign: "left", font: "inherit", cursor: "pointer" }}>
         <span style={{ flex: 1, minWidth: 0 }}>
           <span style={{ display: "block", fontSize: 16, fontWeight: 700, overflowWrap: "anywhere" }}>{l.nafn}</span>
-          <span style={{ display: "block", fontSize: 14, color: adGera ? "#F5B544" : "#A3A8B4" }}>{adGera || [l.herbergi, l.gerd ?? l.kerfi].filter(Boolean).join(", ")}</span>
+          <span style={{ display: "block", fontSize: 14, color: adGera ? "#F5B544" : "#A3A8B4" }}>{adGera || [l.herbergi && herbergisheiti(l.herbergi), l.gerd ?? l.kerfi].filter(Boolean).join(", ")}</span>
         </span>
         {l.rafhlada !== undefined && <span aria-label={`Rafhlaða ${l.rafhlada} prósent`} style={{ fontSize: 14, fontWeight: 700, color: l.rafhlada <= 10 ? "#F5B544" : "#A3A8B4", whiteSpace: "nowrap" }}>{l.rafhlada}%</span>}
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#A3A8B4" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true" style={{ flexShrink: 0, transform: opid ? "rotate(180deg)" : undefined }}><path d="M5 9l7 7 7-7" /></svg>
       </button>
       {opid && (
         <div style={{ padding: "4px 16px 16px", display: "flex", flexDirection: "column", gap: 12 }}>
-          {breytir && vista ? <Skraning lina={l} herbergi={herbergi} vista={vista} loka={() => setBreytir(false)} /> : (
+          {breytir ? <Skraning lina={l} herbergi={herbergi} vista={vista} loka={() => setBreytir(false)} /> : (
             <>
               <dl style={{ margin: 0, display: "grid", gridTemplateColumns: "auto minmax(0,1fr)", gap: "6px 14px", fontSize: 14, lineHeight: 1.45 }}>
-                {[...(adGera && l.herbergi ? [["Herbergi", l.herbergi]] : []), ...upplysingar].map(([k, v]) => (
-                  <div key={k as string} style={{ display: "contents" }}><dt style={{ color: "#A3A8B4" }}>{k}</dt><dd style={{ margin: 0, overflowWrap: "anywhere" }}>{v}</dd></div>
+                {[...(adGera && l.herbergi ? [["Herbergi", herbergisheiti(l.herbergi)]] : []), ...upplysingar].map(([k, v]) => (
+                  <div key={k as string} style={{ display: "contents" }}><dt style={{ color: "#A3A8B4" }}>{k}</dt><dd style={{ margin: 0, overflowWrap: "anywhere", whiteSpace: "pre-line" }}>{v}</dd></div>
                 ))}
               </dl>
               {villa && <p role="alert" style={{ margin: 0, color: "#FF8A8A", fontSize: 14 }}>{villa}</p>}
-              {vista && (
-                <div style={{ display: "flex", gap: 8 }}>
+              <div style={{ display: "flex", gap: 8 }}>
                   {l.sest && <button style={{ ...TAKKI, flex: 1 }} onClick={() => setBreytir(true)}>{l.handskrad || l.athugasemd ? "Breyta" : "Bæta við upplýsingum"}</button>}
                   {maEyda && (
                     <button style={{ ...TAKKI, color: "#FF8A8A" }} onClick={async () => {
@@ -105,8 +108,7 @@ function Rod({ l, herbergi, vista, eyda }: { l: Lina; herbergi: string[]; vista?
                       try { await eyda(l.id); } catch (x) { setVilla(x instanceof Error ? x.message : "Náði ekki að eyða"); }
                     }}>Taka af skrá</button>
                   )}
-                </div>
-              )}
+              </div>
             </>
           )}
         </div>
@@ -116,25 +118,24 @@ function Rod({ l, herbergi, vista, eyda }: { l: Lina; herbergi: string[]; vista?
 }
 
 /** Flipinn Búnaður: það sem stöðvarnar þekkja og það sem er handskráð, í einum þéttum lista. */
-export function Bunadarflipi({ taeki, skrad, herbergiLjosa, vista, eyda }: { taeki: Taeki[]; skrad: Skrad[] | null; herbergiLjosa: (string | undefined)[]; vista: Vista; eyda: (id: string) => Promise<void> }) {
+export function Bunadarflipi({ taeki, skrad, olaesileg, herbergiLjosa, vista, eyda }: { taeki: Taeki[]; skrad: Skrad[]; olaesileg: boolean; herbergiLjosa: (string | undefined)[]; vista: Vista; eyda: (id: string) => Promise<void> }) {
   const [nytt, setNytt] = useState(false);
-  const linur = sameina(taeki, skrad ?? []);
+  const linur = sameina(taeki, skrad);
   const herbergi = [...new Set([...herbergiLjosa, ...linur.map((l) => l.herbergi)].map((h) => h?.trim()).filter((h): h is string => Boolean(h)))].sort((a, b) => a.localeCompare(b, "is"));
   return (
     <section aria-label="Búnaður" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-      {skrad === null ? (
-        <p role="alert" style={{ margin: 0, color: "#FF8A8A", fontSize: 14 }}>Búnaðarskráin í heimatölvunni er ólæsileg. Hér sést aðeins það sem stöðvarnar þekkja.</p>
-      ) : nytt ? (
+      {olaesileg && <p role="alert" style={{ margin: 0, color: "#FF8A8A", fontSize: 14 }}>Búnaðarskráin í heimatölvunni er ólæsileg, svo ekkert vistast fyrr en hún er löguð.</p>}
+      {nytt ? (
         <div className={s.mjott} style={{ padding: 16, borderRadius: 20, background: "#1A1D24", border: LINA }}><Skraning herbergi={herbergi} vista={vista} loka={() => setNytt(false)} /></div>
       ) : (
-        <button className={s.mjott} style={ADAL} onClick={() => setNytt(true)}>Skrá nýtt tæki</button>
+        <button className={s.mjott} style={TAKKI} onClick={() => setNytt(true)}>Skrá nýtt tæki</button>
       )}
       <div className={s.flokkar}>
       {flokka(linur).map((f) => (
         <div key={f.tegund}>
           <h2 style={{ margin: "0 0 8px", fontSize: 16, fontWeight: 700 }}>{TEGUNDIR[f.tegund][1]} <span style={{ color: "#A3A8B4", fontWeight: 400 }}>{f.linur.length}</span></h2>
           <ul style={{ listStyle: "none", margin: 0, padding: 0, borderRadius: 20, background: "#1A1D24", border: LINA, borderTop: 0, overflow: "hidden" }}>
-            {f.linur.map((l) => <Rod key={l.id} l={l} herbergi={herbergi} vista={skrad ? vista : undefined} eyda={eyda} />)}
+            {f.linur.map((l) => <Rod key={l.id} l={l} herbergi={herbergi} vista={vista} eyda={eyda} />)}
           </ul>
         </div>
       ))}

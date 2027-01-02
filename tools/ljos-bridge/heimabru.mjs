@@ -65,12 +65,15 @@ export function afgreidsla(kerfi, nuna = Date.now, hamark = 8000, skra = null) {
       return g.v ? undefined : g.p;
     });
     await innanTima(Promise.all(sott), Math.min(hamark, 1500)).catch(() => {});
-    return kerfi.flatMap((k) => (tk.get(k.forskeyti)?.v ?? []).map((x) => ({ ...x, id: k.forskeyti + x.id, kerfi: k.heiti })));
+    return {
+      taeki: kerfi.flatMap((k) => (tk.get(k.forskeyti)?.v ?? []).map((x) => ({ ...x, id: k.forskeyti + x.id, kerfi: k.heiti }))),
+      olesid: kerfi.filter((k) => tk.has(k.forskeyti) && !tk.get(k.forskeyti).v).map((k) => k.heiti), // ekki það sama og „engin tæki“
+    };
   };
   const skrad = () => { try { return skra.listi(); } catch (e) { console.error(`búnaðarskrá: ${e?.message ?? e}`); return null; } };
   // Margir símar í einu deila sama svari í tæpa sekúndu, svo stöðvarnar fái ekki of margar fyrirspurnir.
   const stada = () => {
-    if (!geymt || nuna() - geymt.t > 900) geymt = { t: nuna(), p: Promise.all([saekja(), taekjalisti()]).then(([s, taeki]) => ({ ...s, taeki })) };
+    if (!geymt || nuna() - geymt.t > 900) geymt = { t: nuna(), p: Promise.all([saekja(), taekjalisti()]).then(([s, b]) => ({ ...s, ...b })) };
     return geymt.p;
   };
   return async function svara(m) {

@@ -1,11 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Ljos } from "../api/ljos/route";
 import { athygli, sameina, type Skrad, type Taeki } from "./bunadur";
 import { Bunadarflipi } from "./Bunadarflipi";
 import { Heimatenging, type Svar } from "./heimatenging";
-import { erLykill, hreinnKodi, type Kerfi } from "./ras";
+import { herbergiLykill } from "./herbergi";
+import { erLykill, hreinnKodi, type Breyting, type Kerfi } from "./ras";
+import { Stjornbord } from "./Stjornbord";
 import { Kerfalisti, TengjaAnnad, TengjaThennanSima } from "./Tengjast";
 import s from "./ljos.module.css";
 
@@ -18,6 +20,8 @@ const SENUR = [
   { key: "hvitt", label: "Hvítt", swatch: "#FBFBFF", on: true, bri: 80, white: "neutral" as const },
   { key: "slokkt", label: "Slökkt", swatch: "#2E323D", on: false },
 ] as const;
+
+const senubreyting = (x: (typeof SENUR)[number]): Breyting => (x.on ? { on: true, bri: x.bri, ...("white" in x ? { white: x.white } : { color: x.color }) } : { on: false });
 
 const LITIR = ["#FF5A5A", "#FF9A3C", "#FFD84A", "#7CE07C", "#3FD6C8", "#5CC8FF", "#4C7DFF", "#B07CFF", "#FF6FC8", "#FFC27A"];
 
@@ -48,17 +52,9 @@ const NAFN: Record<string, string> = {
   hol: "Sjónvarpshol", bad: "Bað", anddyri: "Anddyri", eldhus: "Eldhús", svalir: "Svalir",
 };
 
-// Herbergisnöfn úr IKEA-appinu → herbergi á teikningunni (ágiskun; hægt að færa hvert ljós).
-function herbergiLykill(nafn?: string): string | undefined {
-  const n = (nafn ?? "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ð/g, "d").replace(/þ/g, "th").replace(/æ/g, "ae");
-  if (!n || n.includes("allt husid")) return undefined;
-  const tbl: [string, string][] = [
-    ["eldhus", "eldhus"], ["anddyri", "anddyri"], ["bad", "bad"], ["living", "living"], ["stofa", "living"],
-    ["dining", "dining"], ["svefn", "hjon"], ["hjon", "hjon"], ["iris", "barn1"], ["birta", "barn1"],
-    ["barn", "barn2"], ["thvott", "thvottur"], ["sjonvarp", "hol"], ["hol", "hol"], ["svalir", "svalir"],
-  ];
-  return tbl.find(([k]) => n.includes(k))?.[1];
-}
+// Stjórnborðið þarf breidd fyrir þrjá dálka. Annars, og í símum, er síðan ein heild sem skrunast.
+const BREITT = "(min-width: 1360px) and (min-height: 560px)";
+const fylgjast = (f: () => void) => { const m = matchMedia(BREITT); m.addEventListener("change", f); return () => m.removeEventListener("change", f); };
 
 export default function LjosClient() {
   const [ljos, setLjos] = useState<Ljos[]>([]);
@@ -76,7 +72,8 @@ export default function LjosClient() {
   const [synaQr, setSynaQr] = useState(false);
   const [flipi, setFlipi] = useState<"ljos" | "bunadur">("ljos");
   const [taeki, setTaeki] = useState<Taeki[]>(); // vantar þar til brúin sendir listann
-  const [skrad, setSkrad] = useState<Skrad[] | null>([]);
+  const [skrad, setSkrad] = useState<Skrad[]>([]);
+  const [olaesileg, setOlaesileg] = useState(false); // búnaðarskráin í heimatölvunni
   const skradBreytt = useRef(0);
   const heima = useRef<Heimatenging | null>(null);
   const sidastBreytt = useRef(0);
@@ -105,7 +102,7 @@ export default function LjosClient() {
   }
 
   async function breytaSkra(f: (h: Heimatenging) => Promise<Svar>) {
-    if (!heima.current) throw new Error("Síminn er ótengdur");
+    if (!heima.current) throw new Error("Tækið er ótengt");
     const s = await f(heima.current);
     skradBreytt.current = Date.now();
     if (s.skrad) setSkrad(s.skrad);
@@ -119,8 +116,10 @@ export default function LjosClient() {
         const s = await h.lesa();
         if (heima.current !== h) return;
         setKerfi(s.kerfi ?? []);
-        setTaeki(s.taeki);
-        if (s.skrad !== undefined && byrjun > skradBreytt.current) setSkrad(s.skrad);
+        // Kerfi sem brúin hefur ekki náð að lesa enn heldur því sem síðast sást, svo opið form hverfi ekki.
+        if (s.taeki) setTaeki((fyrri) => [...s.taeki!, ...(fyrri ?? []).filter((x) => s.olesid?.includes(x.kerfi))]);
+        setOlaesileg(s.skrad === null);
+        if (s.skrad && byrjun > skradBreytt.current) setSkrad(s.skrad);
         setDemo(false);
         if (Date.now() > villaTil.current) setVilla("");
         // Staða sem var lesin áður en síðasta skipun kláraðist er gömul og má ekki snúa takkanum til baka.
@@ -262,55 +261,13 @@ export default function LjosClient() {
 
   const kveikt = ljos.filter((l) => l.on && l.reachable).length;
   const nåanleg = ljos.filter((l) => l.reachable).map((l) => l.id);
+  const breitt = useSyncExternalStore(fylgjast, () => matchMedia(BREITT).matches, () => false);
   const synaBunad = Boolean(lykill && taeki && flipi === "bunadur");
-  const tharfAthygli = sameina(taeki ?? [], skrad ?? []).filter((l) => athygli(l)).length;
+  const tharfAthygli = sameina(taeki ?? [], skrad).filter((l) => athygli(l)).length;
   const synd = val ? ljos.filter((l) => rymiLjoss(l.id) === val) : ljos;
 
-  return (
-    <main className={s.sida}>
-      <div className={s.rammi}>
-        <div className={s.toppur}>
-        <header className={s.haus}>
-          <div>
-            <p style={{ margin: 0, fontSize: 13, color: "#A3A8B4", fontWeight: 600, letterSpacing: ".04em" }}>LJÓS</p>
-            <h1 style={{ margin: "4px 0", fontSize: 30, fontWeight: 800 }}>Langamýri 22</h1>
-            <p style={{ margin: 0, fontSize: 14, color: "#A3A8B4" }}>{demo ? "Sýnishorn, síminn er ótengdur" : lykill && !ljos.length ? "Sæki stöðuna" : `${kveikt} af ${ljos.length} ljósum kveikt`}</p>
-          </div>
-          <button onClick={() => senda(nåanleg, { on: false })} aria-label="Slökkva á öllum ljósum"
-            style={{ width: 48, height: 48, borderRadius: 24, border: "1px solid #2E323D", background: "#1A1D24", color: "#F2F2EE", display: "grid", placeItems: "center", flexShrink: 0, cursor: "pointer" }}>
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M12 3v9M6.3 7a8 8 0 1 0 11.4 0" /></svg>
-          </button>
-        </header>
-        {lykill && kerfi.length > 0 && <div className={s.stada}><Kerfalisti kerfi={kerfi} paraHue={async () => { await heima.current?.paraHue(); await lesa(); }} /></div>}
-        {lykill && taeki && (
-          <div className={s.flipar} style={{ display: "flex", padding: 4, boxSizing: "border-box", gap: 4, borderRadius: 28, background: "#1A1D24", border: "1px solid #2E323D" }}>
-            {([["ljos", "Ljós"], ["bunadur", "Búnaður"]] as const).map(([k, t]) => (
-              <button key={k} aria-pressed={flipi === k} onClick={() => { setFlipi(k); setStadsetja(null); }}
-                style={{ flex: 1, minHeight: 48, borderRadius: 24, border: 0, background: flipi === k ? "#F2F2EE" : "transparent", color: flipi === k ? "#101217" : "#F2F2EE", fontSize: 16, fontWeight: 700, cursor: "pointer" }}>
-                {t}
-                {k === "bunadur" && tharfAthygli > 0 && <span aria-label={`, ${tharfAthygli} þurfa athygli`} style={{ display: "inline-block", marginLeft: 8, minWidth: 22, padding: "0 6px", boxSizing: "border-box", borderRadius: 11, background: "#F5B544", color: "#101217", fontSize: 14, lineHeight: "22px" }}>{tharfAthygli}</span>}
-              </button>
-            ))}
-          </div>
-        )}
-        </div>
-
-        {!lykill && <div className={s.mjott}><TengjaThennanSima key={einnotaKodi ?? "kodi"} aLykil={tengjast} einnotaKodi={einnotaKodi} haetta={haettaVidTengil} /></div>}
-        {villa && <p role="alert" style={{ margin: 0, color: "#FF8A8A", fontSize: 14 }}>{villa}</p>}
-
-        {synaBunad && <Bunadarflipi taeki={taeki!} skrad={skrad} herbergiLjosa={ljos.map((l) => l.room)} vista={(x) => breytaSkra((h) => h.skraTaeki(x))} eyda={(id) => breytaSkra((h) => h.eydaTaeki(id))} />}
-
-        {!lykill && !demo && (ljos.length > 0 || villa === "Rangt PIN") && (
-          <label className={s.mjott} style={{ fontSize: 13, color: "#A3A8B4", display: "flex", gap: 8, alignItems: "center" }}>
-            PIN
-            <input type="password" inputMode="numeric" value={pin} onBlur={lesa}
-              onChange={(e) => { setPin(e.target.value); try { sessionStorage.setItem("ljos-pin", e.target.value); } catch {} }}
-              style={{ flex: 1, minHeight: 44, borderRadius: 12, border: "1px solid #2E323D", background: "#1A1D24", color: "#F2F2EE", padding: "0 12px", fontSize: 16 }} />
-          </label>
-        )}
-
-        {!synaBunad && (<div className={s.tvisk}>
-        <div className={s.kort}>
+  const grunnmynd = (
+    <>
         <svg className={s.grunnmynd} viewBox="160 0 850 1170" role="group" aria-label="Grunnmynd af Langamýri 22" onClick={smellaKort} style={{ cursor: stadsetja ? "crosshair" : "default" }}>
           <image href="/ljos-grunnmynd.jpg" x={0} y={0} width={1080} height={1170} />
           {HERBERGI.map((h) => {
@@ -354,6 +311,68 @@ export default function LjosClient() {
             Ýttu á teikninguna þar sem „{ljos.find((l) => l.id === stadsetja)?.name}" er. <button onClick={() => setStadsetja(null)} style={{ marginLeft: 8, minHeight: 44, background: "transparent", border: 0, color: "#F2F2EE", textDecoration: "underline", cursor: "pointer" }}>Hætta við</button>
           </p>
         )}
+    </>
+  );
+  const bunadur = taeki && <Bunadarflipi taeki={taeki} skrad={skrad} olaesileg={olaesileg} herbergiLjosa={ljos.map((l) => l.room)} vista={(x) => breytaSkra((h) => h.skraTaeki(x))} eyda={(id) => breytaSkra((h) => h.eydaTaeki(id))} />;
+  const kerfastada = kerfi.length > 0 && <Kerfalisti kerfi={kerfi} paraHue={async () => { await heima.current?.paraHue(); await lesa(); }} />;
+  const tengingar = lykill && (synaQr ? <TengjaAnnad lykill={lykill} loka={() => setSynaQr(false)} /> : (
+    <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+      <button onClick={() => setSynaQr(true)} style={{ flex: "1 1 180px", minHeight: 48, borderRadius: 24, border: "1px solid #2E323D", background: "#1A1D24", color: "#F2F2EE", fontSize: 15, fontWeight: 700, cursor: "pointer" }}>Tengja annan síma</button>
+      <button onClick={aftengja} style={{ flex: "1 1 120px", minHeight: 48, borderRadius: 24, border: "1px solid #2E323D", background: "transparent", color: "#A3A8B4", fontSize: 15, cursor: "pointer" }}>Aftengja þetta tæki</button>
+    </div>
+  ));
+
+  if (breitt && lykill) return (
+    <Stjornbord ljos={ljos.map((l) => ({ ...l, canColor: Boolean(l.canColor), canWhite: true }))} stada={kerfastada} grunnmynd={grunnmynd} bunadur={bunadur} tengingar={tengingar} villa={villa}
+      senda={(ids, b) => void senda(ids, b)} senur={SENUR.map((x) => ({ key: x.key, label: x.label, swatch: x.swatch, breyting: senubreyting(x) }))} litir={LITIR} stadsetja={setStadsetja} />
+  );
+
+  return (
+    <main className={s.sida}>
+      <div className={s.rammi}>
+        <div className={s.toppur}>
+        <header className={s.haus}>
+          <div>
+            <p style={{ margin: 0, fontSize: 13, color: "#A3A8B4", fontWeight: 600, letterSpacing: ".04em" }}>LJÓS</p>
+            <h1 style={{ margin: "4px 0", fontSize: 30, fontWeight: 800 }}>Langamýri 22</h1>
+            <p style={{ margin: 0, fontSize: 14, color: "#A3A8B4" }}>{demo ? "Sýnishorn, tækið er ótengt" : lykill && !ljos.length ? "Sæki stöðuna" : `${kveikt} af ${ljos.length} ljósum kveikt`}</p>
+          </div>
+          <button onClick={() => senda(nåanleg, { on: false })} aria-label="Slökkva á öllum ljósum"
+            style={{ width: 48, height: 48, borderRadius: 24, border: "1px solid #2E323D", background: "#1A1D24", color: "#F2F2EE", display: "grid", placeItems: "center", flexShrink: 0, cursor: "pointer" }}>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true"><path d="M12 3v9M6.3 7a8 8 0 1 0 11.4 0" /></svg>
+          </button>
+        </header>
+        {lykill && kerfastada && <div className={s.stada}>{kerfastada}</div>}
+        {lykill && taeki && (
+          <div className={s.flipar} style={{ display: "flex", padding: 4, boxSizing: "border-box", gap: 4, borderRadius: 28, background: "#1A1D24", border: "1px solid #2E323D" }}>
+            {([["ljos", "Ljós"], ["bunadur", "Búnaður"]] as const).map(([k, t]) => (
+              <button key={k} aria-pressed={flipi === k} onClick={() => { setFlipi(k); setStadsetja(null); }}
+                style={{ flex: 1, minHeight: 48, borderRadius: 24, border: 0, background: flipi === k ? "#F2F2EE" : "transparent", color: flipi === k ? "#101217" : "#F2F2EE", fontSize: 16, fontWeight: 700, cursor: "pointer" }}>
+                {t}
+                {k === "bunadur" && tharfAthygli > 0 && <span aria-label={`, ${tharfAthygli} þurfa athygli`} style={{ display: "inline-block", marginLeft: 8, minWidth: 22, padding: "0 6px", boxSizing: "border-box", borderRadius: 11, background: "#F5B544", color: "#101217", fontSize: 14, lineHeight: "22px" }}>{tharfAthygli}</span>}
+              </button>
+            ))}
+          </div>
+        )}
+        </div>
+
+        {!lykill && <div className={s.mjott}><TengjaThennanSima key={einnotaKodi ?? "kodi"} aLykil={tengjast} einnotaKodi={einnotaKodi} haetta={haettaVidTengil} /></div>}
+        {villa && <p role="alert" style={{ margin: 0, color: "#FF8A8A", fontSize: 14 }}>{villa}</p>}
+
+        {synaBunad && bunadur}
+
+        {!lykill && !demo && (ljos.length > 0 || villa === "Rangt PIN") && (
+          <label className={s.mjott} style={{ fontSize: 13, color: "#A3A8B4", display: "flex", gap: 8, alignItems: "center" }}>
+            PIN
+            <input type="password" inputMode="numeric" value={pin} onBlur={lesa}
+              onChange={(e) => { setPin(e.target.value); try { sessionStorage.setItem("ljos-pin", e.target.value); } catch {} }}
+              style={{ flex: 1, minHeight: 44, borderRadius: 12, border: "1px solid #2E323D", background: "#1A1D24", color: "#F2F2EE", padding: "0 12px", fontSize: 16 }} />
+          </label>
+        )}
+
+        {!synaBunad && (<div className={s.tvisk}>
+        <div className={s.kort}>
+        {grunnmynd}
         {val && (
           <button onClick={() => setVal(null)} style={{ minHeight: 44, borderRadius: 22, border: "1px solid #2E323D", background: "#1A1D24", color: "#F2F2EE", cursor: "pointer", fontSize: 14, fontWeight: 700 }}>
             Sýna öll ljós (nú: {NAFN[val]})
@@ -364,7 +383,7 @@ export default function LjosClient() {
         <div className={s.stjorn}>
         <div className={s.senur}>
           {SENUR.map((s) => (
-            <button key={s.key} onClick={() => senda(nåanleg, s.on ? { on: true, bri: s.bri, ..."white" in s ? { white: s.white } : { color: s.color } } : { on: false })}
+            <button key={s.key} onClick={() => senda(nåanleg, senubreyting(s))}
               style={{ minHeight: 76, borderRadius: 18, border: "1px solid #262A33", background: "#1A1D24", color: "#F2F2EE", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 8, cursor: "pointer", fontSize: 12, fontWeight: 700 }}>
               <span style={{ width: 28, height: 28, borderRadius: 14, background: s.swatch }} />
               {s.label}
@@ -452,12 +471,7 @@ export default function LjosClient() {
         </div>
         </div>)}
 
-        {lykill && (synaQr ? <div className={s.mjott}><TengjaAnnad lykill={lykill} loka={() => setSynaQr(false)} /></div> : (
-          <div className={s.mjott} style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <button onClick={() => setSynaQr(true)} style={{ flex: "1 1 180px", minHeight: 48, borderRadius: 24, border: "1px solid #2E323D", background: "#1A1D24", color: "#F2F2EE", fontSize: 15, fontWeight: 700, cursor: "pointer" }}>Tengja annan síma</button>
-            <button onClick={aftengja} style={{ flex: "1 1 120px", minHeight: 48, borderRadius: 24, border: "1px solid #2E323D", background: "transparent", color: "#A3A8B4", fontSize: 15, cursor: "pointer" }}>Aftengja þetta tæki</button>
-          </div>
-        ))}
+        {tengingar && <div className={s.mjott}>{tengingar}</div>}
 
         <p hidden={synaBunad} style={{ margin: 0, fontSize: 13, color: "#8C92A0" }}>
           Staðsetningar ljósa eru geymdar í þessum vafra. Heimatölvan stýrir ljósunum, svo það þarf að vera kveikt á henni.

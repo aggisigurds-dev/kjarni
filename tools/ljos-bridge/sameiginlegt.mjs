@@ -1,5 +1,5 @@
 // Litir, tímamörk og .env sem bæði ljósakerfin nota.
-import { readFileSync, renameSync, writeFileSync } from "node:fs";
+import { closeSync, copyFileSync, existsSync, fsyncSync, openSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 
 export const WHITE_K = { warm: 2700, neutral: 3300, cool: 4000 };
 export const hvitLitur = (k) => (k < 2900 ? "#FFC27A" : k < 3600 ? "#FFE2B8" : "#EEF3FF");
@@ -28,14 +28,16 @@ export function innanTima(p, ms) {
 
 // Smáskrár í heimatölvunni (.env og bunadur.json). Aðeins skrá sem er ekki til telst tóm (null). Önnur lestrarvilla
 // stöðvar skrifin, annars tapaðist það sem fyrir er.
-export function skraargeymsla(skra) {
+export function skraargeymsla(skra, { afrit = false } = {}) {
   // Windows læsir skránni augnablik ef annað ferli er að lesa hana.
   const reyna = (f) => { for (let i = 0; ; i++) try { return f(); } catch (e) { if (i > 8 || !["EPERM", "EBUSY", "EACCES"].includes(e.code)) throw e; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 30); } };
   return {
     lesa: () => reyna(() => { try { return readFileSync(skra, "utf8"); } catch (e) { if (e.code === "ENOENT") return null; throw e; } }),
     skrifa(texti) {
       const tmp = `${skra}.${process.pid}.tmp`;
-      reyna(() => writeFileSync(tmp, texti, { mode: 0o600 }));
+      // Gögnin komast alla leið á diskinn áður en skipt er um skrá, svo straumrof skilji ekki eftir tóma skrá.
+      reyna(() => { const f = openSync(tmp, "w", 0o600); try { writeFileSync(f, texti); fsyncSync(f); } finally { closeSync(f); } });
+      if (afrit && existsSync(skra)) reyna(() => copyFileSync(skra, `${skra}.bak`));
       reyna(() => renameSync(tmp, skra));
     },
   };

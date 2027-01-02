@@ -16,7 +16,7 @@ export const KERFI = ["IKEA", "Hue", "Luminus", "Annað"] as const;
 /** Tæki eins og stöðin lýsir því. Það sem stöðin veit ekki vantar. */
 export type Taeki = {
   id: string; nafn: string; tegund: Tegund; kerfi: string; gerd?: string; herbergi?: string;
-  rafhlada?: number; rafhlodugerd?: string; naest?: boolean; stjornar?: string[];
+  rafhlada?: number; rafhlodugerd?: string; naest?: boolean; stjornar?: string[]; senur?: string[];
 };
 /** Það sem er skráð í höndunum: heilt tæki (m:) eða viðbót við tæki sem stöðin þekkir (i: og h:). */
 export type Skrad = { id: string; nafn: string; tegund: Tegund; kerfi: string; herbergi: string; rafhlodugerd: string; athugasemd: string };

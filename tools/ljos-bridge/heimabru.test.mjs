@@ -178,6 +178,12 @@ test("IKEA: fjarstýringar, tveir hnappar verða ein og tengingunni er snúið v
     { id: "P1", nafn: "Kaffivél", tegund: "innstunga", gerd: "TRÅDFRI-innstunga", naest: true },
     { id: "X1", nafn: "Óþekkt", tegund: "annad", gerd: "Óþekkt", naest: true },
   ]);
+  const sena = (name, deviceId, clickPattern, x = {}) => ({ info: { name }, triggers: [{ type: "app" }, { type: "controller", trigger: { deviceId, clickPattern }, ...x }] });
+  const s = taekiUrStod([
+    { id: "S_1", type: "controller", relationId: "S", attributes: { customName: "Flýtihnappur" } },
+    { id: "S_2", type: "controller", relationId: "S", attributes: {} },
+  ], [sena("Kvöld", "S_2", "singlePress"), sena("Bjart", "S_1", "doublePress"), sena("Rólegt", "S_1", "singlePress"), sena("Slökkt á", "S_1", "longPress", { disabled: true }), { info: { name: "Án kveikju" } }]);
+  assert.deepEqual(s[0].senur, ["Takki 1, smellur: Rólegt", "Takki 1, tvísmellur: Bjart", "Takki 2, smellur: Kvöld"]);
   assert.equal(upptalning(["Loft", "Loft", "Lampi"]), "Loft (2), Lampi");
   assert.equal(upptalning(["a", "b", "c", "c"], 2), "a, b og 2 til viðbótar");
 });
@@ -190,6 +196,7 @@ test("búnaður: sóttur á mínútu fresti, tefur ekki ljósin og bilun fellir 
   assert.equal(s.ljos.length, 2);
   assert.deepEqual([s.taeki[0].id, s.taeki[0].kerfi, s.taeki.length], ["i:F1", "IKEA", 5]);
   assert.ok(!("skrad" in s), "brú án skrár nefnir hana ekki");
+  assert.deepEqual(s.olesid, ["Hue"], "kerfi sem svaraði ekki er ólesið, ekki tómt");
   for (let n = 0; n < 5; n++) { t += 5000; await lesa(); }
   assert.equal(kallad, 1);
   bilar = true; t += 60_000;
@@ -210,6 +217,11 @@ test("búnaðarskrá: skrá, breyta, eyða og viðbót við tæki frá stöðinn
   const a = s.skrad[0];
   assert.match(a.id, /^m:[\w-]{36}$/);
   assert.deepEqual(a, { id: a.id, nafn: "Lengja 1", tegund: "lengja", kerfi: "Luminus", herbergi: "Eldhús", rafhlodugerd: "", athugasemd: "" });
+  // Svar sem týndist og endurtekin vistun úr sama formi: eitt tæki, ekki tvö.
+  const ny = { ...tomt, id: "m:form-1", nytt: true, nafn: "Tvisvar", tegund: "pera" };
+  await m("skra-taeki", ny);
+  assert.equal((await m("skra-taeki", ny)).skrad.length, 2);
+  assert.ok(!("nytt" in (await m("eyda-taeki", ny.id)).skrad[0]));
   await m("skra-taeki", { ...a, nafn: "Lengja 2" });
   await m("skra-taeki", { ...tomt, id: "i:F1", nafn: "Aðalrofi", tegund: "fjarstyring", athugasemd: "Við sófann" });
   const l = await sv({ teg: "lesa", id: "l" });
@@ -233,7 +245,7 @@ test("búnaðarskrá: skrá, breyta, eyða og viðbót við tæki frá stöðinn
   assert.deepEqual((await m("skra-taeki", { ...tomt, id: "i:F1", nafn: "Aðalrofi", tegund: "fjarstyring" })).skrad.map((x) => x.id), [a.id], "tóm viðbót hverfur");
   assert.deepEqual((await m("eyda-taeki", a.id)).skrad, []);
   assert.equal((await m("eyda-taeki", a.id)).ok, true, "þegar farið");
-  assert.deepEqual(readdirSync(mappa), ["bunadur.json"]);
+  assert.deepEqual(readdirSync(mappa), ["bunadur.json", "bunadur.json.bak"]);
 });
 
 test("skemmd búnaðarskrá er aldrei skrifuð yfir og ljósin virka áfram", async () => {

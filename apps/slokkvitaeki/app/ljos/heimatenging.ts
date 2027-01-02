@@ -4,7 +4,7 @@ import { SUPABASE_KEY, SUPABASE_URL } from "../lib/supabase";
 import type { Skrad, Taeki } from "./bunadur";
 import { loka, lyklarUr, nyPorun, opna, opnaPorun, PORUN_RAS, sonnun, svarVidBeidni, type Breyting, type HeimaLjos, type Kerfi, type Lokad, type Lyklar, type Porun, type PorunarSvar } from "./ras";
 
-export type Svar = { teg: "svar"; id: string; nu: number; ok: boolean; villa?: string; mistokst?: string[]; ljos?: HeimaLjos[]; kerfi?: Kerfi[]; taeki?: Taeki[]; skrad?: Skrad[] | null };
+export type Svar = { teg: "svar"; id: string; nu: number; ok: boolean; villa?: string; mistokst?: string[]; ljos?: HeimaLjos[]; kerfi?: Kerfi[]; taeki?: Taeki[]; olesid?: string[]; skrad?: Skrad[] | null };
 const nyr = () => createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false, storageKey: "ljos-ras" } });
 
 export class Heimatenging {
@@ -52,7 +52,7 @@ export class Heimatenging {
   }
   lesa = () => this.spyrja({ teg: "lesa" }, 12_000);
   breyta = (ids: string[], breyting: Breyting) => this.spyrja({ teg: "breyta", ids, breyting }, 20_000);
-  skraTaeki = (taeki: Omit<Skrad, "id"> & { id?: string }) => this.spyrja({ teg: "skra-taeki", taeki }, 12_000);
+  skraTaeki = (taeki: Skrad & { nytt?: boolean }) => this.spyrja({ teg: "skra-taeki", taeki }, 12_000);
   eydaTaeki = (taeki: string) => this.spyrja({ teg: "eyda-taeki", taeki }, 12_000);
   paraHue = () => this.spyrja({ teg: "para-hue" }, 105_000);
   loka() { this.lokad = true; void this.c.removeAllChannels(); this.c.realtime.disconnect(); }

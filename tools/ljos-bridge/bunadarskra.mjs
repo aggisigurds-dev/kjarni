@@ -4,7 +4,7 @@ import { gildSkrad, HAMARK_SKRAD } from "../../apps/slokkvitaeki/app/ljos/bunadu
 import { skraargeymsla } from "./sameiginlegt.mjs";
 
 export function bunadarskra(slod) {
-  const g = skraargeymsla(slod);
+  const g = skraargeymsla(slod, { afrit: true });
   const listi = () => {
     const t = g.lesa();
     if (t === null) return [];
@@ -22,7 +22,8 @@ export function bunadarskra(slod) {
       if (/^[ih]:/.test(gildi.id) && !gildi.herbergi && !gildi.rafhlodugerd && !gildi.athugasemd) return this.eyda(gildi.id);
       const l = listi(), i = l.findIndex((y) => y.id === gildi.id);
       if (i >= 0) return { skrad: geyma(l.with(i, gildi)) };
-      if (gildi.id.startsWith("m:")) return { villa: "Tækið er ekki lengur á skrá" };
+      // Síminn gefur nýju tæki auðkenni, svo endurtekin vistun eftir týnt svar býr ekki til tvö eins.
+      if (gildi.id.startsWith("m:") && x.nytt !== true) return { villa: "Tækið er ekki lengur á skrá" };
       if (l.length >= HAMARK_SKRAD) return { villa: `Skráin er full, mest ${HAMARK_SKRAD} tæki` };
       return { skrad: geyma([...l, { ...gildi, id: gildi.id || `m:${crypto.randomUUID()}` }]) };
     },

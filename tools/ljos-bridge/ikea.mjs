@@ -56,7 +56,8 @@ const GERDIR = [
 
 // Allt á stöðinni nema ljósin. Tengingin er skráð á tækið sem er stýrt (remoteLinks) og er því snúið við hér.
 // Hnappar á sömu fjarstýringu koma sem tvö tæki með sama relationId og eru sameinaðir. lastSeen er ekki að marka.
-export function taekiUrStod(list) {
+const MYNSTUR = { singlePress: "smellur", doublePress: "tvísmellur", longPress: "haldið inni" };
+export function taekiUrStod(list, senur = []) {
   const nafn = (x) => (x.attributes?.customName ?? "").trim();
   const hopar = new Map();
   for (const x of list) {
@@ -68,6 +69,9 @@ export function taekiUrStod(list) {
     h.sort((a, b) => (a.id < b.id ? -1 : 1));
     const model = h[0].attributes?.model ?? "", [, gerd = model, rafhlodugerd] = GERDIR.find(([re]) => re.test(model)) ?? [];
     const stjornar = list.filter((x) => h.some((y) => x.remoteLinks?.includes(y.id))).map((x) => nafn(x) || "Nafnlaust").slice(0, 60);
+    // Flýtitakkar ræsa senur sem eru stilltar í IKEA-appinu: takki 1, 2 … í þeirri röð sem stöðin gefur.
+    const raesir = senur.flatMap((s) => (s.triggers ?? []).filter((g) => g.type === "controller" && !g.disabled).map((g) => ({ n: h.findIndex((y) => y.id === g.trigger?.deviceId), m: g.trigger?.clickPattern, nafn: s.info?.name?.trim() || "Nafnlaus sena" })))
+      .filter((g) => g.n >= 0).sort((a, b) => a.n - b.n || (a.m < b.m ? 1 : -1)).map((g) => `${h.length > 1 ? `Takki ${g.n + 1}, ` : ""}${MYNSTUR[g.m] ?? g.m}: ${g.nafn}`);
     return {
       id: h[0].id,
       nafn: h.map(nafn).find(Boolean) ?? (gerd || "Nafnlaust"),
@@ -77,7 +81,7 @@ export function taekiUrStod(list) {
       rafhlada: h.map((x) => x.attributes?.batteryPercentage).find((x) => typeof x === "number"),
       rafhlodugerd,
       naest: h.some((x) => x.isReachable),
-      ...(h[0].type === "controller" ? { stjornar } : {}),
+      ...(h[0].type === "controller" ? { stjornar, ...(raesir.length ? { senur: raesir } : {}) } : {}),
     };
   });
 }
@@ -113,7 +117,12 @@ export function ikeaKerfi(still) {
     forskeyti: "i:",
     tengt: () => Boolean(still.lesa("DIRIGERA_TOKEN")),
     listi: () => med(ljosalisti),
-    taeki: () => med(async (c) => taekiUrStod(await c.devices.list())),
+    // Bilun hér slítur ekki sambandinu sem ljósin nota.
+    taeki: async () => {
+      const c = await tengjast();
+      const [d, s] = await innanTima(Promise.all([c.devices.list(), c.scenes.list().catch(() => [])]), 7000);
+      return taekiUrStod(d, s);
+    },
     // Villa í einni peru (t.d. án litar) slítur ekki sambandinu við stöðina.
     stilla: async (id, b) => innanTima(stilla(await tengjast(), id, b), 12000),
   };
