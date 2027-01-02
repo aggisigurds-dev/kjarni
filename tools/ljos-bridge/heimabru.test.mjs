@@ -251,7 +251,7 @@ test("búnaðarskrá: skrá, breyta, eyða og viðbót við tæki frá stöðinn
 
 test("skemmd búnaðarskrá er aldrei skrifuð yfir og ljósin virka áfram", async () => {
   const slod = join(mkdtempSync(join(tmpdir(), "ljos-")), "bunadur.json"), sv = afgreidsla([gervi("IKEA", "i:")], Date.now, 200, bunadarskra(slod));
-  for (const [n, skemmt] of ['{"taeki":[{"id":"m:1","naf', "", "[]", '{"taeki":[{"id":"m:1"}]}'].entries()) {
+  for (const [n, skemmt] of ['{"taeki":[{"id":"m:1","naf', "", "[]", '{"taeki":[{"id":"m:1"}]}', '{"taeki":[],"stadir":{"i:1":{"x":"hér","y":2}}}'].entries()) {
     writeFileSync(slod, skemmt);
     const s = await sv({ teg: "lesa", id: "1" });
     assert.deepEqual([s.ok, s.skrad, s.ljos.length], [true, null, 1]);
@@ -432,6 +432,8 @@ test("teikningin kemur í hlutum og ný skrá tekur við af þeirri gömlu", asy
 test("ljós telst í því rými sem það er í á teikningunni", () => {
   const hus = [{ key: "stofa", nafn: "Stofa", p: [[50, 0], [100, 0], [100, 100], [80, 100], [80, 50], [50, 50]] }, { key: "hol", nafn: "Hol", p: [[0, 50], [80, 50], [80, 100], [0, 100]] }];
   assert.deepEqual([[60, 20], [60, 70], [90, 90], [5, 5]].map(([x, y]) => herbergiVid(hus, x, y)?.key), ["stofa", "hol", "stofa", undefined]);
+  const skahorn = [{ key: "ris", nafn: "Ris", p: [[0, 0], [100, 0], [0, 100]] }]; // skáveggur
+  assert.deepEqual([[10, 20], [90, 80]].map(([x, y]) => herbergiVid(skahorn, x, y)?.key), ["ris", undefined]);
   assert.equal(herbergiEftirStad("Living room", hus[1]), "Hol");
   assert.equal(herbergiEftirStad("Dining room", hus[0]), "Dining room", "borðstofan er hluti stofunnar á teikningunni");
   assert.equal(herbergiEftirStad("Living room"), "Living room");

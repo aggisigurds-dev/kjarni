@@ -28,8 +28,8 @@ export function teikningaskra(slod) {
   let t = null;
   return () => {
     try {
-      const m = statSync(slod).mtimeMs;
-      if (t?.m !== m) { const texti = readFileSync(slod, "utf8"); JSON.parse(texti); t = { m, texti, utgafa: createHash("sha256").update(texti).digest("hex").slice(0, 16) }; }
+      const texti = readFileSync(slod, "utf8"); // tímastimpill dugar ekki: tvær vistanir geta fengið þann sama
+      if (t?.texti !== texti) { JSON.parse(texti); t = { texti, utgafa: createHash("sha256").update(texti).digest("hex").slice(0, 16) }; }
       return t;
     } catch (e) {
       if (e?.code !== "ENOENT") console.error(`teikning: ${e?.message ?? e}`);
