@@ -289,7 +289,7 @@ export const VORUR: Record<string, Vara> = {
     s.kassi(0.42, 0.008, 0.32, v + 1.7, 0.918, 0.03, "skuggi");
     s.kassi(0.025, 0.24, 0.025, v + 1.7, 0.92, -0.2, "stal");
     s.kassi(0.02, 0.02, 0.16, v + 1.7, 1.14, -0.13, "stal");
-    s.fyrir(0, 0, -d / 2 + 0.175, () => skapur(s, b, 0.7, 0.35, 1.45, [[1, Math.max(2, Math.round(b / 0.45))]]));
+    s.fyrir(0, -d / 2 + 0.175, 0, () => skapur(s, b, 0.7, 0.35, 1.45, [[1, Math.max(2, Math.round(b / 0.45))]]));
   } },
   vinnubord: { heiti: "Vinnuborð með hillum fyrir ofan", flokkur: "Bað og þvottur", b: 1.2, d: 0.6, h: 1.84, teygja: true, frjalst: ["d"], gera: (s, b, _h, d) => {
     s.kassi(b, 0.04, d, 0, 0.88, 0, "front");
@@ -334,7 +334,7 @@ export const VORUR: Record<string, Vara> = {
     s.kassi(0.36, 0.28, 0.4, 0, 0.12, z + 0.5, "postulin", { kringlott: true });
     s.kassi(0.36, 0.035, 0.24, 0, 0.4, z + 0.34, "front", { linur: false });
     s.kassi(0.38, 0.035, 0.44, 0, 0.4, z + 0.5, "front", { kringlott: true });
-    s.fyrir(-b / 2 + 0.22, 0, z + 0.16, () => skapur(s, 0.42, 0.98, 0.32, 1.38, [[1, 1]], false));
+    s.fyrir(-b / 2 + 0.22, z + 0.16, 0, () => skapur(s, 0.42, 0.98, 0.32, 1.38, [[1, 1]], false));
   } },
   handlaug: { heiti: "Handlaug með skáp, 60", flokkur: "Bað og þvottur", b: 0.6, d: 0.46, h: 0.86, teygja: true, gera: (s, b, _h, d) => {
     skapur(s, b, 0.5, d, 0.28, [[0.5, 1], [0.5, 1]], false);
