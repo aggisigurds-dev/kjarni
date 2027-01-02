@@ -85,7 +85,7 @@
  .svid{position:relative;top:0;height:min(62dvh,560px);min-height:380px}
  .spjald{min-height:0}
  .efri{left:8px;right:8px;top:8px;gap:6px}.nedri{left:8px;right:60px;bottom:8px}.nedri>.visbending{margin-right:0}.nedri>.tol{width:100%}.tol{gap:6px}
- .rofi button{padding:0 10px;font-size:14px}.tol button{padding:0 10px;font-size:14px}
+ .rofi button{min-height:44px;padding:0 8px;font-size:14px}.tol button{padding:0 10px;font-size:14px}
  .herb{font-size:12.5px;padding:2px 7px;text-align:center}.herb small{display:block;margin:-3px 0 0;font-size:12px;line-height:1.15}.mal{font-size:12px;padding:0 4px}
  .tol .adeinsSimi{display:inline-flex}.synt{display:none}.synt.opid{display:grid;grid-template-columns:1fr 1fr}.synt label{min-height:44px}
  .attaviti{display:none}.adhverfing{right:8px;bottom:8px}

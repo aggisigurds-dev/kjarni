@@ -248,7 +248,7 @@ function Husmynd() {
           {visbending && !hlutur && !maelt ? <p className={h3.visbending} role="status">{visbending}</p> : null}
           {hlutur && vara && !throngt ? valinn : maelt ? <Nyttmal key={maelt.a.concat(maelt.b).join()} mal={maelt} vista={vistaMal} takaUt={maelt.eigid && takaUtMal} haetta={() => sena?.hreinsaMaelingu()} /> : (<>
             <div className={`${h3.synt} ${synaOpid ? h3.opid : ""}`} id="h3-synt" role="group" aria-label="Hvað á að sjást?">
-              {SYNT.map(([k, t]) => <label key={k}><input type="checkbox" checked={synt[k]} onChange={(e) => synaEda(k, e.target.checked)} />{t}</label>)}
+              {SYNT.filter(([k]) => (hamur === "inni" ? k === "mal" || k === "husgogn" : true) && (k !== "husgogn" || utgafa === "idag")).map(([k, t]) => <label key={k}><input type="checkbox" checked={synt[k]} onChange={(e) => synaEda(k, e.target.checked)} />{t}</label>)}
             </div>
             <div className={h3.tol} role="group" aria-label="Verkfæri">
               <button type="button" className={h3.adeinsSimi} aria-expanded={synaOpid} aria-controls="h3-synt" onClick={() => setSynaOpid(!synaOpid)}><Layers size={17} aria-hidden="true" />Sýna</button>

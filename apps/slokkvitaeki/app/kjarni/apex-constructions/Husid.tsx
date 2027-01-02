@@ -11,7 +11,7 @@ import s from "./apexc.module.css";
 
 export default function Husid() {
   const { verk, allt, breyta, baeta, fara, lykill, segja } = useApexc();
-  const skjol = allt.skjol.filter((x) => x.verk_id === verk.id), safn = flokkaSkjol(skjol), myndir = safn.flatMap((f) => f.skjol).filter((x) => x.mime.startsWith("image/"));
+  const skjol = allt.skjol.filter((x) => x.verk_id === verk.id), erMynd = (x: { mime: string }) => x.mime.startsWith("image/"), safn = flokkaSkjol(skjol.filter(erMynd)), blod = flokkaSkjol(skjol.filter((x) => !erMynd(x))), myndir = safn.flatMap((f) => f.skjol);
   const slodir = useSlodir(skjol.map((x) => x.slod));
   const flokkar = [...new Set(verk.hus.map((h) => h.flokkur))];
   const [nytt, setNytt] = useState(false), [f, setF] = useState({ flokkur: flokkar[0] ?? "Húsið", heiti: "", gildi: "" });
@@ -42,7 +42,7 @@ export default function Husid() {
   };
 
   return (
-    <div className={s.husid}>
+    <div className={`${s.husid} ${safn.length ? "" : s.anMynda}`}>
       <Kafli titill="Teikningar, þrívídd og myndir" hnappur={<>
         {verk.hus3d ? <button type="button" className={`${s.takki} ${s.litill} ${s.blar}`} onClick={() => fara("thrividd")}><Box size={16} aria-hidden="true" />Opna í þrívídd</button> : null}
         <input ref={skra} type="file" multiple accept={LEYFD_SKJOL} className={s.fela} tabIndex={-1} aria-hidden="true" onChange={(e) => upp(e.target.files)} />
@@ -52,22 +52,17 @@ export default function Husid() {
           <section key={f.flokkur} aria-label={f.flokkur}>
             <h3 className={s.flokkur}>{f.flokkur} <span className={s.mjukt}>{f.skjol.length}</span></h3>
             <div className={`${s.myndir} ${allar.includes(f.flokkur) ? s.allar : ""}`}>
-              {f.skjol.map((x) => x.mime.startsWith("image/") ? (
+              {f.skjol.map((x) => (
                 <button key={x.id} type="button" className={`${s.mynd} ${x.tegund === "teikning" ? s.teikning : ""}`} onClick={() => setOpin(x.id)}>
                   {slodir[x.slod] ? <img src={slodir[x.slod]} alt="" loading="lazy" decoding="async" /> : <span className={s.skjalamynd} />}
                   <span>{x.stutt}</span>
                 </button>
-              ) : (
-                <div key={x.id} className={s.skjalid}>
-                  <a className={s.mynd} href={slodir[x.slod]} target="_blank" rel="noreferrer"><span className={s.skjalamynd}><FileText size={34} aria-hidden="true" /></span><span>{x.stutt}</span></a>
-                  <button type="button" className={`${s.takki} ${s.litill} ${s.ber}`} aria-label={`Taka út: ${x.heiti}`} onClick={() => takaUt(x)}><Trash2 size={16} aria-hidden="true" /></button>
-                </div>
               ))}
             </div>
             {f.skjol.length > 4 && !allar.includes(f.flokkur) ? <p className={s.synaAllar}><button type="button" className={`${s.takki} ${s.litill}`} onClick={() => setAllar([...allar, f.flokkur])}>Sýna allt ({f.skjol.length})</button></p> : null}
           </section>
         ))}
-        {!safn.length ? <p className={s.tomt}>Engin skjöl enn. PDF, PNG, JPG eða WebP, mest 25 MB hvert.</p> : null}
+        {!safn.length ? <p className={s.tomt}>Engar myndir enn. PDF, PNG, JPG eða WebP, mest 25 MB hvert.</p> : null}
       </Kafli>
       {opin && myndir.some((x) => x.id === opin) ? <Skodari myndir={myndir} slodir={slodir} opin={opin} velja={setOpin} takaUt={takaUt} /> : null}
 
@@ -108,6 +103,24 @@ export default function Husid() {
               </li>
             ))}
           </ul>
+        </Kafli>
+      ) : null}
+
+      {blod.length ? (
+        <Kafli titill="Skjöl">
+          {blod.map((f) => (
+            <div key={f.flokkur}>
+              {blod.length > 1 || f.flokkur !== "Skjöl" ? <div className={s.flokkur}>{f.flokkur}</div> : null}
+              <ul className={s.skjalalisti}>
+                {f.skjol.map((x) => (
+                  <li key={x.id}>
+                    <a href={slodir[x.slod]} target="_blank" rel="noreferrer"><FileText size={19} aria-hidden="true" />{x.stutt}</a>
+                    <button type="button" className={`${s.takki} ${s.litill} ${s.ber}`} aria-label={`Taka út: ${x.heiti}`} onClick={() => takaUt(x)}><Trash2 size={16} aria-hidden="true" /></button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
         </Kafli>
       ) : null}
 

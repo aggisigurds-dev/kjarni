@@ -27,7 +27,7 @@ interface Syn { snu: number; halla: number; fjarl: number; x: number; y: number;
 /** Í yfirliti og ofan frá eru veggirnir lækkaðir svo sjáist ofan í herbergin. */
 const LAGT = 1.15, GRUNNT = 0.14, AUGNHAED = 1.6, SYN = 42, SYN_INNI = 68;
 /** Plássið sem takkarnir taka efst og neðst á myndinni (px). */
-const EFRI = 64, NEDRI = 58;
+const EFRI = 64, NEDRI = 58, THRONGT = 350; // mjórri mynd en þetta: takkarnir uppi fara í tvær raðir
 const tala = (n: number, s = 2) => n.toFixed(s).replace(".", ","), cm = (m: number) => `${tala(m * 100, 1).replace(",0", "")} cm`;
 const UT: Record<string, Punktur> = { upp: [0, -1], nidur: [0, 1], haegri: [1, 0], vinstri: [-1, 0] };
 
@@ -100,8 +100,7 @@ export class Sena {
     sol.shadow.bias = -0.0006;
     sol.shadow.normalBias = 0.02;
     [this.fast, this.loft, this.veggir, this.innbu, this.malLinur, this.maeling, this.eiginLinur] = Array.from({ length: 7 }, () => new T.Group());
-    this.eiginEfni = new T.MeshBasicMaterial({ color: "#c45a00", depthTest: false });
-    this.malEfni = new T.MeshBasicMaterial({ color: "#0849b4", depthTest: false });
+    [this.eiginEfni, this.malEfni] = ["#8f3f00", "#0b2146"].map((l) => new T.MeshBasicMaterial({ color: new T.Color(l).convertSRGBToLinear(), depthTest: false }));
     this.utlina = new T.LineSegments(this.v.kantar, new T.LineBasicMaterial({ color: "#f2a900", depthTest: false }));
     this.utlina.renderOrder = 9;
     this.utlina.visible = false;
@@ -338,13 +337,13 @@ export class Sena {
     for (const h of hus.herbergi) {
       const [x, z] = midja(h), n = this.oskir[h.id], { nofn, m2 } = this.syna;
       if (!nofn && !m2 && !n) continue;
-      nytt("herb", [x, 0.3, z], undefined, nofn ? h.heiti : "", ...(m2 ? [Object.assign(document.createElement("small"), { textContent: `${tala(h.m2 || flatarmal(h.p), 1)} m²` })] : []), ...(n ? [Object.assign(document.createElement("b"), { className: this.flokkar.fjoldi, textContent: String(n) })] : []));
+      nytt("herb", [x, this.syna.hair ? hus.lofthaed : 0.3, z], undefined, nofn ? h.heiti : "", ...(m2 ? [Object.assign(document.createElement("small"), { textContent: `${tala(h.m2 || flatarmal(h.p), 1)} m²` })] : []), ...(n ? [Object.assign(document.createElement("b"), { className: this.flokkar.fjoldi, textContent: String(n) })] : []));
     }
     if (!this.syna.mal) return;
     // Lengd sem notandinn leiðrétti stendur í hans lit, ekki tvisvar.
     for (const q of malHussins(hus, veggirNu(hus, this.utgafa, this.val))) {
       if (eigin.some(([, e]) => samaLina(e, q))) continue;
-      if (q.tegund !== "gluggi") this.malLinur.add(...this.mallina(q.a, q.b, this.malEfni, 0.012));
+      if (q.tegund !== "gluggi") this.malLinur.add(...this.mallina(q.a, q.b, this.malEfni, 0.019));
       nytt("mal", mitt(q), q, `${q.tegund === "lengd" ? "" : `${q.tegund} `}${cm(q.m).slice(0, -3)}`);
     }
   }
@@ -404,6 +403,9 @@ export class Sena {
     this.punktar = [q.a, q.b].map((p) => new this.T.Vector3(...p));
     this.synaMaelingu();
     this.bod.maelt(2, q);
+    // Reiturinn opnast neðst: mál sem lendir undir honum færist á miðja mynd.
+    const [x, y, z] = [0, 1, 2].map((i) => (q.a[i] + q.b[i]) / 2);
+    if (this.hamur !== "inni" && new this.T.Vector3(x, y, z).project(this.auga).y < 0) { this.hreyfd = true; this.fljuga({ ...(this.mark ?? this.syn), x, y: 0, z }); }
     this.teikna();
   }
   /** Málið undir fingrinum. Merkin eru smá, svo fingur fær 44 px reit í kringum hvert þeirra. */
@@ -424,9 +426,10 @@ export class Sena {
   }
   private radaMerkjum() {
     const W = this.strigi.clientWidth, H = this.strigi.clientHeight, tekid: [number, number, number, number][] = [], p = new this.T.Vector3();
+    const [pa, pb] = this.punktar.map((q) => q.toArray() as Rumpunktur), opid = pb && { a: pa, b: pb }; // málið sem er opið stendur gult, ekki tvisvar
     for (const m of this.merki) {
       p.copy(m.v).project(this.auga);
-      let x = ((p.x + 1) / 2) * W, y = ((1 - p.y) / 2) * H, sest = p.z < 1 && Math.abs(p.x) < 1.05 && Math.abs(p.y) < 1.05 && (this.hamur !== "inni" || m.tegund === "maeling" || (m.tegund !== "herb" && this.sest(m.v)));
+      let x = ((p.x + 1) / 2) * W, y = ((1 - p.y) / 2) * H, sest = !(opid && m.mal && samaLina(m.mal, opid)) && p.z < 1 && Math.abs(p.x) < 1.05 && Math.abs(p.y) < 1.05 && (this.hamur !== "inni" || m.tegund === "maeling" || (m.tegund !== "herb" && this.sest(m.v)));
       if (sest && m.tegund !== "maeling") {
         m.br ||= m.el.offsetWidth;
         m.ha ||= m.el.offsetHeight;
@@ -501,7 +504,7 @@ export class Sena {
     const r = [hus.plata, ...(hus.svalir ?? []).map((s) => s.r)], punktar: Three[] = [];
     for (const [a, b, c, d] of r) for (const x of [a, c]) for (const z of [b, d]) for (const y of [0, this.syna.hair && this.hamur !== "inni" ? hus.lofthaed : 1.1]) punktar.push(new T.Vector3(x, y, z));
     const att = new T.Vector3(Math.sin(halla) * Math.sin(snu), Math.cos(halla), Math.sin(halla) * Math.cos(snu)), haegri = new T.Vector3(Math.cos(snu), 0, -Math.sin(snu)), upp = new T.Vector3().crossVectors(att, haegri);
-    const H = this.strigi.clientHeight || 1, halft = Math.tan(((SYN / 2) * Math.PI) / 180), th = halft * Math.max(0.5, 1 - (EFRI + NEDRI) / H), tb = halft * 0.94 * this.hlutfall(), m = new T.Vector3();
+    const H = this.strigi.clientHeight || 1, efri = this.strigi.clientWidth < THRONGT ? EFRI + 50 : EFRI, halft = Math.tan(((SYN / 2) * Math.PI) / 180), th = halft * Math.max(0.5, 1 - (efri + NEDRI) / H), tb = halft * 0.94 * this.hlutfall(), m = new T.Vector3();
     for (const p of punktar) m.addScaledVector(p, 1 / punktar.length);
     let fjarl = 10;
     for (let i = 0; i < 6; i++) {
@@ -511,7 +514,7 @@ export class Sena {
       m.addScaledVector(haegri, mid(0) * fjarl).addScaledVector(upp, mid(1) * fjarl);
       fjarl = Math.max(...punktar.map((p) => { const q = p.clone().sub(m); return q.dot(att) + Math.max(Math.abs(q.dot(haegri)) / tb, Math.abs(q.dot(upp)) / th); }));
     }
-    m.addScaledVector(upp, ((EFRI - NEDRI) / H) * halft * fjarl); // miðjað á milli takkanna uppi og niðri
+    m.addScaledVector(upp, ((efri - NEDRI) / H) * halft * fjarl); // miðjað á milli takkanna uppi og niðri
     return { snu, halla, fjarl, x: m.x, y: m.y, z: m.z };
   }
   private stilla(s: Syn) { this.syn = s; this.teikna(); }
