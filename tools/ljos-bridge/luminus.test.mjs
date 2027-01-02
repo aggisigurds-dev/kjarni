@@ -24,18 +24,16 @@ async function heimili(t, x = {}) {
 test("án lykla er kerfið ótengt", () => {
   assert.equal(luminusKerfi(join(tmpdir(), "ekki-til")).tengt(), false);
 });
-test("borðarnir finnast sjálfir á netinu, hvor með sínum lykli, og þekkjast í sundur þó þeir heiti það sama", async (t) => {
+test("borðarnir finnast sjálfir á netinu, hvor með sínum lykli, og eru eitt ljós af því þeir heita það sama", async (t) => {
   const { k, mappa, leitir } = await heimili(t);
   assert.equal(k.tengt(), true);
-  const l = await k.listi();
-  assert.deepEqual(l.map((x) => [x.id, x.name, x.room, x.on, x.bri, x.reachable, x.canColor, x.canWhite]), [["aaa1", "Ljósaborði 1", "Eldhús", true, 3, true, true, true], ["bbb2", "Ljósaborði 2", "Eldhús", true, 100, true, true, true]]);
-  assert.deepEqual(l.map((x) => x.color), ["#FFC27A", "#EEF3FF"], "hlýtt og kalt hvítt");
+  assert.deepEqual(await k.listi(), [{ id: "aaa1", name: "Ljósaborðar", room: "Eldhús", on: true, bri: 3, reachable: true, color: "#FFC27A", canColor: true, canWhite: true }]);
   await k.listi();
   assert.equal(leitir.length, 1);
   assert.ok(!readFileSync(join(mappa, "stadir.json"), "utf8").includes(LYKILL));
 });
-test("birta, hvítur tónn og litur fara sem ein skipun á því sniði sem borðinn notar", async (t) => {
-  const { a, k } = await heimili(t);
+test("báðir borðarnir fá sömu skipun, á því sniði sem þeir nota, og verða eins", async (t) => {
+  const { a, b, k } = await heimili(t);
   await k.listi();
   await k.stilla("aaa1", { on: true, bri: 1 });
   await k.stilla("aaa1", { on: true, bri: 20, white: "warm" });
@@ -47,35 +45,48 @@ test("birta, hvítur tónn og litur fara sem ein skipun á því sniði sem bor�
     { 20: true, 21: "white", 61: [0, 0, 0, 20, 0, 0, 10, 0, 24] }, // tónninn heldur sér
     { 20: true, 21: "white", 61: [0, 0, 0, 20, 0, 0, 200, 0, 0] },
     { 20: false },
-    { 20: true, 21: "colour", 61: [0, 1, 0, 20, 0, 0, 0, 3, 232, 0, 200] }, // birtan heldur sér
-    { 20: true, 21: "colour", 61: [0, 1, 0, 20, 0, 0, 0, 3, 232, 1, 244] }, // og svo liturinn
+    { 20: true, 21: "colour", 61: [0, 2, 0, 20, 0, 0, 0, 3, 232, 0, 200] }, // birtan heldur sér
+    { 20: true, 21: "colour", 61: [0, 2, 0, 20, 0, 0, 0, 3, 232, 1, 244] }, // og svo liturinn
   ]);
-  const [l] = await k.listi();
-  assert.deepEqual([l.color, l.bri], ["#ff0000", 50]);
+  assert.deepEqual(b.skipanir, a.skipanir);
+  const l = await k.listi();
+  assert.deepEqual(l.map((x) => [x.color, x.bri]), [["#ff0000", 50]]);
 });
-test("borði sem dettur út tefur ekki síðuna og kemur sjálfur aftur, líka á nýrri tölu", async (t) => {
+test("logi annar borðinn logar ljósið, og birtan er hans", async (t) => {
+  const { a, k } = await heimili(t); a.dps[20] = false;
+  const [l] = await k.listi();
+  assert.deepEqual([l.on, l.bri], [true, 100]);
+});
+test("detti annar út virkar hinn áfram, síðan tefst ekki og hann kemur sjálfur aftur, líka á nýrri tölu", async (t) => {
   const h = await heimili(t), { a, b, k } = h;
   await k.listi();
-  const b2 = await gervitaeki(t, { dps: { ...HVITT }, lykill: "ffffffffffffffff" });
-  await b.slokkva();
-  let l = await k.listi();
-  assert.deepEqual(l.map((x) => x.reachable), [true, false]);
-  assert.equal(l[1].bri, 100, "síðasta þekkta staða");
-  const t0 = performance.now(), tengingar = b.tengingar;
-  l = await k.listi();
-  assert.ok(performance.now() - t0 < 100); assert.equal(b.tengingar, tengingar, "ekki reynt aftur strax");
-  await assert.rejects(k.stilla("bbb2", { on: false }));
-  h.finnast([`127.0.0.1:${a.gatt}`, `127.0.0.1:${b2.gatt}`]); h.lida(11 * 60_000);
+  const a2 = await gervitaeki(t, { dps: { ...HVITT }, lykill: LYKILL });
+  await a.slokkva();
+  let [l] = await k.listi();
+  assert.deepEqual([l.id, l.reachable, l.bri], ["aaa1", true, 100], "auðkennið heldur sér, annars týndist staðurinn á teikningunni");
+  const t0 = performance.now(), tengingar = a.tengingar;
+  await k.listi();
+  assert.ok(performance.now() - t0 < 200); assert.equal(a.tengingar, tengingar, "ekki reynt aftur strax");
+  await k.stilla("aaa1", { on: false });
+  assert.deepEqual(b.skipanir, [{ 20: false }]);
+  h.finnast([`127.0.0.1:${a2.gatt}`, `127.0.0.1:${b.gatt}`]); h.lida(11 * 60_000);
   await k.listi(); await k.leitad();
-  assert.deepEqual((await k.listi()).map((x) => x.reachable), [true, true]);
-  assert.equal(b2.tengingar, 1);
+  await k.stilla("aaa1", { on: true });
+  assert.deepEqual([a2.skipanir, a2.tengingar], [[{ 20: true }], 1]);
+});
+test("detti báðir út sést það á síðunni og skipun mistekst", async (t) => {
+  const { a, b, k } = await heimili(t);
+  await k.listi(); await a.slokkva(); await b.slokkva();
+  const [l] = await k.listi();
+  assert.deepEqual([l.reachable, l.bri], [false, 3], "síðasta þekkta staða");
+  await assert.rejects(k.stilla("aaa1", { on: false }));
 });
 test("finnist enginn borði er það villa en ekki tómur listi", async (t) => {
   const h = await heimili(t); h.finnast([]);
   await assert.rejects(h.k.listi(), /enginn borði/);
   await assert.rejects(h.k.listi(), /enginn borði/); assert.equal(h.leitir.length, 1, "netið er ekki skannað í hverjum lestri");
   h.finnast([`127.0.0.1:${h.b.gatt}`]); h.lida(61_000);
-  assert.deepEqual((await h.k.listi()).map((x) => x.name), ["Ljósaborði 2"], "númerið fylgir borðanum");
+  assert.deepEqual((await h.k.listi()).map((x) => [x.id, x.reachable]), [["aaa1", true]]);
 });
 test("óþekkt auðkenni er villa og ekkert er sent", async (t) => {
   const { a, k } = await heimili(t); await k.listi();

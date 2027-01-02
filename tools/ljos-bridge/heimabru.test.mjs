@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
+import { connect } from "node:net";
 import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -10,7 +11,7 @@ import { herbergiEftirStad, herbergiLykill, herbergiVid, herbergjalisti } from "
 import { bunadarskra } from "./bunadarskra.mjs";
 import { afgreidsla, gildBreyting, teikningaskra } from "./heimabru.mjs";
 import { hueKerfi } from "./hue.mjs";
-import { bidrod, innstungustada, ljosalisti, taekiUrStod, veljaTakka } from "./ikea.mjs";
+import { bidrod, hopaskipanir, innstungustada, ljosalisti, taekiUrStod, veljaTakka } from "./ikea.mjs";
 import { hexToHs, hsToHex, stillingar } from "./sameiginlegt.mjs";
 
 const nyrLykill = () => iTexta(crypto.getRandomValues(new Uint8Array(32)));
@@ -107,6 +108,7 @@ test("Hue: pörun, ljós, litir og önnur brú fær ekki lykilinn", async (t) =>
       if (q.url.endsWith("/config")) return j({ name: "Brúin", bridgeid: id });
       if (q.url.endsWith("/sensors")) return j({
         1: { name: "Daylight", type: "Daylight", config: { on: true } },
+        7: { name: "Skífa", type: "ZLLSwitch", productname: "Hue tap dial switch", config: { battery: 100, reachable: true } },
         2: { name: "Rofi", type: "ZLLSwitch", productname: "Hue dimmer switch", config: { battery: 8, reachable: true } },
         3: { name: "Hitinn í skynjaranum", type: "ZLLTemperature", config: { battery: 90 } },
         4: { name: "Gangur", type: "ZLLPresence", modelid: "SML001", config: { battery: null, reachable: false } },
@@ -136,6 +138,7 @@ test("Hue: pörun, ljós, litir og önnur brú fær ekki lykilinn", async (t) =>
     { id: "bru", nafn: "Brúin", tegund: "stod", gerd: "Hue Bridge", naest: true },
     { id: "s2", nafn: "Rofi", tegund: "fjarstyring", gerd: "Hue dimmer switch", rafhlada: 8, naest: true },
     { id: "s4", nafn: "Gangur", tegund: "skynjari", gerd: "SML001", naest: false },
+    { id: "s7", nafn: "Skífa", tegund: "fjarstyring", gerd: "Hue tap dial switch", rafhlada: 100, naest: true, stjornar: ["Öll ljós á heimilinu"], senur: ["Takki 1: Dagur", "Takki 2: Kvöld", "Takki 3: Nótt", "Takki 4: Slökkva allt", "Hringur: birta á öllu sem logar"] },
   ]);
   await h.stilla("1", { on: true, bri: 10, color: "#00ff00" });
   await h.stilla("1", { on: true, white: "warm" });
@@ -153,6 +156,45 @@ test("þriðja kerfið, Luminus, er með í lestri, skipunum, stöðum á teikni
   assert.deepEqual(l.kall, [["bf12ab", { bri: 1, on: true }]]);
   assert.deepEqual(gildirStadir({ "l:bf12ab": { x: 1, y: 2 } }), { "l:bf12ab": { x: 1, y: 2 } });
   assert.equal(gildSkrad({ id: "l:bf12ab", nafn: "Borði", tegund: "lengja" }).villa, undefined);
+});
+
+test("hringrofinn á Hue: ýting og snúningur koma úr straumi brúarinnar, aðrir rofar ekki, og sambandið kemur aftur", async (t) => {
+  const svor = new Set(), leidir = []; let straumar = 0;
+  const srv = createServer((q, r) => {
+    leidir.push([q.url, q.headers["hue-application-key"]]);
+    if (q.url === "/api/config") return r.end(JSON.stringify({ bridgeid: "0017AAFFFE000001" }));
+    if (q.url.endsWith("/relative_rotary")) return r.end(JSON.stringify({ data: [{ id: "hr", owner: { rid: "skifa" } }] }));
+    if (q.url.endsWith("/button")) return r.end(JSON.stringify({ data: [{ id: "b1", owner: { rid: "skifa" }, metadata: { control_id: 1 } }, { id: "b3", owner: { rid: "skifa" }, metadata: { control_id: 3 } }, { id: "x1", owner: { rid: "annar" }, metadata: { control_id: 1 } }] }));
+    if (q.url === "/eventstream/clip/v2") { r.writeHead(200, { "content-type": "text/event-stream" }); r.write(": hi\n\n"); svor.add(r); straumar++; r.on("close", () => svor.delete(r)); return; }
+    r.writeHead(404).end("{}");
+  }).listen(0, "127.0.0.1");
+  await new Promise((r) => srv.on("listening", r));
+  const still = stillingar(join(mkdtempSync(join(tmpdir(), "ljos-")), ".env"));
+  for (const [k, v] of [["HUE_ID", "0017AAFFFE000001"], ["HUE_IP", `127.0.0.1:${srv.address().port}`], ["HUE_LYKILL", "profunarlykill"]]) still.vista(k, v);
+  const fekk = [], haetta = hueKerfi(still).hlusta((x) => fekk.push(x), { tengjaVid: async () => connect(srv.address().port, "127.0.0.1"), bid: 20 });
+  t.after(() => { haetta(); srv.closeAllConnections(); srv.close(); });
+  const thar = async (f) => { for (let i = 0; i < 300 && !f(); i++) await new Promise((r) => setTimeout(r, 10)); assert.ok(f()); };
+  const segja = (data) => { const s = `id: 1:0\ndata: ${JSON.stringify([{ type: "update", data }])}\n\n`; for (const r of svor) { r.write(s.slice(0, 25)); setTimeout(() => r.write(s.slice(25)), 5); } };
+  await thar(() => svor.size === 1);
+  segja([{ type: "button", id: "b3", button: { button_report: { event: "initial_press" } } }, { type: "button", id: "x1", button: { button_report: { event: "initial_press" } } }, { type: "light", id: "l" }]);
+  await thar(() => fekk.length === 1);
+  segja([{ type: "button", id: "b3", button: { button_report: { event: "short_release" } } }, { type: "relative_rotary", id: "hr", relative_rotary: { rotary_report: { action: "start", rotation: { direction: "counter_clock_wise", steps: 30 } } } }]);
+  await thar(() => fekk.length === 2);
+  for (const r of svor) r.destroy(); // brúin endurræst
+  await thar(() => straumar === 2 && svor.size === 1);
+  segja([{ type: "relative_rotary", id: "hr", relative_rotary: { rotary_report: { action: "repeat", rotation: { direction: "clock_wise", steps: 75 } } } }]);
+  await thar(() => fekk.length === 3);
+  assert.deepEqual(fekk, [{ takki: 3 }, { skref: -30 }, { skref: 75 }]);
+  assert.ok(leidir.every(([u, k]) => u === "/api/config" || k === "profunarlykill"));
+});
+
+test("IKEA fær eina skipun á herbergi þegar öll ljós þess fá það sama, annars eina á ljós", () => {
+  const l = (id, room, x = {}) => ({ id, type: "light", room: { id: room }, isReachable: true, ...x }), list = [l("a", "R1"), l("b", "R1"), l("c", "R1", { isReachable: false }), l("d", "R2"), l("e", "R2"), { id: "s", type: "outlet", room: { id: "R1" }, isReachable: true }, l("f", undefined)];
+  const hop = (par) => hopaskipanir(list, par).map(([hvar, id, b]) => `${hvar} ${id} ${JSON.stringify(b)}`);
+  assert.deepEqual(hop([["a", { on: true, bri: 20, white: "warm" }], ["b", { on: true, bri: 20 }]]), ['room R1 {"on":true,"bri":20}', 'ljos a {"white":"warm"}'], "tónn aðeins á þá peru sem hefur hann");
+  assert.deepEqual(hop([["a", { bri: 20 }], ["b", { bri: 30 }], ["d", { bri: 5 }], ["e", { bri: 5 }]]), ['ljos a {"bri":20}', 'ljos b {"bri":30}', 'room R2 {"bri":5}']);
+  assert.deepEqual(hop([["d", { bri: 5 }]]), ['ljos d {"bri":5}'], "hitt ljósið í herberginu á ekki að breytast");
+  assert.deepEqual(hop([["f", { on: false }], ["a", { on: false }], ["b", { on: false }]]), ['ljos f {"on":false}', 'room R1 {"on":false}'], "ljós utan herbergja");
 });
 
 test("litir fram og til baka", () => {

@@ -42,6 +42,23 @@ export async function stilla(client, id, { on, bri, color, white }) {
   }
 }
 
+// Fái öll ljós í herbergi sömu skipun dugar stöðinni ein á herbergið: 40 ms í stað 1,5 sek. á 21 ljós (mælt 02.01.2027).
+// Kveikja og birta fara saman, hvíti tónninn sér, því ekki hafa allar perur hann. Ljós sem ekki næst í telja ekki með.
+export function hopaskipanir(list, par) {
+  const naest = list.filter((x) => x.type === "light" && !x.isHidden && x.isReachable), herbergi = new Map(naest.map((x) => [x.id, x.room?.id])), ut = [];
+  const fjoldi = (r) => naest.filter((x) => x.room?.id === r).length;
+  const grunnur = par.map(([id, { white, ...b }]) => [id, b]).filter(([, b]) => Object.keys(b).length), tonn = par.filter(([, b]) => b.white).map(([id, b]) => [id, { white: b.white }]);
+  for (const hluti of [grunnur, tonn]) {
+    const hopar = new Map();
+    for (const [id, b] of hluti) { const r = herbergi.get(id) ?? `ljos:${id}`; hopar.set(r, [...(hopar.get(r) ?? []), [id, b]]); }
+    for (const [r, h] of hopar) {
+      if (h.length === fjoldi(r) && h.every(([, b]) => JSON.stringify(b) === JSON.stringify(h[0][1]))) ut.push(["room", r, h[0][1]]);
+      else for (const [id, b] of h) ut.push(["ljos", id, b]);
+    }
+  }
+  return ut;
+}
+
 const TEGUND = { controller: "fjarstyring", outlet: "innstunga", sensor: "skynjari", gateway: "stod" };
 const GERDIR = [
   [/^Remote Control N2/i, "STYRBAR", "2 × AAA"],
@@ -140,7 +157,7 @@ export function bidrod(framkvaema, ms = 9000, mest = 30_000) {
 
 // Finnur stöðina aftur sjálft ef hún fær nýja IP-tölu eða dettur út.
 export function ikeaKerfi(still) {
-  let client = null, leit = null, senur = [], innstungur = new Map();
+  let client = null, leit = null, senur = [], innstungur = new Map(), sidast = [];
   // Ein leit í einu, þó margir símar spyrji á meðan stöðin svarar ekki.
   const tengjast = () => (client ? Promise.resolve(client) : (leit ??= leita().finally(() => { leit = null; })));
   const leita = async () => {
@@ -171,6 +188,7 @@ export function ikeaKerfi(still) {
     listi: () => med(async (c) => {
       const d = await c.devices.list();
       innstungur = innstungustada(d);
+      sidast = d;
       return ljosalisti(c, d);
     }).catch((e) => { innstungur = new Map(); throw e; }), // náist stöðin ekki er staða innstungnanna óþekkt
     innstungur: () => innstungur,
@@ -192,5 +210,17 @@ export function ikeaKerfi(still) {
     },
     // Villa í einni peru (t.d. án litar) slítur ekki sambandinu við stöðina.
     stilla: async (id, b) => innanTima(stilla(await tengjast(), id, b), 12000),
+    // Mörg ljós í einu, hvert með sína breytingu. Kveikjan og birtan fara á undan tóninum.
+    async stillaMorg(par) {
+      const c = await tengjast(), allar = hopaskipanir(sidast, par), villur = [];
+      for (const hluti of [allar.filter(([, , b]) => !b.white), allar.filter(([, , b]) => b.white)]) {
+        const r = await Promise.allSettled(hluti.map(([hvar, id, b]) => innanTima(hvar === "ljos" ? stilla(c, id, b) : c.rooms.setAttributes({
+          id, deviceType: "light",
+          attributes: b.white ? { colorTemperature: WHITE_K[b.white] } : { ...(typeof b.on === "boolean" ? { isOn: b.on } : {}), ...(b.bri ? { lightLevel: b.bri } : {}) },
+        }), 12000)));
+        villur.push(...r.filter((x) => x.status === "rejected").map((x) => x.reason?.message ?? x.reason));
+      }
+      if (villur.length) throw new Error(`${villur.length} af ${allar.length} skipunum mistókust: ${villur[0]}`);
+    },
   };
 }

@@ -49,14 +49,25 @@ Smart Life-appinu þegar lyklarnir eru sóttir. Eftir það þarf appið ekki, e
 
 - Lyklarnir eru í `~/.kjarni-ljos/luminus/lyklar.json`, aldrei í repóinu og aldrei prentaðir. Sé borði settur upp á nýtt
   í appinu fær hann nýjan lykil og þá þarf að sækja þá aftur.
+- Borðar sem heita það sama í Smart Life eru **eitt ljós** á síðunni og fá alltaf sömu skipun.
 - Brúin finnur borðana sjálf: hún leitar að opinni gátt á netinu og aðeins réttur borði svarar með sínum lykli. Ný
   IP-tala skiptir því engu. Síðasta tala er geymd í `stadir.json` við hlið lyklanna.
-- Birta og litur eru lesin úr gildi 24 en skrifuð í gildi 61 („paint_colour_data“). Hvítt er mælt á borðunum
-  (02.01.2027). Litur er eftir lýsingu Tuya og er ÓMÆLDUR á borðunum sjálfum.
+- Birta og litur eru lesin úr gildi 24 en skrifuð í gildi 61 („paint_colour_data“). Hvort tveggja er mælt á borðunum
+  sjálfum á meðan þeim var stýrt úr Smart Life (02.01.2027).
+
+## Hringrofinn (Hue tap dial switch)
+
+Rofinn stýrir öllum ljósum heimilisins, í öllum kerfunum (`rofi.mjs`). Takkarnir eru í `TAKKAR`: 1 dagur, 2 kvöld, 3 nótt
+(aðeins ljósaborðarnir, 1%) og 4 slekkur allt. Hringurinn hækkar og lækkar birtu á öllu sem logar.
+
+- Brúin hlustar á atburðastraum Hue (v2) og tengist aftur sjálf. **Heimatölvan þarf að vera í gangi.**
+- Eigin stilling rofans í Hue-appinu á að vera óvirk, annars svara Hue-perurnar tvisvar.
+- IKEA fær eina skipun á herbergi þegar öll ljós þess eiga að verða eins, annars eina á hvert ljós.
+- Hver ýting fer í `heimabru.log` með fjölda ljósa og tíma.
 
 ## Próf
 
-`npm test` — dulkóðun, pörun, endurteknar og úreltar skipanir, gervi-Hue-brú, gervi-Luminus-borðar, búnaðarskrá.
+`npm test` — dulkóðun, pörun, endurteknar og úreltar skipanir, gervi-Hue-brú, gervi-Luminus-borðar, hringrofinn, búnaðarskrá.
 
 ## Eldri leið: HTTP-brú og göng
 

@@ -19,6 +19,7 @@ import { bunadarskra } from "./bunadarskra.mjs";
 import { hueKerfi } from "./hue.mjs";
 import { ikeaKerfi } from "./ikea.mjs";
 import { luminusKerfi } from "./luminus.mjs";
+import { rofi } from "./rofi.mjs";
 import { innanTima, stillingar } from "./sameiginlegt.mjs";
 
 const MAPPA = fileURLToPath(new URL(".", import.meta.url));
@@ -275,6 +276,8 @@ async function adal() {
   await new Promise((ok) => createServer().on("error", () => { console.log("Brúin er þegar í gangi."); process.exit(3); }).listen(8788, "127.0.0.1", ok));
   const kerfi = [ikeaKerfi(still), hueKerfi(still), luminusKerfi(join(homedir(), ".kjarni-ljos", "luminus"))];
   for (const k of kerfi) console.log(`${k.heiti}: ${k.tengt() ? await k.listi().then((l) => `${l.length} ljós`, (e) => `næst ekki (${e.message})`) : "ótengt"}`);
+  const r = rofi(kerfi);
+  kerfi.find((k) => k.heiti === "Hue").hlusta(({ takki, skref }) => void (takki ? r.takki(takki) : r.snua(skref)));
   await keyra(lykill, kerfi, bunadarskra(MAPPA + "bunadur.json"), teikningaskra(MAPPA + "teikning.json"));
 }
 

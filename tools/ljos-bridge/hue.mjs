@@ -1,5 +1,8 @@
 // Philips Hue beint á heimanetinu (Hue Bridge, API v1). Enginn skýjaaðgangur og enginn reikningur.
 import { createSocket } from "node:dgram";
+import { request } from "node:http";
+import { connect } from "node:tls";
+import { LYSING } from "./rofi.mjs";
 import { hexToHs, hsToHex, hvitLitur, innanTima, WHITE_K } from "./sameiginlegt.mjs";
 
 const saekja = async (ip, slod, init) => {
@@ -24,6 +27,16 @@ export function finnaHue(ms = 4000) {
     });
   });
 }
+
+// Dulkóðað samband við brúna. Vottorðið ber númer hennar, svo lykillinn fer ekki á annað tæki.
+const tengjaBru = (ip, id) => new Promise((ok, nei) => {
+  const s = connect({ host: ip, port: 443, rejectUnauthorized: false, timeout: 6000 }, () => {
+    if (String(s.getPeerCertificate()?.subject?.CN).toUpperCase() !== id) return s.destroy(new Error("Önnur Hue-brú en sú sem var tengd"));
+    s.setTimeout(0);
+    ok(s);
+  });
+  s.on("error", nei).on("timeout", () => s.destroy(new Error("Hue svarar ekki")));
+});
 
 export function hueKerfi(still, finna = finnaHue) {
   let ip = null, leit = null, herbergi = { t: 0, v: {} };
@@ -82,8 +95,45 @@ export function hueKerfi(still, finna = finnaHue) {
           gerd: x.productname ?? x.modelid,
           rafhlada: typeof x.config?.battery === "number" ? x.config.battery : undefined,
           naest: typeof x.config?.reachable === "boolean" ? x.config.reachable : undefined,
+          ...(x.productname === "Hue tap dial switch" ? LYSING : {}), // brúin okkar stýrir honum, ekki Hue
         })),
       ];
+    },
+    // Segir frá takka (1 til 4) og snúningi á hringrofanum um leið og það gerist. Opinn straumur frá brúnni sem tengist
+    // aftur sjálfur. Aðrir Hue-rofar eru látnir í friði. Skilar falli sem hættir að hlusta.
+    hlusta(f, { tengjaVid = tengjaBru, bid = 5000 } = {}) {
+      let virkt = true, opid = null, villa = "";
+      const spyrja = async (slod, accept) => {
+        const s = await tengjaVid((await tengjast()).replace(/:.*/, ""), still.lesa("HUE_ID"));
+        s.setKeepAlive(true, 30_000);
+        return new Promise((ok, nei) => {
+          const q = request({ createConnection: () => s, host: "hue", path: slod, headers: { "hue-application-key": still.lesa("HUE_LYKILL"), accept } }, (r) => (r.statusCode === 200 ? ok(r) : (r.destroy(), nei(new Error(`Hue: ${r.statusCode}`)))));
+          opid = q.on("error", nei).end();
+        });
+      };
+      const audlind = async (x) => { let t = ""; for await (const d of (await spyrja(`/clip/v2/resource/${x}`, "application/json")).setEncoding("utf8")) t += d; return JSON.parse(t).data; };
+      const straumur = async () => {
+        const skifur = await audlind("relative_rotary"), hnappar = new Map((await audlind("button")).filter((b) => skifur.some((s) => s.owner.rid === b.owner.rid)).map((b) => [b.id, b.metadata.control_id]));
+        if (!virkt) return;
+        let t = "";
+        for await (const d of (await spyrja("/eventstream/clip/v2", "text/event-stream")).setEncoding("utf8")) {
+          villa = "";
+          const linur = (t + d).split("\n");
+          t = linur.pop();
+          for (const l of linur) if (l.startsWith("data: ")) for (const x of JSON.parse(l.slice(6)).flatMap((e) => (e.type === "update" ? e.data : []))) {
+            const n = hnappar.get(x.id), r = skifur.some((s) => s.id === x.id) && x.relative_rotary?.rotary_report?.rotation;
+            if (n && x.button?.button_report?.event === "initial_press") f({ takki: n });
+            if (r) f({ skref: r.direction === "clock_wise" ? r.steps : -r.steps });
+          }
+        }
+      };
+      (async () => {
+        for (; virkt; await new Promise((r) => setTimeout(r, bid))) {
+          if (!still.lesa("HUE_LYKILL")) continue;
+          try { await straumur(); } catch (e) { if (virkt && villa !== e.message) console.error(`Hue, rofi: ${(villa = e.message)}`); }
+        }
+      })();
+      return () => { virkt = false; opid?.destroy(); };
     },
     async stilla(id, { on, bri, color, white }) {
       const s = {};
