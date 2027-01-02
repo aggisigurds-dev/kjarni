@@ -14,7 +14,7 @@
   background: var(--b-bg);
   color: var(--b-texti);
   font-family: var(--font-sans), system-ui, sans-serif;
-  --b-hlid: max(16px, calc((100vw - 1560px) / 2)); /* dökkt út í kant, efnið mest 1560 px */
+  --b-hlid: 16px; /* dökkt út í kant; breiðir skjáir fá fleiri dálka, sjá neðst */
   padding: 16px var(--b-hlid) 48px;
   box-sizing: border-box;
 }
@@ -155,4 +155,21 @@
   .kort { gap: 10px; padding: 10px; }
   .grind { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 12px; }
   .hausTakkar .smatakki { padding: 8px 10px; }
+}
+
+/* Tölvuskjár: síðan fyllir breiddina og dálkunum fjölgar með skjánum. */
+@media (min-width: 1000px) {
+  .sida { --b-hlid: clamp(20px, 2.2vw, 48px); }
+  .listi { grid-template-columns: repeat(auto-fill, minmax(430px, 1fr)); }
+  .grind { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 24px 18px; }
+  .leit, .bidur { max-width: 720px; }
+}
+@media (min-width: 1280px) {
+  .haus { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto; align-items: center; column-gap: 28px; padding-block: 6px; }
+  .hausEfst { display: contents; }
+  .logo, .flipar, .stada, .hausTakkar { grid-row: 1; }
+  .logo { grid-column: 1; }
+  .flipar { grid-column: 2; }
+  .stada { grid-column: 3; margin: 0; }
+  .hausTakkar { grid-column: 4; }
 }

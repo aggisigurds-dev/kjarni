@@ -1,12 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
-import { mkdtempSync, readFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { erLykill, hreinnKodi, iTexta, loka, lyklarUr, nyPorun, nyrKodi, opna, opnaPorun, sonnun, svarVidBeidni } from "../../apps/slokkvitaeki/app/ljos/ras.ts";
+import { athygli, flokka, gildSkrad, sameina, upptalning } from "../../apps/slokkvitaeki/app/ljos/bunadur.ts";
+import { bunadarskra } from "./bunadarskra.mjs";
 import { afgreidsla, gildBreyting } from "./heimabru.mjs";
 import { hueKerfi } from "./hue.mjs";
+import { taekiUrStod } from "./ikea.mjs";
 import { hexToHs, hsToHex, stillingar } from "./sameiginlegt.mjs";
 
 const nyrLykill = () => iTexta(crypto.getRandomValues(new Uint8Array(32)));
@@ -100,6 +103,13 @@ test("Hue: pörun, ljós, litir og önnur brú fær ekki lykilinn", async (t) =>
       slodir.push(q.url);
       const j = (x) => r.end(JSON.stringify(x));
       if (q.url === "/api/config") return j({ bridgeid: id });
+      if (q.url.endsWith("/config")) return j({ name: "Brúin", bridgeid: id });
+      if (q.url.endsWith("/sensors")) return j({
+        1: { name: "Daylight", type: "Daylight", config: { on: true } },
+        2: { name: "Rofi", type: "ZLLSwitch", productname: "Hue dimmer switch", config: { battery: 8, reachable: true } },
+        3: { name: "Hitinn í skynjaranum", type: "ZLLTemperature", config: { battery: 90 } },
+        4: { name: "Gangur", type: "ZLLPresence", modelid: "SML001", config: { battery: null, reachable: false } },
+      });
       if (q.url === "/api") return j(++til < 2 ? [{ error: { type: 101, description: "link button not pressed" } }] : [{ success: { username: "profunarlykill" } }]);
       if (q.url.endsWith("/groups")) return j({ 1: { type: "Room", name: "Stofa", lights: ["1"] }, 2: { type: "Zone", name: "Svæði", lights: ["1", "2"] } });
       if (q.url.endsWith("/lights")) return j({
@@ -121,6 +131,11 @@ test("Hue: pörun, ljós, litir og önnur brú fær ekki lykilinn", async (t) =>
   assert.match(readFileSync(skra, "utf8"), /^ANNAD=óbreytt$/m);
   const l = await h.listi();
   assert.deepEqual(l.map((x) => [x.name, x.room, x.on, x.bri, x.reachable, x.color]), [["Litapera", "Stofa", true, 50, true, "#ff0000"], ["Hin", null, false, 100, false, "#FFC27A"]]);
+  assert.deepEqual(JSON.parse(JSON.stringify(await h.taeki())), [
+    { id: "bru", nafn: "Brúin", tegund: "stod", gerd: "Hue Bridge", naest: true },
+    { id: "s2", nafn: "Rofi", tegund: "fjarstyring", gerd: "Hue dimmer switch", rafhlada: 8, naest: true },
+    { id: "s4", nafn: "Gangur", tegund: "skynjari", gerd: "SML001", naest: false },
+  ]);
   await h.stilla("1", { on: true, bri: 10, color: "#00ff00" });
   await h.stilla("1", { on: true, white: "warm" });
   assert.deepEqual(sent.map((x) => x[1]), [{ on: true, bri: 25, hue: 21845, sat: 254 }, { on: true, ct: 370 }]);
@@ -141,4 +156,103 @@ test("lestrarvilla á .env eyðir ekki hinum lyklunum", () => {
   assert.equal(s.lesa("A"), "");
   s.vista("A", "1"); s.vista("B", "$&2"); s.vista("A", "3");
   assert.deepEqual([s.lesa("A"), s.lesa("B")], ["3", "$&2"]);
+});
+
+const stodvartaeki = () => taekiUrStod([
+  { id: "L1", type: "light", attributes: { customName: "Loft" }, remoteLinks: ["F1", "S_2"] },
+  { id: "L2", type: "light", attributes: { customName: "Loft" }, remoteLinks: ["F1"] },
+  { id: "F1", type: "controller", attributes: { customName: "Aðalrofi", model: "Remote Control N2", batteryPercentage: 90 }, room: { name: "Stofa" }, isReachable: true },
+  { id: "S_2", type: "controller", relationId: "S", attributes: { customName: "", model: "SOMRIG shortcut button" }, isReachable: true },
+  { id: "S_1", type: "controller", relationId: "S", attributes: { customName: "Flýtihnappur", model: "SOMRIG shortcut button", batteryPercentage: 55 }, isReachable: false },
+  { id: "F2", type: "controller", attributes: { customName: " ", model: "TRADFRI on/off switch", batteryPercentage: 1 }, isReachable: false, lastSeen: "2027-01-01" },
+  { id: "P1", type: "outlet", attributes: { customName: "Kaffivél", model: "TRADFRI control outlet", isOn: true }, isReachable: true, remoteLinks: ["F2"] },
+  { id: "X1", type: "nytt", attributes: { model: "Óþekkt" }, isReachable: true },
+  { id: "H1", type: "controller", isHidden: true, attributes: { model: "RODRET Dimmer" } },
+]);
+
+test("IKEA: fjarstýringar, tveir hnappar verða ein og tengingunni er snúið við", () => {
+  assert.deepEqual(JSON.parse(JSON.stringify(stodvartaeki())), [
+    { id: "F1", nafn: "Aðalrofi", tegund: "fjarstyring", gerd: "STYRBAR", herbergi: "Stofa", rafhlada: 90, rafhlodugerd: "2 × AAA", naest: true, stjornar: ["Loft", "Loft"] },
+    { id: "S_1", nafn: "Flýtihnappur", tegund: "fjarstyring", gerd: "SOMRIG", rafhlada: 55, rafhlodugerd: "1 × AAA", naest: true, stjornar: ["Loft"] },
+    { id: "F2", nafn: "TRÅDFRI-rofi", tegund: "fjarstyring", gerd: "TRÅDFRI-rofi", rafhlada: 1, rafhlodugerd: "1 × CR2032", naest: false, stjornar: ["Kaffivél"] },
+    { id: "P1", nafn: "Kaffivél", tegund: "innstunga", gerd: "TRÅDFRI-innstunga", naest: true },
+    { id: "X1", nafn: "Óþekkt", tegund: "annad", gerd: "Óþekkt", naest: true },
+  ]);
+  assert.equal(upptalning(["Loft", "Loft", "Lampi"]), "Loft (2), Lampi");
+  assert.equal(upptalning(["a", "b", "c", "c"], 2), "a, b og 2 til viðbótar");
+});
+
+test("búnaður: sóttur á mínútu fresti, tefur ekki ljósin og bilun fellir hann ekki", async () => {
+  let t = 1_000_000, kallad = 0, bilar = false;
+  const i = gervi("IKEA", "i:", { taeki: async () => { kallad++; if (bilar) throw new Error("dautt"); return stodvartaeki(); } });
+  const sv = afgreidsla([i, gervi("Hue", "h:", { taeki: () => new Promise(() => {}) })], () => t, 60), lesa = () => sv({ teg: "lesa", id: "1" });
+  const s = await lesa();
+  assert.equal(s.ljos.length, 2);
+  assert.deepEqual([s.taeki[0].id, s.taeki[0].kerfi, s.taeki.length], ["i:F1", "IKEA", 5]);
+  assert.ok(!("skrad" in s), "brú án skrár nefnir hana ekki");
+  for (let n = 0; n < 5; n++) { t += 5000; await lesa(); }
+  assert.equal(kallad, 1);
+  bilar = true; t += 60_000;
+  await lesa(); await new Promise((r) => setTimeout(r, 10)); t += 5000;
+  const e = (await lesa()).taeki[0];
+  assert.deepEqual([kallad, e.rafhlada, e.naest], [2, 90, undefined], "rafhlaðan stendur, sambandið er óvíst");
+});
+
+test("búnaðarskrá: skrá, breyta, eyða og viðbót við tæki frá stöðinni", async () => {
+  let t = 1_000_000, n = 0;
+  const mappa = mkdtempSync(join(tmpdir(), "ljos-")), slod = join(mappa, "bunadur.json");
+  const sv = afgreidsla([gervi("IKEA", "i:", { taeki: async () => stodvartaeki() })], () => t, 200, bunadarskra(slod));
+  const m = (teg, taeki, x = {}) => sv({ teg, id: `m${++n}`, nu: t, taeki, ...x });
+  const tomt = { kerfi: "", herbergi: "", rafhlodugerd: "", athugasemd: "" };
+  assert.deepEqual((await sv({ teg: "lesa", id: "0" })).skrad, []);
+  assert.deepEqual(readdirSync(mappa), [], "lestur býr ekki til skrá");
+  const s = await m("skra-taeki", { nafn: "  Lengja\n1 ", tegund: "lengja", kerfi: "Luminus", herbergi: "Eldhús", lykill: "x" });
+  const a = s.skrad[0];
+  assert.match(a.id, /^m:[\w-]{36}$/);
+  assert.deepEqual(a, { id: a.id, nafn: "Lengja 1", tegund: "lengja", kerfi: "Luminus", herbergi: "Eldhús", rafhlodugerd: "", athugasemd: "" });
+  await m("skra-taeki", { ...a, nafn: "Lengja 2" });
+  await m("skra-taeki", { ...tomt, id: "i:F1", nafn: "Aðalrofi", tegund: "fjarstyring", athugasemd: "Við sófann" });
+  const l = await sv({ teg: "lesa", id: "l" });
+  const linur = sameina(l.taeki, l.skrad);
+  assert.equal(linur.length, 6);
+  assert.deepEqual([linur[0].athugasemd, linur[0].herbergi, linur[0].handskrad], ["Við sófann", "Stofa", false]);
+  assert.deepEqual([linur[5].nafn, linur[5].handskrad], ["Lengja 2", true]);
+  const f = flokka(linur);
+  assert.deepEqual(f.map((x) => x.tegund), ["fjarstyring", "innstunga", "lengja", "annad"]);
+  assert.equal(athygli(f[0].linur[0]), "Þarf nýja rafhlöðu, 1 × CR2032");
+  assert.equal(athygli(sameina([], l.skrad)[1]), "Sést ekki á stöðinni núna");
+  // Sama skeyti aftur, gamalt skeyti og röng gildi breyta engu.
+  const fyrir = readFileSync(slod, "utf8");
+  assert.equal((await sv({ teg: "eyda-taeki", id: "m1", nu: t, taeki: a.id })).ok, false);
+  assert.equal((await m("eyda-taeki", a.id, { nu: t - 61_000 })).ok, false);
+  for (const x of [null, "x", {}, { nafn: "a" }, { nafn: "a", tegund: "toString" }, { nafn: "a", tegund: "pera", id: "../x" }, { nafn: "a", tegund: "pera", herbergi: 7 }, { nafn: "a".repeat(61), tegund: "pera" }, { nafn: "a", tegund: "pera", id: "m:horfid" }]) {
+    const r = await m("skra-taeki", x);
+    assert.ok(!r.ok && r.villa, JSON.stringify(x));
+  }
+  assert.equal(readFileSync(slod, "utf8"), fyrir);
+  assert.deepEqual((await m("skra-taeki", { ...tomt, id: "i:F1", nafn: "Aðalrofi", tegund: "fjarstyring" })).skrad.map((x) => x.id), [a.id], "tóm viðbót hverfur");
+  assert.deepEqual((await m("eyda-taeki", a.id)).skrad, []);
+  assert.equal((await m("eyda-taeki", a.id)).ok, true, "þegar farið");
+  assert.deepEqual(readdirSync(mappa), ["bunadur.json"]);
+});
+
+test("skemmd búnaðarskrá er aldrei skrifuð yfir og ljósin virka áfram", async () => {
+  const slod = join(mkdtempSync(join(tmpdir(), "ljos-")), "bunadur.json"), sv = afgreidsla([gervi("IKEA", "i:")], Date.now, 200, bunadarskra(slod));
+  for (const [n, skemmt] of ['{"taeki":[{"id":"m:1","naf', "", "[]", '{"taeki":[{"id":"m:1"}]}'].entries()) {
+    writeFileSync(slod, skemmt);
+    const s = await sv({ teg: "lesa", id: "1" });
+    assert.deepEqual([s.ok, s.skrad, s.ljos.length], [true, null, 1]);
+    const r = await sv({ teg: "skra-taeki", id: `a${n}`, nu: Date.now(), taeki: { nafn: "Ný", tegund: "pera" } });
+    assert.match(r.villa, /ólæsileg/);
+    assert.equal((await sv({ teg: "eyda-taeki", id: `b${n}`, nu: Date.now(), taeki: "m:1" })).ok, false);
+    assert.equal(readFileSync(slod, "utf8"), skemmt);
+  }
+});
+
+test("búnaðarskrá tekur mest 200 tæki", () => {
+  const slod = join(mkdtempSync(join(tmpdir(), "ljos-")), "bunadur.json"), eitt = (n) => ({ ...gildSkrad({ nafn: `T${n}`, tegund: "pera" }).gildi, id: `m:${n}` });
+  writeFileSync(slod, JSON.stringify({ taeki: Array.from({ length: 200 }, (_, n) => eitt(n)) }));
+  const s = bunadarskra(slod);
+  assert.match(s.vista({ nafn: "Of mikið", tegund: "pera" }).villa, /full/);
+  assert.equal(s.vista({ ...eitt(5), nafn: "Breytt" }).skrad[5].nafn, "Breytt");
 });

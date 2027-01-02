@@ -29,6 +29,15 @@ og báðir endar nota sömu skrána.
 - Loka öllum tækjum í einu: eyða línunni `LJOS_LYKILL` úr `.env` og endurræsa brúna. Hver sími ýtir þá á
   „Aftengja þetta tæki“ og fær nýjan kóða.
 
+## Búnaðarskráin
+
+Flipinn „Búnaður“ á /ljos sýnir allt sem er ekki ljós: fjarstýringar, innstungur, skynjara og stöðvar.
+
+- Það sem stöðvarnar þekkja kemur sjálfkrafa, með rafhlöðustöðu og því hverju fjarstýringin stýrir. Sótt á mínútu fresti.
+- Annað er handskráð á síðunni og geymt í `bunadur.json` hér (í `.gitignore`, aldrei í repóið). Allir tengdir símar sjá það.
+- Skemmist `bunadur.json` skrifar brúin aldrei yfir hana. Síðan segir þá frá því og skráin er löguð í höndunum.
+- Innstungum er ekki stýrt héðan enn.
+
 ## Luminus
 
 Luminus-appið er Tuya-app með eigin notendagrunn, svo ekki er hægt að sækja lyklana úr því beint. Tækin þarf að færa í
@@ -36,7 +45,7 @@ Smart Life-appið fyrst. Óprófað.
 
 ## Próf
 
-`npm test` — dulkóðun, pörun, endurteknar og úreltar skipanir, gervi-Hue-brú.
+`npm test` — dulkóðun, pörun, endurteknar og úreltar skipanir, gervi-Hue-brú, búnaðarskrá.
 
 ## Eldri leið: HTTP-brú og göng
 
@@ -60,5 +69,5 @@ Hún hlustar aðeins á 127.0.0.1 og neitar öllu án `Authorization: Bearer <BR
 fjarstýringum sem eru tengdar beint við ljós; ótengd fjarstýring (t.d. „Hring") er líklegust til að
 sýna atburði. Skiptu um CR2032-rafhlöðu ef hún er offline.
 
-Prófað 08.11.2026 gegn raunverulegu Dirigera (192.168.76.100, 25 ljós): `GET /lights` og 401 án lykils virka,
+Prófað 08.11.2026 gegn raunverulegu Dirigera (25 ljós): `GET /lights` og 401 án lykils virka,
 bæði staðbundið og gegnum Cloudflare quick tunnel. dirigera 2.0.2 — `lights.setLightTemperature` er til (ágiskunin stóðst).

@@ -12,6 +12,7 @@ import { fileURLToPath } from "node:url";
 import { createClient } from "@supabase/supabase-js";
 import { erLykill, hreinnKodi, iTexta, loka, lyklarUr, nyrKodi, opna, PORUN_RAS, svarVidBeidni } from "../../apps/slokkvitaeki/app/ljos/ras.ts";
 import { SUPABASE_KEY, SUPABASE_URL } from "../../apps/slokkvitaeki/app/lib/supabase.ts";
+import { bunadarskra } from "./bunadarskra.mjs";
 import { hueKerfi } from "./hue.mjs";
 import { ikeaKerfi } from "./ikea.mjs";
 import { innanTima, stillingar } from "./sameiginlegt.mjs";
@@ -30,8 +31,8 @@ export function gildBreyting(b) {
 }
 
 // Svarar skeytum. Aðskilið frá netinu svo hægt sé að prófa það eitt og sér.
-export function afgreidsla(kerfi, nuna = Date.now, hamark = 8000) { // síminn bíður í 12 s
-  const sed = new Map();
+export function afgreidsla(kerfi, nuna = Date.now, hamark = 8000, skra = null) { // síminn bíður í 12 s
+  const sed = new Map(), tk = new Map();
   let geymt = null, parar = false;
   const saekja = async () => {
     const ljos = [];
@@ -48,14 +49,33 @@ export function afgreidsla(kerfi, nuna = Date.now, hamark = 8000) { // síminn b
     }));
     return { ljos, kerfi: stada };
   };
+  // Fjarstýringar og annar búnaður breytist sjaldan: sótt á mínútu fresti til hliðar, svo ljósin bíði ekki eftir því.
+  const taekjalisti = async () => {
+    const sott = kerfi.filter((k) => k.taeki).map((k) => {
+      if (!k.tengt()) return void tk.delete(k.forskeyti);
+      const g = tk.get(k.forskeyti) ?? { t: -Infinity, v: null, p: null };
+      tk.set(k.forskeyti, g);
+      if (!g.p && nuna() - g.t >= 60_000) {
+        g.t = nuna();
+        g.p = innanTima(k.taeki(), hamark).then((v) => { g.v = v; }, (e) => {
+          console.error(`${k.heiti}, búnaður: ${e?.message ?? e}`);
+          g.v = g.v?.map((x) => ({ ...x, naest: undefined })) ?? null; // rafhlaðan stendur, sambandið er óvíst
+        }).finally(() => { g.p = null; });
+      }
+      return g.v ? undefined : g.p;
+    });
+    await innanTima(Promise.all(sott), Math.min(hamark, 1500)).catch(() => {});
+    return kerfi.flatMap((k) => (tk.get(k.forskeyti)?.v ?? []).map((x) => ({ ...x, id: k.forskeyti + x.id, kerfi: k.heiti })));
+  };
+  const skrad = () => { try { return skra.listi(); } catch (e) { console.error(`búnaðarskrá: ${e?.message ?? e}`); return null; } };
   // Margir símar í einu deila sama svari í tæpa sekúndu, svo stöðvarnar fái ekki of margar fyrirspurnir.
   const stada = () => {
-    if (!geymt || nuna() - geymt.t > 900) geymt = { t: nuna(), p: saekja() };
+    if (!geymt || nuna() - geymt.t > 900) geymt = { t: nuna(), p: Promise.all([saekja(), taekjalisti()]).then(([s, taeki]) => ({ ...s, taeki })) };
     return geymt.p;
   };
   return async function svara(m) {
     if (!m || typeof m.id !== "string" || m.id.length > 64) return null;
-    if (m.teg === "lesa") return { teg: "svar", id: m.id, nu: nuna(), ok: true, ...(await stada()) };
+    if (m.teg === "lesa") return { teg: "svar", id: m.id, nu: nuna(), ok: true, ...(await stada()), ...(skra ? { skrad: skrad() } : {}) };
     // Allt sem breytir einhverju þarf að vera nýtt og má aðeins gerast einu sinni.
     for (const [id, t] of sed) if (nuna() - t > GLUGGI_MS * 3) sed.delete(id);
     if (typeof m.nu !== "number" || Math.abs(nuna() - m.nu) > GLUGGI_MS || sed.has(m.id)) return { teg: "svar", id: m.id, nu: nuna(), ok: false, villa: "Skipunin rann út. Reyndu aftur." };
@@ -74,6 +94,15 @@ export function afgreidsla(kerfi, nuna = Date.now, hamark = 8000) { // síminn b
       geymt = null;
       return { teg: "svar", id: m.id, nu: nuna(), ok: mistokst.length < ids.length, mistokst, ...(mistokst.length === ids.length ? { villa: "Ljósin svara ekki" } : {}) };
     }
+    if (skra && (m.teg === "skra-taeki" || m.teg === "eyda-taeki")) {
+      try {
+        const r = m.teg === "skra-taeki" ? skra.vista(m.taeki) : skra.eyda(m.taeki);
+        return { teg: "svar", id: m.id, nu: nuna(), ok: !r.villa, ...r };
+      } catch (e) {
+        console.error(`búnaðarskrá: ${e?.message ?? e}`);
+        return { teg: "svar", id: m.id, nu: nuna(), ok: false, villa: "Búnaðarskráin í heimatölvunni er ólæsileg. Ekkert var vistað." };
+      }
+    }
     if (m.teg === "para-hue") {
       const hue = kerfi.find((k) => k.heiti === "Hue");
       if (parar || !hue) return { teg: "svar", id: m.id, nu: nuna(), ok: false, villa: "Leit er þegar í gangi" };
@@ -81,6 +110,7 @@ export function afgreidsla(kerfi, nuna = Date.now, hamark = 8000) { // síminn b
       try {
         const ok = await hue.para();
         geymt = null;
+        tk.delete(hue.forskeyti);
         return { teg: "svar", id: m.id, nu: nuna(), ok, ...(ok ? {} : { villa: "Það var ekki ýtt á takkann á Hue-brúnni. Reyndu aftur." }) };
       } catch (e) {
         return { teg: "svar", id: m.id, nu: nuna(), ok: false, villa: e?.message ?? "Hue svarar ekki" };
@@ -94,9 +124,9 @@ export function afgreidsla(kerfi, nuna = Date.now, hamark = 8000) { // síminn b
 
 const tenging = () => createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false, autoRefreshToken: false } });
 
-export async function keyra(heimilislykill, kerfi) {
+export async function keyra(heimilislykill, kerfi, skra = null) {
   const { ras, aes } = await lyklarUr(heimilislykill);
-  const svara = afgreidsla(kerfi);
+  const svara = afgreidsla(kerfi, Date.now, 8000, skra);
   const c = tenging().channel(ras, { config: { broadcast: { ack: true, self: false } } });
   let tengd = 0;
   c.on("broadcast", { event: "simi" }, async ({ payload }) => {
@@ -179,7 +209,7 @@ async function adal() {
   await new Promise((ok) => createServer().on("error", () => { console.log("Brúin er þegar í gangi."); process.exit(3); }).listen(8788, "127.0.0.1", ok));
   const kerfi = [ikeaKerfi(still), hueKerfi(still)];
   for (const k of kerfi) console.log(`${k.heiti}: ${k.tengt() ? await k.listi().then((l) => `${l.length} ljós`, (e) => `næst ekki (${e.message})`) : "ótengt"}`);
-  await keyra(lykill, kerfi);
+  await keyra(lykill, kerfi, bunadarskra(MAPPA + "bunadur.json"));
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

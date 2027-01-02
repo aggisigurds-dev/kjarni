@@ -26,20 +26,29 @@ export function innanTima(p, ms) {
   return Promise.race([p, new Promise((_, nei) => { t = setTimeout(() => nei(new Error("svarar ekki")), ms); })]).finally(() => clearTimeout(t));
 }
 
-// .env er eina geymslan fyrir lykla (í .gitignore). Gildin eru aldrei prentuð.
-export function stillingar(skra) {
-  // Aðeins skrá sem er ekki til telst tóm. Önnur lestrarvilla stöðvar skrifin, annars töpuðust hinir lyklarnir.
-  const texti = () => { try { return readFileSync(skra, "utf8"); } catch (e) { if (e.code === "ENOENT") return ""; throw e; } };
+// Smáskrár í heimatölvunni (.env og bunadur.json). Aðeins skrá sem er ekki til telst tóm (null). Önnur lestrarvilla
+// stöðvar skrifin, annars tapaðist það sem fyrir er.
+export function skraargeymsla(skra) {
   // Windows læsir skránni augnablik ef annað ferli er að lesa hana.
   const reyna = (f) => { for (let i = 0; ; i++) try { return f(); } catch (e) { if (i > 8 || !["EPERM", "EBUSY", "EACCES"].includes(e.code)) throw e; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 30); } };
   return {
-    lesa: (k) => new RegExp(`^${k}=(.*)$`, "m").exec(reyna(texti))?.[1]?.trim() || "",
-    vista(k, v) {
-      const re = new RegExp(`^${k}=.*$`, "m"), t = reyna(texti);
-      const nytt = re.test(t) ? t.replace(re, () => `${k}=${v}`) : `${t}${t && !t.endsWith("\n") ? "\n" : ""}${k}=${v}\n`;
+    lesa: () => reyna(() => { try { return readFileSync(skra, "utf8"); } catch (e) { if (e.code === "ENOENT") return null; throw e; } }),
+    skrifa(texti) {
       const tmp = `${skra}.${process.pid}.tmp`;
-      reyna(() => writeFileSync(tmp, nytt, { mode: 0o600 }));
+      reyna(() => writeFileSync(tmp, texti, { mode: 0o600 }));
       reyna(() => renameSync(tmp, skra));
+    },
+  };
+}
+
+// .env er eina geymslan fyrir lykla (í .gitignore). Gildin eru aldrei prentuð.
+export function stillingar(skra) {
+  const g = skraargeymsla(skra), texti = () => g.lesa() ?? "";
+  return {
+    lesa: (k) => new RegExp(`^${k}=(.*)$`, "m").exec(texti())?.[1]?.trim() || "",
+    vista(k, v) {
+      const re = new RegExp(`^${k}=.*$`, "m"), t = texti();
+      g.skrifa(re.test(t) ? t.replace(re, () => `${k}=${v}`) : `${t}${t && !t.endsWith("\n") ? "\n" : ""}${k}=${v}\n`);
     },
   };
 }

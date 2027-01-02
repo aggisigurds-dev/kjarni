@@ -43,6 +43,45 @@ export async function stilla(client, id, { on, bri, color, white }) {
   }
 }
 
+const TEGUND = { controller: "fjarstyring", outlet: "innstunga", sensor: "skynjari", gateway: "stod" };
+const GERDIR = [
+  [/^Remote Control N2/i, "STYRBAR", "2 × AAA"],
+  [/^RODRET/i, "RODRET", "1 × AAA"],
+  [/^SOMRIG/i, "SOMRIG", "1 × AAA"],
+  [/^TRADFRI on\/off switch/i, "TRÅDFRI-rofi", "1 × CR2032"],
+  [/^TRADFRI remote control/i, "TRÅDFRI, hringlaga", "1 × CR2032"],
+  [/^TRADFRI control outlet/i, "TRÅDFRI-innstunga"],
+  [/^DIRIGERA/i, "DIRIGERA"],
+];
+
+// Allt á stöðinni nema ljósin. Tengingin er skráð á tækið sem er stýrt (remoteLinks) og er því snúið við hér.
+// Hnappar á sömu fjarstýringu koma sem tvö tæki með sama relationId og eru sameinaðir. lastSeen er ekki að marka.
+export function taekiUrStod(list) {
+  const nafn = (x) => (x.attributes?.customName ?? "").trim();
+  const hopar = new Map();
+  for (const x of list) {
+    if (x.type === "light" || x.isHidden) continue;
+    const k = x.relationId ?? x.id;
+    hopar.set(k, [...(hopar.get(k) ?? []), x]);
+  }
+  return [...hopar.values()].map((h) => {
+    h.sort((a, b) => (a.id < b.id ? -1 : 1));
+    const model = h[0].attributes?.model ?? "", [, gerd = model, rafhlodugerd] = GERDIR.find(([re]) => re.test(model)) ?? [];
+    const stjornar = list.filter((x) => h.some((y) => x.remoteLinks?.includes(y.id))).map((x) => nafn(x) || "Nafnlaust").slice(0, 60);
+    return {
+      id: h[0].id,
+      nafn: h.map(nafn).find(Boolean) ?? (gerd || "Nafnlaust"),
+      tegund: TEGUND[h[0].type] ?? "annad",
+      gerd,
+      herbergi: h.map((x) => x.room?.name).find(Boolean),
+      rafhlada: h.map((x) => x.attributes?.batteryPercentage).find((x) => typeof x === "number"),
+      rafhlodugerd,
+      naest: h.some((x) => x.isReachable),
+      ...(h[0].type === "controller" ? { stjornar } : {}),
+    };
+  });
+}
+
 // Finnur stöðina aftur sjálft ef hún fær nýja IP-tölu eða dettur út.
 export function ikeaKerfi(still) {
   let client = null, leit = null;
@@ -74,6 +113,7 @@ export function ikeaKerfi(still) {
     forskeyti: "i:",
     tengt: () => Boolean(still.lesa("DIRIGERA_TOKEN")),
     listi: () => med(ljosalisti),
+    taeki: () => med(async (c) => taekiUrStod(await c.devices.list())),
     // Villa í einni peru (t.d. án litar) slítur ekki sambandinu við stöðina.
     stilla: async (id, b) => innanTima(stilla(await tengjast(), id, b), 12000),
   };

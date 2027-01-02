@@ -1,5 +1,8 @@
 # Ljósastýring Langamýri 22 — uppsetning (`/ljos`)
 
+> **Úrelt leið (02.01.2027).** Hvorki þarf göng (cloudflared) né lykla í Vercel lengur. IKEA og Hue tengjast um heimabrúna
+> á heimatölvunni, sem er þegar uppsett: `tools/ljos-bridge/README.md`. Aðeins kafli A (Luminus) á enn við, og hann er óprófaður.
+
 Leiðbeiningar sem hægt er að gefa Claude á PC-tölvunni (eða fylgja sjálf/ur).
 
 - Síða: `apps/slokkvitaeki/app/ljos` · API: `apps/slokkvitaeki/app/api/ljos/route.ts` (+ `tuya.ts`)

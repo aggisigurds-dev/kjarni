@@ -69,6 +69,22 @@ export function hueKerfi(still, finna = finnaHue) {
         canWhite: typeof l.state.ct === "number",
       }));
     },
+    // Rofar, hreyfiskynjarar og brúin sjálf. Sýndarskynjarar sem Hue býr til eru ekki tæki og sleppa.
+    async taeki() {
+      const TEGUND = { ZLLSwitch: "fjarstyring", ZGPSwitch: "fjarstyring", ZLLPresence: "skynjari" };
+      const s = await kall("/sensors"), c = await kall("/config");
+      return [
+        { id: "bru", nafn: c.name || "Hue Bridge", tegund: "stod", gerd: "Hue Bridge", naest: true },
+        ...Object.entries(s).filter(([, x]) => Object.hasOwn(TEGUND, x.type)).map(([id, x]) => ({
+          id: `s${id}`,
+          nafn: x.name || x.productname || "Nafnlaust",
+          tegund: TEGUND[x.type],
+          gerd: x.productname ?? x.modelid,
+          rafhlada: typeof x.config?.battery === "number" ? x.config.battery : undefined,
+          naest: typeof x.config?.reachable === "boolean" ? x.config.reachable : undefined,
+        })),
+      ];
+    },
     async stilla(id, { on, bri, color, white }) {
       const s = {};
       if (typeof on === "boolean") s.on = on;
