@@ -137,3 +137,18 @@ test("ýtt ofan í snúning: skipun sem er á leiðinni lendir ekki ofan á stem
   await r.takki(2); await new Promise((x) => setTimeout(x, 60));
   assert.equal(h.ljos[0].bri, 20);
 });
+// Mælt í svefnherberginu: pera sem kviknar getur staðnæmst í birtu sem er hvorki sú gamla né sú sem beðið var um.
+test("pera sem var slökkt og kviknar í rangri birtu fær skipunina aftur", async () => {
+  const i = kerfi("i:", [L("a", { on: false, bri: 37 })]), r = rofi([i], { bil: 5, eftirlit: 40 }), f = i.stilla.bind(i); let fyrsta = true;
+  i.stilla = async (id, b) => { await f(id, b); if (fyrsta) { fyrsta = false; i.ljos[0].bri = 50; } };
+  await r.takki(1); await new Promise((x) => setTimeout(x, 150));
+  assert.equal(i.ljos[0].bri, 100);
+});
+test("kerfi sem svarar ekki í miðjum snúningi tefur takkana mest um tvær sekúndur", async () => {
+  const { i, h, l } = heimili(), r = rofi([i, h, l], { bil: 5, eftirlit: 10 }), f = h.stilla.bind(h); let hangir = true;
+  h.stilla = (id, b) => { if (!hangir) return f(id, b); hangir = false; return new Promise((x) => setTimeout(x, 4000)); };
+  void r.snua(200); await new Promise((x) => setTimeout(x, 30));
+  const t0 = performance.now(); void r.takki(4);
+  for (let i = 0; i < 400 && !l.sent.some(([, b]) => b.on === false); i++) await new Promise((x) => setTimeout(x, 10));
+  assert.ok(l.sent.some(([, b]) => b.on === false) && performance.now() - t0 < 3000, `${Math.round(performance.now() - t0)} ms`);
+});

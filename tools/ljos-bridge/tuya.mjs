@@ -73,8 +73,10 @@ export function tuyaTaeki({ ip, lykill, gatt = 6668, frestur = 4000, hvild = 120
           hjarta = setInterval(() => (Date.now() - notad > hvild ? fella(new Error("í hvíld")) : senda(SKEYTI.hjartslattur, Buffer.from("{}"))), slag);
           return ok({ spyrja });
         }
-        if (teg === SKEYTI.breytt || teg === SKEYTI.lesa) Object.assign(gildi, gildin(efni));
+        const ny = teg === SKEYTI.breytt || teg === SKEYTI.lesa ? gildin(efni) : null;
+        Object.assign(gildi, ny);
         if (bid?.teg !== teg) return;
+        if (teg === SKEYTI.lesa && !ny) return bid.nei(new Error("svar tækisins skildist ekki")); // annars teldist það slökkt
         // Svar við skipun byrjar á fjögurra bæta villunúmeri, núll ef allt gekk.
         if (teg === SKEYTI.stilla && efni.length >= 4 && efni.readUInt32BE(0)) bid.nei(new Error("tækið hafnaði skipuninni"));
         else bid.ok();

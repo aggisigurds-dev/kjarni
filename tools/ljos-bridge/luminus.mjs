@@ -69,11 +69,12 @@ export function luminusKerfi(mappa, { skanna = skannaNet, frestur = 2500, nuna =
     if (x.nidri === null) console.error(`Luminus …${id.slice(-4)}: ${e.message}`);
     x.nidri = nuna();
   }).finally(() => { x.reynir = null; }));
-  // Borði sem svarar ekki tefur hin ljósin aðeins einu sinni. Eftir það er hann reyndur til hliðar á hálfrar mínútu fresti.
+  // Borði sem svarar ekki tefur hin ljósin aðeins einu sinni. Eftir það er hann reyndur á hálfrar mínútu fresti og beðið mest
+  // í hálfa sekúndu. Heill borði svarar á 50 ms, svo sá sem er kominn aftur er með strax í fyrstu ýtingu.
   const stada = async (id) => {
     const x = samband.get(id);
     if (x.nidri === null) await reyna(id, x);
-    else if (nuna() - x.nidri >= 30_000) void reyna(id, x);
+    else if (nuna() - x.nidri >= 30_000) await Promise.race([reyna(id, x), new Promise((r) => setTimeout(r, 500))]);
     return x;
   };
   // Borðar sem heita það sama í Smart Life eru eitt ljós. Auðkennið er af þeim fyrsta, hvort sem hann er í sambandi eða ekki.
@@ -86,9 +87,7 @@ export function luminusKerfi(mappa, { skanna = skannaNet, frestur = 2500, nuna =
     loka: () => { for (const x of samband.values()) x.t.loka(); },
     async listi() {
       await byrja();
-      // Týndur borði, eða borði sem hefur aldrei fundist: leitað til hliðar á tíu mínútna fresti á meðan einhver er að nota ljósin.
-      if (nuna() - leitad > 600_000 && lyklar().some((x) => samband.get(x.id)?.nidri !== null)) void leita();
-      return Promise.all(ljosin().map(async ({ id, nafn, bordar }) => {
+      const ut = await Promise.all(ljosin().map(async ({ id, nafn, bordar }) => {
         const st = await Promise.all(bordar.map(stada)), naest = st.filter((x) => x.nidri === null);
         const { dps } = naest.find((x) => x.dps?.[20]) ?? naest[0] ?? st[0], s = lesaStodu(dps ?? {}), herb = herbergiLykill(nafn);
         return {
@@ -98,6 +97,9 @@ export function luminusKerfi(mappa, { skanna = skannaNet, frestur = 2500, nuna =
           canColor: true, canWhite: true,
         };
       }));
+      // Týndur borði, eða borði sem hefur aldrei fundist: leitað til hliðar á tíu mínútna fresti á meðan einhver er að nota ljósin.
+      if (nuna() - leitad > 600_000 && lyklar().some((x) => samband.get(x.id)?.nidri !== null)) void leita(); // á eftir lestrinum, því leitin slítur gömlum samböndum
+      return ut;
     },
     async stilla(id, { on, bri, color, white }) {
       await byrja();

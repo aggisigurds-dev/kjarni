@@ -18,6 +18,7 @@ test("rangur lykill, þögult tæki og tæki sem er ekki til: villa, ekkert hang
   await assert.rejects(tengja(g, { lykill: "fedcba9876543210" }).lesa());
   await assert.rejects(tengja(await gervitaeki(t, { hegdun: { thegir: true } })).lesa(), /svarar ekki/);
   await assert.rejects(tengja({ gatt: 1 }).lesa());
+  await assert.rejects(tengja(await gervitaeki(t, { hegdun: { olaesilegt: true } })).lesa(), /skildist ekki/);
   await assert.rejects(tengja(await gervitaeki(t, { hegdun: { hafnar: true } })).setja({ 20: true }), /hafnaði skipuninni/);
 });
 test("samband sem slitnaði í millitíðinni er opnað aftur án villu", async (t) => {

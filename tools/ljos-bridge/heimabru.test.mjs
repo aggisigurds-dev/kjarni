@@ -205,6 +205,20 @@ test("hringrofinn lifir af nýja IP-tölu á Hue-brúnni og brú sem þegir", as
   await thar(() => still.lesa("HUE_IP") === `127.0.0.1:${n}`, "finnur brúna aftur á nýrri tölu");
   const f = tengt.length; await thar(() => tengt.length >= f + 6, "straumur sem þegir of lengi er opnaður aftur");
 });
+test("þögull Hue-straumur er opnaður aftur án biðar, svo ýting týnist ekki á meðan", async (t) => {
+  const still = stillingar(join(mkdtempSync(join(tmpdir(), "ljos-")), ".env")); let straumar = 0;
+  const bru = createServer((q, r) => {
+    if (q.url === "/api/config") return r.end(JSON.stringify({ bridgeid: "0017AAFFFE000001" }));
+    if (q.url.startsWith("/clip")) return r.end(JSON.stringify({ data: [] }));
+    straumar++; r.writeHead(200).write(": hi\n\n");
+  }).listen(0, "127.0.0.1");
+  await new Promise((r) => bru.on("listening", r));
+  const n = bru.address().port; for (const [k, v] of [["HUE_ID", "0017AAFFFE000001"], ["HUE_IP", `127.0.0.1:${n}`], ["HUE_LYKILL", "profunarlykill"]]) still.vista(k, v);
+  const haetta = hueKerfi(still).hlusta(() => {}, { tengjaVid: async () => connect(n, "127.0.0.1"), bid: 3000, thogn: 80 });
+  t.after(() => { haetta(); bru.closeAllConnections(); bru.close(); });
+  for (let i = 0; i < 200 && straumar < 3; i++) await new Promise((r) => setTimeout(r, 10));
+  assert.ok(straumar >= 3, `${straumar} straumar`);
+});
 test("það sem er stillt á síðunni er tilkynnt rofanum áður en það er sent", async () => {
   const rod = [], k = gervi("IKEA", "i:", { stilla: async (id) => void rod.push(`stilla ${id}`), raesaSenu: async (id) => void rod.push(`sena ${id}`) }), [f, g] = medRofa([k, gervi("Hue", "h:")], { handvirkt: (id) => rod.push(`rofi ${id ?? "allt"}`) });
   await f.stilla("a", { on: true }); await f.raesaSenu("S");

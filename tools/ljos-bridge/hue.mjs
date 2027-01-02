@@ -134,9 +134,9 @@ export function hueKerfi(still, finna = finnaHue) {
         }
       };
       (async () => {
-        for (; virkt; await new Promise((r) => setTimeout(r, bid))) {
-          if (!still.lesa("HUE_LYKILL")) continue;
+        for (; virkt; await new Promise((r) => setTimeout(r, thagnadi ? 0 : bid))) { // eftir þögn er opnað aftur án biðar
           thagnadi = false;
+          if (!still.lesa("HUE_LYKILL")) continue;
           try { await straumur(); } catch (e) {
             if (!virkt || thagnadi) continue;
             ip = null; // brúin gæti hafa fengið nýja tölu

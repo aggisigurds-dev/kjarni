@@ -22,6 +22,7 @@ export async function gervitaeki(t, { lykill = LYKILL, dps = { 20: true, 21: "wh
         else if (x.teg === SKEYTI.stadfesta) { assert.deepEqual(x.efni, hmac(LK, R)); S = lotulykill(LK, N, R); }
         else if (x.teg === SKEYTI.hjartslattur) { g.slog++; senda(SKEYTI.hjartslattur, Buffer.alloc(4)); }
         else if (hegdun.thegir) return;
+        else if (x.teg === SKEYTI.lesa && hegdun.olaesilegt) senda(SKEYTI.lesa, Buffer.from("\0\0\0\x01data unvalid"));
         else if (x.teg === SKEYTI.lesa) senda(SKEYTI.lesa, Buffer.concat([Buffer.alloc(4), Buffer.from(JSON.stringify({ dps: g.dps }))]));
         else if (x.teg === SKEYTI.stilla) {
           assert.equal(x.efni.subarray(0, 3).toString(), "3.5"); assert.equal(x.efni.indexOf("{"), 15);

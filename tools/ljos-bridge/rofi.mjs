@@ -38,8 +38,8 @@ export function rofi(kerfi, { nuna = Date.now, bil = 350, eftirlit = 7000 } = {}
         par = par.filter(([l, b]) => { const x = nu.get(l.id); return x && bedid.get(l.id)?.b === b && (x.on !== b.on || (b.on && Math.abs(x.bri - b.bri) > 2)); });
         if (mitt !== nyjast || !par.length) return;
       }
-      // Sé það orðið eitthvað þriðja stillti einhver það sjálfur.
-      par = par.filter(([l, b]) => { const x = nu.get(l.id); return x.on !== b.on ? l.on !== b.on : Math.abs(x.bri - l.bri) <= 2; });
+      // Sé birtan orðin einhver þriðja stillti einhver ljósið sjálfur. Pera sem var slökkt getur þó kviknað í rangri birtu (mælt).
+      par = par.filter(([l, b]) => { const x = nu.get(l.id); return x.on !== b.on ? l.on !== b.on : !l.on || Math.abs(x.bri - l.bri) <= 2; });
       if (!par.length) return;
       console.log(`rofi: ${par.length} ljós brugðust ekki við, reyni aftur`);
       await Promise.allSettled(par.map(([l, b]) => innanTima(l.k.stilla(l.sitt, b), 12_000)));
@@ -55,7 +55,7 @@ export function rofi(kerfi, { nuna = Date.now, bil = 350, eftirlit = 7000 } = {}
     if (!t) return rod;
     const mitt = ++nyjast;
     snuningur = null;
-    return (rod = rod.then(() => snyst).then(async () => { // skipun frá hringnum sem er á leiðinni klárast fyrst
+    return (rod = rod.then(() => Promise.race([snyst, new Promise((r) => setTimeout(r, 2000))])).then(async () => { // skipun frá hringnum sem er á leiðinni klárast fyrst
       if (mitt !== nyjast) return;
       const t0 = performance.now(), par = (await ljosin()).map((l) => { const { white, ...b } = t.ljos(l); return [l, white && l.canWhite ? { ...b, white } : b]; });
       // Fyrst kviknar, svo slokknar, svo aldrei verði alveg dimmt á milli.

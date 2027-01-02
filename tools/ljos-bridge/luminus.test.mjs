@@ -88,12 +88,22 @@ test("dauður borði tefur hvorki lestur né skipun, heldur er reyndur til hlið
     h.lida(31_000);
     const t0 = performance.now();
     await k.listi(); await k.stilla("aaa1", { on: n === 1 });
-    assert.ok(performance.now() - t0 < 200, `${Math.round(performance.now() - t0)} ms`);
+    assert.ok(performance.now() - t0 < 750, // mest hálf sekúnda á hálfrar mínútu fresti
+       `${Math.round(performance.now() - t0)} ms`);
   }
   assert.deepEqual(b.skipanir, [{ 20: true }, { 20: false }]);
   a.hegdun.thegir = false;
   for (let i = 0; i < 100 && a.skipanir.length === 0; i++) { h.lida(31_000); await k.listi(); await new Promise((r) => setTimeout(r, 20)); await k.stilla("aaa1", { on: true }); }
   assert.ok(a.skipanir.length, "kemur aftur þegar hann svarar");
+});
+test("borði sem datt út og er kominn aftur er með í fyrstu ýtingu", async (t) => {
+  const h = await heimili(t, { frestur: 300 }), { a, b, k } = h;
+  await k.listi(); a.hegdun.thegir = b.hegdun.thegir = true; await k.listi();
+  a.hegdun.thegir = b.hegdun.thegir = false; h.lida(8 * 3600_000); // enginn notaði ljósin í átta tíma
+  const [l] = await k.listi();
+  assert.equal(l.reachable, true);
+  await k.stilla(l.id, { on: true, bri: 1 });
+  assert.deepEqual([a.skipanir.length, b.skipanir.length], [1, 1]);
 });
 test("borði sem var ekki í sambandi við fyrstu leit finnst síðar", async (t) => {
   const h = await heimili(t), { a, b, k } = h;
