@@ -623,7 +623,7 @@ export class Sena {
   private haettaDragi() {
     if (!this.drag) return;
     const s = this.smidad.get(this.drag.id);
-    if (s) { s.h = { ...s.h, x: this.drag.fyrir.x, z: this.drag.fyrir.z }; this.stadsetja(s); }
+    if (s && this.drag.h !== this.drag.fyrir) { s.h = { ...s.h, x: this.drag.fyrir.x, z: this.drag.fyrir.z }; this.stadsetja(s); }
     this.drag = null;
     this.bod.dregid(null);
     this.ramma();

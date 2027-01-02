@@ -34,8 +34,8 @@
 .reitir{display:flex;flex-wrap:wrap;gap:8px 12px}.reitir:empty{display:none}
 .malreitur{display:grid;gap:2px;font-size:14px;color:var(--mjukt)}
 .malreitur>span:last-child{display:flex;align-items:center;gap:5px;color:var(--mjukt)}
-.malreitur.malreitur input[inputmode]{width:74px;min-height:42px;padding:0 9px;border:1px solid #8ea3c0;border-radius:9px;background:#fff;color:#0b2146;font-size:16px;font-weight:650;font-variant-numeric:tabular-nums}
-.malreitur input[aria-invalid=true]{border-color:#b3261e;box-shadow:0 0 0 1px #b3261e}
+.malreitur.malreitur input[inputmode]{width:74px;min-height:44px;padding:0 9px;border:1px solid #8ea3c0;border-radius:9px;background:#fff;color:#0b2146;font-size:16px;font-weight:650;font-variant-numeric:tabular-nums}
+.malreitur.malreitur input[inputmode][aria-invalid=true]{border-color:#b3261e;box-shadow:0 0 0 1px #b3261e}
 .breidur{flex:1 1 170px}.breidur input{width:100%;font-weight:500}
 .malbyrjun{display:grid;gap:10px;justify-items:start;padding:14px 16px;border-bottom:1px solid var(--lina)}.malbyrjun p{color:var(--mjukt)}.malbyrjun button{display:inline-flex;align-items:center;gap:7px}
 .malalisti{list-style:none;margin:0;padding:0}
