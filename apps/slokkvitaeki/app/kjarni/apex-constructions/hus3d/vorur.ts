@@ -7,8 +7,10 @@ export interface Vara extends Staerd {
   heiti: string;
   flokkur: string;
   h: number;
-  /** Breiddin er stillanleg í þessum skrefum. */
-  teygja?: number;
+  /** Breiddin er stillanleg. */
+  teygja?: boolean;
+  /** Dýptin eða hæðin er líka stillanleg: hlutur sem er til en ekki vara með föstum málum. */
+  frjalst?: ("d" | "h")[];
   /** Hangir á vegg: neðri brún. */
   hangir?: number;
   ath?: string;
@@ -88,13 +90,13 @@ const matstoll = (s: Smidur, x: number, z: number, snu: number) => s.fyrir(x, z,
 const heill = (radir: [number, number][], hald = true): Vara["gera"] => (s, b, h, d) => skapur(s, b, h, d, 0, radir, hald);
 
 export const VORUR: Record<string, Vara> = {
-  lina: { heiti: "Neðri skápar með borðplötu", flokkur: "Eldhús", b: 1.2, d: 0.62, h: 0.92, teygja: 0.2, ath: "METOD 60 cm djúpir, 80 cm skápur á 8 cm fótum", gera: lina() },
-  linaVaskur: { heiti: "Neðri skápar með vaski", flokkur: "Eldhús", b: 1.2, d: 0.62, h: 0.92, teygja: 0.2, ath: "METOD, vaskur í miðju", gera: lina("vaskur") },
-  linaHella: { heiti: "Neðri skápar með ofni og hellu", flokkur: "Eldhús", b: 1.2, d: 0.62, h: 0.92, teygja: 0.2, ath: "METOD, ofn og hella í miðju", gera: lina("hella") },
+  lina: { heiti: "Neðri skápar með borðplötu", flokkur: "Eldhús", b: 1.2, d: 0.62, h: 0.92, teygja: true, ath: "METOD 60 cm djúpir, 80 cm skápur á 8 cm fótum", gera: lina() },
+  linaVaskur: { heiti: "Neðri skápar með vaski", flokkur: "Eldhús", b: 1.2, d: 0.62, h: 0.92, teygja: true, ath: "METOD, vaskur í miðju", gera: lina("vaskur") },
+  linaHella: { heiti: "Neðri skápar með ofni og hellu", flokkur: "Eldhús", b: 1.2, d: 0.62, h: 0.92, teygja: true, ath: "METOD, ofn og hella í miðju", gera: lina("hella") },
   harskapur: { heiti: "METOD hár skápur 60 × 220", flokkur: "Eldhús", b: 0.6, d: 0.6, h: 2.28, ath: "228 cm með 8 cm fótum", gera: (s, b, h, d) => { s.kassi(b - 0.02, 0.08, d - 0.07, 0, 0, -0.02, "skuggi"); skapur(s, b, h - 0.08, d, 0.08, [[0.64, 1], [0.36, 1]]); } },
   kaeliskapur: { heiti: "Ísskápur, frístandandi", flokkur: "Eldhús", b: 0.6, d: 0.66, h: 1.86, gera: heill([[0.36, 1], [0.64, 1]]) },
-  veggskapur: { heiti: "METOD veggskápur, 80 hár", flokkur: "Eldhús", b: 0.8, d: 0.37, h: 2.25, teygja: 0.2, hangir: 1.45, ath: "37 cm djúpur, neðri brún í 145 cm", gera: (s, b, _h, d) => skapur(s, b, 0.8, d, 1.45, [[1, Math.max(1, Math.round(b / 0.5))]]) },
-  skagi: { heiti: "Eldhúseyja eða skagi", flokkur: "Eldhús", b: 1.2, d: 0.7, h: 0.92, teygja: 0.2, gera: (s, b, _h, d) => {
+  veggskapur: { heiti: "METOD veggskápur, 80 hár", flokkur: "Eldhús", b: 0.8, d: 0.37, h: 2.25, teygja: true, hangir: 1.45, ath: "37 cm djúpur, neðri brún í 145 cm", gera: (s, b, _h, d) => skapur(s, b, 0.8, d, 1.45, [[1, Math.max(1, Math.round(b / 0.5))]]) },
+  skagi: { heiti: "Eldhúseyja eða skagi", flokkur: "Eldhús", b: 1.2, d: 0.7, h: 0.92, teygja: true, gera: (s, b, _h, d) => {
     s.kassi(b - 0.04, 0.08, d - 0.1, 0, 0, 0, "skuggi");
     skapur(s, b - 0.02, 0.8, d - 0.04, 0.08, [[1, Math.max(1, Math.round(b / 0.6))]]);
     s.kassi(b - 0.02, 0.8, 0.02, 0, 0.08, -d / 2 + 0.02, "front");
@@ -118,8 +120,8 @@ export const VORUR: Record<string, Vara> = {
     s.kassi(0.06, 0.12, 0.05, 0, 0.4, 0, "dokkt");
     s.kassi(1.45, 0.83, 0.05, 0, 0.47, 0, "skjar");
   } },
-  usofi: { heiti: "U-sófi, 4 m", flokkur: "Stofa", b: 4, d: 1.85, h: 0.82, teygja: 0.1, gera: sofi(true) },
-  sofi3: { heiti: "Þriggja sæta sófi", flokkur: "Stofa", b: 2.28, d: 0.95, h: 0.83, teygja: 0.1, gera: sofi(false) },
+  usofi: { heiti: "U-sófi, 4 m", flokkur: "Stofa", b: 4, d: 1.85, h: 0.82, teygja: true, gera: sofi(true) },
+  sofi3: { heiti: "Þriggja sæta sófi", flokkur: "Stofa", b: 2.28, d: 0.95, h: 0.83, teygja: true, gera: sofi(false) },
   stoll: { heiti: "Hægindastóll", flokkur: "Stofa", b: 0.82, d: 0.85, h: 0.9, gera: (s, b, h, d) => {
     s.kassi(b, 0.38, d, 0, 0.05, 0, "sofi");
     s.kassi(b, h - 0.05, 0.2, 0, 0.05, -d / 2 + 0.1, "sofi");
@@ -145,7 +147,7 @@ export const VORUR: Record<string, Vara> = {
   rum160: { heiti: "Rúm 160 × 200", flokkur: "Svefn og skrifborð", b: 1.64, d: 2.07, h: 0.95, gera: rum },
   rum120: { heiti: "Rúm 120 × 200", flokkur: "Svefn og skrifborð", b: 1.24, d: 2.07, h: 0.9, gera: rum },
   rum90: { heiti: "Rúm 90 × 200", flokkur: "Svefn og skrifborð", b: 0.94, d: 2.07, h: 0.9, gera: rum },
-  skrifbord: { heiti: "Skrifborð 140 × 65", flokkur: "Svefn og skrifborð", b: 1.4, d: 0.65, h: 0.73, teygja: 0.1, gera: (s, b, h, d) => {
+  skrifbord: { heiti: "Skrifborð 140 × 65", flokkur: "Svefn og skrifborð", b: 1.4, d: 0.65, h: 0.73, teygja: true, gera: (s, b, h, d) => {
     s.kassi(b, 0.05, d, 0, h - 0.05, 0, "front");
     s.kassi(0.05, h - 0.05, d, -b / 2 + 0.025, 0, 0, "hvitt");
     s.fyrir(b / 2 - 0.19, 0, 0, () => skapur(s, 0.38, h - 0.05, d, 0, [[0.5, 1], [0.25, 1], [0.25, 1]], false));
@@ -174,7 +176,7 @@ export const VORUR: Record<string, Vara> = {
     s.kassi(0.26, 0.38, 0.4, 0, 0, 0.02, "postulin");
     s.kassi(0.37, 0.05, 0.48, 0, 0.38, 0.08, "front", { kringlott: true });
   } },
-  handlaug: { heiti: "Handlaug með skáp, 60", flokkur: "Bað og þvottur", b: 0.6, d: 0.46, h: 0.86, teygja: 0.2, gera: (s, b, _h, d) => {
+  handlaug: { heiti: "Handlaug með skáp, 60", flokkur: "Bað og þvottur", b: 0.6, d: 0.46, h: 0.86, teygja: true, gera: (s, b, _h, d) => {
     skapur(s, b, 0.5, d, 0.28, [[0.5, 1], [0.5, 1]], false);
     s.kassi(b, 0.08, d, 0, 0.78, 0, "postulin");
     s.kassi(b - 0.16, 0.006, d - 0.18, 0, 0.858, 0.02, "skuggi");
@@ -182,6 +184,14 @@ export const VORUR: Record<string, Vara> = {
     s.kassi(b - 0.05, 0.75, 0.02, 0, 1.15, -d / 2 + 0.01, "vatn");
   } },
 
-  veggur: { heiti: "Nýr veggur", flokkur: "Breytingar á húsinu", b: 1, d: 0.1, h: 2.6, teygja: 0.1, ath: "Veggur sem kemur til greina", gera: (s, b, h, d) => s.kassi(b, h, d, 0, 0, 0, "nyr") },
-  kassi: { heiti: "Frjáls kassi, 60 djúpur", flokkur: "Breytingar á húsinu", b: 0.6, d: 0.6, h: 0.9, teygja: 0.1, ath: "Til að taka frá pláss", gera: (s, b, h, d) => s.kassi(b, h, d, 0, 0, 0, "nyr") },
+  fataskapur: { heiti: "Fataskápur, þín mál", flokkur: "Fyrir í húsinu", b: 1.5, d: 0.6, h: 2.2, teygja: true, frjalst: ["d", "h"], ath: "Þú slærð inn breidd, dýpt og hæð", gera: (s, b, h, d) => skapur(s, b, h, d, 0, [[1, Math.max(1, Math.round(b / 0.5))]]) },
+  ofn: { heiti: "Ofn á vegg", flokkur: "Fyrir í húsinu", b: 1, d: 0.1, h: 0.72, hangir: 0.12, teygja: true, frjalst: ["d", "h"], ath: "Þú slærð inn breidd, dýpt og hæð", gera: (s, b, h, d) => {
+    const n = Math.max(2, Math.round(b / 0.06));
+    s.kassi(b, h - 0.12, Math.max(0.01, d - 0.03), 0, 0.12, -0.015, "hvitt");
+    for (let i = 0; i < n; i++) s.kassi((b / n) * 0.62, h - 0.16, 0.03, -b / 2 + (b / n) * (i + 0.5), 0.14, d / 2 - 0.015, "front");
+    s.kassi(0.03, 0.12, 0.03, b / 2 - 0.05, 0, 0, "stal");
+  } },
+
+  veggur: { heiti: "Nýr veggur", flokkur: "Breytingar á húsinu", b: 1, d: 0.1, h: 2.6, teygja: true, frjalst: ["d"], ath: "Veggur sem kemur til greina", gera: (s, b, h, d) => s.kassi(b, h, d, 0, 0, 0, "nyr") },
+  kassi: { heiti: "Frjáls kassi, 60 djúpur", flokkur: "Breytingar á húsinu", b: 0.6, d: 0.6, h: 0.9, teygja: true, frjalst: ["d", "h"], ath: "Til að taka frá pláss", gera: (s, b, h, d) => s.kassi(b, h, d, 0, 0, 0, "nyr") },
 };

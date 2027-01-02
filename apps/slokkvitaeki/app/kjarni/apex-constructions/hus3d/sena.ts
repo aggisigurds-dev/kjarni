@@ -1,7 +1,7 @@
 // Sviðið sjálft: húsið, húsgögnin, myndavélin og fingurnir. Veit ekkert um React eða vistun: Thrividd.tsx ræður því.
 import type { Three } from "../../turbopaint/lib/board/three-hleda";
-import type { Ferningur, Hlutur, Husgrunnur, Op, Punktur, Utgafa, Veggur3d } from "./gerdir";
-import { breidd, flatarmal, leggjaAd, midja, stadarkassi, veggbutar, veggirNu } from "./rumfraedi";
+import type { Eigidmal, Ferningur, Hlutur, Husgrunnur, Op, Punktur, Rumpunktur, Utgafa, Veggur3d } from "./gerdir";
+import { bilMilli, breidd, dypt, erMal, flatarmal, gripa, kantar, leggjaAd, midja, retta, stadarkassi, veggbutar, veggirNu } from "./rumfraedi";
 import { losa, Smidur, verkfaeri, type Efni, type Verkfaeri } from "./smidur";
 import { VORUR } from "./vorur";
 
@@ -13,10 +13,11 @@ export interface Bod {
   dregid: (h: Hlutur | null) => void;
   faerdur: (id: string, h: Hlutur) => void;
   herbergi: (id: string) => void;
-  maelt: (punktar: number) => void;
+  /** Fjöldi punkta sem eru komnir, og málið á myndinni þegar þeir eru orðnir tveir. */
+  maelt: (punktar: number, mal?: { a: Rumpunktur; b: Rumpunktur; m: number }) => void;
 }
-export interface Flokkar { herb: string; fjoldi: string; mal: string; maeling: string }
-interface Merki { el: HTMLElement; v: Three; tegund: "herb" | "mal" | "maeling"; br?: number }
+export interface Flokkar { herb: string; fjoldi: string; mal: string; maeling: string; eigin: string }
+interface Merki { el: HTMLElement; v: Three; tegund: "herb" | "mal" | "maeling" | "eigin"; br?: number }
 interface Syn { snu: number; halla: number; fjarl: number; x: number; y: number; z: number }
 
 /** Í yfirliti og ofan frá eru veggirnir lækkaðir svo sjáist ofan í herbergin. */
@@ -45,6 +46,10 @@ export class Sena {
   private utlina: Three;
   private malLinur: Three;
   private maeling: Three;
+  /** Málin sem notandinn vistaði. Þau sjást alltaf í húsinu eins og það er í dag. */
+  private eiginLinur: Three;
+  private eiginEfni: Three;
+  private eigin: Record<string, Eigidmal> = {};
   private golfefni: Three[] = [];
   private merki: Merki[] = [];
   private punktar: Three[] = [];
@@ -85,11 +90,12 @@ export class Sena {
     sol.shadow.mapSize.set(2048, 2048);
     sol.shadow.bias = -0.0006;
     sol.shadow.normalBias = 0.02;
-    [this.fast, this.loft, this.veggir, this.innbu, this.malLinur, this.maeling] = Array.from({ length: 6 }, () => new T.Group());
+    [this.fast, this.loft, this.veggir, this.innbu, this.malLinur, this.maeling, this.eiginLinur] = Array.from({ length: 7 }, () => new T.Group());
+    this.eiginEfni = new T.MeshBasicMaterial({ color: "#c45a00", depthTest: false });
     this.utlina = new T.LineSegments(this.v.kantar, new T.LineBasicMaterial({ color: "#f2a900", depthTest: false }));
     this.utlina.renderOrder = 9;
     this.utlina.visible = false;
-    this.svid.add(this.himinn, sol, sol.target, this.fast, this.loft, this.veggir, this.innbu, this.malLinur, this.maeling, this.utlina);
+    this.svid.add(this.himinn, sol, sol.target, this.fast, this.loft, this.veggir, this.innbu, this.malLinur, this.maeling, this.eiginLinur, this.utlina);
     this.golfefni = golfefni(T);
     this.hlusta();
     this.vakt = new ResizeObserver(() => this.staerd());
@@ -105,7 +111,7 @@ export class Sena {
     losa(this.svid);
     for (const m of this.golfefni) { m.map?.dispose(); m.dispose(); }
     for (const m of Object.values(this.v.efni)) m.dispose();
-    for (const g of [this.v.teningur, this.v.sivalningur, this.v.kantar, this.v.strik, this.utlina.material]) g.dispose();
+    for (const g of [this.v.teningur, this.v.sivalningur, this.v.kantar, this.v.strik, this.utlina.material, this.eiginEfni]) g.dispose();
     this.sol.shadow.map?.dispose();
     this.teiknari.dispose();
     this.merkjalag.replaceChildren();
@@ -210,11 +216,11 @@ export class Sena {
   setjaInnbu(nu: Record<string, Hlutur>) {
     for (const [id, s] of this.smidad) if (!nu[id]) { losa(s.g); this.innbu.remove(s.g); this.smidad.delete(id); }
     for (const [id, h] of Object.entries(nu)) {
-      const lykill = `${h.t}:${h.b ?? ""}:${this.hus?.lofthaed}`, fyrra = this.smidad.get(id);
+      const lykill = [h.t, h.b, h.d, h.h, this.hus?.lofthaed].join(":"), fyrra = this.smidad.get(id);
       if (fyrra?.lykill === lykill) { fyrra.h = h; this.stadsetja(fyrra); continue; }
       if (fyrra) { losa(fyrra.g); this.innbu.remove(fyrra.g); }
       const vara = VORUR[h.t], s = new Smidur(this.v);
-      vara.gera(s, breidd(h, vara), this.haedVoru(h), vara.d);
+      vara.gera(s, breidd(h, vara), this.haedVoru(h), dypt(h, vara));
       const g = s.ljuka();
       g.userData.id = id;
       const nytt = { lykill, g, h };
@@ -225,7 +231,7 @@ export class Sena {
     this.ramma();
     this.skuggar();
   }
-  private haedVoru(h: Hlutur) { return h.t === "veggur" ? (this.hus?.lofthaed ?? 2.5) : VORUR[h.t].h; }
+  private haedVoru(h: Hlutur) { const v = VORUR[h.t]; return h.t === "veggur" ? (this.hus?.lofthaed ?? 2.5) : h.h ? (v.hangir ?? 0) + h.h : v.h; }
   private stadsetja(s: { g: Three; h: Hlutur }) {
     s.g.position.set(s.h.x, 0.006, s.h.z);
     s.g.rotation.y = (s.h.r * Math.PI) / 180;
@@ -236,7 +242,7 @@ export class Sena {
     this.utlina.visible = !!s && this.hamur !== "inni";
     if (!s) return;
     const v = VORUR[s.h.t], h = this.haedVoru(s.h);
-    this.utlina.scale.set(breidd(s.h, v) + 0.04, h + 0.02, v.d + 0.04);
+    this.utlina.scale.set(breidd(s.h, v) + 0.04, h + 0.02, dypt(s.h, v) + 0.04);
     this.utlina.position.set(s.h.x, h / 2, s.h.z);
     this.utlina.rotation.y = s.g.rotation.y;
   }
@@ -266,6 +272,7 @@ export class Sena {
     this.skuggar();
   }
   setjaOskir(f: Record<string, number>) { this.oskir = f; this.merkja(); this.teikna(); }
+  setjaEiginMal(m: Record<string, Eigidmal>) { this.eigin = m; this.merkja(); this.teikna(); }
   setjaMaeli(a: boolean) { this.maelir = a; this.hreinsaMaelingu(); this.strigi.style.cursor = a ? "crosshair" : ""; }
   private merkja() {
     const { T, hus } = this;
@@ -273,12 +280,19 @@ export class Sena {
     for (const m of this.merki) if (m.tegund !== "maeling") m.el.remove();
     this.merki = this.merki.filter((m) => m.tegund === "maeling");
     losa(this.malLinur);
-    const nytt = (tegund: "herb" | "mal", x: number, y: number, z: number, texti: string, ...auka: HTMLElement[]) => {
+    losa(this.eiginLinur);
+    const nytt = (tegund: "herb" | "mal" | "eigin", x: number, y: number, z: number, texti: string, ...auka: HTMLElement[]) => {
       const el = Object.assign(document.createElement("span"), { className: this.flokkar[tegund] });
       el.append(texti, ...auka);
       this.merkjalag.append(el);
       this.merki.push({ el, v: new T.Vector3(x, y, z), tegund });
     };
+    // Eigin mál koma fyrst: önnur merki víkja fyrir þeim.
+    if (this.utgafa === "idag") for (const q of Object.values(this.eigin)) {
+      if (!erMal(q)) continue;
+      this.eiginLinur.add(...this.mallina(q.a, q.b, this.eiginEfni));
+      nytt("eigin", (q.a[0] + q.b[0]) / 2, (q.a[1] + q.b[1]) / 2, (q.a[2] + q.b[2]) / 2, q.texti ? `${q.texti} ` : "", Object.assign(document.createElement("b"), { textContent: `${tala(q.m * 100, 1).replace(",0", "")} cm` }));
+    }
     for (const h of hus.herbergi) {
       const [x, z] = midja(h), n = this.oskir[h.id], m2 = Object.assign(document.createElement("small"), { textContent: `${tala(h.m2 || flatarmal(h.p), 1)} m²` });
       nytt("herb", x, 0.3, z, h.heiti, m2, ...(n ? [Object.assign(document.createElement("b"), { className: this.flokkar.fjoldi, textContent: String(n) })] : []));
@@ -299,13 +313,31 @@ export class Sena {
     l.renderOrder = 8;
     return l;
   }
+  /** Mállína með þverstriki á báðum endum, nógu breið til að sjást úr fjarlægð. */
+  private mallina(a: Rumpunktur, b: Rumpunktur, efni: Three): Three[] {
+    const { T } = this, lina = (p: Three, q: Three, br: number) => {
+      const m = new T.Mesh(new T.BoxGeometry(br, br, Math.max(0.001, p.distanceTo(q))), efni);
+      m.position.copy(p).lerp(q, 0.5);
+      m.lookAt(q);
+      m.renderOrder = 8;
+      return m;
+    };
+    const p = new T.Vector3(...a), q = new T.Vector3(...b), att = q.clone().sub(p).normalize(), thver = Math.abs(att.y) > 0.7 ? new T.Vector3(0.06, 0, 0) : new T.Vector3(0, 0.06, 0);
+    return [lina(p, q, 0.022), ...[p, q].map((x) => lina(x.clone().sub(thver), x.clone().add(thver), 0.022))];
+  }
   private maelipunktur(e: PointerEvent) {
     const { T } = this, h = this.hitti(e, [this.veggir, this.innbu, this.fast]).find((x) => x.object.isMesh && x.object.userData.efni !== "gler");
     if (!h) return;
     if (this.punktar.length === 2) this.hreinsaMaelingu();
-    this.punktar.push(h.point.clone());
+    // Punkturinn grípur í næstu brún: innan um 16 px með mús og 26 px með fingri, en aldrei lengra en 25 cm.
+    const metrar = (2 * h.distance * Math.tan((this.auga.fov * Math.PI) / 360)) / (this.strigi.clientHeight || 1), fyrri = this.punktar[0]?.toArray() as Rumpunktur | undefined;
+    const hlutir = this.innbu.visible ? [...this.smidad.values()].map((s) => stadarkassi(s.h, { ...VORUR[s.h.t], umgjord: undefined })) : [];
+    let stadur = gripa(h.point.toArray(), kantar(veggirNu(this.hus!, this.utgafa, this.val), hlutir), Math.min(0.25, metrar * (e.pointerType === "mouse" ? 16 : 26)));
+    if (fyrri) stadur = retta(fyrri, stadur);
+    if (fyrri && bilMilli(fyrri, stadur) < 0.01) return; // sami staður tvisvar
+    this.punktar.push(new T.Vector3(...stadur));
     const k = new T.Mesh(new T.SphereGeometry(0.045, 14, 10), new T.MeshBasicMaterial({ color: "#f2a900", depthTest: false }));
-    k.position.copy(h.point);
+    k.position.set(...stadur);
     k.renderOrder = 9;
     this.maeling.add(k);
     if (this.punktar.length === 2) {
@@ -314,10 +346,11 @@ export class Sena {
       this.merkjalag.append(el);
       this.merki.push({ el, v: a.clone().lerp(b, 0.5), tegund: "maeling" });
     }
-    this.bod.maelt(this.punktar.length);
+    const [a, b] = this.punktar.map((p) => p.toArray().map((n: number) => Math.round(n * 1000) / 1000) as Rumpunktur);
+    this.bod.maelt(this.punktar.length, b && { a, b, m: bilMilli(a, b) });
     this.teikna();
   }
-  private hreinsaMaelingu() {
+  hreinsaMaelingu() {
     this.punktar = [];
     losa(this.maeling);
     for (const m of this.merki) if (m.tegund === "maeling") m.el.remove();
@@ -330,17 +363,23 @@ export class Sena {
     for (const m of this.merki) {
       p.copy(m.v).project(this.auga);
       const x = ((p.x + 1) / 2) * W;
-      let y = ((1 - p.y) / 2) * H, sest = p.z < 1 && Math.abs(p.x) < 1.05 && Math.abs(p.y) < 1.05 && (this.hamur !== "inni" || m.tegund === "maeling");
+      let y = ((1 - p.y) / 2) * H, sest = p.z < 1 && Math.abs(p.x) < 1.05 && Math.abs(p.y) < 1.05 && (this.hamur !== "inni" || m.tegund === "maeling" || (m.tegund === "eigin" && this.sest(m.v)));
       if (sest && m.tegund !== "maeling") {
         m.br ||= m.el.offsetWidth;
         const b = (m.br || 50) / 2 + 2;
         // Rekist merki á annað færist það upp eða niður um línu áður en það víkur.
-        const laust = [0, 26, -26].find((f) => !tekid.some((u) => Math.abs(u[0] - x) < u[1] + b && Math.abs(u[2] - y - f) < 24));
-        if (laust === undefined || (laust && m.tegund === "mal")) sest = false; else { y += laust; tekid.push([x, b, y]); }
+        const laust = (m.tegund === "eigin" ? [0, 26, -26, 52, -52] : [0, 26, -26]).find((f) => !tekid.some((u) => Math.abs(u[0] - x) < u[1] + b && Math.abs(u[2] - y - f) < 24));
+        if ((laust === undefined && m.tegund !== "eigin") || (laust && m.tegund === "mal")) sest = false; else { y += laust ?? 0; tekid.push([x, b, y]); }
       }
       m.el.style.visibility = sest ? "visible" : "hidden";
       if (sest) m.el.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-50%)`;
     }
+  }
+
+  /** Sést punkturinn þaðan sem staðið er, eða er veggur á milli? */
+  private sest(p: Three): boolean {
+    const att = p.clone().sub(this.auga.position), L = att.length(), r = new this.T.Raycaster(this.auga.position, att.normalize(), 0.05, Math.max(0.06, L - 0.12));
+    return !r.intersectObjects(this.veggir.children.filter((g: Three) => g.visible), true).some((h: Three) => h.object.isMesh && h.object.userData.efni !== "gler");
   }
 
   /* ── Myndavélin ────────────────────────────────────────────────────────────────────────────────────────────── */
@@ -352,6 +391,7 @@ export class Sena {
     this.auga.fov = h === "inni" ? SYN_INNI : SYN;
     this.auga.updateProjectionMatrix();
     this.loft.visible = h === "inni";
+    this.eiginEfni.depthTest = h === "inni"; // inni sjást málin ekki í gegnum veggi
     if (this.hus) {
       this.setjaSol();
       const [x0, z0, x1, z1] = this.hus.plata, i = this.hus.inngangur ?? [(x0 + x1) / 2, (z0 + z1) / 2, 0];
@@ -369,6 +409,14 @@ export class Sena {
     const b = Math.max(...h.p.map((q) => q[0])) - Math.min(...h.p.map((q) => q[0])), d = Math.max(...h.p.map((q) => q[1])) - Math.min(...h.p.map((q) => q[1]));
     this.hreyfd = true;
     this.fljuga({ ...this.syn, x, y: 0, z, fjarl: (Math.hypot(b, d) * 0.75) / Math.tan(((SYN / 2) * Math.PI) / 180) / Math.min(1, this.hlutfall()) });
+  }
+  /** Flýgur að eigin máli, séð utan frá eða ofan frá. */
+  skodaMal(id: string) {
+    const q = this.eigin[id];
+    if (!q) return;
+    const [x, , z] = [0, 1, 2].map((i) => (q.a[i] + q.b[i]) / 2);
+    this.hreyfd = true;
+    this.fljuga({ ...this.syn, x, y: 0, z, fjarl: Math.max(4, q.m * 2.4) / Math.min(1, this.hlutfall()) });
   }
   private hlutfall() { return (this.strigi.clientWidth || 1) / (this.strigi.clientHeight || 1); }
   /** Allt húsið með svölum í mynd, séð frá horninu eða beint ofan frá. */
