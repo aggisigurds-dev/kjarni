@@ -207,7 +207,7 @@ as $$
   set hus3d_stada = v.hus3d_stada || (
     select coalesce(jsonb_object_agg(g.key, jsonb_strip_nulls(coalesce(v.hus3d_stada -> g.key, '{}') || g.value)), '{}')
     from jsonb_each(breyting) g
-    where g.key in ('innbu', 'oskir', 'val') and jsonb_typeof(g.value) = 'object'
+    where g.key in ('innbu', 'oskir', 'val', 'mal') and jsonb_typeof(g.value) = 'object'
   )
   where v.id = verk and v.skuffa = (select public.apexc_skuffa()) and not v.eytt
   returning v.id
